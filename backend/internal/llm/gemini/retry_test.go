@@ -23,6 +23,7 @@ type clock struct {
 
 func (c *clock) retrier() retrier {
 	r := defaultRetrier("test")
+	r.jitter = func(d time.Duration) time.Duration { return d } // deterministic waits
 	r.now = func() time.Time { return c.now }
 	r.sleep = func(_ context.Context, d time.Duration) error {
 		if c.err != nil {
@@ -73,8 +74,16 @@ func TestRetrier(t *testing.T) {
 		{"immediate success", nil, 50 * time.Second, 1, nil, nil},
 		{"503, 503, then success", []error{e503, e503}, 50 * time.Second, 3,
 			[]time.Duration{time.Second, 2 * time.Second}, nil},
-		{"429 three times: give up after two retries", []error{e429, e429, e429}, 50 * time.Second, 3,
-			[]time.Duration{time.Second, 2 * time.Second}, e429},
+		{"429 three times, then success", []error{e429, e429, e429}, 50 * time.Second, 4,
+			[]time.Duration{time.Second, 2 * time.Second, 4 * time.Second}, nil},
+		// Waits grow up to 8 s; the retrier keeps going while 5 s remain after
+		// the next wait: 1+2+4+8+8 = 23 s, another 8 s + 5 s no longer fit in 30 s.
+		{"overloaded for long: retries until the deadline", repeatErr(e503, 20), 30 * time.Second, 6,
+			[]time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 8 * time.Second}, e503},
+		// Without a deadline only maxAttempts (10) ends the retries.
+		{"no deadline: at most 10 attempts", repeatErr(e503, 20), 0, 10,
+			[]time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second,
+				8 * time.Second, 8 * time.Second, 8 * time.Second, 8 * time.Second, 8 * time.Second}, e503},
 		{"mixed 429 and 503", []error{e429, e503}, 50 * time.Second, 3,
 			[]time.Duration{time.Second, 2 * time.Second}, nil},
 		{"500 is not retried", []error{genai.APIError{Code: 500}}, 50 * time.Second, 1, nil, genai.APIError{Code: 500}},
@@ -112,6 +121,54 @@ func TestRetrier(t *testing.T) {
 				t.Errorf("error = %v, want %v", err, c.result)
 			}
 		})
+	}
+}
+
+// repeatErr returns n times err.
+func repeatErr(err error, n int) []error {
+	errs := make([]error, n)
+	for i := range errs {
+		errs[i] = err
+	}
+	return errs
+}
+
+// The jitter changes the waits, not the backoff they are taken from: with a
+// jitter of "half", the waits are half of 1 s, 2 s, 4 s.
+func TestRetrier_JitterAppliesToEachWait(t *testing.T) {
+	cl := &clock{now: time.Now()}
+	r := cl.retrier()
+	r.jitter = func(d time.Duration) time.Duration { return d / 2 }
+	s := &script{errs: []error{e503, e503, e503}}
+
+	if err := r.run(withDeadline(t, cl, 50*time.Second), s.call); err != nil {
+		t.Fatal(err)
+	}
+	want := []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second}
+	if !slices.Equal(cl.waited, want) {
+		t.Errorf("waits = %v, want %v", cl.waited, want)
+	}
+}
+
+func TestEqualJitter(t *testing.T) {
+	for _, d := range []time.Duration{time.Second, 8 * time.Second, 3 * time.Millisecond} {
+		low, high := d, time.Duration(0)
+		for range 1000 {
+			w := equalJitter(d)
+			if w < d/2 || w > d {
+				t.Fatalf("equalJitter(%v) = %v, want between %v and %v", d, w, d/2, d)
+			}
+			low, high = min(low, w), max(high, w)
+		}
+		// Really random: 1000 draws do not all land on the same value.
+		if low == high {
+			t.Errorf("equalJitter(%v) always %v", d, low)
+		}
+	}
+	for _, d := range []time.Duration{0, time.Nanosecond} {
+		if w := equalJitter(d); w != d {
+			t.Errorf("equalJitter(%v) = %v, want %v unchanged", d, w, d)
+		}
 	}
 }
 
@@ -192,6 +249,9 @@ func testGemini(n *fakeNetwork, fallback string) *Gemini {
 		newRetrier: func(label string) retrier {
 			r := defaultRetrier(label)
 			r.sleep = func(context.Context, time.Duration) error { return nil } // do not really wait
+			// 3 attempts per model keep the expected call lists short here;
+			// TestRetrier covers the defaults (until the deadline, at most 10).
+			r.maxAttempts = 3
 			return r
 		},
 	}
@@ -212,9 +272,12 @@ func TestReadDocument_RetriesAndFallback(t *testing.T) {
 		{"main model stays overloaded, fallback works",
 			map[string][]error{"main": {e503, e429, e503}}, "fallback",
 			[]string{"main", "main", "main", "fallback"}, false, true},
-		{"fallback is tried only once, not retried",
-			map[string][]error{"main": {e503, e503, e503}, "fallback": {e503, e503}}, "fallback",
-			[]string{"main", "main", "main", "fallback"}, true, false},
+		{"the fallback is retried as well",
+			map[string][]error{"main": {e503, e503, e503}, "fallback": {e503, e429}}, "fallback",
+			[]string{"main", "main", "main", "fallback", "fallback", "fallback"}, false, true},
+		{"both models stay overloaded: unavailable",
+			map[string][]error{"main": {e503, e503, e503}, "fallback": {e503, e503, e503}}, "fallback",
+			[]string{"main", "main", "main", "fallback", "fallback", "fallback"}, true, false},
 		{"without fallback model: unavailable after three attempts",
 			map[string][]error{"main": {e503, e503, e503}}, "",
 			[]string{"main", "main", "main"}, true, false},

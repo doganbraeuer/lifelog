@@ -178,8 +178,8 @@ func TestReadText_RetriesAndFallback(t *testing.T) {
 			[]string{"main", "main"}, true},
 		{"main model stays overloaded, fallback works", map[string][]error{"main": {e503, e503, e503}}, "fallback",
 			[]string{"main", "main", "main", "fallback"}, true},
-		{"fallback overloaded too", map[string][]error{"main": {e503, e503, e503}, "fallback": {e503}}, "fallback",
-			[]string{"main", "main", "main", "fallback"}, false},
+		{"fallback overloaded too", map[string][]error{"main": {e503, e503, e503}, "fallback": {e503, e503, e503}}, "fallback",
+			[]string{"main", "main", "main", "fallback", "fallback", "fallback"}, false},
 		{"without fallback", map[string][]error{"main": {e503, e503, e503}}, "",
 			[]string{"main", "main", "main"}, false},
 	} {

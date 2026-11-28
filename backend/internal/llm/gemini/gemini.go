@@ -38,7 +38,7 @@ const maxFallbackReserve = min(readTimeout, answerTimeout) - minMainTime
 type Settings struct {
 	APIKey         string
 	Model          string // main model for reading
-	FallbackModel  string // optional: tried once if Model stays unavailable
+	FallbackModel  string // optional: tried, with retries, if Model stays unavailable
 	EmbeddingModel string // no fallback: embeddings of different models do not match
 
 	// FallbackReserve: this part of the limit (reading and answering) is
@@ -141,15 +141,16 @@ func (g *Gemini) Answer(ctx context.Context, question string, sources []core.Sou
 	return textFromResponse(resp)
 }
 
-// generateWithFallback is the shared procedure for reading and answering:
-// main model, up to two retries on 429/503. If it stays unavailable and a
-// fallback model is configured, that one is tried once. Everything within
-// limit.
+// generateWithFallback is the shared procedure for reading, answering and
+// transcribing: the main model, retried on 429/503 as long as its share of
+// the limit allows (see retrier). If it stays unavailable and a fallback
+// model is configured, the fallback is tried in the remaining time, with
+// the same retries. Everything within limit.
 //
 // Time split with a fallback model (reading, default 30 s + 20 s):
 //
-//	|---- main model + retries ----|---- reserve: fallback ----|
-//	0                             30 s                        50 s
+//	|---- main model + retries ----|-- reserve: fallback + retries --|
+//	0                             30 s                              50 s
 //
 // Without this split, a hanging main model could use up the whole limit,
 // and the fallback would never get its turn.
@@ -182,9 +183,13 @@ func (g *Gemini) generateWithFallback(ctx context.Context, limit time.Duration, 
 			remaining = time.Until(deadline).Round(time.Millisecond)
 		}
 		// The main model's error is already translated and masked.
-		slog.Warn("main model unavailable, trying the fallback model once",
+		slog.Warn("main model unavailable, trying the fallback model",
 			"task", task, "model", g.s.Model, "error", err, "fallback", g.s.FallbackModel, "remaining", remaining)
-		resp, err = g.generate(ctx, g.s.FallbackModel, contents, cfg)
+		err = g.newRetrier(task+" "+g.s.FallbackModel).run(ctx, func(ctx context.Context) error {
+			var err error
+			resp, err = g.generate(ctx, g.s.FallbackModel, contents, cfg)
+			return err
+		})
 		err = translateError(err, g.s.APIKey)
 	}
 	return resp, err
