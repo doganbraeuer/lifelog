@@ -11,7 +11,8 @@ team's password manager only.
 | Machine | netcup VPS 1000 G12.5 (4 vCPU AMD EPYC Rome, 8 GB RAM, 128 GB SSD), location EU, monthly contract; data processing agreement (Art. 28 GDPR) signed in the netcup CCP |
 | System | Debian 13, automatic security updates (`unattended-upgrades`), 2 GB swap |
 | Address | `https://lifelog-test.duckdns.org` (DuckDNS, A and AAAA record) |
-| Database | MongoDB Atlas, own project `lifelog-test`, M0 cluster in Frankfurt, database `lifelog_test`; user `lifelog-server` with `readWrite` on that database only; network access only from the server's IPv4 address |
+| Database | MongoDB Atlas, own project `lifelog-test`, M0 cluster in Frankfurt, database `lifelog_test`; user `lifelog-server` with `readWrite` and user `lifelog-backup` with `read`, both on that database only; network access only from the server's IPv4 address |
+| Backup | nightly at about 03:15, encrypted with `age`, kept 14 days on the server (below) |
 | Model | Gemini API, paid tier (Google does not use the content to improve its products), spend cap 20 € per month; key restricted to the Gemini API and to the server's IPv4 and IPv6 address |
 
 ```
@@ -27,7 +28,8 @@ App ──HTTPS──▶ Caddy :443 ──▶ lifelog-server 127.0.0.1:8080 ─�
 - **Services** run as the system user `lifelog` (no login shell) with systemd sandboxing: `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, `NoNewPrivileges`, restricted address families. Programs and models belong to root; `lifelog` can run them but not change them.
 - **Secrets** in `/etc/lifelog/lifelog.env`, owner root, mode 600. systemd reads it as root (`EnvironmentFile=`) and hands the values to the process; the service user cannot read the file.
 - **Backend** listens on 127.0.0.1 only; Caddy is the only way in. `TRUSTED_PROXIES=127.0.0.1,::1`, so the failed-login lock counts the real client address (`x_forwarded_for=true` in the log).
-- **Caddy** sets `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, removes the `Server` header and refuses request bodies over 30 MB.
+- **Caddy** sets `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, removes the `Server` header and refuses request bodies over 30 MB. Port 80 has its own `http://` block that only redirects to HTTPS (308) and removes the `Server` header too; without it Caddy's automatic redirect sent `Server: Caddy` (found by Dylan's check on 2026-11-24).
+- **Backups** are encrypted on the server with a public `age` key; the private key is not on the server (below). A stolen backup cannot be read, also not by someone who controls the server.
 
 ## Files
 
@@ -39,6 +41,12 @@ App ──HTTPS──▶ Caddy :443 ──▶ lifelog-server 127.0.0.1:8080 ─�
 | `/etc/caddy/Caddyfile` | reverse proxy and TLS |
 | `/usr/local/bin/lifelog-users` | wrapper: runs `lifelog-users` with the configuration, as the calling user (audit log) |
 | `/etc/systemd/system/whisper.service`, `/opt/lifelog/whisper/` | whisper-server, **disabled**: too slow without a GPU (docs/speech/README.md) |
+| `/opt/lifelog/bin/lifelog-server.prev` | the previous backend, for a rollback (see deploying) |
+| `/usr/local/bin/lifelog-backup` | backup script (below) |
+| `/etc/systemd/system/lifelog-backup.service`, `lifelog-backup.timer` | runs the backup every night |
+| `/etc/lifelog-backup/mongodump.yaml` | URI and password of the Atlas user `lifelog-backup` (root:lifelog-backup, 640) |
+| `/etc/lifelog-backup/recipient.txt` | public `age` key the backups are encrypted with |
+| `/var/backups/lifelog/` | the encrypted backups (lifelog-backup, 700) |
 
 Configuration in `lifelog.env` (values in the password manager):
 
@@ -59,6 +67,36 @@ answered 503, gemini-3.6-flash took 49 s and gemini-3.5-flash did not answer
 within 60 s for the prompt „Antworte nur mit OK.“, while Flash-Lite took 4 s.
 Reading with Flash-Lite was checked on two demo documents (5 of 5 and 4 of 4
 values confirmed by OCR). To be measured properly with `cmd/calibrate`.
+
+## Accounts and access
+
+| Where | Who | Rights |
+|---|---|---|
+| Server (SSH) | `dogan`, `dylan` | SSH key only, groups `sudo` and `adm` (read logs); listed in `AllowUsers` |
+| Server (services) | `lifelog`, `lifelog-backup` | system users without login; each reads only its own configuration |
+| Atlas project `lifelog-test` | Dogan, Dylan | project owners |
+| Atlas database users | `lifelog-server` (`readWrite`), `lifelog-backup` (`read`) | only database `lifelog_test`, only the `lifelog-test` cluster |
+| App accounts | `admin1` (Dogan), `admin2` (Dylan) | admins |
+| App accounts | `tester01` … `tester05` | the testers of Prof. Pree; never used by us |
+| App accounts | `tester06` („Team-Test“) | our own test account; all our tests on the server use this one |
+
+Giving someone SSH access (their public key only, never a private key):
+
+```sh
+sudo adduser --gecos "" NAME                       # start password for sudo, sent separately
+sudo usermod -aG sudo,adm NAME
+sudo install -d -m 700 -o NAME -g NAME /home/NAME/.ssh
+echo 'ssh-ed25519 AAAA… NAME' | sudo tee /home/NAME/.ssh/authorized_keys
+sudo chown NAME:NAME /home/NAME/.ssh/authorized_keys
+sudo chmod 600 /home/NAME/.ssh/authorized_keys
+sudo nano /etc/ssh/sshd_config.d/10-lifelog-hardening.conf   # add NAME to AllowUsers
+sudo sshd -t && sudo systemctl reload ssh          # keep the current session open until NAME can log in
+```
+
+The person changes the start password with `passwd` right after the first
+login. To check the server's identity on the first login, compare the
+fingerprint SSH shows with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
+on the server.
 
 ## Everyday tasks
 
@@ -111,17 +149,131 @@ On the server:
 
 ```sh
 sha256sum /tmp/lifelog-*                              # must match the Mac
+sudo cp -p /opt/lifelog/bin/lifelog-server /opt/lifelog/bin/lifelog-server.prev   # for a rollback
 sudo install -o root -g root -m 755 /tmp/lifelog-server /tmp/lifelog-users /tmp/lifelog-speechcheck /opt/lifelog/bin/
 rm /tmp/lifelog-*
 sudo systemctl restart lifelog
 curl -s http://127.0.0.1:8080/api/v1/status; echo
+sudo journalctl -u lifelog -n 30 --no-pager
 ```
+
+Rollback, if the new backend misbehaves:
+
+```sh
+sudo install -o root -g root -m 755 /opt/lifelog/bin/lifelog-server.prev /opt/lifelog/bin/lifelog-server
+sudo systemctl restart lifelog
+```
+
+Deploy backend and app together when the app needs new endpoints: first
+the backend (the old app keeps working with it), then the new APK. Raise
+the app version in `app/pubspec.yaml` before building, so that the
+installed version can be told apart.
 
 The app is built with the server address:
 
 ```sh
 cd app && flutter build apk --release --dart-define=API_BASE_URL=https://lifelog-test.duckdns.org
 ```
+
+## Backup and restore
+
+Since 2026-11-27. Every night at about 03:15 (`RandomizedDelaySec=10min`,
+`Persistent=true`: a run missed while the server was off is made up),
+`lifelog-backup.service` runs `/usr/local/bin/lifelog-backup` as the system
+user `lifelog-backup`, sandboxed like the backend
+(`ProtectSystem=strict`, it may only write `/var/backups/lifelog`):
+
+```
+Atlas ──mongodump (Atlas user lifelog-backup, read only)──▶ gzip archive
+      ──age (public key)──▶ /var/backups/lifelog/lifelog-YYYYMMDD-HHMMSS.archive.gz.age
+```
+
+- The whole database `lifelog_test`: entries, chunks, OCR words,
+  originals (GridFS), users (bcrypt hashes), sessions (SHA-256 of the
+  tokens), usage counters, audit log, and the routines once deployed. No
+  password or token in it can be used as it is.
+- The archive is encrypted while it is written; no unencrypted copy is
+  ever on the disk. The file is written as `….part` and renamed only when
+  everything succeeded, so an interrupted backup never looks complete.
+- `set -o pipefail`: a failing `mongodump` fails the whole run.
+- Backups older than 14 days are deleted, but only after a successful run;
+  a series of failures never deletes the good backups.
+- The password of `lifelog-backup` is in a config file
+  (`mongodump --config`), not on the command line, where `ps` would show it.
+- **The private `age` key is not on the server.** It is in Dogan's password
+  manager (entry „Lifelog Backup-Schlüssel (age)“) and on his Mac in
+  `~/.lifelog-backup/key.txt`. Without it no backup can be restored.
+- **Not covered:** the backups are on the same server. They protect against
+  data loss in Atlas and against deleting by mistake, not against losing
+  the server. A second location is still open.
+- **Not in the backup:** the Atlas Vector Search index. The backend creates
+  it on start from `backend/internal/store/chunks_vector.json`; until it is
+  `READY`, questions answer `503`.
+
+Check the last runs:
+
+```sh
+systemctl list-timers lifelog-backup.timer --no-pager
+sudo journalctl -u lifelog-backup.service --since "-2 days" --no-pager    # "backup ok: … bytes"
+sudo ls -la /var/backups/lifelog/
+```
+
+Run a backup now (e.g. before a deploy):
+
+```sh
+sudo systemctl start lifelog-backup.service
+```
+
+### Restore test (monthly, and after changes to the data model)
+
+Only proves that a backup is complete; it never touches Atlas. Rehearsed on
+2026-11-27: 43 of 43 documents and all indexes restored. On the Mac, with
+`mongodb-community` and `mongodb-database-tools` from the tap `mongodb/brew`
+(`brew trust --formula …` for each) and `age`:
+
+```sh
+# server: a copy the own user can read
+sudo install -m 600 -o "$USER" -g "$USER" /var/backups/lifelog/FILE.age ~/
+# Mac
+scp lifelog:FILE.age ~/.lifelog-backup/ && ssh lifelog rm FILE.age
+mkdir -p /tmp/lifelog-restoretest
+mongod --dbpath /tmp/lifelog-restoretest --bind_ip 127.0.0.1 --port 27017   # own terminal
+age -d -i ~/.lifelog-backup/key.txt ~/.lifelog-backup/FILE.age \
+  | mongorestore --uri mongodb://127.0.0.1:27017 --archive --gzip \
+      --nsFrom 'lifelog_test.*' --nsTo 'restoretest.*'
+# compare "N document(s) restored successfully. 0 … failed" with the counts of the backup
+# then: Ctrl-C in the mongod terminal
+rm -rf /tmp/lifelog-restoretest ~/.lifelog-backup/FILE.age
+```
+
+### Restoring into Atlas (emergency)
+
+**Overwrites the database with the state of the backup; everything since
+then is lost.** Not rehearsed against Atlas yet. Needs the private key on
+the server for the duration of the restore, and the `readWrite` user of the
+backend.
+
+```sh
+# Mac: the private key into the own home on the server (600), never into the repo
+ssh lifelog 'umask 077; cat > ~/age-key.txt' < ~/.lifelog-backup/key.txt
+# server
+sudo systemctl stop lifelog
+sudo systemctl start lifelog-backup.service       # a backup of the current state first
+sudo bash -c 'umask 077; . /etc/lifelog/lifelog.env; printf "uri: \"%s\"\n" "$MONGODB_URI" > /root/restore.yaml'
+sudo bash -c 'age -d -i ~'"$USER"'/age-key.txt /var/backups/lifelog/FILE.age \
+  | mongorestore --config=/root/restore.yaml --archive --gzip --drop --nsInclude "lifelog_test.*"'
+sudo rm /root/restore.yaml; rm ~/age-key.txt
+sudo systemctl start lifelog
+sudo journalctl -u lifelog -n 30 --no-pager       # vector index created / updating
+```
+
+## Repository rules
+
+Since 2026-11-28 a ruleset protects `main` on GitHub: no direct pushes, no
+force pushes, no deleting; changes only through a pull request, and only
+when both CI checks (`Backend (Go)`, `App (Flutter)`, from
+`.github/workflows/ci.yml`) are green. Required approvals: 0 for now. Nobody
+is on the bypass list, also not the owner.
 
 ## Security check before testers get access
 
@@ -136,3 +288,7 @@ cd app && flutter build apk --release --dart-define=API_BASE_URL=https://lifelog
 - [ ] The log contains no texts, transcripts, tokens or keys
 - [ ] Atlas: network access only the server address; user only `readWrite` on `lifelog_test`
 - [ ] Gemini key: only the Gemini API, only the server addresses; spend cap set
+- [ ] `curl -sI http://lifelog-test.duckdns.org`: 308 to HTTPS, no `Server` header
+- [ ] `systemctl list-timers lifelog-backup.timer`: next run set; last run „backup ok“
+- [ ] `sudo ls -l /etc/lifelog-backup/`: `mongodump.yaml` 640 root:lifelog-backup; no private key on the server
+- [ ] Atlas: `lifelog-backup` only `read` on `lifelog_test`
