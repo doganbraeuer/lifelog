@@ -16,3 +16,12 @@ Software practical course, winter term 2026/27, University of Salzburg.
 
 Secrets (API key, database access) are only in `.env`, never in the code;
 the template is `.env.example`. All test and demo data is synthetic.
+
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) checks every pull
+request and every push to `main`: `gofmt`, `go vet` and `go test` for the
+backend, `flutter analyze` and `flutter test` for the app. CI uses no
+secrets; live tests against Gemini, Atlas or whisper skip themselves there,
+as they do locally without their environment variables. A pull request is
+merged only when CI is green.

@@ -1,0 +1,85 @@
+# Continuous integration: checks every pull request and every push to main.
+# Backend: formatting, go vet, unit tests. App: flutter analyze, flutter test.
+# CI uses no secrets: live tests (Gemini, Atlas, whisper) skip themselves
+# without their environment variables, exactly as on a developer machine.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The token of the workflow may only read the repository. CI changes
+# nothing, so it gets no write rights (least privilege).
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the run for the older commit.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Go)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # Actions are pinned to a full commit SHA, not to a tag: a tag can be
+      # moved to other code later, a commit SHA cannot.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      # Tesseract, Poppler and ffmpeg let the OCR and audio tests run instead
+      # of skipping themselves.
+      - name: Install OCR and audio tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            tesseract-ocr tesseract-ocr-deu poppler-utils ffmpeg
+      - name: Check formatting (gofmt)
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "Not formatted with gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        run: go test ./...
+
+  app:
+    name: App (Flutter)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          # The same version as on the developer machines, so that CI and a
+          # local run analyze and test with the same SDK.
+          flutter-version: 3.47.9
+          cache: true
+      # --enforce-lockfile: use exactly the versions in pubspec.lock; fail
+      # instead of resolving other versions.
+      - name: flutter pub get
+        run: flutter pub get --enforce-lockfile
+      - name: flutter analyze
+        run: flutter analyze
+      - name: flutter test
+        run: flutter test
