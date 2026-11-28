@@ -48,6 +48,12 @@ effort. Updated 2026-11-22. ☐ open, ☑ done.
 | ☐ | Main model: Flash-Lite (stopgap) or 3.8-flash, measured with `cmd/calibrate` | reading quality | 1 h |
 | ☐ | Remove EXIF/GPS from photos | location data | 2 h |
 | ☐ | Monitoring: mail when the server is down | notice before the testers do | 30 min |
-| ☐ | Fixed release key for the APK | updates without uninstalling | 1 h |
+| ☑ | Fixed release key for the APK | updates without uninstalling | 1 h |
 | ☐ | iPhone: TestFlight and an Apple developer account, if needed | an APK only runs on Android | 1 day |
-| ☐ | Consent text: name MongoDB Atlas (Frankfurt) | transparency | 15 min |
+| ☑ | Consent text: name MongoDB Atlas (Frankfurt) | transparency | 15 min |
+| ☑ | Nightly encrypted backup of the database, restore rehearsed (2026-11-27, docs/SERVER.md) | the free Atlas cluster has no backups | 3 h |
+| ☑ | CI for every pull request, `main` protected (2026-11-28) | nothing broken reaches `main` | 2 h |
+| ☑ | Retry Gemini overloads until the time limit (2026-11-28, #37) | most uploads get through a short overload | 2 h |
+| ☐ | Do not count requests that fail with `MODEL_UNAVAILABLE` (#38, waits for the integration test) | an overload at Google is not the user's fault | 2 h |
+| ☐ | Second location for the backups | the backups are on the same server | 2 h |
+| ☐ | Mail when the nightly backup fails | a failed backup is only in the journal now | 30 min |
