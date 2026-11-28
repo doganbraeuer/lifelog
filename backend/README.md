@@ -246,9 +246,12 @@ go run ./cmd/models   # lists the models your own key can see
 
 The key comes from `.env` and is never printed. Whether a model can be used
 in the free tier and which limits apply is only shown in AI Studio or on the
-pricing page. On 429/503 the backend retries up to twice; with
-`GEMINI_FALLBACK_MODEL` it then tries another model once for reading. For
-that, 20 s of the read time limit (50 s) are reserved by default
+pricing page. On 429/503 the backend retries as long as the time limit
+allows: waits of 1, 2, 4, then at most 8 s, each randomized between half and
+the full wait (jitter, so that clients do not all retry at the same moment),
+and only while 5 s remain for another attempt; at most 10 attempts. With
+`GEMINI_FALLBACK_MODEL` it then tries another model, with the same retries.
+For that, 20 s of the read time limit (50 s) are reserved by default
 (`GEMINI_FALLBACK_RESERVE_SECONDS`); the main model gets 30 s.
 
 ## Verification (text layer and OCR)

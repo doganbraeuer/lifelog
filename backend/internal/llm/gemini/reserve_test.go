@@ -125,7 +125,7 @@ func TestReserve_MainModelErrorInLog(t *testing.T) {
 
 	var line string
 	for _, l := range strings.Split(log.String(), "\n") {
-		if strings.Contains(l, "trying the fallback model once") {
+		if strings.Contains(l, "trying the fallback model") {
 			line = l
 		}
 	}

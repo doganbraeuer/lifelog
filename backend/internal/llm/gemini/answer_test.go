@@ -69,7 +69,7 @@ func TestTextFromResponse(t *testing.T) {
 }
 
 // The answerer uses the same procedure as the reader: retries on 429/503,
-// then the fallback model once.
+// then the fallback model, also with retries.
 func TestAnswer_RetriesAndFallback(t *testing.T) {
 	cases := []struct {
 		name     string

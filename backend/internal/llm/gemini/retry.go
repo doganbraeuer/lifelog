@@ -3,25 +3,31 @@ package gemini
 import (
 	"context"
 	"log/slog"
+	"math/rand/v2"
 	"time"
 
 	"google.golang.org/genai"
 )
 
 // retrier runs a call and repeats it if Gemini is overloaded (503) or
-// reports a limit (429): at most `retries` more times, with exponentially
-// growing waits (base, 2·base, …).
+// reports a limit (429). It keeps trying as long as the deadline of the
+// context leaves time for a wait plus a sensible new attempt, so a short
+// overload (often only seconds) no longer ends the request after the first
+// few failures. maxAttempts is only a safety net, e.g. for a context
+// without a deadline.
 //
-// Everything stays within the deadline of the context (the total limit, e.g.
-// 50 s for reading): if the remaining time is no longer enough for waiting
-// plus a sensible new attempt, the retrier gives up and returns the last
-// error.
+// Waits grow exponentially (base, 2·base, 4·base, …) up to maxWait, and
+// each wait is randomized ("jitter", see equalJitter): when many clients
+// retry an overloaded service after exactly the same waits, they hit it
+// again at the same moment and prolong the overload.
 //
 // Other errors (400, 404, 500, 504, network) are not retried.
 type retrier struct {
-	retries      int           // further attempts after the first
-	base         time.Duration // first wait
+	maxAttempts  int           // all attempts together, including the first
+	base         time.Duration // first wait before jitter
+	maxWait      time.Duration // no wait grows beyond this (before jitter)
 	minRemaining time.Duration // this much time must remain after waiting
+	jitter       func(time.Duration) time.Duration
 	now          func() time.Time
 	sleep        func(context.Context, time.Duration) error
 	label        string // for the log, e.g. "read gemini-3.8-flash"
@@ -29,9 +35,11 @@ type retrier struct {
 
 func defaultRetrier(label string) retrier {
 	return retrier{
-		retries:      2,
+		maxAttempts:  10,
 		base:         time.Second,
+		maxWait:      8 * time.Second,
 		minRemaining: 5 * time.Second,
+		jitter:       equalJitter,
 		now:          time.Now,
 		sleep:        sleepWithContext,
 		label:        label,
@@ -39,23 +47,29 @@ func defaultRetrier(label string) retrier {
 }
 
 func (r retrier) run(ctx context.Context, call func(context.Context) error) error {
-	wait := r.base
+	backoff := r.base
 	for attempt := 1; ; attempt++ {
 		err := call(ctx)
-		if err == nil || !retryable(err) || attempt > r.retries {
+		if err == nil || !retryable(err) {
 			return err
 		}
+		if attempt >= r.maxAttempts {
+			slog.Warn("Gemini overloaded, giving up after the maximum number of attempts",
+				"call", r.label, "attempts", attempt)
+			return err
+		}
+		wait := r.jitter(backoff)
 		if !r.hasTime(ctx, wait) {
 			slog.Warn("Gemini overloaded, no time left for another attempt",
 				"call", r.label, "attempt", attempt)
 			return err
 		}
 		slog.Warn("Gemini overloaded, retrying",
-			"call", r.label, "attempt", attempt, "wait", wait, "http", httpCode(err))
+			"call", r.label, "attempt", attempt, "wait", wait.Round(time.Millisecond), "http", httpCode(err))
 		if serr := r.sleep(ctx, wait); serr != nil {
 			return serr // deadline passed or request canceled
 		}
-		wait *= 2
+		backoff = min(2*backoff, r.maxWait)
 	}
 }
 
@@ -66,6 +80,17 @@ func (r retrier) hasTime(ctx context.Context, wait time.Duration) bool {
 		return true
 	}
 	return deadline.Sub(r.now()) >= wait+r.minRemaining
+}
+
+// equalJitter returns a random wait between d/2 and d. Half of the wait is
+// fixed, so retries never come too fast; the other half spreads the clients
+// apart.
+func equalJitter(d time.Duration) time.Duration {
+	half := d / 2
+	if half <= 0 {
+		return d
+	}
+	return half + rand.N(half+1)
 }
 
 // retryable: only 429 (limit) and 503 (overloaded).
