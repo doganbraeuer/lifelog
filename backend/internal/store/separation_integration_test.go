@@ -336,6 +336,63 @@ func TestIntegrationUsage_AtomicCounter(t *testing.T) {
 	}
 }
 
+// DecrementUsage gives one request back, never below 0, also when refunds
+// race, and only on the user's own counter. Without a counter it creates
+// none.
+func TestIntegrationUsage_Refund(t *testing.T) {
+	s, ctx := testStore(t)
+	const day = "2026-11-20"
+	for range 2 {
+		if ok, err := s.IncrementUsage(ctx, userA, day, core.LimitUploads, 5, time.Now().Add(time.Hour)); err != nil || !ok {
+			t.Fatalf("IncrementUsage: %v, %v", ok, err)
+		}
+	}
+	if ok, err := s.IncrementUsage(ctx, userB, day, core.LimitUploads, 5, time.Now().Add(time.Hour)); err != nil || !ok {
+		t.Fatalf("IncrementUsage B: %v, %v", ok, err)
+	}
+
+	// 10 refunds at the same time on a counter of 2: it ends at 0, not -8.
+	var wg sync.WaitGroup
+	for range 10 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := s.DecrementUsage(ctx, userA, day, core.LimitUploads); err != nil {
+				t.Errorf("DecrementUsage: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+
+	count := func(user string) int {
+		t.Helper()
+		var doc struct {
+			Count int `bson:"count"`
+		}
+		err := s.usage.FindOne(ctx, bson.D{{Key: "userId", Value: mustOID(t, user)}, {Key: "day", Value: day},
+			{Key: "kind", Value: "uploads"}}).Decode(&doc)
+		if err != nil {
+			t.Fatalf("read counter of %s: %v", user, err)
+		}
+		return doc.Count
+	}
+	if n := count(userA); n != 0 {
+		t.Errorf("counter A = %d, want 0", n)
+	}
+	if n := count(userB); n != 1 {
+		t.Errorf("counter B = %d, want 1 (A's refunds must not touch it)", n)
+	}
+
+	// No counter for that day yet: no error, and none is created.
+	if err := s.DecrementUsage(ctx, userA, "2026-11-21", core.LimitUploads); err != nil {
+		t.Errorf("refund without a counter: %v", err)
+	}
+	n, err := s.usage.CountDocuments(ctx, bson.D{{Key: "userId", Value: mustOID(t, userA)}, {Key: "day", Value: "2026-11-21"}})
+	if err != nil || n != 0 {
+		t.Errorf("counters on 2026-11-21 = %d, %v; want none", n, err)
+	}
+}
+
 func mustOID(t *testing.T, hex string) bson.ObjectID {
 	t.Helper()
 	oid, err := bson.ObjectIDFromHex(hex)

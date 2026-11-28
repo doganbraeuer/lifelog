@@ -261,6 +261,8 @@ func (u *recordingUsage) Use(_ context.Context, userID string, _ core.LimitKind)
 	return nil
 }
 
+func (u *recordingUsage) Refund(context.Context, string, core.LimitKind) {}
+
 func (u *recordingUsage) since(mark int) []string {
 	u.mu.Lock()
 	defer u.mu.Unlock()

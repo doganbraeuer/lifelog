@@ -44,6 +44,7 @@ func withTestUser(deps Dependencies) Dependencies {
 type noLimits struct{}
 
 func (noLimits) Use(context.Context, string, core.LimitKind) error { return nil }
+func (noLimits) Refund(context.Context, string, core.LimitKind)    {}
 
 // authorized sets the test user's token on the request.
 func authorized(r *http.Request) *http.Request {

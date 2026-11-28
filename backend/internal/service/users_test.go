@@ -18,14 +18,23 @@ const (
 // (limit+1)-th call of a kind on, like the real counter. err, if set, is
 // returned instead (database down).
 type fakeUsage struct {
-	calls map[core.LimitKind]int
-	users []string
-	limit int
-	err   error
+	calls       map[core.LimitKind]int
+	refunds     map[core.LimitKind]int
+	users       []string // whom Use counted
+	refundUsers []string // whom Refund gave back
+	limit       int
+	err         error
 }
 
 func newFakeUsage() *fakeUsage {
-	return &fakeUsage{calls: map[core.LimitKind]int{}}
+	return &fakeUsage{calls: map[core.LimitKind]int{}, refunds: map[core.LimitKind]int{}}
+}
+
+// Refund gives one request back, like service.Usage.
+func (u *fakeUsage) Refund(_ context.Context, userID string, kind core.LimitKind) {
+	u.refundUsers = append(u.refundUsers, userID)
+	u.refunds[kind]++
+	u.calls[kind] = max(u.calls[kind]-1, 0)
 }
 
 func (u *fakeUsage) Use(_ context.Context, userID string, kind core.LimitKind) error {

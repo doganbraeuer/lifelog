@@ -42,7 +42,8 @@ func NewAsker(s QuestionStore, e llm.Embedder, a llm.Answerer, usage UsageCounte
 //  1. Check the user, the question and the module.
 //  2. If the vector index is being rebuilt: core.ErrSearchUpdating, before
 //     any model call and without counting.
-//  3. Count the question against the user's daily limit.
+//  3. Count the question against the user's daily limit (given back if the
+//     model is then unavailable).
 //  4. Embed the question, find the most similar chunks of the user's own
 //     entries in the module (the vector search filters by both).
 //  5. First layer: drop hits below core.MinScore, as well as chunks whose
@@ -81,7 +82,7 @@ func (a *Asker) Ask(ctx context.Context, userID, question, module string) (core.
 
 	vector, err := a.embedder.EmbedQuestion(ctx, question)
 	if err != nil {
-		return core.Answer{}, err
+		return core.Answer{}, refundIfUnavailable(ctx, a.usage, userID, core.LimitQuestions, err)
 	}
 	// If the index is still rebuilt after all (the watcher did not know
 	// yet), the error wraps core.ErrSearchUpdating; it is returned as it is.
@@ -103,7 +104,7 @@ func (a *Asker) Ask(ctx context.Context, userID, question, module string) (core.
 
 	text, err := a.answerer.Answer(ctx, question, sources)
 	if err != nil {
-		return core.Answer{}, err
+		return core.Answer{}, refundIfUnavailable(ctx, a.usage, userID, core.LimitQuestions, err)
 	}
 	answer := core.BuildAnswer(text, sources)
 	if !answer.Found {

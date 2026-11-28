@@ -296,3 +296,37 @@ func TestAsk_InvalidQuestionDoesNotCount(t *testing.T) {
 		t.Errorf("counted %d invalid questions", len(usage.users))
 	}
 }
+
+// An unavailable model gives the question back to the daily limit; an
+// invalid answer does not (the model worked and cost something).
+func TestAsk_UnavailableModelIsRefunded(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		embedder *fake.Embedder
+		answerer *fake.Answerer
+		refunded bool
+	}{
+		{"embedding unavailable", &fake.Embedder{Err: llm.ErrUnavailable}, &fake.Answerer{}, true},
+		{"answerer unavailable", &fake.Embedder{}, &fake.Answerer{Err: llm.ErrUnavailable}, true},
+		{"invalid answer stays counted", &fake.Embedder{}, &fake.Answerer{Err: llm.ErrInvalidResponse}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			usage := newFakeUsage()
+			_, err := NewAsker(searchData(), c.embedder, c.answerer, usage, nil).Ask(context.Background(), testUser, "x", "")
+			if err == nil {
+				t.Fatal("want an error")
+			}
+			want, counted := 0, 1
+			if c.refunded {
+				want, counted = 1, 0
+				onlyUser(t, "refund", usage.refundUsers, testUser)
+			}
+			if got := usage.refunds[core.LimitQuestions]; got != want {
+				t.Errorf("refunds = %d, want %d", got, want)
+			}
+			if got := usage.calls[core.LimitQuestions]; got != counted {
+				t.Errorf("counted = %d, want %d", got, counted)
+			}
+		})
+	}
+}

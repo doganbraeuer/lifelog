@@ -2,24 +2,29 @@ package service
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
 	"lifelog/backend/internal/core"
+	"lifelog/backend/internal/llm"
 )
 
 // UsageCounter counts one accepted request against the user's daily limit
 // (docs/API.md, daily limits). Implemented by Usage; the upload, the
-// questions and the transcription handler call it after their input checks
-// and before any model call.
+// questions and the transcription handler call Use after their input checks
+// and before any model call, and Refund if the request then fails because
+// the model was unavailable.
 type UsageCounter interface {
 	Use(ctx context.Context, userID string, kind core.LimitKind) error
+	Refund(ctx context.Context, userID string, kind core.LimitKind)
 }
 
 // UsageStore is what the daily limits need from the database. Implemented
 // by store.Store.
 type UsageStore interface {
 	IncrementUsage(ctx context.Context, userID, day string, kind core.LimitKind, max int, expiresAt time.Time) (allowed bool, err error)
+	DecrementUsage(ctx context.Context, userID, day string, kind core.LimitKind) error
 }
 
 // Limits per user and day (config: LIMIT_UPLOADS_PER_DAY,
@@ -79,4 +84,41 @@ func (u *Usage) Use(ctx context.Context, userID string, kind core.LimitKind) err
 		return &core.LimitReachedError{Limit: kind}
 	}
 	return nil
+}
+
+// refundTimeout limits the database call of Refund. It runs on its own
+// context: the request may already be canceled when it fails.
+const refundTimeout = 5 * time.Second
+
+// Refund gives back one counted request of the user whose model call failed
+// because the model was unavailable (llm.ErrUnavailable, 503
+// MODEL_UNAVAILABLE): an overload at the provider is not the user's fault
+// and costs no model budget. It never fails the request: a database error
+// is only logged, and the request then simply stays counted.
+//
+// It refunds on today's counter (Europe/Vienna). A request counted shortly
+// before midnight that fails after it is refunded on the new day, if that
+// counter is above 0, otherwise not at all; one request either way.
+func (u *Usage) Refund(ctx context.Context, userID string, kind core.LimitKind) {
+	if userID == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refundTimeout)
+	defer cancel()
+	if err := u.store.DecrementUsage(ctx, userID, core.UsageDay(u.now()), kind); err != nil {
+		slog.Warn("daily limit not refunded", "user", userID, "limit", string(kind), "error", err)
+		return
+	}
+	slog.Info("daily limit refunded: model unavailable", "user", userID, "limit", string(kind))
+}
+
+// refundIfUnavailable refunds the request if err means the model was
+// unavailable, and returns err unchanged, so a caller can write
+// `return ..., refundIfUnavailable(...)`. Other errors (an invalid model
+// response, a database error) stay counted: the model may have worked.
+func refundIfUnavailable(ctx context.Context, usage UsageCounter, userID string, kind core.LimitKind, err error) error {
+	if errors.Is(err, llm.ErrUnavailable) {
+		usage.Refund(ctx, userID, kind)
+	}
+	return err
 }

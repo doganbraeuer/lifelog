@@ -62,6 +62,7 @@ func TestOwnerRequiredEverywhere(t *testing.T) {
 			_, err := s.IncrementUsage(ctx, u, "2026-11-18", core.LimitQuestions, 5, time.Now())
 			return err
 		},
+		"DecrementUsage": func(u string) error { return s.DecrementUsage(ctx, u, "2026-11-18", core.LimitQuestions) },
 
 		// Routines and their logs (routines.go).
 		"CreateRoutine":   func(u string) error { return s.CreateRoutine(ctx, u, routine) },

@@ -93,3 +93,23 @@ func (s *Store) IncrementUsage(ctx context.Context, userID, day string, kind cor
 	}
 	return false, errors.New("count usage: too many conflicts")
 }
+
+// DecrementUsage gives back one counted request of the user on day: {$inc:
+// {count: -1}}, but only on a counter above 0 (filter count > 0), so it never
+// goes negative, also if two refunds race. Without a counter, or at 0, it
+// changes nothing and is no error.
+func (s *Store) DecrementUsage(ctx context.Context, userID, day string, kind core.LimitKind) error {
+	uid, err := ownerID(userID)
+	if err != nil {
+		return err
+	}
+	filter := bson.D{
+		{Key: "userId", Value: uid}, {Key: "day", Value: day}, {Key: "kind", Value: string(kind)},
+		{Key: "count", Value: bson.D{{Key: "$gt", Value: 0}}},
+	}
+	update := bson.D{{Key: "$inc", Value: bson.D{{Key: "count", Value: -1}}}}
+	if _, err := s.usage.UpdateOne(ctx, filter, update); err != nil {
+		return fmt.Errorf("refund usage: %w", err)
+	}
+	return nil
+}

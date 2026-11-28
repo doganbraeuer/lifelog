@@ -286,17 +286,20 @@ func TestUpload_ErrorsBeforeSaving(t *testing.T) {
 	wrongType := extraction()
 	wrongType.Type = "kochrezept"
 
+	// refunded: only an unavailable model gives the upload back to the
+	// daily limit; after any other error the model may have worked.
 	cases := []struct {
 		name     string
 		reader   *fake.Reader
 		embedder *fake.Embedder
 		err      error
+		refunded bool
 	}{
-		{"vision LLM unavailable", &fake.Reader{Err: llm.ErrUnavailable}, &fake.Embedder{}, llm.ErrUnavailable},
-		{"invalid response", &fake.Reader{Err: llm.ErrInvalidResponse}, &fake.Embedder{}, llm.ErrInvalidResponse},
-		{"unreadable", &fake.Reader{Extraction: unreadable}, &fake.Embedder{}, core.ErrUnreadable},
-		{"invalid extraction", &fake.Reader{Extraction: wrongType}, &fake.Embedder{}, core.ErrInvalidExtraction},
-		{"embedding unavailable", &fake.Reader{Extraction: extraction()}, &fake.Embedder{Err: llm.ErrUnavailable}, llm.ErrUnavailable},
+		{"vision LLM unavailable", &fake.Reader{Err: llm.ErrUnavailable}, &fake.Embedder{}, llm.ErrUnavailable, true},
+		{"invalid response", &fake.Reader{Err: llm.ErrInvalidResponse}, &fake.Embedder{}, llm.ErrInvalidResponse, false},
+		{"unreadable", &fake.Reader{Extraction: unreadable}, &fake.Embedder{}, core.ErrUnreadable, false},
+		{"invalid extraction", &fake.Reader{Extraction: wrongType}, &fake.Embedder{}, core.ErrInvalidExtraction, false},
+		{"embedding unavailable", &fake.Reader{Extraction: extraction()}, &fake.Embedder{Err: llm.ErrUnavailable}, llm.ErrUnavailable, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -310,6 +313,14 @@ func TestUpload_ErrorsBeforeSaving(t *testing.T) {
 			}
 			if !slices.Equal(s.store.log, []string{"EntryByHash"}) {
 				t.Errorf("nothing may be stored after a model error: %v", s.store.log)
+			}
+			want := 0
+			if c.refunded {
+				want = 1
+				onlyUser(t, "refund", s.usage.refundUsers, testUser)
+			}
+			if got := s.usage.refunds[core.LimitUploads]; got != want {
+				t.Errorf("refunds = %d, want %d", got, want)
 			}
 		})
 	}

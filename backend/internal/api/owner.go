@@ -14,11 +14,13 @@ const (
 	CodeLimitReached = "LIMIT_REACHED"
 )
 
-// Usage counts a request against the user's daily limit. Implemented by
-// service.Usage; the transcription handler uses it directly, upload and
-// questions inside their services.
+// Usage counts a request against the user's daily limit and refunds it if
+// the model was unavailable. Implemented by service.Usage; the
+// transcription handler uses it directly, upload and questions inside
+// their services.
 type Usage interface {
 	Use(ctx context.Context, userID string, kind core.LimitKind) error
+	Refund(ctx context.Context, userID string, kind core.LimitKind)
 }
 
 // requireUser returns the logged-in user of the request. Every handler that
