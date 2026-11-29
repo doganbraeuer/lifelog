@@ -5,6 +5,7 @@ import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../api/mime_type.dart';
 import '../model/entry.dart';
+import '../model/routine_texts.dart' show formatAmount;
 import '../model/server_status.dart';
 import '../platform/file_chooser.dart';
 import '../platform/voice_recorder.dart';
@@ -552,6 +553,7 @@ class _UploadScreenState extends State<UploadScreen> {
               minLines: 6,
               maxLines: null,
               maxLength: maxTextLength,
+              buildCounter: _textCounter,
               keyboardType: TextInputType.multiline,
               decoration: InputDecoration(
                 labelText: 'Dokumentinhalt',
@@ -579,6 +581,28 @@ class _UploadScreenState extends State<UploadScreen> {
         ),
         if (_speech == SpeechStatus.unavailable) _speechUnavailable(),
       ],
+    );
+  }
+
+  /// The counter under „Dokumentinhalt“: only from 90 % of the limit on,
+  /// with thousands dots („95.000 / 100.000“). Below that it said nothing
+  /// useful and drew the eye away from the text.
+  Widget? _textCounter(
+    BuildContext context, {
+    required int currentLength,
+    required bool isFocused,
+    required int? maxLength,
+  }) {
+    if (maxLength == null || currentLength < maxLength * 0.9) return null;
+    final theme = Theme.of(context);
+    // A custom counter gets no style from the field; this is the style of
+    // the default one.
+    return Text(
+      '${formatAmount(currentLength.toDouble())} / '
+      '${formatAmount(maxLength.toDouble())}',
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
     );
   }
 

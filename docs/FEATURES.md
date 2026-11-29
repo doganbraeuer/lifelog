@@ -299,9 +299,10 @@ Tab „Hochladen“ → „Text eingeben“.
 ### How to use
 
 1. Tap „Text eingeben“; the field „Dokumentinhalt“ opens.
-2. Type or paste the text (at most 100,000 characters; the counter shows
-   the length). The microphone in the top right corner of the field
-   dictates text instead ([voice note](#5-voice-note)).
+2. Type or paste the text (at most 100,000 characters; from 90,000 on a
+   counter under the field shows the length, „95.000 / 100.000“). The
+   microphone in the top right corner of the field dictates text instead
+   ([voice note](#5-voice-note)).
 3. Tap „Importieren“. „Abbrechen“ closes the field.
 4. On success: „Text gespeichert.“, then the new entry opens as after an
    upload. After an error the text stays, so it can be changed or sent

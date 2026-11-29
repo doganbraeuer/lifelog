@@ -41,7 +41,6 @@ void main() {
     await openTextField(tester, fastMock());
 
     expect(textField(), findsOneWidget);
-    expect(find.text('0/100000'), findsOneWidget);
     expect(button(tester, importButton()).onPressed, isNull);
 
     await tester.enterText(textField(), '   \n ');
@@ -51,6 +50,35 @@ void main() {
     await tester.enterText(textField(), text);
     await tester.pump();
     expect(button(tester, importButton()).onPressed, isNotNull);
+  });
+
+  testWidgets('the counter shows only from 90 % of the limit on', (
+    tester,
+  ) async {
+    await openTextField(tester, fastMock());
+    // Any counter text ends with the limit.
+    final counter = find.textContaining(RegExp(r'100\.?000$'));
+    expect(counter, findsNothing, reason: 'empty field');
+
+    // Short lines, so laying out the long text stays fast.
+    String lines(int length) =>
+        ('abcdefghi\n' * (length ~/ 10 + 1)).substring(0, length);
+
+    await tester.enterText(textField(), text);
+    await tester.pump();
+    expect(counter, findsNothing, reason: 'short text');
+
+    await tester.enterText(textField(), lines(89999));
+    await tester.pump();
+    expect(counter, findsNothing, reason: 'just below 90 %');
+
+    await tester.enterText(textField(), lines(90000));
+    await tester.pump();
+    expect(find.text('90.000 / 100.000'), findsOneWidget);
+
+    await tester.enterText(textField(), lines(95000));
+    await tester.pump();
+    expect(find.text('95.000 / 100.000'), findsOneWidget);
   });
 
   testWidgets('importing text: the entry opens, the original file is the '
