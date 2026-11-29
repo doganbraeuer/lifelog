@@ -12,6 +12,16 @@ class ChosenFile {
   final String name;
 }
 
+/// The name of an image from image_picker without the `scaled_` it puts in
+/// front when it shrinks the image (Android): `scaled_IMG_1234.jpg` →
+/// `IMG_1234.jpg`. Only that one prefix, and never an empty name.
+@visibleForTesting
+String pickedImageName(String name) {
+  const prefix = 'scaled_';
+  if (!name.startsWith(prefix) || name.length == prefix.length) return name;
+  return name.substring(prefix.length);
+}
+
 /// The chosen file is larger than allowed. Thrown before the file is read
 /// if its size is known in advance.
 class FileTooLargeException implements Exception {
@@ -69,7 +79,10 @@ class PluginFileChooser implements FileChooser {
       requestFullMetadata: false,
     );
     if (file == null) return null;
-    return ChosenFile(bytes: await file.readAsBytes(), name: file.name);
+    return ChosenFile(
+      bytes: await file.readAsBytes(),
+      name: pickedImageName(file.name),
+    );
   }
 
   @override
@@ -92,6 +105,9 @@ class PluginFileChooser implements FileChooser {
     final response = await _imagePicker.retrieveLostData();
     final file = response.file;
     if (response.isEmpty || file == null) return null;
-    return ChosenFile(bytes: await file.readAsBytes(), name: file.name);
+    return ChosenFile(
+      bytes: await file.readAsBytes(),
+      name: pickedImageName(file.name),
+    );
   }
 }
