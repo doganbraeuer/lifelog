@@ -29,6 +29,80 @@ void main() {
     });
   });
 
+  group('unit in singular and plural', () {
+    const pairs = [
+      ('Tablette', 'Tabletten'),
+      ('Kapsel', 'Kapseln'),
+      ('Portion', 'Portionen'),
+      ('Tasse', 'Tassen'),
+      ('Glas', 'Gläser'),
+      ('Flasche', 'Flaschen'),
+      ('Dosis', 'Dosen'),
+      ('Spritze', 'Spritzen'),
+      ('Packung', 'Packungen'),
+      ('Hub', 'Hübe'),
+    ];
+
+    for (final (singular, plural) in pairs) {
+      test('$singular / $plural, whichever form was typed', () {
+        expect(amountWithUnit(1, singular), '1 $singular');
+        expect(amountWithUnit(1, plural), '1 $singular');
+        expect(amountWithUnit(2, singular), '2 $plural');
+        expect(amountWithUnit(2, plural), '2 $plural');
+      });
+    }
+
+    test('only exactly 1 is singular', () {
+      expect(amountWithUnit(0, 'Tablette'), '0 Tabletten');
+      expect(amountWithUnit(0.5, 'Tablette'), '0,5 Tabletten');
+      expect(amountWithUnit(1.5, 'Tablette'), '1,5 Tabletten');
+      expect(amountWithUnit(1000, 'Tablette'), '1.000 Tabletten');
+    });
+
+    test('keeps the case as typed', () {
+      expect(amountWithUnit(1, 'tabletten'), '1 tablette');
+      expect(amountWithUnit(2, 'glas'), '2 gläser');
+      expect(amountWithUnit(2, 'GLAS'), '2 GLÄSER');
+      expect(amountWithUnit(1, 'HÜBE'), '1 HUB');
+      expect(amountWithUnit(2, 'Kapsel'), '2 Kapseln');
+    });
+
+    test('unknown units stay as typed', () {
+      expect(amountWithUnit(1, 'Stück'), '1 Stück');
+      expect(amountWithUnit(2, 'Tropfen'), '2 Tropfen');
+      expect(amountWithUnit(1, 'ml'), '1 ml');
+      expect(amountWithUnit(2, 'Becher'), '2 Becher');
+      expect(amountWithUnit(1, 'Tabl.'), '1 Tabl.');
+    });
+
+    test('in the progress the target decides', () {
+      ProgressCounts counts(double done, double target) => ProgressCounts(
+        done: 0,
+        skipped: 0,
+        due: 1,
+        amountDone: done,
+        amountTarget: target,
+      );
+      expect(
+        amountText('heute', counts(6, 7), 'Tablette'),
+        'heute 6 von 7 Tabletten',
+      );
+      expect(
+        amountText('heute', counts(1, 1), 'Tabletten'),
+        'heute 1 von 1 Tablette',
+      );
+      expect(
+        amountText('heute', counts(0, 1), 'Tabletten'),
+        'heute 0 von 1 Tablette',
+      );
+      expect(
+        amountText('heute', counts(1, 2), 'Tablette'),
+        'heute 1 von 2 Tabletten',
+      );
+      expect(amountText('heute', counts(1, 2), 'ml'), 'heute 1 von 2 ml');
+    });
+  });
+
   group('parseAmount', () {
     for (final (text, value) in [
       ('2', 2.0),

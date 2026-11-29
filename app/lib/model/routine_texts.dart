@@ -103,9 +103,50 @@ String formatAmount(double value) {
   return fraction.isEmpty ? '$sign$grouped' : '$sign$grouped,$fraction';
 }
 
-/// The amount with its unit: „2 Stück“, „250 ml“, „20“ without a unit.
-String amountWithUnit(double amount, String? unit) =>
-    unit == null ? formatAmount(amount) : '${formatAmount(amount)} $unit';
+/// The amount with its unit: „2 Stück“, „250 ml“, „1 Tablette“, „20“
+/// without a unit.
+String amountWithUnit(double amount, String? unit) => unit == null
+    ? formatAmount(amount)
+    : '${formatAmount(amount)} ${_unitFor(amount, unit)}';
+
+/// Units whose plural differs, singular → plural. The unit is free text, so
+/// the user may have typed either form.
+const _unitPlurals = {
+  'Tablette': 'Tabletten',
+  'Kapsel': 'Kapseln',
+  'Portion': 'Portionen',
+  'Tasse': 'Tassen',
+  'Glas': 'Gläser',
+  'Flasche': 'Flaschen',
+  'Dosis': 'Dosen',
+  'Spritze': 'Spritzen',
+  'Packung': 'Packungen',
+  'Hub': 'Hübe',
+};
+
+/// Both forms in lowercase → (singular, plural).
+final _unitForms = {
+  for (final MapEntry(key: singular, value: plural)
+      in _unitPlurals.entries) ...{
+    singular.toLowerCase(): (singular, plural),
+    plural.toLowerCase(): (singular, plural),
+  },
+};
+
+/// [unit] in the form that goes with [amount]: singular for 1 („1
+/// Tablette“), plural for anything else („2 Tabletten“, „0,5 Tabletten“),
+/// whichever form was typed. 1 means 1 as displayed, so a sum like
+/// 0.1 + 0.9 counts as 1 too. The case stays as typed („tabletten“ →
+/// „tablette“, „GLAS“ → „GLÄSER“). Units not in [_unitPlurals] stay
+/// unchanged („Stück“, „ml“).
+String _unitFor(double amount, String unit) {
+  final forms = _unitForms[unit.toLowerCase()];
+  if (forms == null) return unit;
+  final form = formatAmount(amount) == '1' ? forms.$1 : forms.$2;
+  if (unit == unit.toLowerCase()) return form.toLowerCase();
+  if (unit.length > 1 && unit == unit.toUpperCase()) return form.toUpperCase();
+  return form;
+}
 
 final _plainNumber = RegExp(r'^\d+([.,]\d+)?$');
 final _germanGrouped = RegExp(r'^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$');
@@ -131,12 +172,14 @@ double? parseAmount(String text) {
 String countText(String label, ProgressCounts counts) =>
     '$label ${counts.done} von ${counts.due}';
 
-/// „heute 1.250 von 3.250 ml“; `null` if the routine has no amount.
+/// „heute 1.250 von 3.250 ml“; `null` if the routine has no amount. The
+/// target decides singular or plural: „6 von 7 Tabletten“, „1 von 1
+/// Tablette“.
 String? amountText(String label, ProgressCounts counts, String? unit) {
   final done = counts.amountDone;
   final target = counts.amountTarget;
   if (done == null || target == null) return null;
-  final suffix = unit == null ? '' : ' $unit';
+  final suffix = unit == null ? '' : ' ${_unitFor(target, unit)}';
   return '$label ${formatAmount(done)} von ${formatAmount(target)}$suffix';
 }
 
