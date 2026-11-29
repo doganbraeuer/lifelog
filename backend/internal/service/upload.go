@@ -111,7 +111,7 @@ const cleanupTimeout = 10 * time.Second
 //  2. Compute the hash, check for a duplicate among the user's own entries,
 //     BEFORE the model call.
 //  3. Count the upload against the user's daily limit; from here on it
-//     costs model calls.
+//     costs model calls. Given back if a model is then unavailable.
 //  4. Have the vision LLM read it. At the same time, the second reader
 //     reads the original (text layer or OCR, see verify).
 //  5. Check the extraction (core.CheckExtraction).
@@ -215,7 +215,8 @@ func (u *Uploader) process(ctx context.Context, in input) (core.Entry, error) {
 	}
 
 	// 3. Daily limit: the request is accepted, from here on it costs model
-	// calls. Counted whether the upload succeeds or not.
+	// calls. Counted whether the upload succeeds or not, except when the
+	// model is unavailable (refundIfUnavailable below).
 	if err := u.usage.Use(ctx, in.userID, core.LimitUploads); err != nil {
 		return core.Entry{}, err
 	}
@@ -229,7 +230,7 @@ func (u *Uploader) process(ctx context.Context, in input) (core.Entry, error) {
 
 	extraction, err := in.read(ctx)
 	if err != nil {
-		return core.Entry{}, err
+		return core.Entry{}, refundIfUnavailable(ctx, u.usage, in.userID, core.LimitUploads, err)
 	}
 
 	// 5. Check. Only field names go into the log, never values (health data).
@@ -249,7 +250,7 @@ func (u *Uploader) process(ctx context.Context, in input) (core.Entry, error) {
 	texts := core.SplitIntoChunks(entry.FullText, core.ChunkMaxChars)
 	vectors, err := u.embedder.EmbedChunks(ctx, texts)
 	if err != nil {
-		return core.Entry{}, err
+		return core.Entry{}, refundIfUnavailable(ctx, u.usage, in.userID, core.LimitUploads, err)
 	}
 	if len(vectors) != len(texts) {
 		return core.Entry{}, fmt.Errorf("%d embeddings for %d chunks: %w",

@@ -108,6 +108,11 @@ func transcribeHandler(t Transcriber, usage Usage) http.HandlerFunc {
 		tr, err := t.Transcribe(ctx, audio, mime)
 		if err != nil {
 			slog.Info("transcription", "bytes", len(audio), "type", mime, "took", time.Since(start).Round(time.Millisecond), "error", err)
+			// Speech recognition unavailable (503 MODEL_UNAVAILABLE): not the
+			// user's fault, the request does not count (API.md, daily limits).
+			if errors.Is(err, speech.ErrUnavailable) || errors.Is(err, context.DeadlineExceeded) {
+				usage.Refund(r.Context(), user.ID, core.LimitTranscriptions)
+			}
 			writeTranscribeError(w, r, err)
 			return
 		}

@@ -15,6 +15,7 @@ type memUsageStore struct {
 	counts    map[string]int
 	expiresAt time.Time
 	err       error
+	refundCtx error // ctx.Err() seen by the last DecrementUsage
 }
 
 func (m *memUsageStore) IncrementUsage(_ context.Context, userID, day string, kind core.LimitKind, max int, expiresAt time.Time) (bool, error) {
@@ -28,6 +29,18 @@ func (m *memUsageStore) IncrementUsage(_ context.Context, userID, day string, ki
 	m.counts[key]++
 	m.expiresAt = expiresAt
 	return true, nil
+}
+
+func (m *memUsageStore) DecrementUsage(ctx context.Context, userID, day string, kind core.LimitKind) error {
+	m.refundCtx = ctx.Err()
+	if m.err != nil {
+		return m.err
+	}
+	key := userID + "/" + day + "/" + string(kind)
+	if m.counts[key] > 0 {
+		m.counts[key]--
+	}
+	return nil
 }
 
 func newTestUsage(limits Limits) (*Usage, *memUsageStore, *time.Time) {
@@ -98,4 +111,60 @@ func TestUsage_Errors(t *testing.T) {
 	if err := u.Use(context.Background(), testUser, core.LimitKind("unknown")); !errors.As(err, &le) {
 		t.Errorf("unknown limit: err = %v, want refused", err)
 	}
+}
+
+func TestUsage_RefundGivesARequestBack(t *testing.T) {
+	u, store, _ := newTestUsage(Limits{Uploads: 1, Questions: 1, Transcriptions: 1})
+	ctx := context.Background()
+	if err := u.Use(ctx, testUser, core.LimitUploads); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.Use(ctx, testUser, core.LimitUploads); err == nil {
+		t.Fatal("limit of 1 not reached")
+	}
+	u.Refund(ctx, testUser, core.LimitUploads)
+	if err := u.Use(ctx, testUser, core.LimitUploads); err != nil {
+		t.Errorf("after the refund the request is allowed again: %v", err)
+	}
+
+	// Never below 0: refunds without counted requests change nothing.
+	u.Refund(ctx, testUser, core.LimitQuestions)
+	u.Refund(ctx, testUser, core.LimitQuestions)
+	if n := store.counts[testUser+"/2026-11-18/questions"]; n != 0 {
+		t.Errorf("questions counter = %d, want 0", n)
+	}
+	// Only the user's own counter.
+	if err := u.Use(ctx, otherUser, core.LimitUploads); err != nil {
+		t.Fatal(err)
+	}
+	u.Refund(ctx, testUser, core.LimitUploads)
+	if n := store.counts[otherUser+"/2026-11-18/uploads"]; n != 1 {
+		t.Errorf("other user's counter = %d, want 1", n)
+	}
+}
+
+// The refund runs after a failed model call; the app may have given up and
+// canceled the request by then. It still reaches the database.
+func TestUsage_RefundAfterCanceledRequest(t *testing.T) {
+	u, store, _ := newTestUsage(Limits{Uploads: 1, Questions: 1, Transcriptions: 1})
+	if err := u.Use(context.Background(), testUser, core.LimitUploads); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	u.Refund(ctx, testUser, core.LimitUploads)
+	if store.refundCtx != nil {
+		t.Errorf("refund ran with a canceled context: %v", store.refundCtx)
+	}
+	if n := store.counts[testUser+"/2026-11-18/uploads"]; n != 0 {
+		t.Errorf("counter = %d, want 0", n)
+	}
+}
+
+// A database error is only logged: the request stays counted, nothing fails.
+func TestUsage_RefundDatabaseErrorIsHarmless(t *testing.T) {
+	u, store, _ := newTestUsage(Limits{Uploads: 1, Questions: 1, Transcriptions: 1})
+	store.err = errors.New("connection lost")
+	u.Refund(context.Background(), testUser, core.LimitUploads) // must not panic
+	u.Refund(context.Background(), "", core.LimitUploads)       // no user: nothing to do
 }

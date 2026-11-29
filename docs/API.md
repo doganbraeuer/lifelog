@@ -114,6 +114,14 @@ time):
   matter; the limit protects the model budget. A request refused by its
   input checks (e.g. `400`, `413`, `415`) does not count, nor does an upload
   refused as `409 DUPLICATE`, because a duplicate costs no model call.
+- Exception (since 2026-11-28): if the request then fails with
+  `503 MODEL_UNAVAILABLE` because the model or the speech recognition could
+  not be reached (overloaded provider, timeout), it is given back: the
+  counter goes down by one again. An overload at the provider is not the
+  user's fault and costs no model budget. Other failures stay counted, also
+  an invalid model response (the model worked). The refund is made on the
+  counter of the current day and never takes it below 0; if it fails (e.g.
+  the database is unreachable), the request simply stays counted.
 - When the limit is reached, the backend answers `429 LIMIT_REACHED` and
   calls no model:
 
@@ -797,6 +805,8 @@ Hausarztpraxis Beispiel
    [per-user data](#per-user-data)).
 3. Count the upload against the user's daily limit `uploads`. At the limit
    the backend stops with `429 LIMIT_REACHED` (see [daily limits](#daily-limits)).
+   If a model is then unavailable (`503 MODEL_UNAVAILABLE`), the upload is
+   given back to the limit.
 4. Send the file to the vision LLM. It returns `documentDate`, `issuer`,
    `type`, `fullText` and `facts` as JSON. For a text import the language
    model gets the text and returns the same fields except `fullText`;
@@ -1266,7 +1276,8 @@ Content-Type: application/json
    before any model call and does not count against the daily limit.
 3. Count the question against the user's daily limit `questions`. At the
    limit the backend stops with `429 LIMIT_REACHED` (see
-   [daily limits](#daily-limits)).
+   [daily limits](#daily-limits)). If a model is then unavailable, the
+   question is given back to the limit.
 4. Compute the embedding of the question.
 5. Find the best-matching chunks of the user's own entries in the module
    via Atlas Vector Search (at most 5). The search itself filters by user
@@ -1534,7 +1545,7 @@ least 130 seconds and shows a loading indicator.
 | 415 | `UNSUPPORTED_FILE_TYPE` | Not one of the formats above | Dieses Audioformat wird nicht unterstützt. Erlaubt sind M4A, 3GP, AMR, WAV, OGG, WebM, MP3 und FLAC. |
 | 422 | `UNREADABLE` | Damaged, or no audio track | Die Aufnahme lässt sich nicht abspielen. |
 | 422 | `NO_SPEECH` | Silence, noise only, or shorter than 0.5 s | In der Aufnahme ist keine Sprache zu hören. |
-| 429 | `LIMIT_REACHED` | Daily limit reached, `details.limit`: `transcriptions` (since 2026-11-18, see [daily limits](#daily-limits)). Counted after the checks of size and format, before ffmpeg and Whisper. | Du hast dein Tageslimit erreicht. Morgen geht es weiter. |
+| 429 | `LIMIT_REACHED` | Daily limit reached, `details.limit`: `transcriptions` (since 2026-11-18, see [daily limits](#daily-limits)). Counted after the checks of size and format, before ffmpeg and Whisper; given back if the speech recognition is then unavailable (`503`). | Du hast dein Tageslimit erreicht. Morgen geht es weiter. |
 | 503 | `MODEL_UNAVAILABLE` | Speech recognition or `ffmpeg` not reachable, or the time limit was exceeded | Die Spracherkennung ist gerade nicht erreichbar. Bitte später noch einmal versuchen. |
 | 500 | `INTERNAL_ERROR` | Unexpected error | |
 

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"lifelog/backend/internal/core"
+	"lifelog/backend/internal/speech"
 	speechfake "lifelog/backend/internal/speech/fake"
 )
 
@@ -48,7 +49,7 @@ func TestUpload_LimitReachedIs429(t *testing.T) {
 
 // limitAfter refuses from the (n+1)-th request on.
 type limitAfter struct {
-	n, calls int
+	n, calls, refunds int
 }
 
 func (l *limitAfter) Use(_ context.Context, _ string, kind core.LimitKind) error {
@@ -57,6 +58,12 @@ func (l *limitAfter) Use(_ context.Context, _ string, kind core.LimitKind) error
 	}
 	l.calls++
 	return nil
+}
+
+// Refund gives one request back, like service.Usage.
+func (l *limitAfter) Refund(context.Context, string, core.LimitKind) {
+	l.refunds++
+	l.calls = max(l.calls-1, 0)
 }
 
 // The transcription counts after the format check and before Whisper; at
@@ -81,6 +88,31 @@ func TestTranscribe_DailyLimit(t *testing.T) {
 	// A refused format does not count: still 415, not 429.
 	if rec := serve(audioForm(t, "audio", []byte("not audio at all"))); rec.Code != http.StatusUnsupportedMediaType {
 		t.Errorf("wrong format at the limit: %d, want 415", rec.Code)
+	}
+}
+
+// Speech recognition unavailable: 503, and the transcription does not count.
+// With a limit of 1 the next transcription is still allowed.
+func TestTranscribe_UnavailableIsRefunded(t *testing.T) {
+	tr := &speechfake.Transcriber{Err: speech.ErrUnavailable}
+	limit := &limitAfter{n: 1}
+	router := NewRouter(withTestUser(Dependencies{DB: fakePinger{}, Transcriber: tr, Usage: limit}))
+
+	serve := func() *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, authorized(audioForm(t, "audio", m4a)))
+		return rec
+	}
+	if rec := serve(); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("unavailable: %d %s", rec.Code, rec.Body)
+	}
+	if limit.refunds != 1 {
+		t.Errorf("refunds = %d, want 1", limit.refunds)
+	}
+	tr.Err = nil
+	tr.Result = core.Transcript{Text: "Notiz", Language: "de"}
+	if rec := serve(); rec.Code != http.StatusOK {
+		t.Errorf("after the refund: %d %s, want 200", rec.Code, rec.Body)
 	}
 }
 
