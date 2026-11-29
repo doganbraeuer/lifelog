@@ -1,6 +1,7 @@
 // „Neue Routine“ and „Routine bearbeiten“. The mock's clock is 2026-11-04
 // 09:30 UTC, a Wednesday.
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
@@ -155,6 +156,39 @@ void main() {
     await save(tester);
     expect(find.text('Bitte mindestens einen Wochentag wählen.'), findsOne);
     expect(await mock.listRoutines(module: 'health'), isEmpty);
+  });
+
+  testWidgets('frequency labels stay on one line on a narrow phone with '
+      'large text', (tester) async {
+    await openForm(tester, fastMock(withSampleData: false));
+    // 360 dp is a small Android phone; 1.3 a common larger font setting.
+    tester.view.physicalSize = const Size(360, 2400);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+
+    for (final label in ['stündlich', 'täglich', 'wöchentlich']) {
+      final text = find.text(label);
+      final paragraph = tester.renderObject<RenderParagraph>(text);
+      final lines = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: label.length),
+          )
+          .map((box) => box.top)
+          .toSet();
+      expect(lines, hasLength(1), reason: '„$label“ on one line');
+      // Drawn completely inside its segment, nothing cut off.
+      final segment = tester.getRect(
+        find.ancestor(of: text, matching: find.byType(TextButton)),
+      );
+      final drawn = tester.getRect(text);
+      expect(
+        segment.left <= drawn.left && drawn.right <= segment.right,
+        isTrue,
+        reason: '„$label“ ($drawn) inside its segment ($segment)',
+      );
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('checks before sending: name and amount', (tester) async {

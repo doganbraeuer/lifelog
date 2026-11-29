@@ -17,6 +17,25 @@ final _word = RegExp(
 /// `pro` or `je` between two unit words (`Milliunits pro Liter`).
 final _per = RegExp(r'[   ](?:pro|je)(?![\p{L}\p{N}])', unicode: true);
 
+/// A month name as a word of its own, then one space: `Juni `, `Jänner `,
+/// `Jän. `, `Feb `. The names as in source_marks.dart, with the usual
+/// abbreviations. [_yearStarts] uses it to find years like `Juni 2029`.
+final _month = RegExp(
+  r'(?<![\p{L}\p{N}])(?:'
+  r'januar|jänner|jaenner|februar|feber|märz|maerz|april|mai|juni|juli|'
+  r'august|september|oktober|november|dezember|'
+  r'(?:jan|jän|feb|mär|mrz|apr|jun|jul|aug|sept?|okt|nov|dez)\.?'
+  r')[   ](?=\d{4}(?![\p{N}]|[.,:/]\d))',
+  unicode: true,
+  caseSensitive: false,
+);
+
+/// Where a year right after a month name starts (`im Juni 2029 fällig`).
+/// Such a year gets no unit: the word after it is not one.
+Set<int> _yearStarts(String text) => {
+  for (final month in _month.allMatches(text)) month.end,
+};
+
 /// Words that often follow a number but are no unit (`12.11.2026 nach dem
 /// Termin`, `3 bis 5`, `130 zu 85`). After them only the number is marked.
 const _notUnits = {
@@ -40,16 +59,18 @@ const _notUnits = {
 /// reader, so these places are marked for checking.
 ///
 /// Generous on purpose: any word right after a number counts as its unit,
-/// unless it is a common function word ([_notUnits]). With a list of known
+/// unless it is a common function word ([_notUnits]) or the number is a year
+/// after a month name (`Juni 2029`, [_yearStarts]). With a list of known
 /// units, an unusual or misspelled unit would stay unmarked, and that is
 /// exactly the case that matters.
 List<TextRange> findQuantities(String text) {
   final ranges = <TextRange>[];
+  final years = _yearStarts(text);
   for (final number in _number.allMatches(text)) {
     // A digit inside the previous unit (`mg/2`) starts nothing new.
     if (ranges.isNotEmpty && number.start < ranges.last.end) continue;
     var end = number.end;
-    final unitEnd = _unitEnd(text, end);
+    final unitEnd = years.contains(number.start) ? null : _unitEnd(text, end);
     if (unitEnd != null) {
       end = unitEnd;
       // „… pro Liter“ belongs to the unit as well.

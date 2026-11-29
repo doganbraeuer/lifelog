@@ -66,6 +66,32 @@ void main() {
       expect(marked('5 mg pro 24 Stunden'), ['5 mg', '24 Stunden']);
     });
 
+    test('a year after a month name gets no unit', () {
+      expect(marked('im Juni 2029 fällig'), ['2029']);
+      expect(marked('Kontrolle Jänner 2030 geplant'), ['2030']);
+      expect(marked('ab März 2029 Physiotherapie'), ['2029']);
+      expect(marked('ab Maerz 2029 Physiotherapie'), ['2029']);
+      expect(marked('am 15. Dezember 2029 nüchtern'), ['15', '2029']);
+      expect(marked('JUNI 2029 Kontrolle'), ['2029']);
+    });
+
+    test('a year after an abbreviated month name gets no unit', () {
+      expect(marked('Jän. 2029 Kontrolle'), ['2029']);
+      expect(marked('Feb. 2030 Termin'), ['2030']);
+      expect(marked('Sept. 2029 Impfung'), ['2029']);
+      expect(marked('Okt 2029 Termin'), ['2029']);
+      expect(marked('Mrz. 2029 Kontrolle'), ['2029']);
+    });
+
+    test('numbers that are no year keep their unit', () {
+      expect(marked('2000 ml'), ['2000 ml']);
+      expect(marked('Trinkmenge 2000 ml täglich'), ['2000 ml']);
+      // Not four digits: a dose, not a year.
+      expect(marked('seit Juni 3 Tabletten'), ['3 Tabletten']);
+      // The month name must be a word of its own.
+      expect(marked('Dosierjuni 2029 mg'), ['2029 mg']);
+    });
+
     test('digits inside a word are no number', () {
       expect(marked('HbA1c 6,5 Prozent, Vitamin B12'), ['6,5 Prozent']);
     });

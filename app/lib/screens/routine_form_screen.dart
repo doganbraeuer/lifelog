@@ -365,14 +365,20 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
             style: SegmentedButton.styleFrom(
               minimumSize: largeButtonSize,
               textStyle: bigText,
+              // Less than the default 12, so „wöchentlich“ keeps its size on
+              // more phones before _OneLine has to shrink it.
+              padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
             showSelectedIcon: false,
             segments: const [
-              ButtonSegment(value: Frequency.hourly, label: Text('stündlich')),
-              ButtonSegment(value: Frequency.daily, label: Text('täglich')),
+              ButtonSegment(
+                value: Frequency.hourly,
+                label: _OneLine('stündlich'),
+              ),
+              ButtonSegment(value: Frequency.daily, label: _OneLine('täglich')),
               ButtonSegment(
                 value: Frequency.weekly,
-                label: Text('wöchentlich'),
+                label: _OneLine('wöchentlich'),
               ),
             ],
             selected: {_frequency},
@@ -583,4 +589,19 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
       ),
     );
   }
+}
+
+/// A label that never wraps: on a narrow phone or with a large font setting
+/// it is shrunk to fit its segment instead of breaking „wöchentlich“ into two
+/// lines.
+class _OneLine extends StatelessWidget {
+  const _OneLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(text, maxLines: 1, softWrap: false),
+  );
 }

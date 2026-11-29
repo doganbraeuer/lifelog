@@ -299,9 +299,10 @@ Tab „Hochladen“ → „Text eingeben“.
 ### How to use
 
 1. Tap „Text eingeben“; the field „Dokumentinhalt“ opens.
-2. Type or paste the text (at most 100,000 characters; the counter shows
-   the length). The microphone in the top right corner of the field
-   dictates text instead ([voice note](#5-voice-note)).
+2. Type or paste the text (at most 100,000 characters; from 90,000 on a
+   counter under the field shows the length, „95.000 / 100.000“). The
+   microphone in the top right corner of the field dictates text instead
+   ([voice note](#5-voice-note)).
 3. Tap „Importieren“. „Abbrechen“ closes the field.
 4. On success: „Text gespeichert.“, then the new entry opens as after an
    upload. After an error the text stays, so it can be changed or sent
@@ -402,7 +403,9 @@ opens:
    background), e.g. „400 Milligramm“, „2,5 Milliunits pro Liter“, „130/85
    mmHg“, because a real but wrong unit („mL pro Liter“) is the mistake no
    check catches. Function words such as „nach“, „bis“ or „und“ are not
-   taken as units („12.11.2026 nach …“ marks only the date).
+   taken as units („12.11.2026 nach …“ marks only the date), and neither is
+   the word after a year that follows a month name („im Juni 2029 fällig“
+   marks only „2029“).
    The marks follow the editing: a number typed in is marked at once. Once
    something is dictated, the marks cover the whole field, typed text too.
    Text typed without dictating is not marked.
@@ -1443,7 +1446,10 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
 2. „Name“, e.g. „Vitamin D“ (1 to 60 characters, unique in the module).
 3. Optional „Mit Menge“: „Menge“ per occurrence (e.g. 2 or 0,5) and
    „Einheit“ (suggestions „Stück“, „ml“, „g“, „mg“, „Tropfen“; any unit
-   up to 20 characters).
+   up to 20 characters). Common units are shown in singular or plural to
+   fit the amount, whichever form was typed: „1 Tablette“, „2 Tabletten“;
+   in the progress the target decides („heute 6 von 7 Tabletten“, „heute
+   1 von 1 Tablette“). Other units stay as typed.
 4. „Rhythmus“: „stündlich“ (every N hours within a „Zeitfenster“, „von
    08:00 bis 20:00“), „täglich“ (every N days at the „Uhrzeiten“) or
    „wöchentlich“ (on the chosen „Wochentage“ every N weeks, at the
