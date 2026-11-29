@@ -402,7 +402,9 @@ opens:
    background), e.g. „400 Milligramm“, „2,5 Milliunits pro Liter“, „130/85
    mmHg“, because a real but wrong unit („mL pro Liter“) is the mistake no
    check catches. Function words such as „nach“, „bis“ or „und“ are not
-   taken as units („12.11.2026 nach …“ marks only the date).
+   taken as units („12.11.2026 nach …“ marks only the date), and neither is
+   the word after a year that follows a month name („im Juni 2029 fällig“
+   marks only „2029“).
    The marks follow the editing: a number typed in is marked at once. Once
    something is dictated, the marks cover the whole field, typed text too.
    Text typed without dictating is not marked.
