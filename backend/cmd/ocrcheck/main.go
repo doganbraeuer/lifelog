@@ -177,7 +177,7 @@ func allEntries(ctx context.Context, db *store.Store) ([]core.Entry, error) {
 	var out []core.Entry
 	for _, u := range users {
 		for _, module := range core.Modules() {
-			list, err := db.ListSummaries(ctx, u.ID, module)
+			list, err := db.ListSummaries(ctx, u.ID, module, core.ListReady) // only read entries can be checked
 			if err != nil {
 				return nil, err
 			}

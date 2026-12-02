@@ -330,3 +330,46 @@ func TestAsk_UnavailableModelIsRefunded(t *testing.T) {
 		})
 	}
 }
+
+// A chunk of an entry that is not read yet (the worker stores the chunks
+// just before it sets ready, or a crash left them) is never a source, even
+// if the store returned the entry: only ready entries are sources (API.md
+// 3.6). Without another hit: the fixed sentence, no model call.
+func TestAsk_ChunkOfEntryNotReadyIsNoSource(t *testing.T) {
+	for _, status := range []core.EntryStatus{core.EntryProcessing, core.EntryFailed} {
+		t.Run(string(status), func(t *testing.T) {
+			s := &fakeSearch{
+				hits: []core.Hit{{EntryID: idLab, Position: 1, Text: "Hämoglobin 14,2 g/dl", Score: 0.95}},
+				entries: map[string]core.EntrySummary{
+					idLab: {ID: idLab, Module: "health", Status: status, FileName: "befund.pdf"},
+				},
+			}
+			a := &fake.Answerer{Text: "should never come [1]"}
+			answer, err := newTestAsker(s, &fake.Embedder{}, a).Ask(context.Background(), testUser, "Wie hoch war mein Hb?", "")
+			if err != nil || answer.Found || answer.Text != core.NotFoundAnswer || len(answer.Sources) != 0 {
+				t.Errorf("answer = %+v, %v; want the fixed sentence", answer, err)
+			}
+			if a.Calls() != 0 {
+				t.Error("the language model was asked about an entry that is not read")
+			}
+		})
+	}
+
+	// Next to a ready entry: only the ready one is a source.
+	s := searchData()
+	s.hits = append([]core.Hit{{EntryID: idGone, Position: 1, Text: "noch nicht gelesen", Score: 0.99}}, s.hits...)
+	s.entries[idGone] = core.EntrySummary{ID: idGone, Module: "health", Status: core.EntryProcessing}
+	a := &fake.Answerer{Text: "Im Laborbefund steht Hämoglobin 14,2 g/dl [1]."}
+	if _, err := newTestAsker(s, &fake.Embedder{}, a).Ask(context.Background(), testUser, "Hb?", ""); err != nil {
+		t.Fatal(err)
+	}
+	_, sources := a.LastRequest()
+	for _, src := range sources {
+		if src.EntryID == idGone {
+			t.Errorf("entry that is not read among the sources: %+v", sources)
+		}
+	}
+	if len(sources) == 0 || sources[0].EntryID != idLab {
+		t.Errorf("sources = %+v, want the ready entry first", sources)
+	}
+}

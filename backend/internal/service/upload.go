@@ -25,7 +25,7 @@ import (
 // carries the owner, and the duplicate check only looks at the user's own
 // entries.
 type UploadStore interface {
-	EntryByHash(ctx context.Context, userID, sha256 string) (id string, found bool, err error)
+	EntryByHash(ctx context.Context, userID, sha256 string) (id string, status core.EntryStatus, found bool, err error)
 	SaveFile(ctx context.Context, userID, id, fileName, mimeType string, data []byte) error
 	DeleteFile(ctx context.Context, userID, id string) error
 	SaveChunks(ctx context.Context, userID string, chunks []core.Chunk) error
@@ -62,8 +62,12 @@ type input struct {
 }
 
 // DuplicateError: exactly this file already exists. EntryID names the
-// existing entry, so the app can jump straight to it.
-type DuplicateError struct{ EntryID string }
+// existing entry, so the app can jump straight to it; Status is its status
+// (details.status): a processing or failed entry counts as uploaded too.
+type DuplicateError struct {
+	EntryID string
+	Status  core.EntryStatus
+}
 
 func (d *DuplicateError) Error() string { return "duplicate of entry " + d.EntryID }
 
@@ -208,10 +212,10 @@ func (u *Uploader) process(ctx context.Context, in input) (core.Entry, error) {
 	// user's own entries count: another user's file is never a duplicate.
 	sum := sha256.Sum256(in.data)
 	hash := hex.EncodeToString(sum[:])
-	if id, found, err := u.store.EntryByHash(ctx, in.userID, hash); err != nil {
+	if id, status, found, err := u.store.EntryByHash(ctx, in.userID, hash); err != nil {
 		return core.Entry{}, err
 	} else if found {
-		return core.Entry{}, &DuplicateError{EntryID: id}
+		return core.Entry{}, &DuplicateError{EntryID: id, Status: status}
 	}
 
 	// 3. Daily limit: the request is accepted, from here on it costs model
@@ -262,6 +266,7 @@ func (u *Uploader) process(ctx context.Context, in input) (core.Entry, error) {
 	// same.
 	entry.ID = u.newID()
 	entry.UserID = in.userID
+	entry.Status = core.EntryReady // read completely, in this request
 	entry.ImportedAt = u.now().UTC().Truncate(time.Millisecond)
 	if in.text {
 		// A text without a date (e.g. a voice note "Blutdruck 130 zu 85")
@@ -382,8 +387,8 @@ func (u *Uploader) save(ctx context.Context, e core.Entry, chunks []core.Chunk, 
 	if errors.Is(err, core.ErrDuplicate) {
 		// The same user uploaded the same file at the same time and was
 		// faster. Name the existing entry as in step 2.
-		if id, found, ferr := u.store.EntryByHash(ctx, e.UserID, e.File.Sha256); ferr == nil && found {
-			return &DuplicateError{EntryID: id}
+		if id, status, found, ferr := u.store.EntryByHash(ctx, e.UserID, e.File.Sha256); ferr == nil && found {
+			return &DuplicateError{EntryID: id, Status: status}
 		}
 	}
 	return err

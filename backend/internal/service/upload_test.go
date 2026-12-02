@@ -23,19 +23,20 @@ import (
 // Like the real store, the duplicate check only sees the user's own
 // entries.
 type fakeStore struct {
-	hashes  map[string]string // user ID + "/" + sha256 → entry ID (existing entries)
-	errs    map[string]error  // method name → error
-	log     []string
-	users   []string // user ID of every call
-	entries []core.Entry
-	chunks  []core.Chunk
-	files   map[string][]byte
-	ocr     map[string]core.OCRResult // entry ID → stored words
+	hashes   map[string]string           // user ID + "/" + sha256 → entry ID (existing entries)
+	statuses map[string]core.EntryStatus // same key → status of the existing entry; missing = ready
+	errs     map[string]error            // method name → error
+	log      []string
+	users    []string // user ID of every call
+	entries  []core.Entry
+	chunks   []core.Chunk
+	files    map[string][]byte
+	ocr      map[string]core.OCRResult // entry ID → stored words
 }
 
 func newFakeStore() *fakeStore {
-	return &fakeStore{hashes: map[string]string{}, errs: map[string]error{}, files: map[string][]byte{},
-		ocr: map[string]core.OCRResult{}}
+	return &fakeStore{hashes: map[string]string{}, statuses: map[string]core.EntryStatus{}, errs: map[string]error{},
+		files: map[string][]byte{}, ocr: map[string]core.OCRResult{}}
 }
 
 func (s *fakeStore) call(name, userID string) {
@@ -63,13 +64,23 @@ func (s *fakeStore) DeleteOCR(_ context.Context, userID, entryID string) error {
 	return nil
 }
 
-func (s *fakeStore) EntryByHash(_ context.Context, userID, sha string) (string, bool, error) {
+// addExistingWithStatus stores an entry of the user with this hash and
+// status (e.g. still processing).
+func (s *fakeStore) addExistingWithStatus(userID, sha, entryID string, status core.EntryStatus) {
+	s.addExisting(userID, sha, entryID)
+	s.statuses[userID+"/"+sha] = status
+}
+
+func (s *fakeStore) EntryByHash(_ context.Context, userID, sha string) (string, core.EntryStatus, bool, error) {
 	s.call("EntryByHash", userID)
 	if err := s.errs["EntryByHash"]; err != nil {
-		return "", false, err
+		return "", "", false, err
 	}
 	id, ok := s.hashes[userID+"/"+sha]
-	return id, ok, nil
+	if !ok {
+		return "", "", false, nil
+	}
+	return id, core.StatusOrReady(s.statuses[userID+"/"+sha]), true, nil
 }
 
 func (s *fakeStore) SaveFile(_ context.Context, userID, id, _, _ string, data []byte) error {
@@ -541,4 +552,40 @@ func TestNewUploader_RequiresUsage(t *testing.T) {
 		}
 	}()
 	NewUploader(newFakeStore(), &fake.Reader{}, &fake.Embedder{}, nil, nil, func() string { return "" })
+}
+
+// details.status (API.md 3.1): the duplicate names the status of the
+// existing entry; a processing or failed entry counts as uploaded too.
+func TestUpload_DuplicateNamesItsStatus(t *testing.T) {
+	sum := sha256.Sum256([]byte(pdf))
+	hash := hex.EncodeToString(sum[:])
+	for _, status := range []core.EntryStatus{core.EntryProcessing, core.EntryFailed, core.EntryReady} {
+		t.Run(string(status), func(t *testing.T) {
+			s := newSetup()
+			s.store.addExistingWithStatus(testUser, hash, "aaaaaaaaaaaaaaaaaaaaaaaa", status)
+			_, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf)})
+			var de *DuplicateError
+			if !errors.As(err, &de) || de.EntryID != "aaaaaaaaaaaaaaaaaaaaaaaa" || de.Status != status {
+				t.Fatalf("err = %+v, want DuplicateError with status %s", err, status)
+			}
+			if s.reader.Calls() != 0 || len(s.usage.users) != 0 {
+				t.Error("a duplicate must not be read or counted")
+			}
+		})
+	}
+}
+
+// A synchronous upload stores a ready entry (docs/API.md, section 2).
+func TestUpload_SynchronousEntryIsReady(t *testing.T) {
+	s := newSetup()
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf), FileName: "befund.pdf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Status != core.EntryReady || e.Error != nil || e.ReviewedAt != nil {
+		t.Errorf("status %q, error %v, reviewedAt %v; want ready, nil, nil", e.Status, e.Error, e.ReviewedAt)
+	}
+	if s.store.entries[0].Status != core.EntryReady {
+		t.Errorf("stored status %q, want ready", s.store.entries[0].Status)
+	}
 }

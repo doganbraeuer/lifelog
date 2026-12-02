@@ -14,12 +14,42 @@ import (
 type entrySummaryJSON struct {
 	ID           string  `json:"id"`
 	Module       string  `json:"module"`
-	Type         string  `json:"type"`
+	Type         *string `json:"type"`         // null while the entry is not read (processing, failed)
 	DocumentDate *string `json:"documentDate"` // without omitempty: null stays visible
 	// "document" or "import" (API.md, section 2); never missing.
 	DocumentDateSource string  `json:"documentDateSource"`
 	ImportedAt         string  `json:"importedAt"`
 	Issuer             *string `json:"issuer"`
+	// Processing status and review (API.md, section 2); fileName names an
+	// entry that has no type yet.
+	FileName    string          `json:"fileName"`
+	Status      string          `json:"status"`
+	Error       *entryErrorJSON `json:"error"`
+	NeedsReview bool            `json:"needsReview"`
+	ReviewedAt  *string         `json:"reviewedAt"`
+}
+
+// entryErrorJSON is entry.error: code and message as in the error format,
+// without details. null unless the entry failed.
+type entryErrorJSON struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func entryErrorToJSON(e *core.EntryError) *entryErrorJSON {
+	if e == nil {
+		return nil
+	}
+	return &entryErrorJSON{Code: e.Code, Message: e.Message}
+}
+
+// timeOrNull formats an optional time like timeJSON; nil stays null.
+func timeOrNull(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	s := timeJSON(*t)
+	return &s
 }
 
 type entryListJSON struct {
@@ -37,11 +67,16 @@ func summaryToJSON(e core.EntrySummary) entrySummaryJSON {
 	return entrySummaryJSON{
 		ID:                 e.ID,
 		Module:             e.Module,
-		Type:               e.Type,
+		Type:               nullIfEmpty(e.Type),
 		DocumentDate:       e.DocumentDate,
 		DocumentDateSource: core.DateSourceOrDocument(e.DocumentDateSource),
 		ImportedAt:         timeJSON(e.ImportedAt),
 		Issuer:             e.Issuer,
+		FileName:           e.FileName,
+		Status:             string(core.StatusOrReady(e.Status)),
+		Error:              entryErrorToJSON(e.Error),
+		NeedsReview:        e.NeedsReview,
+		ReviewedAt:         timeOrNull(e.ReviewedAt),
 	}
 }
 
@@ -49,7 +84,7 @@ func summaryToJSON(e core.EntrySummary) entrySummaryJSON {
 type entryJSON struct {
 	ID                 string           `json:"id"`
 	Module             string           `json:"module"`
-	Type               string           `json:"type"`
+	Type               *string          `json:"type"` // null while not read
 	DocumentDate       *string          `json:"documentDate"`
 	DocumentDateSource string           `json:"documentDateSource"`
 	ImportedAt         string           `json:"importedAt"`
@@ -59,6 +94,12 @@ type entryJSON struct {
 	File               fileJSON         `json:"file"`
 	Corrections        []correctionJSON `json:"corrections"`
 	Verification       verificationJSON `json:"verification"`
+	// Processing status and review (API.md, section 2). needsReview is
+	// computed on every read (core.NeedsReview).
+	Status      string          `json:"status"`
+	Error       *entryErrorJSON `json:"error"`
+	NeedsReview bool            `json:"needsReview"`
+	ReviewedAt  *string         `json:"reviewedAt"`
 }
 
 // verificationJSON is entry.verification (API.md, section 2). Empty texts
@@ -133,7 +174,7 @@ func entryToJSON(e core.Entry) entryJSON {
 	return entryJSON{
 		ID:                 e.ID,
 		Module:             e.Module,
-		Type:               e.Type,
+		Type:               nullIfEmpty(e.Type),
 		DocumentDate:       e.DocumentDate,
 		DocumentDateSource: core.DateSourceOrDocument(e.DocumentDateSource),
 		ImportedAt:         timeJSON(e.ImportedAt),
@@ -146,6 +187,10 @@ func entryToJSON(e core.Entry) entryJSON {
 		},
 		Corrections:  corrections,
 		Verification: verificationToJSON(e.Verification),
+		Status:       string(core.StatusOrReady(e.Status)),
+		Error:        entryErrorToJSON(e.Error),
+		NeedsReview:  core.NeedsReview(e),
+		ReviewedAt:   timeOrNull(e.ReviewedAt),
 	}
 }
 

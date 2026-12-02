@@ -25,10 +25,11 @@ type entryDoc struct {
 	ID bson.ObjectID `bson:"_id"`
 	// UserID is the owner. omitempty: a forgotten owner leaves the field out
 	// (the entry is then visible to nobody) instead of storing a zero ID.
-	UserID       bson.ObjectID `bson:"userId,omitempty"`
-	Module       string        `bson:"module"`
-	Type         string        `bson:"type"`
-	DocumentDate *string       `bson:"documentDate"`
+	UserID bson.ObjectID `bson:"userId,omitempty"`
+	Module string        `bson:"module"`
+	// Type is null while the entry is not read yet (processing, failed).
+	Type         *string `bson:"type"`
+	DocumentDate *string `bson:"documentDate"`
 	// DocumentDateSource is missing in entries stored before 2026-11-23;
 	// reading them gives core.DateSourceDocument.
 	DocumentDateSource string          `bson:"documentDateSource,omitempty"`
@@ -41,6 +42,62 @@ type entryDoc struct {
 	// Verification is missing in entries stored before 2026-11-11 and in
 	// seed entries; reading them gives unchecked/not_run.
 	Verification *verificationDoc `bson:"verification,omitempty"`
+
+	// Status (processing, ready, failed) is missing in entries stored
+	// before 2026-12-02; reading them gives ready (no migration). Always
+	// written for new entries.
+	Status     string         `bson:"status,omitempty"`
+	Error      *entryErrorDoc `bson:"error,omitempty"`
+	ReviewedAt *time.Time     `bson:"reviewedAt,omitempty"`
+	// QueuedAt is internal, never in the API: the place of a processing
+	// entry in the worker's queue (index status_queued). Set to importedAt
+	// when the entry is accepted.
+	QueuedAt *time.Time `bson:"queuedAt,omitempty"`
+}
+
+// entryErrorDoc is entry.error: why reading failed (only for failed).
+type entryErrorDoc struct {
+	Code    string `bson:"code"`
+	Message string `bson:"message"`
+}
+
+func toEntryErrorDoc(e *core.EntryError) *entryErrorDoc {
+	if e == nil {
+		return nil
+	}
+	return &entryErrorDoc{Code: e.Code, Message: e.Message}
+}
+
+func (d *entryErrorDoc) toCore() *core.EntryError {
+	if d == nil {
+		return nil
+	}
+	return &core.EntryError{Code: d.Code, Message: d.Message}
+}
+
+// utcOrNil returns a copy of t in UTC, nil for nil.
+func utcOrNil(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	u := t.UTC()
+	return &u
+}
+
+// typeOrNull: an entry that is not read yet has no type; stored as null,
+// like a missing date or issuer.
+func typeOrNull(t string) *string {
+	if t == "" {
+		return nil
+	}
+	return &t
+}
+
+func typeOrEmpty(t *string) string {
+	if t == nil {
+		return ""
+	}
+	return *t
 }
 
 // factDoc and correctionDoc have exactly the field names of core.Fact and
@@ -67,19 +124,33 @@ type correctionDoc struct {
 	CorrectedAt time.Time `bson:"correctedAt"`
 }
 
-// entrySummaryDoc only reads the fields the timeline needs.
+// entrySummaryDoc only reads the fields the timeline needs, plus what
+// core.NeedsReview needs: the file type and parts of the verification.
 type entrySummaryDoc struct {
-	ID                 bson.ObjectID `bson:"_id"`
-	Module             string        `bson:"module"`
-	Type               string        `bson:"type"`
-	DocumentDate       *string       `bson:"documentDate"`
-	DocumentDateSource string        `bson:"documentDateSource,omitempty"`
-	ImportedAt         time.Time     `bson:"importedAt"`
-	Issuer             *string       `bson:"issuer"`
+	ID                 bson.ObjectID  `bson:"_id"`
+	Module             string         `bson:"module"`
+	Type               *string        `bson:"type"`
+	DocumentDate       *string        `bson:"documentDate"`
+	DocumentDateSource string         `bson:"documentDateSource,omitempty"`
+	ImportedAt         time.Time      `bson:"importedAt"`
+	Issuer             *string        `bson:"issuer"`
+	File               summaryFileDoc `bson:"file"`
+	Status             string         `bson:"status,omitempty"`
+	Error              *entryErrorDoc `bson:"error,omitempty"`
+	ReviewedAt         *time.Time     `bson:"reviewedAt,omitempty"`
+	// Verification holds only status, source, total, nameRowRule and the
+	// status of each field (summaryProjection).
+	Verification *verificationDoc `bson:"verification,omitempty"`
+}
+
+type summaryFileDoc struct {
+	FileName string `bson:"fileName"`
+	MimeType string `bson:"mimeType"`
 }
 
 // summaryProjection tells MongoDB which fields to send for the list. Full
-// text, facts etc. stay in the database, the response stays small.
+// text, facts etc. stay in the database, the response stays small. The
+// verification fields are what core.NeedsReview reads.
 var summaryProjection = bson.D{
 	{Key: "module", Value: 1},
 	{Key: "type", Value: 1},
@@ -87,6 +158,16 @@ var summaryProjection = bson.D{
 	{Key: "documentDateSource", Value: 1},
 	{Key: "importedAt", Value: 1},
 	{Key: "issuer", Value: 1},
+	{Key: "file.fileName", Value: 1},
+	{Key: "file.mimeType", Value: 1},
+	{Key: "status", Value: 1},
+	{Key: "error", Value: 1},
+	{Key: "reviewedAt", Value: 1},
+	{Key: "verification.status", Value: 1},
+	{Key: "verification.source", Value: 1},
+	{Key: "verification.total", Value: 1},
+	{Key: "verification.nameRowRule", Value: 1},
+	{Key: "verification.fields.status", Value: 1},
 }
 
 func toEntryDoc(e core.Entry) (entryDoc, error) {
@@ -109,10 +190,17 @@ func toEntryDoc(e core.Entry) (entryDoc, error) {
 		corrections = append(corrections, correctionDoc(c))
 	}
 
+	status := core.StatusOrReady(e.Status)
+	var queuedAt *time.Time
+	if status == core.EntryProcessing {
+		// Accepted now: it joins the worker's queue at its import time.
+		queuedAt = utcOrNil(&e.ImportedAt)
+	}
+
 	return entryDoc{
 		ID:                 id,
 		Module:             e.Module,
-		Type:               e.Type,
+		Type:               typeOrNull(e.Type),
 		DocumentDate:       e.DocumentDate,
 		DocumentDateSource: e.DocumentDateSource,
 		ImportedAt:         e.ImportedAt.UTC(),
@@ -128,6 +216,10 @@ func toEntryDoc(e core.Entry) (entryDoc, error) {
 		},
 		Corrections:  corrections,
 		Verification: toVerificationDoc(e.Verification),
+		Status:       string(status),
+		Error:        toEntryErrorDoc(e.Error),
+		ReviewedAt:   utcOrNil(e.ReviewedAt),
+		QueuedAt:     queuedAt,
 	}, nil
 }
 
@@ -144,7 +236,7 @@ func (d entryDoc) toCore() core.Entry {
 		ID:                 d.ID.Hex(),
 		UserID:             hexOrEmpty(d.UserID),
 		Module:             d.Module,
-		Type:               d.Type,
+		Type:               typeOrEmpty(d.Type),
 		DocumentDate:       d.DocumentDate,
 		DocumentDateSource: core.DateSourceOrDocument(d.DocumentDateSource),
 		ImportedAt:         d.ImportedAt.UTC(),
@@ -160,6 +252,9 @@ func (d entryDoc) toCore() core.Entry {
 		},
 		Corrections:  corrections,
 		Verification: d.Verification.toCore(),
+		Status:       core.StatusOrReady(core.EntryStatus(d.Status)),
+		Error:        d.Error.toCore(),
+		ReviewedAt:   utcOrNil(d.ReviewedAt),
 	}
 }
 
@@ -171,16 +266,29 @@ func hexOrEmpty(id bson.ObjectID) string {
 	return id.Hex()
 }
 
+// toCore also computes NeedsReview, with the same function as the full
+// entry, from the projected file type and verification.
 func (d entrySummaryDoc) toCore() core.EntrySummary {
-	return core.EntrySummary{
+	s := core.EntrySummary{
 		ID:                 d.ID.Hex(),
 		Module:             d.Module,
-		Type:               d.Type,
+		Type:               typeOrEmpty(d.Type),
 		DocumentDate:       d.DocumentDate,
 		DocumentDateSource: core.DateSourceOrDocument(d.DocumentDateSource),
 		ImportedAt:         d.ImportedAt.UTC(),
 		Issuer:             d.Issuer,
+		FileName:           d.File.FileName,
+		Status:             core.StatusOrReady(core.EntryStatus(d.Status)),
+		Error:              d.Error.toCore(),
+		ReviewedAt:         utcOrNil(d.ReviewedAt),
 	}
+	s.NeedsReview = core.NeedsReview(core.Entry{
+		Status:       s.Status,
+		ReviewedAt:   s.ReviewedAt,
+		File:         core.File{FileName: d.File.FileName, MimeType: d.File.MimeType},
+		Verification: d.Verification.toCore(),
+	})
+	return s
 }
 
 // chunkDoc is a chunk in the collection "chunks".

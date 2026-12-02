@@ -73,15 +73,22 @@ func (m *memData) mark() int {
 	return len(m.calls)
 }
 
-func (m *memData) ListSummaries(_ context.Context, userID, module string) ([]core.EntrySummary, error) {
+// memSummary builds the short form as store.Store does, with NeedsReview.
+func memSummary(e core.Entry) core.EntrySummary {
+	return core.EntrySummary{ID: e.ID, Module: e.Module, Type: e.Type, DocumentDate: e.DocumentDate,
+		ImportedAt: e.ImportedAt, Issuer: e.Issuer, FileName: e.File.FileName, Status: core.StatusOrReady(e.Status),
+		Error: e.Error, ReviewedAt: e.ReviewedAt, NeedsReview: core.NeedsReview(e)}
+}
+
+func (m *memData) ListSummaries(_ context.Context, userID, module string, status core.ListStatus) ([]core.EntrySummary, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.record("ListSummaries", userID)
 	list := []core.EntrySummary{}
 	for _, e := range m.entries {
-		if e.UserID == userID && e.Module == module {
-			list = append(list, core.EntrySummary{ID: e.ID, Module: e.Module, Type: e.Type,
-				DocumentDate: e.DocumentDate, ImportedAt: e.ImportedAt, Issuer: e.Issuer})
+		ready := core.StatusOrReady(e.Status) == core.EntryReady
+		if e.UserID == userID && e.Module == module && (ready || status == core.ListAll) {
+			list = append(list, memSummary(e))
 		}
 	}
 	return list, nil
@@ -109,16 +116,16 @@ func (m *memData) OpenFile(_ context.Context, userID, fileID string) (io.ReadClo
 	return io.NopCloser(bytes.NewReader(f.data)), int64(len(f.data)), nil
 }
 
-func (m *memData) EntryByHash(_ context.Context, userID, sha string) (string, bool, error) {
+func (m *memData) EntryByHash(_ context.Context, userID, sha string) (string, core.EntryStatus, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.record("EntryByHash", userID)
 	for _, e := range m.entries {
 		if e.UserID == userID && e.File.Sha256 == sha {
-			return e.ID, true, nil
+			return e.ID, core.StatusOrReady(e.Status), true, nil
 		}
 	}
-	return "", false, nil
+	return "", "", false, nil
 }
 
 func (m *memData) SaveFile(_ context.Context, userID, id, _, _ string, data []byte) error {
@@ -241,8 +248,9 @@ func (m *memData) SummariesByIDs(_ context.Context, userID string, ids []string)
 	m.record("SummariesByIDs", userID)
 	out := map[string]core.EntrySummary{}
 	for _, id := range ids {
-		if e, ok := m.entries[id]; ok && e.UserID == userID {
-			out[id] = core.EntrySummary{ID: e.ID, Module: e.Module, Type: e.Type, DocumentDate: e.DocumentDate, Issuer: e.Issuer}
+		// Like the store: only the user's ready entries.
+		if e, ok := m.entries[id]; ok && e.UserID == userID && core.StatusOrReady(e.Status) == core.EntryReady {
+			out[id] = memSummary(e)
 		}
 	}
 	return out, nil
@@ -642,5 +650,40 @@ func TestSeparation_NoDocumentContentInTheLog(t *testing.T) {
 		if strings.Contains(log, secret) {
 			t.Errorf("log contains %q:\n%s", secret, log)
 		}
+	}
+}
+
+// A processing entry of A: B never sees it, also not with status=all; A
+// sees it only with status=all. A chunk of it (as the worker stores it just
+// before it sets ready) is no source, also not for A (API.md 3.6).
+func TestSeparation_EntriesNotReady(t *testing.T) {
+	s := newTwoUsers(t)
+	id := bson.NewObjectID().Hex()
+	s.data.mu.Lock()
+	s.data.entries[id] = core.Entry{ID: id, UserID: s.userA.ID, Module: "health", Status: core.EntryProcessing,
+		ImportedAt: separationNow, Verification: core.Unchecked(core.ReasonNotRun),
+		File: core.File{ID: bson.NewObjectID().Hex(), FileName: "befund_a.pdf", MimeType: core.MimePDF, Sha256: "aa"}}
+	s.data.chunks = append(s.data.chunks, core.Chunk{EntryID: id, Module: "health", Position: 1, Text: textOfA})
+	s.data.owners[id] = s.userA.ID
+	s.data.mu.Unlock()
+
+	if rec := s.do(jsonRequest(http.MethodGet, "/api/v1/entries?status=all", ""), tokenB); strings.TrimSpace(rec.Body.String()) != `{"entries":[],"count":0}` {
+		t.Errorf("B with status=all: %s", rec.Body)
+	}
+	if rec := s.do(jsonRequest(http.MethodGet, "/api/v1/entries", ""), testToken); strings.Contains(rec.Body.String(), id) {
+		t.Errorf("A without status sees the processing entry: %s", rec.Body)
+	}
+	if rec := s.do(jsonRequest(http.MethodGet, "/api/v1/entries?status=all", ""), testToken); !strings.Contains(rec.Body.String(), `"id":"`+id+`"`) ||
+		!strings.Contains(rec.Body.String(), `"status":"processing"`) {
+		t.Errorf("A with status=all misses the processing entry: %s", rec.Body)
+	}
+
+	rec := s.do(jsonRequest(http.MethodPost, "/api/v1/questions", `{"question": "Wie hoch war mein Hämoglobin?"}`), testToken)
+	want := `{"answer":"Dazu finde ich nichts in deinen Dokumenten.","found":false,"sources":[]}`
+	if got := strings.TrimSpace(rec.Body.String()); got != want {
+		t.Errorf("A's question about the processing entry = %s, want %s", got, want)
+	}
+	if s.answerer.Calls() != 0 {
+		t.Error("the language model was asked about an entry that is not read")
 	}
 }

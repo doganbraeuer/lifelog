@@ -58,7 +58,7 @@ type Entry struct {
 	// when reading; it is never part of the API response.
 	UserID       string
 	Module       string  // e.g. "health"
-	Type         string  // e.g. "lab_report", valid within the module
+	Type         string  // e.g. "lab_report", valid within the module; "" while not read (processing, failed)
 	DocumentDate *string // "YYYY-MM-DD" or nil if not recognized
 	// DocumentDateSource is DateSourceDocument or DateSourceImport.
 	DocumentDateSource string
@@ -69,6 +69,15 @@ type Entry struct {
 	File               File
 	Corrections        []Correction
 	Verification       Verification // check by a second reader; zero value until the upload sets it
+
+	// Status: processing, ready or failed (docs/API.md, section 2). ""
+	// counts as ready (StatusOrReady).
+	Status EntryStatus
+	// Error: why reading failed; only for EntryFailed, nil otherwise.
+	Error *EntryError
+	// ReviewedAt: when the user marked the entry as checked (PUT
+	// /entries/{id}/review); nil until then. UTC.
+	ReviewedAt *time.Time
 }
 
 // Fact is an extracted fact. Value always stays a string, exactly as on the
@@ -102,11 +111,21 @@ type Correction struct {
 type EntrySummary struct {
 	ID                 string
 	Module             string
-	Type               string
+	Type               string // "" while not read
 	DocumentDate       *string
 	DocumentDateSource string // DateSourceDocument or DateSourceImport
 	ImportedAt         time.Time
 	Issuer             *string
+
+	// FileName (= File.FileName), so the app can name an entry without a
+	// type.
+	FileName   string
+	Status     EntryStatus // "" counts as ready
+	Error      *EntryError
+	ReviewedAt *time.Time
+	// NeedsReview is NeedsReview of the full entry, computed by the store
+	// when it reads the short form.
+	NeedsReview bool
 }
 
 // DateSourceOrDocument: an entry stored before 2026-11-23 has no source; its

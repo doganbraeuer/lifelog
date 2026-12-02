@@ -69,7 +69,7 @@ func TestIntegration_DeleteEntry(t *testing.T) {
 	checkChunkCount(t, s, ctx, a.ID, 0)
 	checkFile(t, s, ctx, a.File.ID, false)
 	// The hash is free: the same file could be uploaded again.
-	if _, exists, err := s.EntryByHash(ctx, testOwner, a.File.Sha256); err != nil || exists {
+	if _, _, exists, err := s.EntryByHash(ctx, testOwner, a.File.Sha256); err != nil || exists {
 		t.Errorf("hash of A still found: %v, %v", exists, err)
 	}
 
