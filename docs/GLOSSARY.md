@@ -316,7 +316,7 @@ Every place where the app talks to the backend:
 | – | `routines`: index `user_module` on `(userId, module)`; unique index `user_module_name_unique` on `(userId, module, nameKey)` (`nameKey`: the name in lower case, for the uniqueness check) (since 2026-11-23) |
 | – | `routineLogs`: unique index `routine_due_unique` on `(userId, routineId, dueLocal)`, partial `{dueLocal: {$type: "string"}}` (only logs with an occurrence; a log without one has no `dueLocal` at all; `dueLocal`: local date and time of the occurrence in the log's `timeZone`, e.g. `2026-11-23T08:00`); index `user_routine_taken` on `(userId, routineId, takenAt)` (since 2026-11-23); index `user_entry` on `(userId, entryId)` (deleting an entry; proposed, comes with stage 2) |
 | – | field `timeZone` on `users` (since 2026-11-23; missing = `Europe/Vienna`) |
-| – | fields `status`, `error`, `reviewedAt` on `entries` (proposed, background uploads; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue); index `status_queued` on `(status, queuedAt)` for the worker |
+| – | fields `status`, `error`, `reviewedAt` on `entries` (proposed, background uploads; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 5 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
 
 ## Environment variables
 
@@ -788,7 +788,7 @@ it; the Dart names are proposals for the app.
 | welche Einträge die Zeitleiste zeigt | list status | query `status=ready` / `all`; Go `core.ListStatus` (`ListReady`, `ListAll`), `core.ParseListStatus` | |
 | Eintrag noch nicht gelesen bzw. nicht fehlgeschlagen (409) | entry not ready / not failed | Go `core.EntryNotReadyError`, `core.EntryNotFailedError` (field `Status` → `details.status`) | |
 | Wert nur in der Zeile seines Namens gesucht (Prüfregel, Plan-Punkt F) | name row rule | Go `core.Verification.NameRowRule`; BSON `verification.nameRowRule` (omitempty, missing = `false`; not in the API response) | |
-| Warteschlange, Verarbeitung im Backend | queue, worker | `service.UploadWorker` (`NewUploadWorker`, `Run`), `service.MaxAttempts` (3), `service.WorkerPoll` (30 s); store `ClaimNextEntry` (the only store function across users), `CompleteEntry`, `FailEntry` (`store/queue.go`); BSON `queuedAt`, `attempts` | |
+| Warteschlange, Verarbeitung im Backend | queue, worker | `service.UploadWorker` (`NewUploadWorker`, `Run`), `service.MaxAttempts` (3), `service.WorkerPoll` (30 s); store `ClaimNextEntry` (the only store function across users), `CompleteEntry`, `FailEntry` (`store/queue.go`); BSON `queuedAt`, `attempts`, `lockedUntil` | |
 | erneut verarbeiten | retry | `POST /entries/{id}/retry`; Go `Uploader.Retry`, store `RetryEntry`, api `Retrier` | „Erneut versuchen“ |
 | Eintrag noch nicht gelesen / nicht fehlgeschlagen (Fehlercodes) | entry not ready / not failed | `409 ENTRY_NOT_READY`, `409 ENTRY_NOT_FAILED`; Go `api.CodeEntryNotReady`, `api.CodeEntryNotFailed` | „Dieser Eintrag wird noch verarbeitet.“, „Dieser Eintrag konnte nicht verarbeitet werden.“, „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
 | Prüfung nötig | needs review | `needsReview`; Go `core.NeedsReview` (computed on every read; `core.EntrySummary.NeedsReview` for the short form) | „Bitte prüfen“ |

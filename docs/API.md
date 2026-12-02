@@ -1106,7 +1106,11 @@ This also works for `text`.
    upload is given back to the daily limit, as described in
    [daily limits](#daily-limits).
 5. After a restart of the backend, entries still `processing` are read again
-   from the start, in the same order. An entry that was started three times
+   from the start, in the same order. The worker reserves the entry it reads
+   for 5 minutes, so a second backend on the same database never reads it
+   too; the entry that was being read when the backend stopped is therefore
+   read again at the latest 5 minutes after it was taken, while the other
+   waiting entries go on at once. An entry that was started three times
    without finishing becomes `failed` with `INTERNAL_ERROR`, so no entry
    stays `processing` forever.
 
@@ -1651,9 +1655,10 @@ Afterwards the same file can be uploaded again, because its hash is no
 longer stored.
 
 (Proposal, background uploads) Deleting works in every status. If the
-entry is `processing`, the worker stops at its next step and stores
-nothing; whatever it had already stored is removed. The upload is not given
-back to the daily limit.
+entry is `processing`, the worker still finishes reading it (a running
+model call is not stopped), but stores nothing: its final update finds no
+entry, and it removes whatever it had already stored. The upload is not
+given back to the daily limit.
 
 **Response `204 No Content`**
 
@@ -3731,15 +3736,16 @@ app sends no `mode` and no `status`, and sees exactly what it sees today.
    ([3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)).
 5. **Existing endpoints:** correcting answers `409 ENTRY_NOT_READY` while an
    entry is not `ready` (3.5); questions only find `ready` entries (3.6);
-   deleting works in every status and stops the worker (3.7); the original
+   deleting works in every status, and the worker then stores nothing (3.7); the original
    file can be fetched in every status (3.4).
 6. **New error codes** `409 ENTRY_NOT_READY` and `409 ENTRY_NOT_FAILED`; new
    `details.status`, also for `409 DUPLICATE`.
 7. **Daily limits:** `0` switches a limit off; the default of `uploads`
    becomes `0`.
 8. **Backend:** BSON fields `status`, `error`, `reviewedAt` and, only
-   internal, the start count and the time of queueing; an index for the
-   worker; a missing `status` counts as `ready`, so no migration.
+   internal, the start count, the time of queueing and the lock of the
+   entry being read (5 minutes); an index for the worker; a missing
+   `status` counts as `ready`, so no migration.
    **App:** several files at once, a queue on the phone that survives
    closing the app, one progress bar in „Hochladen“, the status symbols in
    the timeline, „Alle prüfen (n)“, „Erneut versuchen“.
