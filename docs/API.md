@@ -3667,8 +3667,8 @@ Collected with the proposal
 ([processing status and review](#processing-status-and-review-proposal-background-uploads),
 3.1, 3.2, 3.30, 3.31).
 
-1. **Who builds what:** Dogan the backend (worker, status, 3.30, 3.31) and
-   Dylan the app, or Dylan both and Dogan reviews.
+1. **Who builds what:** **Decided 2026-12-02:** Dylan builds backend and
+   app, Dogan reviews.
 2. **Try again by itself:** after `MODEL_UNAVAILABLE` (Gemini overloaded),
    should the worker try once more after a few minutes before the entry
    turns red? During an outage, 50 uploads would otherwise all fail.
