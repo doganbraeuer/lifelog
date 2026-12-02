@@ -6,7 +6,6 @@ import '../model/entry.dart';
 import '../model/timeline_groups.dart';
 import '../module/module_catalog.dart';
 import '../widgets/motion.dart';
-import '../widgets/container_transform.dart';
 import '../widgets/error_view.dart';
 import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
@@ -68,11 +67,6 @@ class TimelineScreenState extends State<TimelineScreen> {
   /// With [toTop] the loaded list starts at the top (after re-sorting and
   /// after a new entry, so that it is visible). Otherwise the scroll
   /// position stays, e.g. after a correction.
-  ///
-  /// [toTop] also replaces the list instead of re-ordering it: each row is
-  /// an `OpenContainer` with global keys inside, and moving those rows in
-  /// place while the user scrolled crashed the element tree on the phone
-  /// (`_elements.contains(element)`).
   Future<void> reload({bool toTop = false}) async {
     if (toTop) _newListPending = true;
     final number = ++_requestNumber;
@@ -220,12 +214,6 @@ class TimelineScreenState extends State<TimelineScreen> {
   /// dot per entry.
   Widget _timelineAxis(List<EntrySummary> entries) {
     final groups = groupTimeline(entries, _sort);
-    // The entry view hangs on the top-level navigator; it gets the module's
-    // color scheme passed along (as with openPage).
-    final themes = InheritedTheme.capture(
-      from: context,
-      to: Navigator.of(context).context,
-    );
     final lines = <Widget>[];
     for (var g = 0; g < groups.length; g++) {
       final group = groups[g];
@@ -241,22 +229,14 @@ class TimelineScreenState extends State<TimelineScreen> {
         final last = g == groups.length - 1 && i == group.entries.length - 1;
         lines.add(
           // Key per entry: after deleting or re-sorting every row stays tied
-          // to its entry (the reverse animation of the container transform
-          // also lands in the right place).
-          ContainerTransform(
+          // to its entry.
+          _EntryRow(
             key: ValueKey('entry-${entry.id}'),
-            closedBuilder: (context, onOpen) => _EntryRow(
-              entry: entry,
-              showImport: _sort == Sort.importedAt,
-              lineBelow: !last,
-              onTap: onOpen,
-            ),
-            openBuilder: (_) =>
-                themes.wrap(EntryScreen(api: widget.api, entryId: entry.id)),
-            // Reload after a correction or a deletion.
-            onClosed: () {
-              if (mounted) reload();
-            },
+            entry: entry,
+            showImport: _sort == Sort.importedAt,
+            lineBelow: !last,
+            // Reloads after going back (correction or deletion).
+            onTap: () => openEntry(entry.id),
           ),
         );
       }
@@ -354,6 +334,7 @@ class _MonthHeader extends StatelessWidget {
 
 class _EntryRow extends StatelessWidget {
   const _EntryRow({
+    super.key,
     required this.entry,
     required this.showImport,
     required this.lineBelow,

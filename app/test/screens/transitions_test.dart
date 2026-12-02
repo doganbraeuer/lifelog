@@ -1,6 +1,5 @@
-// Stage V3: container transform, iOS back gesture and haptics.
+// Stage V3: opening pages, back gestures and haptics.
 
-import 'package:animations/animations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock/mock_data.dart' show sampleCount;
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/screens/entry_screen.dart';
+import 'package:lifelog/screens/module_shell.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
 
 import '../helpers.dart';
@@ -49,30 +49,54 @@ List<String> recordHaptics(WidgetTester tester) {
 const light = 'HapticFeedbackType.lightImpact';
 const chooser = 'HapticFeedbackType.selectionClick';
 
+/// The route of the page that [page] sits on.
+Route<dynamic>? routeOf(WidgetTester tester, Finder page) =>
+    ModalRoute.of(tester.element(page));
+
+/// Widgets of the former package animations (OpenContainer), found by name,
+/// so that no import is needed.
+final openContainers = find.byWidgetPredicate(
+  (widget) => widget.runtimeType.toString().startsWith('OpenContainer'),
+);
+
 void main() {
-  group('container transform', () {
-    testWidgets('on the active tile and on every entry', (tester) async {
+  group('opening pages', () {
+    testWidgets('Android: the active tile and every entry open as a normal '
+        'page, without OpenContainer', (tester) async {
       useLargeScreen(tester);
       await tester.pumpWidget(testApp(fastMock()));
       await tester.pumpAndSettle();
 
-      // Only health is active; inactive tiles open nothing.
-      expect(find.byType(OpenContainer<void>), findsOneWidget);
-      expect(
-        find.ancestor(
-          of: find.text('Gesundheit'),
-          matching: find.byType(OpenContainer<void>),
-        ),
-        findsOneWidget,
-      );
+      expect(openContainers, findsNothing);
+      // Inactive tiles open nothing.
+      await tester.tap(find.text('Ernährung'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ModuleShell), findsNothing);
 
       await openHealth(tester);
       expect(
+        routeOf(tester, find.byType(ModuleShell)),
+        isA<MaterialPageRoute<void>>(),
+      );
+      // One row per entry, each tied to its entry by its key.
+      expect(
         find.descendant(
           of: find.byType(TimelineScreen),
-          matching: find.byType(OpenContainer<void>),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget.key is ValueKey<String> &&
+                (widget.key! as ValueKey<String>).value.startsWith('entry-'),
+          ),
         ),
         findsNWidgets(sampleCount),
+      );
+      expect(openContainers, findsNothing);
+
+      await tester.tap(find.text(labIssuer));
+      await tester.pumpAndSettle();
+      expect(
+        routeOf(tester, find.byType(EntryScreen)),
+        isA<MaterialPageRoute<void>>(),
       );
     });
 
@@ -171,13 +195,10 @@ void main() {
     });
   });
 
-  testWidgets('iOS: no container transform, the swipe-back gesture stays', (
-    tester,
-  ) async {
+  testWidgets('iOS: the swipe-back gesture works', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
       await goToTimeline(tester, fastMock());
-      expect(find.byType(OpenContainer<void>), findsNothing);
       expect(find.byType(TimelineScreen), findsOneWidget);
 
       // Open an entry and go back by swiping from the left edge.
