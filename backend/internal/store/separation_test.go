@@ -57,9 +57,13 @@ func TestOwnerRequiredEverywhere(t *testing.T) {
 			return err
 		},
 		"RetryEntry": func(u string) error { _, err := s.RetryEntry(ctx, u, id, time.Now()); return err },
-		"SaveOCR":    func(u string) error { return s.SaveOCR(ctx, u, id, core.OCRResult{}) },
-		"GetOCR":     func(u string) error { _, _, err := s.GetOCR(ctx, u, id); return err },
-		"DeleteOCR":  func(u string) error { return s.DeleteOCR(ctx, u, id) },
+		"MarkReviewed": func(u string) error {
+			_, err := s.MarkReviewed(ctx, u, id, time.Now())
+			return err
+		},
+		"SaveOCR":   func(u string) error { return s.SaveOCR(ctx, u, id, core.OCRResult{}) },
+		"GetOCR":    func(u string) error { _, _, err := s.GetOCR(ctx, u, id); return err },
+		"DeleteOCR": func(u string) error { return s.DeleteOCR(ctx, u, id) },
 		"SaveVerification": func(u string) error {
 			_, err := s.SaveVerification(ctx, u, id, core.Verification{})
 			return err

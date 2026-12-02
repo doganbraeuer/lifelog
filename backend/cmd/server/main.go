@@ -116,8 +116,10 @@ func run() error {
 			DB:        db,
 			Entries:   db,
 			Uploader:  uploader,
+			Retrier:   uploader,
 			Asker:     service.NewAsker(db, g, g, usage, searchReady.Load),
 			Corrector: corrector,
+			Reviewer:  corrector,
 			Deleter:   service.NewDeleter(db),
 
 			Transcriber: transcriber,

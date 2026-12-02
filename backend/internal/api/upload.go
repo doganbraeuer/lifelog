@@ -74,6 +74,19 @@ func uploadHandler(u Uploader) http.HandlerFunc {
 		}
 		defer func() { _ = r.MultipartForm.RemoveAll() }()
 
+		// mode (API.md 3.1): wait (default, synchronous) or background
+		// (202, the worker reads it).
+		var background bool
+		switch firstValue(r.MultipartForm.Value["mode"]) {
+		case "", modeWait:
+		case modeBackground:
+			background = true
+		default:
+			writeError(w, http.StatusBadRequest, CodeInvalidRequest,
+				"Unbekannter Modus. Erlaubt sind wait und background.", map[string]any{"field": "mode"})
+			return
+		}
+
 		files := r.MultipartForm.File["file"]
 		texts := r.MultipartForm.Value["text"]
 		// Empty or only whitespace counts as missing (API.md 3.1).
@@ -89,7 +102,7 @@ func uploadHandler(u Uploader) http.HandlerFunc {
 			return
 		case hasText:
 			// The text goes on unchanged, not trimmed.
-			entry, err := u.UploadText(r.Context(), user.ID, service.TextUpload{Text: texts[0], Module: module})
+			entry, err := u.UploadText(r.Context(), user.ID, service.TextUpload{Text: texts[0], Module: module, Background: background})
 			writeUploadResult(w, r, entry, err, kindText, module)
 			return
 		case len(files) == 0 && len(texts) == 1:
@@ -109,20 +122,32 @@ func uploadHandler(u Uploader) http.HandlerFunc {
 			return
 		}
 		entry, err := u.Upload(r.Context(), user.ID, service.Upload{
-			Data: data, FileName: files[0].Filename, Module: module,
+			Data: data, FileName: files[0].Filename, Module: module, Background: background,
 		})
 		writeUploadResult(w, r, entry, err, kindFile, module)
 	}
 }
 
-// writeUploadResult: 201 with Location and entry, or the matching error.
+// Values of the form field mode (API.md 3.1).
+const (
+	modeWait       = "wait"
+	modeBackground = "background"
+)
+
+// writeUploadResult: 201 with Location and the read entry, 202 with
+// Location and the entry in its processing form (mode=background), or the
+// matching error.
 func writeUploadResult(w http.ResponseWriter, r *http.Request, entry core.Entry, err error, kind uploadKind, module string) {
 	if err != nil {
 		writeUploadError(w, r, err, kind, module)
 		return
 	}
+	status := http.StatusCreated
+	if entry.Status == core.EntryProcessing {
+		status = http.StatusAccepted
+	}
 	w.Header().Set("Location", "/api/v1/entries/"+entry.ID)
-	writeJSON(w, http.StatusCreated, entryToJSON(entry))
+	writeJSON(w, status, entryToJSON(entry))
 }
 
 // writeUploadError maps every error of the service to the code from

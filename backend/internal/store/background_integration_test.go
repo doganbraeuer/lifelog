@@ -346,3 +346,46 @@ func TestIntegrationBackground_FailAndRetry(t *testing.T) {
 		t.Errorf("claim after retry = %s, %d, %v, %v", e.ID, attempts, found, err)
 	}
 }
+
+// MarkReviewed sets reviewedAt once, only on the user's ready entry (also
+// an old entry without status).
+func TestIntegrationBackground_MarkReviewed(t *testing.T) {
+	s, ctx := testStore(t)
+	ready := saveWithStatus(t, s, ctx, userA, "h-ready", core.EntryReady, 1)
+	processing := saveWithStatus(t, s, ctx, userA, "h-processing", core.EntryProcessing, 2)
+	first := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+
+	if found, err := s.MarkReviewed(ctx, userB, ready.ID, first); err != nil || found {
+		t.Errorf("as another user: found %v, %v", found, err)
+	}
+	if found, err := s.MarkReviewed(ctx, userA, processing.ID, first); err != nil || found {
+		t.Errorf("processing: found %v, %v", found, err)
+	}
+	if found, err := s.MarkReviewed(ctx, userA, ready.ID, first); err != nil || !found {
+		t.Fatalf("MarkReviewed: found %v, %v", found, err)
+	}
+	if found, err := s.MarkReviewed(ctx, userA, ready.ID, first.Add(time.Hour)); err != nil || found {
+		t.Errorf("second time: found %v, %v", found, err)
+	}
+	got, _, err := s.GetEntry(ctx, userA, ready.ID)
+	if err != nil || got.ReviewedAt == nil || !got.ReviewedAt.Equal(first) || core.NeedsReview(got) {
+		t.Errorf("reviewedAt = %v, needsReview %v, %v; want the first time", got.ReviewedAt, core.NeedsReview(got), err)
+	}
+	list, err := s.ListSummaries(ctx, userA, "health", core.ListReady)
+	if err != nil || len(list) != 1 || list[0].ReviewedAt == nil || list[0].NeedsReview {
+		t.Errorf("short form after the review: %+v, %v", list, err)
+	}
+
+	// An old entry without status counts as ready.
+	old := testEntry(NewID(), NewID(), "h-old")
+	if err := s.SaveEntry(ctx, userA, old); err != nil {
+		t.Fatal(err)
+	}
+	oid, _ := bson.ObjectIDFromHex(old.ID)
+	if _, err := s.entries.UpdateByID(ctx, oid, bson.D{{Key: "$unset", Value: bson.D{{Key: "status", Value: ""}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := s.MarkReviewed(ctx, userA, old.ID, first); err != nil || !found {
+		t.Errorf("old entry: found %v, %v", found, err)
+	}
+}

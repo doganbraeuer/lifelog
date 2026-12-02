@@ -1205,3 +1205,18 @@ func TestRetry_Errors(t *testing.T) {
 		t.Errorf("ready: err = %v", err)
 	}
 }
+
+func (s *queueStore) MarkReviewed(_ context.Context, userID, id string, at time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.begin("MarkReviewed", userID); err != nil {
+		return false, err
+	}
+	q := s.own(userID, id)
+	if q == nil || q.e.Status != core.EntryReady || q.e.ReviewedAt != nil {
+		return false, nil
+	}
+	t := at
+	q.e.ReviewedAt = &t
+	return true, nil
+}

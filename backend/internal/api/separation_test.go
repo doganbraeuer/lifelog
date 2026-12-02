@@ -217,6 +217,21 @@ func (m *memData) RetryEntry(_ context.Context, userID, id string, now time.Time
 	return true, nil
 }
 
+// MarkReviewed sets reviewedAt of the user's ready entry once, like the
+// store.
+func (m *memData) MarkReviewed(_ context.Context, userID, id string, at time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.record("MarkReviewed", userID)
+	e, ok := m.entries[id]
+	if !ok || e.UserID != userID || core.StatusOrReady(e.Status) != core.EntryReady || e.ReviewedAt != nil {
+		return false, nil
+	}
+	e.ReviewedAt = &at
+	m.entries[id] = e
+	return true, nil
+}
+
 func (m *memData) SaveCorrection(_ context.Context, userID string, e core.Entry) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -332,11 +347,15 @@ func newTwoUsers(t *testing.T) *twoUsers {
 	}}
 	answerer := &fake.Answerer{Text: "Im Laborbefund steht Hämoglobin 14,2 g/dl [1]."}
 	newID := func() string { return bson.NewObjectID().Hex() }
+	uploader := service.NewUploader(data, reader, &fake.Embedder{}, nil, usage, newID)
+	corrector := service.NewCorrector(data)
 	deps := Dependencies{
 		Entries:     data,
-		Uploader:    service.NewUploader(data, reader, &fake.Embedder{}, nil, usage, newID),
+		Uploader:    uploader,
+		Retrier:     uploader,
 		Asker:       service.NewAsker(data, &fake.Embedder{}, answerer, usage, nil),
-		Corrector:   service.NewCorrector(data),
+		Corrector:   corrector,
+		Reviewer:    corrector,
 		Deleter:     service.NewDeleter(data),
 		Transcriber: &speechfake.Transcriber{Result: core.Transcript{Text: "Notiz", Language: "de"}},
 		Routines:    service.NewRoutines(routines, newID, func() time.Time { return separationNow }),
@@ -559,6 +578,12 @@ func TestSeparation_EveryRoutePassesTheUser(t *testing.T) {
 		}, http.StatusNotFound},
 		"GET /api/v1/entries/{id}/file": {func(_ *testing.T, a dataOfA) *http.Request {
 			return jsonRequest(http.MethodGet, "/api/v1/entries/"+a.entry+"/file", "")
+		}, http.StatusNotFound},
+		"POST /api/v1/entries/{id}/retry": {func(_ *testing.T, a dataOfA) *http.Request {
+			return jsonRequest(http.MethodPost, "/api/v1/entries/"+a.entry+"/retry", "")
+		}, http.StatusNotFound},
+		"PUT /api/v1/entries/{id}/review": {func(_ *testing.T, a dataOfA) *http.Request {
+			return jsonRequest(http.MethodPut, "/api/v1/entries/"+a.entry+"/review", "")
 		}, http.StatusNotFound},
 		"POST /api/v1/questions": {func(*testing.T, dataOfA) *http.Request {
 			return jsonRequest(http.MethodPost, "/api/v1/questions", `{"question": "Hämoglobin?"}`)

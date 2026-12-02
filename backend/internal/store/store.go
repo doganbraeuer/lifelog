@@ -534,6 +534,28 @@ func (s *Store) SaveCorrection(ctx context.Context, userID string, e core.Entry)
 	return res.MatchedCount > 0, nil
 }
 
+// MarkReviewed sets reviewedAt of the user's ready entry (API.md 3.31),
+// only if it is not set yet: the first time stays. found is false if the
+// entry does not exist, is not ready, or was already reviewed; the caller
+// reads it again to tell these apart.
+func (s *Store) MarkReviewed(ctx context.Context, userID, id string, at time.Time) (found bool, err error) {
+	uid, err := ownerID(userID)
+	if err != nil {
+		return false, err
+	}
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return false, fmt.Errorf("invalid entry ID: %w", err)
+	}
+	res, err := s.entries.UpdateOne(ctx,
+		bson.D{{Key: "_id", Value: oid}, {Key: "userId", Value: uid}, readyOnly, {Key: "reviewedAt", Value: nil}},
+		bson.D{{Key: "$set", Value: bson.D{{Key: "reviewedAt", Value: at.UTC()}}}})
+	if err != nil {
+		return false, fmt.Errorf("mark reviewed: %w", err)
+	}
+	return res.MatchedCount > 0, nil
+}
+
 // DeleteEntry deletes only the user's entry document. found is false if
 // there was no such entry. The caller deletes chunks and file before, with
 // DeleteChunks and DeleteFile (API.md 3.7).
