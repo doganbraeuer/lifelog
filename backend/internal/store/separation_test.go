@@ -46,9 +46,20 @@ func TestOwnerRequiredEverywhere(t *testing.T) {
 			return err
 		},
 		"DeleteEntry": func(u string) error { _, err := s.DeleteEntry(ctx, u, id); return err },
-		"SaveOCR":     func(u string) error { return s.SaveOCR(ctx, u, id, core.OCRResult{}) },
-		"GetOCR":      func(u string) error { _, _, err := s.GetOCR(ctx, u, id); return err },
-		"DeleteOCR":   func(u string) error { return s.DeleteOCR(ctx, u, id) },
+
+		// The worker's queue (queue.go). ClaimNextEntry is the only store
+		// function without a user and therefore not in this list: the queue
+		// serves all users, so it takes the next entry of anyone and returns
+		// its owner, and every later step (these) filters by that owner.
+		"CompleteEntry": func(u string) error { _, err := s.CompleteEntry(ctx, u, entry); return err },
+		"FailEntry": func(u string) error {
+			_, err := s.FailEntry(ctx, u, id, core.EntryErrorInternal)
+			return err
+		},
+		"RetryEntry": func(u string) error { _, err := s.RetryEntry(ctx, u, id, time.Now()); return err },
+		"SaveOCR":    func(u string) error { return s.SaveOCR(ctx, u, id, core.OCRResult{}) },
+		"GetOCR":     func(u string) error { _, _, err := s.GetOCR(ctx, u, id); return err },
+		"DeleteOCR":  func(u string) error { return s.DeleteOCR(ctx, u, id) },
 		"SaveVerification": func(u string) error {
 			_, err := s.SaveVerification(ctx, u, id, core.Verification{})
 			return err

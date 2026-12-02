@@ -242,3 +242,26 @@ func TestVerificationDoc_NameRowRule(t *testing.T) {
 		t.Errorf("got %+v, want %+v", got, v)
 	}
 }
+
+// The error of a failed entry is copied into BSON and read into a new
+// value: changing the read error changes neither core's package variable
+// nor the entry it was stored from.
+func TestEntryDoc_ErrorIsCopied(t *testing.T) {
+	want := core.EntryErrorUnreadable
+	ee := core.EntryErrorUnreadable // a copy, as in the production code
+	failed := processingEntry()
+	failed.Status, failed.Error = core.EntryFailed, &ee
+	raw := marshalEntry(t, failed)
+	var read entryDoc
+	if err := bson.Unmarshal(raw, &read); err != nil {
+		t.Fatal(err)
+	}
+	got := read.toCore()
+	if got.Error == nil || got.Error == failed.Error || got.Error == &core.EntryErrorUnreadable {
+		t.Fatalf("read error %p shares a pointer (stored %p)", got.Error, failed.Error)
+	}
+	got.Error.Message = "geändert"
+	if core.EntryErrorUnreadable != want || ee != want {
+		t.Errorf("changing the read error changed the source: %+v, %+v", core.EntryErrorUnreadable, ee)
+	}
+}

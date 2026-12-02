@@ -126,6 +126,23 @@ func (s *fakeStore) SaveEntry(_ context.Context, userID string, e core.Entry) er
 	return nil
 }
 
+// GetEntry finds a stored entry of the user (the upload tests only need it
+// for Retry, which has tests of its own in worker_test.go).
+func (s *fakeStore) GetEntry(_ context.Context, userID, id string) (core.Entry, bool, error) {
+	s.call("GetEntry", userID)
+	for _, e := range s.entries {
+		if e.ID == id && e.UserID == userID {
+			return e, true, nil
+		}
+	}
+	return core.Entry{}, false, nil
+}
+
+func (s *fakeStore) RetryEntry(_ context.Context, userID, _ string, _ time.Time) (bool, error) {
+	s.call("RetryEntry", userID)
+	return false, nil
+}
+
 // isEmpty: after a failed upload nothing may be left.
 func (s *fakeStore) isEmpty() bool {
 	return len(s.entries) == 0 && len(s.chunks) == 0 && len(s.files) == 0 && len(s.ocr) == 0

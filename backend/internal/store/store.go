@@ -6,7 +6,9 @@
 // or routine logs takes the user ID as a required parameter and always
 // filters by it. An empty or
 // invalid user ID is a programming error (core.ErrNoUser); no function ever
-// falls back to "all users".
+// falls back to "all users". The one exception is ClaimNextEntry (queue.go):
+// the worker's queue serves all users, so it takes the next entry of anyone
+// and returns its owner, and every later step filters by that owner.
 package store
 
 import (

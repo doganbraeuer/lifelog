@@ -202,6 +202,21 @@ func (m *memData) SaveEntry(_ context.Context, userID string, e core.Entry) erro
 	return nil
 }
 
+// RetryEntry puts the user's failed entry back into the queue, like the
+// store: only if it is failed.
+func (m *memData) RetryEntry(_ context.Context, userID, id string, now time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.record("RetryEntry", userID)
+	e, ok := m.entries[id]
+	if !ok || e.UserID != userID || e.Status != core.EntryFailed {
+		return false, nil
+	}
+	e.Status, e.Error = core.EntryProcessing, nil
+	m.entries[id] = e
+	return true, nil
+}
+
 func (m *memData) SaveCorrection(_ context.Context, userID string, e core.Entry) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

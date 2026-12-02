@@ -49,10 +49,14 @@ type entryDoc struct {
 	Status     string         `bson:"status,omitempty"`
 	Error      *entryErrorDoc `bson:"error,omitempty"`
 	ReviewedAt *time.Time     `bson:"reviewedAt,omitempty"`
-	// QueuedAt is internal, never in the API: the place of a processing
-	// entry in the worker's queue (index status_queued). Set to importedAt
-	// when the entry is accepted.
-	QueuedAt *time.Time `bson:"queuedAt,omitempty"`
+	// Internal, never in the API (queue.go): QueuedAt is the place of a
+	// processing entry in the worker's queue (index status_queued), set to
+	// importedAt when the entry is accepted and to the time of a retry.
+	// Attempts counts how often the worker started it; LockedUntil reserves
+	// a started entry for the worker that claimed it.
+	QueuedAt    *time.Time `bson:"queuedAt,omitempty"`
+	Attempts    int        `bson:"attempts,omitempty"`
+	LockedUntil *time.Time `bson:"lockedUntil,omitempty"`
 }
 
 // entryErrorDoc is entry.error: why reading failed (only for failed).

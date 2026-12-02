@@ -2,8 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io"
 	"time"
 
@@ -46,7 +44,7 @@ func NeedsCheck(e core.Entry) bool {
 // an unchecked verification, as on upload.
 func (v *Verifier) Check(ctx context.Context, e core.Entry) (core.Verification, *core.OCRResult, error) {
 	now := v.now().UTC().Truncate(time.Millisecond)
-	data, err := v.readFile(ctx, e.UserID, e.File.ID)
+	data, err := readOriginal(ctx, v.store, e.UserID, e.File.ID)
 	if err != nil {
 		return core.Verification{}, nil, err
 	}
@@ -80,20 +78,4 @@ func (v *Verifier) Save(ctx context.Context, e core.Entry, ver core.Verification
 		return core.ErrEntryNotFound
 	}
 	return nil
-}
-
-func (v *Verifier) readFile(ctx context.Context, userID, fileID string) ([]byte, error) {
-	r, _, err := v.store.OpenFile(ctx, userID, fileID)
-	if err != nil {
-		return nil, err
-	}
-	defer r.Close()
-	data, err := io.ReadAll(io.LimitReader(r, core.MaxFileBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("read original: %w", err)
-	}
-	if len(data) > core.MaxFileBytes {
-		return nil, errors.New("original larger than 10 MB")
-	}
-	return data, nil
 }

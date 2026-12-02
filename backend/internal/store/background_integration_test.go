@@ -210,3 +210,139 @@ func TestIntegrationBackground_StatusQueuedIndex(t *testing.T) {
 	}
 	t.Error("index status_queued missing")
 }
+
+// The claim takes the oldest processing entry of all users (by queuedAt),
+// reserves it, and does not hand it out again while it is locked; after the
+// lock it is the same entry with attempts 2. Ready and failed entries are
+// never claimed.
+func TestIntegrationBackground_ClaimOrderAndLock(t *testing.T) {
+	s, ctx := testStore(t)
+	saveWithStatus(t, s, ctx, userA, "h-ready", core.EntryReady, 0)
+	saveWithStatus(t, s, ctx, userA, "h-failed", core.EntryFailed, 0)
+	second := saveWithStatus(t, s, ctx, userA, "h-second", core.EntryProcessing, 20)
+	first := saveWithStatus(t, s, ctx, userB, "h-first", core.EntryProcessing, 10)
+
+	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	e, attempts, found, err := s.ClaimNextEntry(ctx, now, now.Add(5*time.Minute))
+	if err != nil || !found || e.ID != first.ID || attempts != 1 || e.UserID != userB {
+		t.Fatalf("first claim = %s (owner %s), %d, %v, %v; want %s of B, 1", e.ID, e.UserID, attempts, found, err, first.ID)
+	}
+	if e.Status != core.EntryProcessing || e.File.ID != first.File.ID {
+		t.Errorf("claimed entry: %+v", e)
+	}
+	e, _, found, err = s.ClaimNextEntry(ctx, now.Add(time.Minute), now.Add(6*time.Minute))
+	if err != nil || !found || e.ID != second.ID {
+		t.Fatalf("second claim = %s, %v, %v; want %s (the first is locked)", e.ID, found, err, second.ID)
+	}
+	if _, _, found, err := s.ClaimNextEntry(ctx, now.Add(2*time.Minute), now.Add(7*time.Minute)); err != nil || found {
+		t.Fatalf("claim while both are locked: found %v, %v", found, err)
+	}
+
+	e, attempts, found, err = s.ClaimNextEntry(ctx, now.Add(5*time.Minute+time.Second), now.Add(11*time.Minute))
+	if err != nil || !found || e.ID != first.ID || attempts != 2 {
+		t.Fatalf("claim after the lock = %s, %d, %v, %v; want %s with attempts 2", e.ID, attempts, found, err, first.ID)
+	}
+}
+
+// CompleteEntry stores the read values and sets ready, only for a
+// processing entry of the user; it removes error and lock.
+func TestIntegrationBackground_CompleteEntry(t *testing.T) {
+	s, ctx := testStore(t)
+	p := saveWithStatus(t, s, ctx, userA, "h-p", core.EntryProcessing, 1)
+	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	if _, _, found, err := s.ClaimNextEntry(ctx, now, now.Add(5*time.Minute)); err != nil || !found {
+		t.Fatalf("claim: %v, %v", found, err)
+	}
+
+	read := testEntry(p.ID, p.File.ID, p.File.Sha256)
+	read.Status = core.EntryReady
+	if found, err := s.CompleteEntry(ctx, userB, read); err != nil || found {
+		t.Errorf("as another user: found %v, %v", found, err)
+	}
+	if found, err := s.CompleteEntry(ctx, userA, read); err != nil || !found {
+		t.Fatalf("CompleteEntry: found %v, %v", found, err)
+	}
+	got, _, err := s.GetEntry(ctx, userA, p.ID)
+	if err != nil || got.Status != core.EntryReady || got.Type != "lab_report" || got.FullText != read.FullText ||
+		len(got.Facts) != 1 || got.Verification.Status != core.VerificationChecked || !got.ImportedAt.Equal(p.ImportedAt) {
+		t.Errorf("after CompleteEntry: %+v, %v", got, err)
+	}
+	var raw bson.M
+	oid, _ := bson.ObjectIDFromHex(p.ID)
+	if err := s.entries.FindOne(ctx, bson.D{{Key: "_id", Value: oid}}).Decode(&raw); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"lockedUntil", "error"} {
+		if _, ok := raw[field]; ok {
+			t.Errorf("%s still stored", field)
+		}
+	}
+	// Not processing anymore: nothing changes.
+	if found, err := s.CompleteEntry(ctx, userA, read); err != nil || found {
+		t.Errorf("ready entry: found %v, %v", found, err)
+	}
+	// Deleted: found false.
+	gone := saveWithStatus(t, s, ctx, userA, "h-gone", core.EntryProcessing, 2)
+	if _, err := s.DeleteEntry(ctx, userA, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	read.ID = gone.ID
+	if found, err := s.CompleteEntry(ctx, userA, read); err != nil || found {
+		t.Errorf("deleted entry: found %v, %v", found, err)
+	}
+}
+
+// FailEntry and RetryEntry: failed with the error and no lock, then back
+// into the queue at its end with attempts 0; each only from the right
+// status and for the owner.
+func TestIntegrationBackground_FailAndRetry(t *testing.T) {
+	s, ctx := testStore(t)
+	p := saveWithStatus(t, s, ctx, userA, "h-p", core.EntryProcessing, 1)
+	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	if _, _, found, err := s.ClaimNextEntry(ctx, now, now.Add(5*time.Minute)); err != nil || !found {
+		t.Fatalf("claim: %v, %v", found, err)
+	}
+	if found, err := s.RetryEntry(ctx, userA, p.ID, now); err != nil || found {
+		t.Errorf("retry of a processing entry: found %v, %v", found, err)
+	}
+	if found, err := s.FailEntry(ctx, userB, p.ID, core.EntryErrorUnreadable); err != nil || found {
+		t.Errorf("fail as another user: found %v, %v", found, err)
+	}
+	if found, err := s.FailEntry(ctx, userA, p.ID, core.EntryErrorUnreadable); err != nil || !found {
+		t.Fatalf("FailEntry: found %v, %v", found, err)
+	}
+	got, _, _ := s.GetEntry(ctx, userA, p.ID)
+	if got.Status != core.EntryFailed || got.Error == nil || *got.Error != core.EntryErrorUnreadable {
+		t.Errorf("after FailEntry: status %q, error %+v", got.Status, got.Error)
+	}
+	if found, err := s.FailEntry(ctx, userA, p.ID, core.EntryErrorInternal); err != nil || found {
+		t.Errorf("fail of a failed entry: found %v, %v", found, err)
+	}
+
+	later := now.Add(time.Hour)
+	if found, err := s.RetryEntry(ctx, userB, p.ID, later); err != nil || found {
+		t.Errorf("retry as another user: found %v, %v", found, err)
+	}
+	if found, err := s.RetryEntry(ctx, userA, p.ID, later); err != nil || !found {
+		t.Fatalf("RetryEntry: found %v, %v", found, err)
+	}
+	var raw struct {
+		Status      string     `bson:"status"`
+		Attempts    int        `bson:"attempts"`
+		QueuedAt    time.Time  `bson:"queuedAt"`
+		LockedUntil *time.Time `bson:"lockedUntil"`
+		Error       any        `bson:"error"`
+	}
+	oid, _ := bson.ObjectIDFromHex(p.ID)
+	if err := s.entries.FindOne(ctx, bson.D{{Key: "_id", Value: oid}}).Decode(&raw); err != nil {
+		t.Fatal(err)
+	}
+	if raw.Status != "processing" || raw.Attempts != 0 || !raw.QueuedAt.Equal(later) || raw.LockedUntil != nil || raw.Error != nil {
+		t.Errorf("after RetryEntry: %+v", raw)
+	}
+	// Claimable again at once, with attempts 1.
+	e, attempts, found, err := s.ClaimNextEntry(ctx, later, later.Add(5*time.Minute))
+	if err != nil || !found || e.ID != p.ID || attempts != 1 {
+		t.Errorf("claim after retry = %s, %d, %v, %v", e.ID, attempts, found, err)
+	}
+}

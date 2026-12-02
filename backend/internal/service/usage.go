@@ -104,8 +104,11 @@ const refundTimeout = 5 * time.Second
 // Refund gives back one counted request of the user whose model call failed
 // because the model was unavailable (llm.ErrUnavailable, 503
 // MODEL_UNAVAILABLE): an overload at the provider is not the user's fault
-// and costs no model budget. It never fails the request: a database error
-// is only logged, and the request then simply stays counted.
+// and costs no model budget. Retry also uses it when the entry changed
+// before it could be queued again, so nothing will be read. It never fails
+// the request: a database error is only logged, and the request then simply
+// stays counted. For a background upload the worker refunds, possibly on a
+// later day than the upload was counted.
 //
 // It refunds on today's counter (Europe/Vienna). A request counted shortly
 // before midnight that fails after it is refunded on the new day, if that
@@ -125,7 +128,7 @@ func (u *Usage) Refund(ctx context.Context, userID string, kind core.LimitKind) 
 		slog.Warn("daily limit not refunded", "user", userID, "limit", string(kind), "error", err)
 		return
 	}
-	slog.Info("daily limit refunded: model unavailable", "user", userID, "limit", string(kind))
+	slog.Info("daily limit refunded", "user", userID, "limit", string(kind))
 }
 
 // refundIfUnavailable refunds the request if err means the model was
