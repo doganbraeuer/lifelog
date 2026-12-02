@@ -615,7 +615,7 @@ through the API.
 | `auditLog` fields | `_id`, `time`, `action`, `targetUsername`, `operator` (never passwords or tokens) |
 | `auditLog.action` values | `add`, `reset_password`, `disable`, `enable`, `revoke_sessions`, `revoke_all_sessions`, `list`, `delete`, `assign_orphans` |
 | `usage` fields | `_id`, `userId`, `day`, `kind`, `count`, `expiresAt` |
-| env | `TRUSTED_PROXIES` (default empty: the client IP is the address of the connection; behind Caddy on the same machine `127.0.0.1,::1`); `LIMIT_UPLOADS_PER_DAY` (30), `LIMIT_QUESTIONS_PER_DAY` (60), `LIMIT_TRANSCRIPTIONS_PER_DAY` (30) |
+| env | `TRUSTED_PROXIES` (default empty: the client IP is the address of the connection; behind Caddy on the same machine `127.0.0.1,::1`); `LIMIT_UPLOADS_PER_DAY` (30; proposed, background uploads: `0` = off, default `0`), `LIMIT_QUESTIONS_PER_DAY` (60), `LIMIT_TRANSCRIPTIONS_PER_DAY` (30) |
 
 ### Commands (cmd/users)
 
@@ -773,22 +773,26 @@ app-internal. Display texts are German and quoted as they appear.
 ## Background uploads (proposed, 2026-12-02)
 
 docs/API.md section 2 "Processing status and review", 3.1 "In the
-background", 3.2, 3.30, 3.31. Plan item E (meeting of 2026-11-30). Not
-built; the Go and Dart names are proposals for whoever builds it.
+background", 3.2, 3.30, 3.31. Plan item E (meeting of 2026-11-30). The
+backend is built (2026-12-03, Dylan; Dogan reviews): the Go names below are
+those in the code. The contract stays a proposal until Dogan has accepted
+it; the Dart names are proposals for the app.
 
 | German | English | Go / Dart type, field | Display text in the app |
 |---|---|---|---|
-| Hochladen im Hintergrund | background upload | form field `mode=background` (default `wait`) | |
+| Hochladen im Hintergrund | background upload | form field `mode=background` (default `wait`); Go `service.Upload.Background`, `service.TextUpload.Background`; `202 Accepted` | |
+| Eintrag annehmen (Datei und Eintrag `processing` speichern) | accept | Go `Uploader.accept` (internal) | |
 | Verarbeitungsstatus eines Eintrags (never just „Status“ in code: `verification.status` exists) | entry status: `processing`, `ready`, `failed` | Go `core.EntryStatus` (`EntryProcessing`, `EntryReady`, `EntryFailed`); Dart `EntryStatus` (`.processing`, `.ready`, `.failed`); `status` | „Wird verarbeitet“, –, „Fehlgeschlagen“ |
 | Fehler beim Lesen (am Eintrag) | entry error | `error` (`code`, `message`); Go `core.EntryError` (`EntryErrorUnreadable`, `EntryErrorExtractionFailed`, `EntryErrorModelUnavailable`, `EntryErrorInternal`, the same texts as a synchronous upload); Dart `EntryError` | the German `message` |
 | fehlender Status = gelesen (Einträge vor 2026-12-02) | status or ready | Go `core.StatusOrReady` | |
 | welche Einträge die Zeitleiste zeigt | list status | query `status=ready` / `all`; Go `core.ListStatus` (`ListReady`, `ListAll`), `core.ParseListStatus` | |
 | Eintrag noch nicht gelesen bzw. nicht fehlgeschlagen (409) | entry not ready / not failed | Go `core.EntryNotReadyError`, `core.EntryNotFailedError` (field `Status` → `details.status`) | |
 | Wert nur in der Zeile seines Namens gesucht (Prüfregel, Plan-Punkt F) | name row rule | Go `core.Verification.NameRowRule`; BSON `verification.nameRowRule` (omitempty, missing = `false`; not in the API response) | |
-| Warteschlange, Verarbeitung im Backend | queue, worker | `service.UploadWorker`; BSON `queuedAt`, `attempts` | |
-| erneut verarbeiten | retry | `POST /entries/{id}/retry` | „Erneut versuchen“ |
+| Warteschlange, Verarbeitung im Backend | queue, worker | `service.UploadWorker` (`NewUploadWorker`, `Run`), `service.MaxAttempts` (3), `service.WorkerPoll` (30 s); store `ClaimNextEntry` (the only store function across users), `CompleteEntry`, `FailEntry` (`store/queue.go`); BSON `queuedAt`, `attempts` | |
+| erneut verarbeiten | retry | `POST /entries/{id}/retry`; Go `Uploader.Retry`, store `RetryEntry`, api `Retrier` | „Erneut versuchen“ |
+| Eintrag noch nicht gelesen / nicht fehlgeschlagen (Fehlercodes) | entry not ready / not failed | `409 ENTRY_NOT_READY`, `409 ENTRY_NOT_FAILED`; Go `api.CodeEntryNotReady`, `api.CodeEntryNotFailed` | „Dieser Eintrag wird noch verarbeitet.“, „Dieser Eintrag konnte nicht verarbeitet werden.“, „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
 | Prüfung nötig | needs review | `needsReview`; Go `core.NeedsReview` (computed on every read; `core.EntrySummary.NeedsReview` for the short form) | „Bitte prüfen“ |
-| als geprüft markieren, Zeitpunkt der Prüfung | review, reviewed at | `PUT /entries/{id}/review`; `reviewedAt` | „Geprüft“ |
+| als geprüft markieren, Zeitpunkt der Prüfung | review, reviewed at | `PUT /entries/{id}/review`; `reviewedAt`; Go `Corrector.Review`, store `MarkReviewed`, api `Reviewer` | „Geprüft“ |
 | Status-Symbol in der Zeitleiste | status icon | `statusIconSize` (24, since 2026-12-02); grün (Haken), orange (!), rot (X), Ladekreis | screen reader texts „In Ordnung“, „Bitte prüfen“, „Fehlgeschlagen“, „Wird verarbeitet“ |
 | alle offenen Prüfungen nacheinander | review all | | „Alle prüfen (n)“ |
 | Fortschritt mehrerer Uploads | upload progress | | „3 von 12 verarbeitet“ |

@@ -40,8 +40,9 @@ calibration baseline (`docs/calibration/2026-11-11-baseline.md`). Since
 2026-11-18 everything belongs to that account; other accounts do not see
 it. On 503 (model overloaded) it waits and retries; files that already
 exist in the account answer 409 and are skipped, so running it again is
-harmless. Each upload counts against the account's daily limit (30 by
-default, `LIMIT_UPLOADS_PER_DAY`). Another backend:
+harmless. Each upload counts against the account's daily limit if one is
+set (`LIMIT_UPLOADS_PER_DAY`; off by default since 2026-12-02). Another
+backend:
 `LIFELOG_URL=http://192.168.0.10:8080 demo/upload.sh`.
 
 Afterwards wait about a minute until Atlas has indexed the chunks and run
