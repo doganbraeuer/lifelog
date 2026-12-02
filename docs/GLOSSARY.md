@@ -641,7 +641,7 @@ texts are German and quoted as they appear.
 | Eigenes Passwort festlegen / Passwort ändern | change password screen | `ChangePasswordScreen(mandatory: …)` |
 | Einwilligung, Hinweis zum Datenschutz | consent screen | `ConsentScreen(readOnly: …)`; „Bevor du startest“, „Zustimmen“, „Nicht jetzt“ |
 | Text und Version der Einwilligung | consent text, consent version | `consentTitle`, `consentParagraphs`, `consentVersion` (`"2026-11-26"`, with routines; before `"2026-11-23"`, `"2026-11-18"`); `session/consent_text.dart` |
-| Einstellungen | settings screen | `SettingsScreen`; „Einstellungen“, `settingsIconSize` (36) |
+| Einstellungen | settings screen | `SettingsScreen`; „Einstellungen“, `largeButtonIconSize` (36, shared with „Übersicht“; `widgets/navigation.dart`) |
 | Passwortfeld mit Augen-Symbol | password field | `PasswordField`; `widgets/password_field.dart` |
 | Passwortregeln der App | password rules | `checkNewPassword`, `minPasswordLength` (10), `maxPasswordBytes` (72); `session/password_rules.dart` |
 | Wartezeit in Minuten | wait hint | `waitHint` („Bitte warte etwa 1 Minute.“ / „… 3 Minuten.“) |
@@ -721,14 +721,18 @@ else below is stage 1.
 
 ### App (routines)
 
-Added 2026-11-27. Names in the app (`app/lib/`), all app-internal. Display
-texts are German and quoted as they appear.
+Added 2026-11-27; the rows for „Übersicht“, the status icon and the dialog
+„Uhrzeit“ were added 2026-12-02. Names in the app (`app/lib/`), all
+app-internal. Display texts are German and quoted as they appear.
 
 | German | English | Dart type / file |
 |---|---|---|
 | Reiter einer Modul-Shell | module page | `ModulePage` (`timeline`, `routines`, `upload`, `questions`); `screens/module_shell.dart` |
+| Knopf „Übersicht“ (zurück zu den Bereichen) und Titelleiste der Modul-Seiten | modules button, module app bar | `ModulesButton`, `moduleAppBar`; „Übersicht“; `largeButtonIconSize` (36, also „Einstellungen“), `largeButtonHeight` (52), `largeButtonToolbarHeight` (72); `widgets/navigation.dart` |
+| Platz für das Status-Symbol einer Zeile der Zeitleiste | status icon | `statusIconSize` (24), key `status-<entryId>`; empty until the multi-upload; `screens/timeline_screen.dart` |
 | Reiter „Routinen“ | routines screen | `RoutinesScreen`; „Routinen“, „Heute“, „Weitere Routinen“, „Neue Routine“, „Noch keine Routinen“ |
 | Formular einer Routine | routine form screen | `RoutineFormScreen`; „Neue Routine“, „Routine bearbeiten“, „Speichern“ |
+| Dialog „Uhrzeit“ (Stunde und Minute eintippen) | time input dialog | `TimeInputDialog`, `showTimeInput` (returns `"HH:MM"` or `null`); „Uhrzeit“, „Stunde“, „Minute“, „00 bis 23“, „00 bis 59“, „fehlt“, „Abbrechen“, „OK“; two digits of a valid hour, or a single 3 to 9, move on to the minutes; `widgets/time_input_dialog.dart` |
 | Detailseite einer Routine | routine detail screen | `RoutineDetailScreen`; „Fortschritt“, „Termine heute“, „Nächste Termine“, „Verlauf“, „Aktionen“, „Zusätzlich eintragen“ |
 | Termin eintragen (Blatt) | occurrence sheet | `OccurrenceSheet`, `showOccurrenceSheet`; „Termin: 08:00“, „Ja, erledigt“, „Nein, ausgelassen“, „Menge speichern“ |
 | Termin eintragen (Anfrage) und Ergebnis | log an occurrence, log result | `logOccurrence`, `LogResult` (`409 ROUTINE_LOG_EXISTS` = already logged, shown as information); `routines/log_occurrence.dart` (no Flutter UI; used by the screens and the reminder buttons in the background) |

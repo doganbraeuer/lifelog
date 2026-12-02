@@ -1,6 +1,5 @@
 // After re-sorting and after a new entry the timeline starts at the top.
-// Re-sorting builds a new list instead of moving the rows of the old one
-// (moving rows with OpenContainer while scrolling crashed on the phone).
+// Re-sorting builds a new list instead of moving the rows of the old one.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';

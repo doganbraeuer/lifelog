@@ -5,6 +5,7 @@ import '../api/api_exception.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
+import '../widgets/time_input_dialog.dart';
 import 'routine_actions.dart';
 
 /// Unit suggestions under the amount (only a help; any unit is allowed).
@@ -200,26 +201,10 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
     };
   }
 
-  Future<String?> _pickTime(String initial) async {
-    final parts = initial.split(':');
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(
-        hour: int.parse(parts[0]),
-        minute: int.parse(parts[1]),
-      ),
-      // Typing two numbers is easier than dragging a dial.
-      initialEntryMode: TimePickerEntryMode.input,
-      helpText: 'Uhrzeit',
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
-    );
-    if (picked == null) return null;
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(picked.hour)}:${two(picked.minute)}';
-  }
+  /// Two large fields „Stunde“ and „Minute“ instead of the Material time
+  /// picker (wish of 30 November): typing replaces the value.
+  Future<String?> _pickTime(String initial) =>
+      showTimeInput(context, initial: initial);
 
   Future<void> _addTime() async {
     final time = await _pickTime(_times.isEmpty ? '08:00' : _times.last);

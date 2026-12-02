@@ -109,8 +109,9 @@ questions only ever work within the open module.
 
 ### Where
 
-Module overview („Lifelog“, start screen): one tile per module. The icon in
-the top left of a module („Bereiche“) leads back.
+Module overview („Lifelog“, start screen): one tile per module. The large
+button „Übersicht“ (arrow) in the top left of a module leads back, as do
+the system back button and the back gesture.
 
 ### How to use
 
@@ -813,8 +814,11 @@ Tab „Zeitleiste“ (first tab of a module).
 ### How to use
 
 - Each row shows the type (icon and colored dot on the axis), the issuer
-  („Quelle unbekannt“ if none) and the date. Tap a row to open the
+  („Quelle unbekannt“ if none) and, on the right in the line of the type,
+  the date in larger type („ohne Datum“ if none; a date from the import
+  day with the time of the import). Tap a row to open the
   [entry](#11-entry).
+- The title bars of the module's pages have the light module color.
 - Sort menu: „Nach Dokumentdatum“ or „Nach Importdatum“. With the import
   date, the row also shows „Importiert: …“.
 - The order button switches between „Neueste zuerst“ and „Älteste zuerst“.
@@ -1454,7 +1458,13 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
    08:00 bis 20:00“), „täglich“ (every N days at the „Uhrzeiten“) or
    „wöchentlich“ (on the chosen „Wochentage“ every N weeks, at the
    „Uhrzeiten“). The buttons beside the interval change N; „Uhrzeit
-   hinzufügen“ adds a time.
+   hinzufügen“ adds a time, a tap on a time changes it. The dialog
+   „Uhrzeit“ has two large fields „Stunde“ and „Minute“ with a number
+   keyboard: the value is selected, so typing replaces it; a complete hour
+   moves on to the minutes (two digits, or a single 3 to 9, since no hour
+   starts with those; after 0, 1 or 2 a second digit may follow); „OK“
+   only accepts 00–23 and 00–59
+   („00 bis 23“, „00 bis 59“ otherwise), „Abbrechen“ changes nothing.
 5. „Zeitraum“: „Beginn“ (default today) and „Ende“, or „Kein Ende“.
 6. The card at the bottom states the plan in one sentence. „Speichern“:
    „„Vitamin D“ angelegt.“

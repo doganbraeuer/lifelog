@@ -348,9 +348,9 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: const ModulesButton(),
-        title: const Text('Routinen'),
+      appBar: moduleAppBar(
+        context,
+        title: 'Routinen',
         actions: [MockBanner(visible: widget.api.isMock)],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),

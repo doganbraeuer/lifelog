@@ -296,4 +296,130 @@ void main() {
       expect(api.patches.single.toJson(), {'amount': null});
     });
   });
+
+  group('time input', () {
+    final hourField = find.byKey(const ValueKey('time-hour'));
+    final minuteField = find.byKey(const ValueKey('time-minute'));
+    TextField field(WidgetTester tester, Finder finder) =>
+        tester.widget<TextField>(finder);
+    TextSelection all(String text) =>
+        TextSelection(baseOffset: 0, extentOffset: text.length);
+
+    /// New routine (one time, 08:00), then „Uhrzeit hinzufügen“.
+    Future<void> addTime(WidgetTester tester) async {
+      await openForm(tester, fastMock(withSampleData: false));
+      expect(preview(tester), 'Täglich um 08:00');
+      await tester.tap(find.text('Uhrzeit hinzufügen'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('two large fields with a number keyboard; the content is '
+        'selected on focus and two digits move on to the minutes', (
+      tester,
+    ) async {
+      await addTime(tester);
+      expect(find.byType(TimePickerDialog), findsNothing);
+      expect(find.text('Stunde'), findsOneWidget);
+      expect(find.text('Minute'), findsOneWidget);
+      for (final finder in [hourField, minuteField]) {
+        expect(field(tester, finder).keyboardType, TextInputType.number);
+        expect(field(tester, finder).style?.fontSize, greaterThanOrEqualTo(32));
+      }
+
+      // Starts in the hour with everything selected: typing replaces it.
+      final hour = field(tester, hourField);
+      expect(hour.focusNode!.hasFocus, isTrue);
+      expect(hour.controller!.selection, all('08'));
+
+      await tester.enterText(hourField, '21');
+      await tester.pump();
+      final minute = field(tester, minuteField);
+      expect(minute.focusNode!.hasFocus, isTrue);
+      expect(minute.controller!.selection, all('00'));
+
+      // A tap into a field selects everything too.
+      await tester.tap(hourField);
+      await tester.pump();
+      expect(hour.controller!.selection, all('21'));
+    });
+
+    testWidgets('„7“ then „30“ gives 07:30', (tester) async {
+      await addTime(tester);
+      await tester.enterText(hourField, '7');
+      await tester.enterText(minuteField, '30');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(hourField, findsNothing);
+      expect(preview(tester), 'Täglich um 07:30 und 08:00');
+    });
+
+    testWidgets('„9“ and „30“ give 09:30 without tapping the minutes: no '
+        'valid hour starts with 3 to 9', (tester) async {
+      await addTime(tester);
+      await tester.enterText(hourField, '9');
+      await tester.pump();
+      expect(field(tester, minuteField).focusNode!.hasFocus, isTrue);
+
+      // Typed into whichever field has the focus now, without a tap.
+      tester.testTextInput.enterText('30');
+      await tester.pump();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(hourField, findsNothing);
+      expect(preview(tester), 'Täglich um 08:00 und 09:30');
+    });
+
+    testWidgets('after „0“, „1“ or „2“ the focus stays in the hour field', (
+      tester,
+    ) async {
+      await addTime(tester);
+      for (final digit in ['0', '1', '2']) {
+        await tester.enterText(hourField, digit);
+        await tester.pump();
+        expect(field(tester, hourField).focusNode!.hasFocus, isTrue);
+        expect(field(tester, minuteField).focusNode!.hasFocus, isFalse);
+      }
+      // The second digit completes the hour.
+      tester.testTextInput.enterText('21');
+      await tester.pump();
+      expect(field(tester, minuteField).focusNode!.hasFocus, isTrue);
+    });
+
+    testWidgets('25 hours are refused', (tester) async {
+      await addTime(tester);
+      await tester.enterText(hourField, '25');
+      await tester.pump();
+      expect(find.text('00 bis 23'), findsOneWidget);
+      // An invalid hour does not move on to the minutes.
+      expect(field(tester, hourField).focusNode!.hasFocus, isTrue);
+
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(hourField, findsOneWidget);
+      expect(find.text('00 bis 23'), findsOneWidget);
+
+      await tester.enterText(hourField, '23');
+      await tester.enterText(minuteField, '60');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('00 bis 59'), findsOneWidget);
+      expect(hourField, findsOneWidget);
+    });
+
+    testWidgets('„Abbrechen“ changes nothing', (tester) async {
+      await openForm(tester, fastMock(withSampleData: false));
+      await tester.tap(find.widgetWithText(InputChip, '08:00'));
+      await tester.pumpAndSettle();
+      await tester.enterText(hourField, '9');
+      await tester.enterText(minuteField, '15');
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+
+      expect(hourField, findsNothing);
+      expect(preview(tester), 'Täglich um 08:00');
+      expect(find.widgetWithText(InputChip, '08:00'), findsOneWidget);
+    });
+  });
 }

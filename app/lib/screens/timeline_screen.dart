@@ -6,7 +6,6 @@ import '../model/entry.dart';
 import '../model/timeline_groups.dart';
 import '../module/module_catalog.dart';
 import '../widgets/motion.dart';
-import '../widgets/container_transform.dart';
 import '../widgets/error_view.dart';
 import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
@@ -68,11 +67,6 @@ class TimelineScreenState extends State<TimelineScreen> {
   /// With [toTop] the loaded list starts at the top (after re-sorting and
   /// after a new entry, so that it is visible). Otherwise the scroll
   /// position stays, e.g. after a correction.
-  ///
-  /// [toTop] also replaces the list instead of re-ordering it: each row is
-  /// an `OpenContainer` with global keys inside, and moving those rows in
-  /// place while the user scrolled crashed the element tree on the phone
-  /// (`_elements.contains(element)`).
   Future<void> reload({bool toTop = false}) async {
     if (toTop) _newListPending = true;
     final number = ++_requestNumber;
@@ -133,9 +127,9 @@ class TimelineScreenState extends State<TimelineScreen> {
   Widget build(BuildContext context) {
     final descending = _order == SortOrder.desc;
     return Scaffold(
-      appBar: AppBar(
-        leading: const ModulesButton(),
-        title: const Text('Zeitleiste'),
+      appBar: moduleAppBar(
+        context,
+        title: 'Zeitleiste',
         actions: [
           MockBanner(visible: widget.api.isMock),
           PopupMenuButton<Sort>(
@@ -172,7 +166,10 @@ class TimelineScreenState extends State<TimelineScreen> {
                 child: Text(
                   '${_sort == Sort.documentDate ? 'Dokumentdatum' : 'Importdatum'}'
                   ' · ${descending ? 'neueste zuerst' : 'älteste zuerst'}',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  // On the module color of the app bar, like its title.
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
                 ),
               ),
               // Progress bar when a list is already there and is being reloaded.
@@ -220,12 +217,6 @@ class TimelineScreenState extends State<TimelineScreen> {
   /// dot per entry.
   Widget _timelineAxis(List<EntrySummary> entries) {
     final groups = groupTimeline(entries, _sort);
-    // The entry view hangs on the top-level navigator; it gets the module's
-    // color scheme passed along (as with openPage).
-    final themes = InheritedTheme.capture(
-      from: context,
-      to: Navigator.of(context).context,
-    );
     final lines = <Widget>[];
     for (var g = 0; g < groups.length; g++) {
       final group = groups[g];
@@ -241,22 +232,14 @@ class TimelineScreenState extends State<TimelineScreen> {
         final last = g == groups.length - 1 && i == group.entries.length - 1;
         lines.add(
           // Key per entry: after deleting or re-sorting every row stays tied
-          // to its entry (the reverse animation of the container transform
-          // also lands in the right place).
-          ContainerTransform(
+          // to its entry.
+          _EntryRow(
             key: ValueKey('entry-${entry.id}'),
-            closedBuilder: (context, onOpen) => _EntryRow(
-              entry: entry,
-              showImport: _sort == Sort.importedAt,
-              lineBelow: !last,
-              onTap: onOpen,
-            ),
-            openBuilder: (_) =>
-                themes.wrap(EntryScreen(api: widget.api, entryId: entry.id)),
-            // Reload after a correction or a deletion.
-            onClosed: () {
-              if (mounted) reload();
-            },
+            entry: entry,
+            showImport: _sort == Sort.importedAt,
+            lineBelow: !last,
+            // Reloads after going back (correction or deletion).
+            onTap: () => openEntry(entry.id),
           ),
         );
       }
@@ -270,6 +253,9 @@ class TimelineScreenState extends State<TimelineScreen> {
 
 /// Width of the left column with line and dots.
 const _axisWidth = 64.0;
+
+/// Size of the status icon below the date in a timeline row.
+const statusIconSize = 24.0;
 
 /// Paints the vertical line of the timeline axis in the left column.
 class _AxisPainter extends CustomPainter {
@@ -354,6 +340,7 @@ class _MonthHeader extends StatelessWidget {
 
 class _EntryRow extends StatelessWidget {
   const _EntryRow({
+    super.key,
     required this.entry,
     required this.showImport,
     required this.lineBelow,
@@ -373,7 +360,9 @@ class _EntryRow extends StatelessWidget {
     final theme = Theme.of(context);
     final date = entry.documentDate;
     final issuer = entry.issuer;
-    final grey = theme.colorScheme.onSurfaceVariant;
+    final dateStyle = theme.textTheme.titleMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     final catalog = ModuleCatalog.of(context);
     // Soft tones from the type color; it only marks the type.
     final dot = ColorScheme.fromSeed(
@@ -420,31 +409,68 @@ class _EntryRow extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(left: _axisWidth - 8),
+          // Right column: on top the date, on the line of the title; below
+          // it room for a status icon.
           child: ListTile(
             contentPadding: const EdgeInsets.only(left: 8, right: 16),
-            title: Text(catalog.typeName(entry.module, entry.type)),
-            subtitle: Text(
-              [
-                issuer ?? 'Quelle unbekannt',
-                if (showImport)
-                  'Importiert: ${formatLocalTimestamp(entry.importedAt)}',
-              ].join('\n'),
-              maxLines: showImport ? 3 : 2,
-              overflow: TextOverflow.ellipsis,
+            // Title and date get at most half the width each and wrap if
+            // they need more (narrow phone, large text); the date stays
+            // flush right.
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Flexible(
+                  child: Text(catalog.typeName(entry.module, entry.type)),
+                ),
+                const SizedBox(width: 12),
+                // A date set from the import day shows the time of the
+                // import too, so it is clear that it is not from the
+                // document.
+                Flexible(
+                  child: date != null
+                      ? Text(
+                          entry.hasImportDate
+                              ? '${date.display}, ${formatLocalTime(entry.importedAt)}'
+                              : date.display,
+                          style: dateStyle,
+                          textAlign: TextAlign.end,
+                        )
+                      : Text(
+                          'ohne Datum',
+                          style: dateStyle?.copyWith(
+                            fontStyle: FontStyle.italic,
+                          ),
+                          textAlign: TextAlign.end,
+                        ),
+                ),
+              ],
+            ),
+            subtitle: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    [
+                      issuer ?? 'Quelle unbekannt',
+                      if (showImport)
+                        'Importiert: ${formatLocalTimestamp(entry.importedAt)}',
+                    ].join('\n'),
+                    maxLines: showImport ? 3 : 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Room for the status icon that comes with the multi-upload;
+                // empty for now.
+                SizedBox.square(
+                  key: ValueKey('status-${entry.id}'),
+                  dimension: statusIconSize,
+                ),
+              ],
             ),
             isThreeLine: showImport,
-            // A date set from the import day shows the time of the import
-            // too, so it is clear that it is not from the document.
-            trailing: date != null
-                ? Text(
-                    entry.hasImportDate
-                        ? '${date.display}, ${formatLocalTime(entry.importedAt)}'
-                        : date.display,
-                  )
-                : Text(
-                    'ohne Datum',
-                    style: TextStyle(fontStyle: FontStyle.italic, color: grey),
-                  ),
             onTap: onTap,
           ),
         ),

@@ -7,14 +7,10 @@ import '../platform/file_chooser.dart';
 import '../platform/voice_recorder.dart';
 import '../reminders/routine_sync.dart';
 import '../widgets/motion.dart';
-import '../widgets/container_transform.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 import 'module_shell.dart';
 import 'settings_screen.dart';
-
-/// Size of the settings icon on the „Bereiche“ screen (normal icons: 24).
-const settingsIconSize = 36.0;
 
 /// Start screen: one tile per module from the module catalog.
 ///
@@ -109,24 +105,22 @@ class _ModulesScreenState extends State<ModulesScreen>
     );
   }
 
-  /// Active tile: container transform from the tile to the module (on iOS
-  /// the normal transition). Inactive tile: just the tile.
+  /// Active tile: opens the module in its own color scheme. Inactive tile:
+  /// just the tile.
   Widget _tile(ModuleDefinition module) {
     if (!module.active) return _ModuleTile(module: module, onOpen: null);
-    final theme = moduleTheme(module);
-    return ContainerTransform(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      openColor: theme.colorScheme.surface,
-      closedBuilder: (context, onOpen) =>
-          _ModuleTile(module: module, onOpen: onOpen),
-      // The page hangs on the top-level navigator: pass the color scheme along.
-      openBuilder: (_) => Theme(
-        data: theme,
-        child: ModuleShell(
-          module: module,
-          api: widget.api,
-          fileChooser: widget.fileChooser,
-          voiceRecorder: widget.voiceRecorder,
+    return _ModuleTile(
+      module: module,
+      onOpen: () => openPage<void>(
+        context,
+        Theme(
+          data: moduleTheme(module),
+          child: ModuleShell(
+            module: module,
+            api: widget.api,
+            fileChooser: widget.fileChooser,
+            voiceRecorder: widget.voiceRecorder,
+          ),
         ),
       ),
     );
@@ -139,7 +133,7 @@ class _ModulesScreenState extends State<ModulesScreen>
       appBar: AppBar(
         title: const Text('Lifelog'),
         // Taller than usual, so that the large settings icon fits.
-        toolbarHeight: 72,
+        toolbarHeight: largeButtonToolbarHeight,
         actions: [
           MockBanner(visible: widget.api.isMock),
           // Large and clearly visible on purpose (wish of Prof. Pree).
@@ -148,7 +142,7 @@ class _ModulesScreenState extends State<ModulesScreen>
             child: IconButton.filledTonal(
               key: const ValueKey('settings-button'),
               tooltip: 'Einstellungen',
-              iconSize: settingsIconSize,
+              iconSize: largeButtonIconSize,
               icon: const Icon(Icons.settings_outlined),
               onPressed: () => Navigator.push(
                 context,

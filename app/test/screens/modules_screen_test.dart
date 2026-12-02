@@ -5,6 +5,7 @@ import 'package:lifelog/module/module_catalog.dart';
 import 'package:lifelog/screens/entry_screen.dart';
 import 'package:lifelog/screens/original_file_screen.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
+import 'package:lifelog/widgets/navigation.dart';
 
 import '../helpers.dart';
 
@@ -76,7 +77,7 @@ void main() {
   });
 
   group('navigation', () {
-    testWidgets('health opens the shell, „Bereiche“ leads back', (
+    testWidgets('health opens the shell, „Übersicht“ leads back', (
       tester,
     ) async {
       await startApp(tester);
@@ -85,14 +86,45 @@ void main() {
       expect(find.byType(TimelineScreen), findsOneWidget);
       expect(find.text('Labor Muster GmbH, Salzburg'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Bereiche'));
+      await tester.tap(find.text('Übersicht'));
       await tester.pumpAndSettle();
 
       expect(find.byType(TimelineScreen), findsNothing);
       expect(find.text('Bald verfügbar'), findsNWidgets(3));
     });
 
-    testWidgets('„Bereiche“ also exists in upload and questions', (
+    testWidgets('„Übersicht“ is an arrow with text, as large as the '
+        'settings button', (tester) async {
+      await startApp(tester);
+      final settingsButton = tester.getSize(
+        find.byKey(const ValueKey('settings-button')),
+      );
+      final settingsIcon = tester.getSize(find.byIcon(Icons.settings_outlined));
+      await openHealth(tester);
+
+      final back = find.byType(ModulesButton);
+      expect(
+        find.descendant(of: back, matching: find.text('Übersicht')),
+        findsOneWidget,
+      );
+      final arrow = find.descendant(
+        of: back,
+        matching: find.byIcon(Icons.arrow_back),
+      );
+      expect(arrow, findsOneWidget);
+      expect(tester.getSize(arrow), settingsIcon);
+      expect(
+        tester
+            .getSize(
+              find.descendant(of: back, matching: find.byType(FilledButton)),
+            )
+            .height,
+        settingsButton.height,
+      );
+      // The old symbol is gone.
+      expect(find.byIcon(Icons.apps), findsNothing);
+    });
+    testWidgets('„Übersicht“ also exists in upload and questions', (
       tester,
     ) async {
       await startApp(tester);
@@ -106,7 +138,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byTooltip('Bereiche'));
+        await tester.tap(find.text('Übersicht'));
         await tester.pumpAndSettle();
         expect(find.text('Bald verfügbar'), findsNWidgets(3), reason: tab);
       }
@@ -208,7 +240,7 @@ void main() {
     expect(find.byType(TimelineScreen), findsOneWidget);
     expect(find.textContaining('Noch keine Dokumente'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Bereiche'));
+    await tester.tap(find.text('Übersicht'));
     await tester.pumpAndSettle();
     await openHealth(tester);
     expect(find.text('Labor Muster GmbH, Salzburg'), findsOneWidget);

@@ -148,9 +148,9 @@ class _QuestionScreenState extends State<QuestionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: const ModulesButton(),
-        title: const Text('Fragen'),
+      appBar: moduleAppBar(
+        context,
+        title: 'Fragen',
         actions: [MockBanner(visible: widget.api.isMock)],
       ),
       // Not a ListView: it would not build the cards outside the screen,
