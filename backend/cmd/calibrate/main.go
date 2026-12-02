@@ -69,7 +69,7 @@ func run(threshold float64, username string) error {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 
-	db, err := store.Connect(ctx, c.MongoURI, c.MongoDB)
+	db, err := store.ConnectConfig(ctx, c)
 	if err != nil {
 		return err
 	}

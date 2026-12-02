@@ -100,7 +100,7 @@ func run(username string, onlyRemove, noChunks bool) error {
 		}
 	}
 
-	db, err := store.Connect(ctx, c.MongoURI, c.MongoDB)
+	db, err := store.ConnectConfig(ctx, c)
 	if err != nil {
 		return err
 	}
@@ -203,7 +203,7 @@ func createThrowaway(username string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	db, err := store.Connect(ctx, c.MongoURI, c.MongoDB)
+	db, err := store.ConnectConfig(ctx, c)
 	if err != nil {
 		return err
 	}

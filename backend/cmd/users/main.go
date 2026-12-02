@@ -240,7 +240,7 @@ func open() (*session, func(), error) {
 	// 60 s: several bcrypt hashes (about 0.25 s each) plus the database
 	// over the network.
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	db, err := store.Connect(ctx, c.MongoURI, c.MongoDB)
+	db, err := store.ConnectConfig(ctx, c)
 	if err != nil {
 		cancel()
 		return nil, nil, err

@@ -47,6 +47,7 @@ App ──HTTPS──▶ Caddy :443 ──▶ lifelog-server 127.0.0.1:8080 ─�
 | `/etc/lifelog-backup/mongodump.yaml` | URI and password of the Atlas user `lifelog-backup` (root:lifelog-backup, 640) |
 | `/etc/lifelog-backup/recipient.txt` | public `age` key the backups are encrypted with |
 | `/var/backups/lifelog/` | the encrypted backups (lifelog-backup, 700) |
+| `/var/lib/lifelog/files/` | original files, encrypted (lifelog, 750; only once switched on, below) |
 
 Configuration in `lifelog.env` (values in the password manager):
 
@@ -174,6 +175,43 @@ The app is built with the server address:
 ```sh
 cd app && flutter build apk --release --dart-define=API_BASE_URL=https://lifelog-test.duckdns.org
 ```
+
+## Original files on disk (planned, not yet switched on)
+
+Since PR `files-on-disk` the backend can keep the originals in
+`/var/lib/lifelog/files` instead of GridFS (Atlas M0 has 0.5 GB; on
+2026-12-02 the originals were 90 % of the data, about 3 MB per entry).
+Every file is encrypted with AES-256-GCM (`backend/internal/store/diskfiles.go`).
+Without `FILES_DIR` nothing changes.
+
+Switching on (with a deploy, after a backup):
+
+1. Key: `openssl rand -base64 32` **on the Mac**, store it in the password
+   manager („Lifelog Dateischlüssel (FILES_KEY)“) **before** using it.
+   Without the key no file and no backup of a file can be read.
+2. `sudo systemctl edit lifelog.service`:
+   ```
+   [Service]
+   StateDirectory=lifelog
+   StateDirectoryMode=0750
+   ```
+   systemd creates `/var/lib/lifelog` for the user `lifelog`; with
+   `ProtectSystem=strict` it is the only place besides the backups the
+   service may write.
+3. `lifelog.env`: `FILES_DIR=/var/lib/lifelog/files` and `FILES_KEY=…`
+   (in the editor, never with echo). Then restart; the log says
+   „original files on disk, encrypted“.
+4. Move the old files: `go run ./cmd/files` (copy and check), then
+   `go run ./cmd/files -remove` (frees Atlas). Built like the other
+   programs as `/opt/lifelog/bin/lifelog-files`, run with the configuration
+   like `lifelog-users`.
+5. Backup: `sudo usermod -aG lifelog lifelog-backup` (files are 640,
+   folders 750, group `lifelog`), and in `/usr/local/bin/lifelog-backup`
+   after the `mongodump` step a second archive of the folder, encrypted
+   with the same `age` key:
+   `tar -C /var/lib/lifelog -cf - files | age -R /etc/lifelog-backup/recipient.txt > ….files.tar.age.part`,
+   then rename like the database archive. The backup service needs
+   `ReadOnlyPaths=/var/lib/lifelog`. Restore test: both archives.
 
 ## Backup and restore
 
