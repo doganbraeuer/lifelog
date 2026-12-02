@@ -127,9 +127,8 @@ class TimelineScreenState extends State<TimelineScreen> {
   Widget build(BuildContext context) {
     final descending = _order == SortOrder.desc;
     return Scaffold(
-      appBar: AppBar(
-        leading: const ModulesButton(),
-        title: const Text('Zeitleiste'),
+      appBar: moduleAppBar(
+        title: 'Zeitleiste',
         actions: [
           MockBanner(visible: widget.api.isMock),
           PopupMenuButton<Sort>(

@@ -12,9 +12,6 @@ import '../widgets/navigation.dart';
 import 'module_shell.dart';
 import 'settings_screen.dart';
 
-/// Size of the settings icon on the „Bereiche“ screen (normal icons: 24).
-const settingsIconSize = 36.0;
-
 /// Start screen: one tile per module from the module catalog.
 ///
 /// Active modules open their shell (timeline, upload, questions) in their
@@ -136,7 +133,7 @@ class _ModulesScreenState extends State<ModulesScreen>
       appBar: AppBar(
         title: const Text('Lifelog'),
         // Taller than usual, so that the large settings icon fits.
-        toolbarHeight: 72,
+        toolbarHeight: largeButtonToolbarHeight,
         actions: [
           MockBanner(visible: widget.api.isMock),
           // Large and clearly visible on purpose (wish of Prof. Pree).
@@ -145,7 +142,7 @@ class _ModulesScreenState extends State<ModulesScreen>
             child: IconButton.filledTonal(
               key: const ValueKey('settings-button'),
               tooltip: 'Einstellungen',
-              iconSize: settingsIconSize,
+              iconSize: largeButtonIconSize,
               icon: const Icon(Icons.settings_outlined),
               onPressed: () => Navigator.push(
                 context,

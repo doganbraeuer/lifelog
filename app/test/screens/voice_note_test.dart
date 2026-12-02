@@ -578,7 +578,7 @@ void main() {
     await startRecording(tester);
     expect(recorder.hasFile, isTrue);
 
-    await tester.tap(find.byTooltip('Bereiche'));
+    await tester.tap(find.text('Übersicht'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ModulesScreen), findsOneWidget);

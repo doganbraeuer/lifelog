@@ -109,8 +109,9 @@ questions only ever work within the open module.
 
 ### Where
 
-Module overview („Lifelog“, start screen): one tile per module. The icon in
-the top left of a module („Bereiche“) leads back.
+Module overview („Lifelog“, start screen): one tile per module. The large
+button „Übersicht“ (arrow) in the top left of a module leads back, as do
+the system back button and the back gesture.
 
 ### How to use
 
