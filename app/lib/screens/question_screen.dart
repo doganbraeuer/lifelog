@@ -149,6 +149,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: moduleAppBar(
+        context,
         title: 'Fragen',
         actions: [MockBanner(visible: widget.api.isMock)],
       ),

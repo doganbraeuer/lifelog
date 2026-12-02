@@ -33,12 +33,17 @@ const largeButtonHeight = largeButtonIconSize + 16;
 /// with some room.
 const largeButtonToolbarHeight = 72.0;
 
-/// App bar of a module's pages: „Übersicht“ on the left, then [title].
-AppBar moduleAppBar({
+/// App bar of a module's pages: „Übersicht“ on the left, then [title], in
+/// the light module color (primaryContainer) with its text color, which
+/// keeps a contrast of at least 4.5:1.
+AppBar moduleAppBar(
+  BuildContext context, {
   required String title,
   List<Widget>? actions,
   PreferredSizeWidget? bottom,
 }) => AppBar(
+  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+  foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
   leading: const ModulesButton(),
   leadingWidth: ModulesButton.leadingWidth,
   // Less than the usual 16, so that the title still fits next to the button

@@ -314,6 +314,7 @@ class _UploadScreenState extends State<UploadScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: moduleAppBar(
+        context,
         title: 'Hochladen',
         actions: [MockBanner(visible: widget.api.isMock)],
       ),

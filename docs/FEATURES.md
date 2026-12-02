@@ -814,8 +814,11 @@ Tab „Zeitleiste“ (first tab of a module).
 ### How to use
 
 - Each row shows the type (icon and colored dot on the axis), the issuer
-  („Quelle unbekannt“ if none) and the date. Tap a row to open the
+  („Quelle unbekannt“ if none) and, on the right in the line of the type,
+  the date in larger type („ohne Datum“ if none; a date from the import
+  day with the time of the import). Tap a row to open the
   [entry](#11-entry).
+- The title bars of the module's pages have the light module color.
 - Sort menu: „Nach Dokumentdatum“ or „Nach Importdatum“. With the import
   date, the row also shows „Importiert: …“.
 - The order button switches between „Neueste zuerst“ and „Älteste zuerst“.
