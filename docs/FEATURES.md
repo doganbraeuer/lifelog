@@ -1458,7 +1458,11 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
    08:00 bis 20:00“), „täglich“ (every N days at the „Uhrzeiten“) or
    „wöchentlich“ (on the chosen „Wochentage“ every N weeks, at the
    „Uhrzeiten“). The buttons beside the interval change N; „Uhrzeit
-   hinzufügen“ adds a time.
+   hinzufügen“ adds a time, a tap on a time changes it. The dialog
+   „Uhrzeit“ has two large fields „Stunde“ and „Minute“ with a number
+   keyboard: the value is selected, so typing replaces it; two digits of
+   the hour move on to the minutes; „OK“ only accepts 00–23 and 00–59
+   („00 bis 23“, „00 bis 59“ otherwise), „Abbrechen“ changes nothing.
 5. „Zeitraum“: „Beginn“ (default today) and „Ende“, or „Kein Ende“.
 6. The card at the bottom states the plan in one sentence. „Speichern“:
    „„Vitamin D“ angelegt.“
