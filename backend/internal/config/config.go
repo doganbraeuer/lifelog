@@ -70,8 +70,12 @@ const (
 	DefaultWhisperURL   = "http://127.0.0.1:8178"
 
 	// Daily limits per user (docs/API.md, daily limits). They protect the
-	// model budget: the free tier allows only a few requests per day.
-	DefaultLimitUploadsPerDay        = 30
+	// model budget: the free tier allows only a few requests per day. 0
+	// switches a limit off. Uploads are off by default since 2026-12-02
+	// (background uploads: a user may upload all documents at once); the
+	// duplicate check, the single worker and the spend cap of the Gemini
+	// account protect the budget.
+	DefaultLimitUploadsPerDay        = 0
 	DefaultLimitQuestionsPerDay      = 60
 	DefaultLimitTranscriptionsPerDay = 30
 )
@@ -111,7 +115,7 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 
 	// Daily limits per user: LIMIT_UPLOADS_PER_DAY, LIMIT_QUESTIONS_PER_DAY,
-	// LIMIT_TRANSCRIPTIONS_PER_DAY.
+	// LIMIT_TRANSCRIPTIONS_PER_DAY. 0 = off.
 	LimitUploadsPerDay        int
 	LimitQuestionsPerDay      int
 	LimitTranscriptionsPerDay int
@@ -252,8 +256,8 @@ func Load(getenv func(string) string) (Config, error) {
 		{"LIMIT_TRANSCRIPTIONS_PER_DAY", DefaultLimitTranscriptionsPerDay, &c.LimitTranscriptionsPerDay},
 	} {
 		n, err := strconv.Atoi(withDefault(getenv(l.name), strconv.Itoa(l.def)))
-		if err != nil || n < 1 {
-			return Config{}, fmt.Errorf("%s must be a whole number ≥ 1", l.name)
+		if err != nil || n < 0 {
+			return Config{}, fmt.Errorf("%s must be a whole number ≥ 0 (0 = off)", l.name)
 		}
 		*l.target = n
 	}
