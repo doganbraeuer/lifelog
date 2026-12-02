@@ -14,8 +14,9 @@ Future<String?> showTimeInput(
 
 /// Dialog with two large fields „Stunde“ and „Minute“ instead of the
 /// Material time picker: a number keyboard, the content is selected when a
-/// field gets the focus (typing replaces it), two digits of a valid hour
-/// move on to the minutes, and „OK“ only accepts 00–23 and 00–59.
+/// field gets the focus (typing replaces it), a complete hour (two digits,
+/// or a single 3 to 9) moves on to the minutes, and „OK“ only accepts
+/// 00–23 and 00–59.
 class TimeInputDialog extends StatefulWidget {
   const TimeInputDialog({super.key, required this.initial});
 
@@ -75,8 +76,11 @@ class _TimeInputDialogState extends State<TimeInputDialog> {
 
   void _hourChanged(String text) {
     setState(() {});
-    // Two digits of a valid hour: on to the minutes.
-    if (text.length == 2 && _parse(text, 23) != null) {
+    // On to the minutes when the hour is complete: two digits of a valid
+    // hour, or a single 3 to 9 (no valid hour starts with it). After 0, 1
+    // or 2 a second digit may follow.
+    final hour = _parse(text, 23);
+    if (hour != null && (text.length == 2 || hour >= 3)) {
       _minuteFocus.requestFocus();
     }
   }

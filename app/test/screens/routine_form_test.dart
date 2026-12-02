@@ -354,6 +354,39 @@ void main() {
       expect(preview(tester), 'Täglich um 07:30 und 08:00');
     });
 
+    testWidgets('„9“ and „30“ give 09:30 without tapping the minutes: no '
+        'valid hour starts with 3 to 9', (tester) async {
+      await addTime(tester);
+      await tester.enterText(hourField, '9');
+      await tester.pump();
+      expect(field(tester, minuteField).focusNode!.hasFocus, isTrue);
+
+      // Typed into whichever field has the focus now, without a tap.
+      tester.testTextInput.enterText('30');
+      await tester.pump();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(hourField, findsNothing);
+      expect(preview(tester), 'Täglich um 08:00 und 09:30');
+    });
+
+    testWidgets('after „0“, „1“ or „2“ the focus stays in the hour field', (
+      tester,
+    ) async {
+      await addTime(tester);
+      for (final digit in ['0', '1', '2']) {
+        await tester.enterText(hourField, digit);
+        await tester.pump();
+        expect(field(tester, hourField).focusNode!.hasFocus, isTrue);
+        expect(field(tester, minuteField).focusNode!.hasFocus, isFalse);
+      }
+      // The second digit completes the hour.
+      tester.testTextInput.enterText('21');
+      await tester.pump();
+      expect(field(tester, minuteField).focusNode!.hasFocus, isTrue);
+    });
+
     testWidgets('25 hours are refused', (tester) async {
       await addTime(tester);
       await tester.enterText(hourField, '25');

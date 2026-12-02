@@ -732,7 +732,7 @@ app-internal. Display texts are German and quoted as they appear.
 | Platz für das Status-Symbol einer Zeile der Zeitleiste | status icon | `statusIconSize` (24), key `status-<entryId>`; empty until the multi-upload; `screens/timeline_screen.dart` |
 | Reiter „Routinen“ | routines screen | `RoutinesScreen`; „Routinen“, „Heute“, „Weitere Routinen“, „Neue Routine“, „Noch keine Routinen“ |
 | Formular einer Routine | routine form screen | `RoutineFormScreen`; „Neue Routine“, „Routine bearbeiten“, „Speichern“ |
-| Dialog „Uhrzeit“ (Stunde und Minute eintippen) | time input dialog | `TimeInputDialog`, `showTimeInput` (returns `"HH:MM"` or `null`); „Uhrzeit“, „Stunde“, „Minute“, „00 bis 23“, „00 bis 59“, „fehlt“, „Abbrechen“, „OK“; two digits of a valid hour move on to the minutes; `widgets/time_input_dialog.dart` |
+| Dialog „Uhrzeit“ (Stunde und Minute eintippen) | time input dialog | `TimeInputDialog`, `showTimeInput` (returns `"HH:MM"` or `null`); „Uhrzeit“, „Stunde“, „Minute“, „00 bis 23“, „00 bis 59“, „fehlt“, „Abbrechen“, „OK“; two digits of a valid hour, or a single 3 to 9, move on to the minutes; `widgets/time_input_dialog.dart` |
 | Detailseite einer Routine | routine detail screen | `RoutineDetailScreen`; „Fortschritt“, „Termine heute“, „Nächste Termine“, „Verlauf“, „Aktionen“, „Zusätzlich eintragen“ |
 | Termin eintragen (Blatt) | occurrence sheet | `OccurrenceSheet`, `showOccurrenceSheet`; „Termin: 08:00“, „Ja, erledigt“, „Nein, ausgelassen“, „Menge speichern“ |
 | Termin eintragen (Anfrage) und Ergebnis | log an occurrence, log result | `logOccurrence`, `LogResult` (`409 ROUTINE_LOG_EXISTS` = already logged, shown as information); `routines/log_occurrence.dart` (no Flutter UI; used by the screens and the reminder buttons in the background) |
