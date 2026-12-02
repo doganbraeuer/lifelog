@@ -16,7 +16,7 @@ Done when: the app starts in both modes, and tests cover the models, the mock an
 ```text
 Lifelog is a platform with several modules on one shared base, like the Adobe apps. The app opens on a module overview with tiles for Gesundheit (active) and Ernährung, Rezepte and Sport („Bald verfügbar“, not usable).
 Keep all modules in one central list with id (the module value from docs/API.md), name, icon, colour, allowed document types and active yes/no. A new module must be nothing more than a new entry in this list, and the list should be replaceable by backend data later. Each module gets a colour scheme from its colour (Gesundheit teal, Ernährung apple green, Rezepte orange, Sport blue); the screens stay the same for every module.
-The tiles show plenty of module colour, react with a slight press effect and fade in gently on start. Tapping a tile opens the module with a container transform (animations package).
+The tiles show plenty of module colour, react with a slight press effect and fade in gently on start. Tapping a tile opens the module as a normal page with the platform's transition (Android: predictive back; iOS: swiping back). After going back the tile must stay visible and tappable, also with „Animationen entfernen“.
 Done when: a test module needs only a list entry, and widget tests cover the overview.
 ```
 
@@ -32,7 +32,7 @@ Done when: tests show that the state survives page changes and that the keyboard
 
 ```text
 Show the module's entries as a timeline: month headings, a vertical line and coloured dots with the icon of the document type. The user sorts by document date or import date, ascending or descending. Group by the chosen date; entries without a date form their own group at the end. Write the grouping as a pure function.
-After re-sorting, an upload or a text import the list starts at the top; after a correction it keeps its position. On first load show skeleton placeholders instead of a spinner; an empty list shows a large icon and a button to upload. Colours only mark the type and never judge a value (no red or green; prescriptions purple). Tapping an entry opens it with a container transform.
+After re-sorting, an upload or a text import the list starts at the top; after a correction it keeps its position. On first load show skeleton placeholders instead of a spinner; an empty list shows a large icon and a button to upload. Colours only mark the type and never judge a value (no red or green; prescriptions purple). Tapping an entry opens it as a normal page with the platform's transition; after going back the row stays visible and tappable.
 Done when: grouping tests pass for both sort fields, including entries without a date.
 ```
 
