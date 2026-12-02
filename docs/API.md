@@ -722,16 +722,24 @@ set, if at least one of these applies:
 2. A field is `unconfirmed` or `corrected_unconfirmed`.
 3. `verification.source` is `ocr` or `mixed`: a photo or a scanned page.
    Here a value only counts as safe once a second model has read it too
-   (plan item F); until then, the user checks every photo and scan.
+   (plan item F); until then, the user checks every photo and scan. A
+   digital PDF (`pdf_text`) only counts as safe once the check requires
+   every value in the row of its name (plan item F); until then every file
+   needs a review. (Today a value with a unit or longer than 3 characters
+   counts if it is anywhere in the document. The backend keeps whether the
+   check used the row rule in the stored verification, `nameRowRule`; it is
+   not part of the response.)
 4. It is a file and `verification.total` is `0`: the vision LLM recognized
    no date, no issuer and no fact, so nothing was confirmed. A text import
    with `total` 0 needs no review: the user wrote the text.
 
-Otherwise `needsReview` is `false`: a digital PDF (`pdf_text`) or a text
-import whose every checked value was found. `false` means "no check
-needed", not "certainly correct". The rules are deterministic and covered
-by tests. Plan item F may make rule 2 stricter (e.g. a value only counts if
-it is in the row of its name); the field stays the same.
+Otherwise `needsReview` is `false`: a text import whose every checked value
+was found, and, once plan item F is built, a digital PDF (`pdf_text`) whose
+every value was found in the row of its name. Until then every file has
+`needsReview: true` until it is reviewed. `false` means "no check needed",
+not "certainly correct". The rules are deterministic and covered by tests.
+Plan item F changes what the check finds, not these rules; the field stays
+the same.
 
 Corrections ([3.5](#35-correct-recognized-values)) change `verification`
 and with it `needsReview`, but they do not set `reviewedAt`. A review stays
@@ -1088,8 +1096,10 @@ This also works for `text`.
    another, in the order they were accepted, for all users together: steps
    4 to 7 as above, with the same rules and time limits. At the end it
    stores the chunks, the words read from the original and the read values,
-   and sets `status: ready` last. Until then the entry has no chunks, so a
-   question never finds it ([3.6](#36-ask-a-question)).
+   and sets `status: ready` last. Its chunks can exist a moment before that
+   (and after a crash until the next attempt), but a question only names
+   `ready` entries as sources, so it never finds an entry that is not read
+   ([3.6](#36-ask-a-question)).
 4. If a step fails, the worker stores nothing of what it read, keeps the
    original file and sets `status: failed` with `error`. As before, the
    verification never makes an entry fail. After `MODEL_UNAVAILABLE` the
@@ -1253,9 +1263,9 @@ the module.
 the list only contains entries with status `ready`, as before; an older app
 never sees an entry without `type`. With `status=all` it also contains the
 entries that are `processing` or `failed`. These come **first**, regardless
-of `sort` and `order`, the newest first by `importedAt`: they have no date
-yet, and a failed entry needs the user. `count` counts all entries in the
-list.
+of `sort` and `order`, the newest first by `importedAt` (with the same
+`importedAt`, the larger `id` first): they have no date yet, and a failed
+entry needs the user. `count` counts all entries in the list.
 
 **Errors**
 
@@ -1549,9 +1559,12 @@ they always match the references in the text.
 
 The answer is based on `fullText`. Corrections to `facts` do not change it.
 
-(Proposal, background uploads) Only entries with status `ready` have
-chunks. A question never finds an entry that is still being read or whose
-reading failed.
+(Proposal, background uploads) Only entries with status `ready` are
+sources. The chunks of an entry that is still being read can exist a moment
+before it becomes `ready` (and after a crash of the backend until the next
+attempt); the backend leaves out every chunk whose entry is not `ready`. A
+question never finds an entry that is still being read or whose reading
+failed.
 
 **Response `200 OK` with a hit**
 
@@ -3682,7 +3695,10 @@ Collected with the proposal
    (0.5 GB). Measure the current use (plan item K) before the APK of
    2026-12-08; move the originals to the server disk afterwards.
 7. **Review rules:** a file with `total` 0 needs a review, a text import
-   with `total` 0 does not. A correction does not count as a review. Agreed?
+   with `total` 0 does not. A correction does not count as a review. A
+   digital PDF (`pdf_text`) needs a review until the check requires every
+   value in the row of its name (plan item F, Dogan; Dylan 2026-12-02), so
+   until then every file needs a review. Agreed?
 8. **Notification when done:** not in the APK of 2026-12-08; the app shows
    the result the next time it is opened.
 9. **Handwriting:** cannot be detected. A photo always needs a review

@@ -486,6 +486,7 @@ the text layer of a PDF, or OCR for photos and scans.
 |---|---|
 | collection mit den gelesenen Wörtern (Textebene oder OCR) | `ocr` (`_id` = entry ID; `engine`, `pages`, `words`) |
 | entry field in MongoDB | `verification` (missing in old entries → `unchecked`/`not_run`) |
+| Prüfung suchte jeden Wert nur in der Zeile seines Namens (proposed, background uploads) | `verification.nameRowRule` (BSON only, see [Background uploads](#background-uploads-proposed-2026-12-02)) |
 | Messung der OCR-Qualität, Prüfung nachtragen | `cmd/ocrcheck` (`-write`, `-values`, `-out`, `-demo`, `-upscale`, `-downscale`, `-extra`) |
 | alle Einträge neu prüfen | recheck | `cmd/ocrcheck -recheck` (stores only with `-write`) |
 | Prüfung nachtragen (Service) | verifier | `service.Verifier`, `Check`, `Save`, `NeedsCheck` |
@@ -779,10 +780,14 @@ built; the Go and Dart names are proposals for whoever builds it.
 |---|---|---|---|
 | Hochladen im Hintergrund | background upload | form field `mode=background` (default `wait`) | |
 | Verarbeitungsstatus eines Eintrags (never just „Status“ in code: `verification.status` exists) | entry status: `processing`, `ready`, `failed` | Go `core.EntryStatus` (`EntryProcessing`, `EntryReady`, `EntryFailed`); Dart `EntryStatus` (`.processing`, `.ready`, `.failed`); `status` | „Wird verarbeitet“, –, „Fehlgeschlagen“ |
-| Fehler beim Lesen (am Eintrag) | entry error | `error` (`code`, `message`); Dart `EntryError` | the German `message` |
+| Fehler beim Lesen (am Eintrag) | entry error | `error` (`code`, `message`); Go `core.EntryError` (`EntryErrorUnreadable`, `EntryErrorExtractionFailed`, `EntryErrorModelUnavailable`, `EntryErrorInternal`, the same texts as a synchronous upload); Dart `EntryError` | the German `message` |
+| fehlender Status = gelesen (Einträge vor 2026-12-02) | status or ready | Go `core.StatusOrReady` | |
+| welche Einträge die Zeitleiste zeigt | list status | query `status=ready` / `all`; Go `core.ListStatus` (`ListReady`, `ListAll`), `core.ParseListStatus` | |
+| Eintrag noch nicht gelesen bzw. nicht fehlgeschlagen (409) | entry not ready / not failed | Go `core.EntryNotReadyError`, `core.EntryNotFailedError` (field `Status` → `details.status`) | |
+| Wert nur in der Zeile seines Namens gesucht (Prüfregel, Plan-Punkt F) | name row rule | Go `core.Verification.NameRowRule`; BSON `verification.nameRowRule` (omitempty, missing = `false`; not in the API response) | |
 | Warteschlange, Verarbeitung im Backend | queue, worker | `service.UploadWorker`; BSON `queuedAt`, `attempts` | |
 | erneut verarbeiten | retry | `POST /entries/{id}/retry` | „Erneut versuchen“ |
-| Prüfung nötig | needs review | `needsReview` | „Bitte prüfen“ |
+| Prüfung nötig | needs review | `needsReview`; Go `core.NeedsReview` (computed on every read; `core.EntrySummary.NeedsReview` for the short form) | „Bitte prüfen“ |
 | als geprüft markieren, Zeitpunkt der Prüfung | review, reviewed at | `PUT /entries/{id}/review`; `reviewedAt` | „Geprüft“ |
 | Status-Symbol in der Zeitleiste | status icon | `statusIconSize` (24, since 2026-12-02); grün (Haken), orange (!), rot (X), Ladekreis | screen reader texts „In Ordnung“, „Bitte prüfen“, „Fehlgeschlagen“, „Wird verarbeitet“ |
 | alle offenen Prüfungen nacheinander | review all | | „Alle prüfen (n)“ |
