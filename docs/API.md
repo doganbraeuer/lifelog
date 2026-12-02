@@ -1,6 +1,6 @@
 # Lifelog REST API (prototype)
 
-Status: 2026-11-27 · Version `v1` · Draft
+Status: 2026-12-02 · Version `v1` · Draft
 (Changes: see [section 5](#5-changes))
 
 **Routines, since 2026-11-23:** stage 1 is implemented in the backend:
@@ -10,6 +10,14 @@ routines, occurrences, logs, pauses and the user's time zone
 Stage 2, the routine suggestions on entries
 ([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29), is still a
 proposal; every part of it is marked "(proposal, stage 2)".
+
+**Background uploads, proposal of 2026-12-02:** the app sends several files
+one after another; the backend accepts each at once and reads it in the
+background. Every entry gets a processing status and a review mark
+([section 2](#processing-status-and-review-proposal-background-uploads),
+[3.1](#in-the-background-proposal-background-uploads), 3.2, 3.30, 3.31).
+Not implemented; every part of it is marked "(proposal, background
+uploads)".
 
 This document defines the interface between the Flutter app (`app/`) and the
 Go backend (`backend/`). Both sides build against this contract. Changes to
@@ -137,6 +145,15 @@ time):
 
 - The counters are stored in the database, so a restart of the backend
   does not reset them. Admins have the same limits.
+- (Proposal, background uploads) `0` switches a limit off: the backend
+  counts nothing for it and never answers `LIMIT_REACHED` for it. Today it
+  refuses `0` at start; this changes. The default of `uploads` becomes `0`
+  (meeting of 2026-11-30: a user may upload all of her documents at once,
+  with no limit per batch or per day). Duplicate detection, the single
+  worker ([3.1](#in-the-background-proposal-background-uploads)) and the
+  spend cap of the Gemini account protect the budget. `questions` and
+  `transcriptions` keep 60 and 30 for now
+  ([open question 5](#open-questions-on-background-uploads-2026-12-02)).
 
 ### Modules
 
@@ -202,6 +219,8 @@ depends on the code.
 | 409 | `ROUTINE_LOG_EXISTS` | (since 2026-11-23) The occurrence already has a log; `details.logId`. `message`: „Dieser Termin ist schon eingetragen.“ |
 | 409 | `ROUTINE_NAME_TAKEN` | (since 2026-11-23) The user already has a routine with this name in the module; `details.routineId`. `message`: „Eine Routine mit diesem Namen gibt es schon.“ |
 | 409 | `ROUTINE_LIMIT_REACHED` | (since 2026-11-23) Too many routines, pauses or logs (3.16); `details.limit` (`routines`, `pauses`, `logs`) and `details.max`. `message` e.g.: „Du hast schon 50 Routinen. Lösche eine, bevor du eine neue anlegst.“ |
+| 409 | `ENTRY_NOT_READY` | (proposal, background uploads) The entry is still being read or reading it failed, so it cannot be corrected or marked as reviewed; `details.status` (`processing` or `failed`). `message`: „Dieser Eintrag wird noch verarbeitet.“ or „Dieser Eintrag konnte nicht verarbeitet werden.“ |
+| 409 | `ENTRY_NOT_FAILED` | (proposal, background uploads) Retry of an entry whose reading did not fail; `details.status` (`processing` or `ready`). `message`: „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
 | 413 | `FILE_TOO_LARGE` | File or recording larger than 10 MB, or text longer than 100,000 characters |
 | 413 | `AUDIO_TOO_LONG` | Recording longer than 5 minutes (since 2026-11-12) |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Upload: not JPEG, PNG, HEIC, WebP or PDF. Transcription: not one of the audio formats in 3.9 |
@@ -300,7 +319,7 @@ return an entry:
 |---|---|---|
 | `id` | String | ObjectId of the entry |
 | `module` | String | Required. Area the entry belongs to, see [modules](#modules). Comes from the upload (field `module`, default `health`), not from the vision LLM. |
-| `type` | String | Document type within the module. For `health` one of `doctor_letter`, `lab_report`, `prescription`, `other` |
+| `type` | String | Document type within the module. For `health` one of `doctor_letter`, `lab_report`, `prescription`, `other`. (Proposal, background uploads) `null` while `status` is `processing` or `failed`. |
 | `documentDate` | String or `null` | Date on the document, see section 1 |
 | `documentDateSource` | String | Since 2026-11-23. Where `documentDate` comes from: `document` (from the document or the entered text, or there is none) or `import` (a text import named no date, so the backend set the day of the import in Europe/Vienna, see 3.1). Always present, also in the short form. Entries stored before have `document`. The app shows an `import` date with the time of the import, e.g. „23.11.2026 (Importdatum)“. |
 | `importedAt` | String | Time of the upload |
@@ -311,6 +330,10 @@ return an entry:
 | `corrections` | List | Corrected fields with the originally recognized value |
 | `verification` | Object | Check of the recognized values by a second reader (PDF text layer or OCR), see [verification](#verification). Always present. |
 | `routineSuggestions` | List | (proposal, stage 2, 2026-11-23) Intakes or activities of the user's routines that the model found in the document, not yet confirmed, see [routine suggestions](#routine-suggestions-proposal-stage-2). Always present, `[]` if there are none. |
+| `status` | String | (proposal, background uploads) `processing`, `ready` or `failed`, see [processing status and review](#processing-status-and-review-proposal-background-uploads). Not the `status` of `verification`. |
+| `error` | Object or `null` | (proposal, background uploads) Why reading failed; only for `failed`. |
+| `needsReview` | Boolean | (proposal, background uploads) `true` if the user should check the recognized values against the original. Computed by the backend. |
+| `reviewedAt` | String or `null` | (proposal, background uploads) When the user marked the entry as checked (RFC 3339, UTC). |
 
 **`facts`**
 
@@ -495,7 +518,7 @@ succeeds; a failed check is never an HTTP error. `reason`:
 | `too_many_pages` | PDF with more than 10 pages |
 | `image_too_large` | Image with more than 50 megapixels; it is not decoded, to protect the server's memory |
 | `no_text` | Neither text layer nor OCR found any text, e.g. a very blurry photo |
-| `not_run` | Entry from before 2026-11-11, never checked |
+| `not_run` | Entry from before 2026-11-11, never checked. (Proposal, background uploads) Also while an entry is `processing` or `failed`. |
 
 `verification` describes the current values: after a correction
 (`PATCH`, section 3.5) the backend checks again against the words stored at
@@ -658,6 +681,76 @@ or a quote.
   pending suggestions from all entries of the user.
 - Entries stored before have `"routineSuggestions": []`.
 
+### Processing status and review (proposal, background uploads)
+
+> **Proposal of 2026-12-02 (Dylan), to be agreed with Dogan. Not
+> implemented.** From the meeting of 2026-11-30 with Prof. Pree: a user
+> uploads many documents at once (e.g. all her blood reports), with no
+> limit per batch. Every entry appears in the timeline at once and shows
+> its state; values that the second reader could not confirm are marked
+> for a check by the user. For the APK of 2026-12-08.
+
+Every entry gets four fields, in the full entry and in the short form:
+
+```json
+{
+  "status": "ready",
+  "error": null,
+  "needsReview": true,
+  "reviewedAt": null
+}
+```
+
+| Field | Type | Note |
+|---|---|---|
+| `status` | String | `processing`: accepted, being read in the background ([3.1](#in-the-background-proposal-background-uploads)). `ready`: read and stored, like every entry so far. `failed`: reading failed, see `error`; the original file is kept. Entries stored before, and every synchronous upload, have `ready`. |
+| `error` | Object or `null` | Only for `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload. `null` otherwise. |
+| `needsReview` | Boolean | `true` if the user should check the recognized values against the original, see below. Always `false` for `processing` and `failed`. |
+| `reviewedAt` | String or `null` | When the user marked the entry as checked ([3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)), RFC 3339, UTC. `null` until then. |
+
+While an entry is `processing` or `failed`, nothing has been read yet:
+`type`, `documentDate` and `issuer` are `null`, `fullText` is `""`, `facts`
+and `corrections` are `[]`, and `verification` is `unchecked` with reason
+`not_run`. `file` is complete, so the app can show the original.
+
+**When an entry needs a review**
+
+An entry with status `ready` has `needsReview: true` until `reviewedAt` is
+set, if at least one of these applies:
+
+1. `verification.status` is `unchecked`: nothing could be compared.
+2. A field is `unconfirmed` or `corrected_unconfirmed`.
+3. `verification.source` is `ocr` or `mixed`: a photo or a scanned page.
+   Here a value only counts as safe once a second model has read it too
+   (plan item F); until then, the user checks every photo and scan.
+4. It is a file and `verification.total` is `0`: the vision LLM recognized
+   no date, no issuer and no fact, so nothing was confirmed. A text import
+   with `total` 0 needs no review: the user wrote the text.
+
+Otherwise `needsReview` is `false`: a digital PDF (`pdf_text`) or a text
+import whose every checked value was found. `false` means "no check
+needed", not "certainly correct". The rules are deterministic and covered
+by tests. Plan item F may make rule 2 stricter (e.g. a value only counts if
+it is in the row of its name); the field stays the same.
+
+Corrections ([3.5](#35-correct-recognized-values)) change `verification`
+and with it `needsReview`, but they do not set `reviewedAt`. A review stays
+when the user corrects a value afterwards.
+
+**What the app shows** (Dylan, 2026-11-30)
+
+| State | Symbol in the timeline |
+|---|---|
+| `processing` | Loading circle; the row is greyed out |
+| `failed` | Red circle with a white X |
+| `ready`, `needsReview: true` | Orange circle with a white ! |
+| `ready`, `needsReview: false` | Green circle with a white check |
+
+Never by color alone: each state has its own shape and a text for screen
+readers. The symbol sits in the place below the date (`statusIconSize`,
+since 2026-12-02). „Alle prüfen (n)“ opens the entries with
+`needsReview: true` one after another; each is marked with 3.31.
+
 ### Short form for the timeline
 
 The list only returns what the timeline needs. `fullText`, `facts`, `file`,
@@ -689,6 +782,30 @@ timeline can show a date from the import day with the time of the import
   "documentDateSource": "import",
   "importedAt": "2026-11-23T09:46:12Z",
   "issuer": null
+}
+```
+
+(Proposal, background uploads) The short form also carries `status`,
+`error`, `needsReview` and `reviewedAt` (section above), and `fileName`
+(as `file.fileName`), so the app can name an entry that has no type yet.
+`GET /entries` returns entries that are not `ready` only on request
+([3.2](#32-list-entries-for-the-timeline)), because an older app expects a
+`type`. An entry being read:
+
+```json
+{
+  "id": "6750a1b2c3d4e5f6a7b8c9d0",
+  "module": "health",
+  "type": null,
+  "documentDate": null,
+  "documentDateSource": "document",
+  "importedAt": "2026-12-03T09:12:44Z",
+  "issuer": null,
+  "fileName": "befund_2024_03.pdf",
+  "status": "processing",
+  "error": null,
+  "needsReview": false,
+  "reviewedAt": null
 }
 ```
 
@@ -726,6 +843,8 @@ timeline can show a date from the import day with the time of the import
 | `DELETE` | `/api/v1/routines/{id}/logs/{logId}` | (since 2026-11-23) Delete a log |
 | `POST` | `/api/v1/entries/{id}/routine-suggestions/{suggestionId}/confirm` | (proposal, stage 2) Confirm a routine suggestion; creates a log |
 | `DELETE` | `/api/v1/entries/{id}/routine-suggestions/{suggestionId}` | (proposal, stage 2) Reject a routine suggestion |
+| `POST` | `/api/v1/entries/{id}/retry` | (proposal, background uploads) Read a failed entry again |
+| `PUT` | `/api/v1/entries/{id}/review` | (proposal, background uploads) Mark an entry as checked by the user |
 
 ### 3.1 Upload and extract a file or text
 
@@ -741,6 +860,7 @@ Content-Type: multipart/form-data; boundary=----lifelog
 | `file` | Exactly one file. Either `file` or `text`, not both. |
 | `text` | Document content as text (UTF-8), e.g. from a text field in the app. Either `file` or `text`, not both. |
 | `module` | Optional, default `health`. See [modules](#modules). |
+| `mode` | (proposal, background uploads) Optional. `wait` (default): synchronous as described here. `background`: the backend answers at once with `202 Accepted` and reads the document afterwards, see [in the background](#in-the-background-proposal-background-uploads). |
 
 For `file`:
 
@@ -852,7 +972,9 @@ never causes an error code.
 
 The call is **synchronous** and can take up to about 60 seconds. The app
 shows a loading indicator meanwhile and sets its HTTP timeout for this call
-to at least 90 seconds.
+to at least 90 seconds. (Proposal, background uploads: with
+`mode=background` it answers at once, see
+[below](#in-the-background-proposal-background-uploads).)
 
 **Response `201 Created`**
 
@@ -925,7 +1047,7 @@ If the original could not be read, `verification` looks like this:
 |---|---|---|
 | 400 | `FILE_MISSING` | Neither `file` nor `text`, or the content is empty or only whitespace |
 | 400 | `INVALID_REQUEST` | `file` and `text` together, more than one file or more than one `text` field, `text` not valid UTF-8 (`details.field`: `text`), or unknown `module` (`details.field`, `details.value`) |
-| 409 | `DUPLICATE` | The same user already has a file or text with the same SHA-256 hash. `details.entryId` names the existing entry. |
+| 409 | `DUPLICATE` | The same user already has a file or text with the same SHA-256 hash. `details.entryId` names the existing entry. (Proposal, background uploads) `details.status` names its status; a `processing` or `failed` entry counts as uploaded too. |
 | 413 | `FILE_TOO_LARGE` | File over 10 MB or text over 100,000 characters (then `details.maxChars`: `100000`) |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Not JPEG, PNG, HEIC, WebP or PDF |
 | 422 | `UNREADABLE` | No document recognizable, e.g. blurry photo (only for `file`) |
@@ -949,6 +1071,111 @@ the existing entry:
 }
 ```
 
+#### In the background (proposal, background uploads)
+
+With the form field `mode=background` the app sends several files one
+after another, each in its own request, without waiting for the reading.
+This also works for `text`.
+
+1. Steps 1 to 3 run in the request, as above: check, duplicate (`409`),
+   daily limit (`429`).
+2. The backend stores the original file and the entry with
+   `status: processing` (the fields as in
+   [processing status and review](#processing-status-and-review-proposal-background-uploads))
+   and answers `202 Accepted`. One request thus takes about as long as the
+   transfer of the file.
+3. A single worker in the backend reads the accepted entries one after
+   another, in the order they were accepted, for all users together: steps
+   4 to 7 as above, with the same rules and time limits. At the end it
+   stores the chunks, the words read from the original and the read values,
+   and sets `status: ready` last. Until then the entry has no chunks, so a
+   question never finds it ([3.6](#36-ask-a-question)).
+4. If a step fails, the worker stores nothing of what it read, keeps the
+   original file and sets `status: failed` with `error`. As before, the
+   verification never makes an entry fail. After `MODEL_UNAVAILABLE` the
+   upload is given back to the daily limit, as described in
+   [daily limits](#daily-limits).
+5. After a restart of the backend, entries still `processing` are read again
+   from the start, in the same order. An entry that was started three times
+   without finishing becomes `failed` with `INTERNAL_ERROR`, so no entry
+   stays `processing` forever.
+
+Reading takes about 20 to 60 seconds per document; with one worker, 50
+documents take about 15 to 50 minutes. The app does not have to stay open:
+the backend reads on. While the app is in the foreground and has entries in
+`processing`, it asks for their state with `GET /entries?status=all` (3.2)
+or `GET /entries/{id}` (3.3), at most every 5 seconds.
+
+**Response `202 Accepted`**
+
+```http
+Location: /api/v1/entries/6750a1b2c3d4e5f6a7b8c9d0
+```
+
+The body is the full entry in its `processing` form:
+
+```json
+{
+  "id": "6750a1b2c3d4e5f6a7b8c9d0",
+  "module": "health",
+  "type": null,
+  "documentDate": null,
+  "documentDateSource": "document",
+  "importedAt": "2026-12-03T09:12:44Z",
+  "issuer": null,
+  "fullText": "",
+  "facts": [],
+  "file": {
+    "id": "6750a1b2c3d4e5f6a7b8c9d1",
+    "fileName": "befund_2024_03.pdf",
+    "mimeType": "application/pdf",
+    "size": 211456,
+    "sha256": "9b2e4c6a8d0f1e3a5c7b9d2f4e6a8c0b1d3f5a7c9e2b4d6f8a0c1e3b5d7f9a2c"
+  },
+  "corrections": [],
+  "verification": {
+    "status": "unchecked",
+    "reason": "not_run",
+    "source": null,
+    "engine": null,
+    "checkedAt": null,
+    "confirmed": 0,
+    "corrected": 0,
+    "total": 0,
+    "matchPercent": null,
+    "fields": []
+  },
+  "status": "processing",
+  "error": null,
+  "needsReview": false,
+  "reviewedAt": null
+}
+```
+
+**Errors** in the request are only those of steps 1 to 3: `400`, `409`,
+`413`, `415`, `429` and `500` as in the table above. `UNREADABLE`,
+`EXTRACTION_FAILED` and `MODEL_UNAVAILABLE` come later, as `error` on the
+entry. An unknown `mode` is `400 INVALID_REQUEST` (`details.field`:
+`mode`).
+
+Without `mode`, or with `mode=wait`, nothing changes: the upload stays
+synchronous and its entry is `ready` (or nothing is stored). An older app
+keeps working.
+
+A failed entry:
+
+```json
+{
+  "status": "failed",
+  "error": {
+    "code": "UNREADABLE",
+    "message": "Darauf ist kein lesbares Dokument zu erkennen. Versuche es mit einem schärferen Foto."
+  },
+  "needsReview": false,
+  "reviewedAt": null
+}
+```
+
 ### 3.2 List entries for the timeline
 
 ```http
@@ -962,6 +1189,7 @@ GET /api/v1/entries?module=health&sort=documentDate&order=desc
 | `module` | see [modules](#modules) | `health` |
 | `sort` | `documentDate`, `importedAt` | `documentDate` |
 | `order` | `desc`, `asc` | `desc` |
+| `status` | (proposal, background uploads) `ready`, `all` | `ready` |
 
 All parameters are optional. The list only contains the user's own entries
 of the chosen module, never those of other users (see
@@ -1021,11 +1249,19 @@ No entries: `200 OK` with `"entries": []` and `"count": 0`.
 The prototype has no pagination. The list always contains all entries of
 the module.
 
+(Proposal, background uploads) Without `status`, or with `status=ready`,
+the list only contains entries with status `ready`, as before; an older app
+never sees an entry without `type`. With `status=all` it also contains the
+entries that are `processing` or `failed`. These come **first**, regardless
+of `sort` and `order`, the newest first by `importedAt`: they have no date
+yet, and a failed entry needs the user. `count` counts all entries in the
+list.
+
 **Errors**
 
 | HTTP | Code | Note |
 |---|---|---|
-| 400 | `INVALID_PARAMETER` | e.g. `sort=issuer` or an unknown `module` |
+| 400 | `INVALID_PARAMETER` | e.g. `sort=issuer` or an unknown `module`; (proposal, background uploads) an unknown `status` |
 | 500 | `INTERNAL_ERROR` | |
 
 ```json
@@ -1051,7 +1287,9 @@ No body. `{id}` is the ID of the entry.
 **Response `200 OK`**
 
 The full entry including `fullText` and `corrections`, exactly like the
-example in [section 2](#full-entry).
+example in [section 2](#full-entry). (Proposal, background uploads) In every
+status; while `processing` or `failed` in the form shown in
+[3.1](#in-the-background-proposal-background-uploads).
 
 **Errors**
 
@@ -1071,7 +1309,8 @@ The app uses this to show the original next to the recognized values. This
 makes it possible to check whether the vision LLM read correctly.
 
 The file is only returned if the entry belongs to the user; the backend
-also checks the owner stored with the file itself.
+also checks the owner stored with the file itself. (Proposal, background
+uploads) In every status: the file is stored before it is read.
 
 **Response `200 OK`**
 
@@ -1231,6 +1470,7 @@ The updated full entry. Excerpt for the example above:
 | 400 | `FIELD_NOT_CORRECTABLE` | e.g. `fullText`, `module`, `importedAt`, `file`, `facts.<id>.name`. `details.field` names the field. |
 | 404 | `ENTRY_NOT_FOUND` | No entry with this ID, or it belongs to another user; nothing is changed |
 | 404 | `FACT_NOT_FOUND` | `details.factId` names the unknown ID |
+| 409 | `ENTRY_NOT_READY` | (proposal, background uploads) The entry is `processing` or `failed`; `details.status`. Nothing is changed. |
 | 500 | `INTERNAL_ERROR` | |
 
 If a date has the right format but does not exist (`"2026-02-31"`), the
@@ -1308,6 +1548,10 @@ numbers `number` are not necessarily without gaps (e.g. only `1` and `3`);
 they always match the references in the text.
 
 The answer is based on `fullText`. Corrections to `facts` do not change it.
+
+(Proposal, background uploads) Only entries with status `ready` have
+chunks. A question never finds an entry that is still being read or whose
+reading failed.
 
 **Response `200 OK` with a hit**
 
@@ -1392,6 +1636,11 @@ runs to completion.
 
 Afterwards the same file can be uploaded again, because its hash is no
 longer stored.
+
+(Proposal, background uploads) Deleting works in every status. If the
+entry is `processing`, the worker stops at its next step and stores
+nothing; whatever it had already stored is removed. The upload is not given
+back to the daily limit.
 
 **Response `204 No Content`**
 
@@ -3114,6 +3363,66 @@ No body. Removes the suggestion from the entry; nothing else changes.
 | 404 | `ROUTINE_SUGGESTION_NOT_FOUND` | Also when rejecting it a second time; `details.suggestionId` |
 | 500 | `INTERNAL_ERROR` | |
 
+### 3.30 Read a failed entry again (proposal, background uploads)
+
+```http
+POST /api/v1/entries/6750a1b2c3d4e5f6a7b8c9d0/retry
+```
+
+No body. For an entry with status `failed`, e.g. after
+`MODEL_UNAVAILABLE`. The app offers it as „Erneut versuchen“.
+
+**Processing in the backend**
+
+1. The entry must belong to the user (`404`) and be `failed` (`409
+   ENTRY_NOT_FAILED`).
+2. Count it against the daily limit `uploads`, like a new upload: reading
+   calls the vision LLM again.
+3. Set `status: processing` and `error: null` and put the entry at the end
+   of the worker's queue. `id`, `importedAt` and the original file stay the
+   same.
+
+**Response `202 Accepted`:** the full entry in its `processing` form, as in
+[3.1](#in-the-background-proposal-background-uploads).
+
+**Errors**
+
+| HTTP | Code | Note |
+|---|---|---|
+| 400 | `INVALID_ID` | `{id}` is not a valid ObjectId |
+| 404 | `ENTRY_NOT_FOUND` | No entry with this ID, or it belongs to another user |
+| 409 | `ENTRY_NOT_FAILED` | The entry is `processing` or `ready`; `details.status` |
+| 429 | `LIMIT_REACHED` | Daily limit reached, `details.limit`: `uploads` |
+| 500 | `INTERNAL_ERROR` | |
+
+### 3.31 Mark an entry as reviewed (proposal, background uploads)
+
+```http
+PUT /api/v1/entries/6727a1f3c2b4e5d6f7a8b9c0/review
+```
+
+No body (an empty body or `{}` is accepted). The user has compared the
+recognized values with the original; the app sends this with „Geprüft“ in
+the entry and in „Alle prüfen (n)“.
+
+- Sets `reviewedAt` to the current time. If it is already set, it stays:
+  calling again changes nothing.
+- Also allowed for an entry with `needsReview: false`.
+- Taking a review back is not planned.
+
+**Response `200 OK`:** the full entry, with `reviewedAt` set and
+`needsReview: false`.
+
+**Errors**
+
+| HTTP | Code | Note |
+|---|---|---|
+| 400 | `INVALID_ID` | `{id}` is not a valid ObjectId |
+| 400 | `INVALID_REQUEST` | The body is neither empty nor `{}` |
+| 404 | `ENTRY_NOT_FOUND` | No entry with this ID, or it belongs to another user |
+| 409 | `ENTRY_NOT_READY` | The entry is `processing` or `failed`; `details.status` |
+| 500 | `INTERNAL_ERROR` | |
+
 ---
 
 ## 4. Open points
@@ -3153,9 +3462,9 @@ Planned behaviour:
   ([daily limits](#daily-limits)) and the consent ([3.15](#315-record-the-consent)).
   Still open: limits per month, and a way for users to see how much of
   their daily limit is left.
-- **Asynchronous upload:** instead of waiting up to 60 seconds,
-  `POST /entries` could return `202 Accepted` immediately. The app then
-  polls the status.
+- **Asynchronous upload:** proposal of 2026-12-02, see
+  [in the background](#in-the-background-proposal-background-uploads) and
+  [open questions on background uploads](#open-questions-on-background-uploads-2026-12-02).
 - **Pagination** of the timeline once there are many entries.
 - **Adding and deleting facts**, in case the vision LLM misses a value.
 - **Filter by `type`** in the timeline.
@@ -3352,9 +3661,72 @@ as decided.
     minutes acceptable, also for medication? If not: ask for
     `SCHEDULE_EXACT_ALARM` in the app settings, with a hint to the user.
 
+### Open questions on background uploads (2026-12-02)
+
+Collected with the proposal
+([processing status and review](#processing-status-and-review-proposal-background-uploads),
+3.1, 3.2, 3.30, 3.31).
+
+1. **Who builds what:** Dogan the backend (worker, status, 3.30, 3.31) and
+   Dylan the app, or Dylan both and Dogan reviews.
+2. **Try again by itself:** after `MODEL_UNAVAILABLE` (Gemini overloaded),
+   should the worker try once more after a few minutes before the entry
+   turns red? During an outage, 50 uploads would otherwise all fail.
+3. **More than one worker:** Gemini (paid tier) would allow it; OCR needs
+   the CPU (4 vCPU on the server). Measure first.
+4. **Order between users:** 100 files of one user delay the single upload
+   of another by up to an hour. Take turns per user instead of one queue?
+5. **Limits for questions and transcriptions:** keep 60 and 30, or also
+   `0` (off)?
+6. **Storage:** 100 photos of 3 MB are 300 MB, more than half of Atlas M0
+   (0.5 GB). Measure the current use (plan item K) before the APK of
+   2026-12-08; move the originals to the server disk afterwards.
+7. **Review rules:** a file with `total` 0 needs a review, a text import
+   with `total` 0 does not. A correction does not count as a review. Agreed?
+8. **Notification when done:** not in the APK of 2026-12-08; the app shows
+   the result the next time it is opened.
+9. **Handwriting:** cannot be detected. A photo always needs a review
+   (rule 3), which covers it for now.
+
 ---
 
 ## 5. Changes
+
+### 2026-12-02: Background uploads and review (proposal, Dylan, to be agreed with Dogan)
+
+**Proposal** for plan item E (meeting of 2026-11-30). Additive: an older
+app sends no `mode` and no `status`, and sees exactly what it sees today.
+
+1. **Upload in the background** ([3.1](#in-the-background-proposal-background-uploads)):
+   form field `mode=background`; `202 Accepted` with the entry in status
+   `processing`; one worker reads one entry after another; restart and
+   failure rules.
+2. **Entry** ([section 2](#processing-status-and-review-proposal-background-uploads)):
+   new fields `status` (`processing`, `ready`, `failed`), `error`,
+   `needsReview`, `reviewedAt`, in the full entry and the short form; the
+   short form also gets `fileName`. `type` is `null` until the entry is
+   read.
+3. **Timeline** ([3.2](#32-list-entries-for-the-timeline)): new parameter
+   `status` (`ready`, `all`); entries that are not `ready` only with
+   `status=all`, first in the list.
+4. **New endpoints:** read a failed entry again
+   ([3.30](#330-read-a-failed-entry-again-proposal-background-uploads)),
+   mark an entry as reviewed
+   ([3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)).
+5. **Existing endpoints:** correcting answers `409 ENTRY_NOT_READY` while an
+   entry is not `ready` (3.5); questions only find `ready` entries (3.6);
+   deleting works in every status and stops the worker (3.7); the original
+   file can be fetched in every status (3.4).
+6. **New error codes** `409 ENTRY_NOT_READY` and `409 ENTRY_NOT_FAILED`; new
+   `details.status`, also for `409 DUPLICATE`.
+7. **Daily limits:** `0` switches a limit off; the default of `uploads`
+   becomes `0`.
+8. **Backend:** BSON fields `status`, `error`, `reviewedAt` and, only
+   internal, the start count and the time of queueing; an index for the
+   worker; a missing `status` counts as `ready`, so no migration.
+   **App:** several files at once, a queue on the phone that survives
+   closing the app, one progress bar in „Hochladen“, the status symbols in
+   the timeline, „Alle prüfen (n)“, „Erneut versuchen“.
 
 ### 2026-11-27: Reminders in the app, points 2, 5 and 7 (Dylan, Dogan reviews)
 
