@@ -10,7 +10,8 @@
 //	go run ./cmd/readcheck -models gemini-3.1-flash-lite,gemini-3.8-flash -out ../docs/ocr/2026-12-02-models.md
 //
 // Per model and file: values read correctly, wrong value, wrong unit,
-// missing, invented (not in the document), and the time.
+// missing, invented (not in the document), wrong lab mark (H/L), and the
+// time.
 package main
 
 import (
@@ -35,6 +36,7 @@ type truthFact struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 	Unit  string `json:"unit"`
+	Flag  string `json:"flag"` // the lab's mark (H/L), "" if none
 }
 
 type truth struct {
@@ -46,7 +48,7 @@ type truth struct {
 type result struct {
 	model, file                           string
 	total, correct, wrongValue, wrongUnit int
-	missing, invented                     int
+	missing, invented, wrongFlag          int
 	dateOK                                bool
 	took                                  time.Duration
 	err                                   error
@@ -210,6 +212,14 @@ func compare(r *result, want []truthFact, got []core.ExtractedFact) {
 		default:
 			r.correct++
 		}
+		flag := ""
+		if g.Flag != nil {
+			flag = *g.Flag
+		}
+		if norm(flag) != norm(w.Flag) {
+			r.wrongFlag++
+			r.note("Kennzeichen: %s %q statt %q", w.Name, flag, w.Flag)
+		}
 	}
 	for i, g := range got {
 		if !used[i] {
@@ -259,8 +269,8 @@ func line(r result) string {
 	if r.err != nil {
 		return fmt.Sprintf("%-24s %-44s FEHLER nach %.0f s: %v", r.model, r.file, r.took.Seconds(), r.err)
 	}
-	return fmt.Sprintf("%-24s %-44s richtig %2d/%d · falscher Wert %d · andere Einheit %d · fehlt %d · zusätzlich %d · Datum %s · %.0f s",
-		r.model, r.file, r.correct, r.total, r.wrongValue, r.wrongUnit, r.missing, r.invented, yes(r.dateOK), r.took.Seconds())
+	return fmt.Sprintf("%-24s %-44s richtig %2d/%d · falscher Wert %d · andere Einheit %d · fehlt %d · zusätzlich %d · Kennzeichen falsch %d · Datum %s · %.0f s",
+		r.model, r.file, r.correct, r.total, r.wrongValue, r.wrongUnit, r.missing, r.invented, r.wrongFlag, yes(r.dateOK), r.took.Seconds())
 }
 
 func yes(b bool) string {
@@ -272,14 +282,14 @@ func yes(b bool) string {
 
 func markdown(rs []result) string {
 	var b strings.Builder
-	b.WriteString("| Modell | Dokument | richtig | falscher Wert | andere Einheit | fehlt | zusätzlich | Datum | Dauer |\n|---|---|---|---|---|---|---|---|---|\n")
+	b.WriteString("| Modell | Dokument | richtig | falscher Wert | andere Einheit | fehlt | zusätzlich | Kennzeichen falsch | Datum | Dauer |\n|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, r := range rs {
 		if r.err != nil {
-			fmt.Fprintf(&b, "| %s | %s | Fehler: %v | | | | | | %.0f s |\n", r.model, r.file, r.err, r.took.Seconds())
+			fmt.Fprintf(&b, "| %s | %s | Fehler: %v | | | | | | | %.0f s |\n", r.model, r.file, r.err, r.took.Seconds())
 			continue
 		}
-		fmt.Fprintf(&b, "| %s | %s | %d/%d | %d | %d | %d | %d | %s | %.0f s |\n",
-			r.model, r.file, r.correct, r.total, r.wrongValue, r.wrongUnit, r.missing, r.invented, yes(r.dateOK), r.took.Seconds())
+		fmt.Fprintf(&b, "| %s | %s | %d/%d | %d | %d | %d | %d | %d | %s | %.0f s |\n",
+			r.model, r.file, r.correct, r.total, r.wrongValue, r.wrongUnit, r.missing, r.invented, r.wrongFlag, yes(r.dateOK), r.took.Seconds())
 	}
 	return b.String()
 }

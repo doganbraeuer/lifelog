@@ -343,6 +343,8 @@ return an entry:
 | `name` | String | Label, e.g. `"Hämoglobin"` |
 | `value` | String | Always a string, exactly as on the document (`"14,2"`, `"<0,5"`, `"positiv"`). Nothing is lost by converting to numbers. |
 | `unit` | String, optional | Missing if the document names no unit |
+| `flag` | String, optional | The lab's own mark next to the value for "outside the reference range", exactly as printed (`"H"`, `"L"`, `"+"`, `"*"`, `"↑"`; at most 3 characters). Missing if none is printed. Never computed by the backend or the model (no assessment of values). The app shows it as „vom Labor als außerhalb des Referenzbereichs markiert“ with the fixed sentence „Besprich markierte Werte mit deiner Ärztin oder deinem Arzt.“ (since 2026-12-03, plan of 30.11., point H) |
+| `reference` | String, optional | Reference range as printed (`"12,0 - 16,0"`, `"< 35"`). Missing if none is printed. |
 
 **`file`**
 

@@ -143,6 +143,9 @@ type factJSON struct {
 	Name  string  `json:"name"`
 	Value string  `json:"value"`
 	Unit  *string `json:"unit,omitempty"` // missing if the document names none
+	// Flag and Reference as printed by the lab; missing if none (API.md).
+	Flag      *string `json:"flag,omitempty"`
+	Reference *string `json:"reference,omitempty"`
 }
 
 type fileJSON struct {
@@ -163,7 +166,7 @@ type correctionJSON struct {
 func entryToJSON(e core.Entry) entryJSON {
 	facts := make([]factJSON, 0, len(e.Facts)) // never nil
 	for _, f := range e.Facts {
-		facts = append(facts, factJSON{ID: f.ID, Name: f.Name, Value: f.Value, Unit: f.Unit})
+		facts = append(facts, factJSON{ID: f.ID, Name: f.Name, Value: f.Value, Unit: f.Unit, Flag: f.Flag, Reference: f.Reference})
 	}
 	corrections := make([]correctionJSON, 0, len(e.Corrections)) // never nil
 	for _, c := range e.Corrections {

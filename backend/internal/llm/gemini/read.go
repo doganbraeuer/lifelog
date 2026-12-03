@@ -87,7 +87,8 @@ func fieldRules(allowedTypes []string, where, how string) string {
 - facts: concrete details ` + where + `, e.g. measurements, lab values, medications, dosages. For each detail name, value and unit.
   - value always as text, exactly as ` + how + `, with decimal comma and comparison signs (e.g. "14,2", "<0,5", "positiv").
   - unit separate from the value (e.g. "g/dl"), null if none is given.
-  - Reference ranges not as a separate detail.`
+  - reference: the reference range printed for this value, exactly as ` + how + ` (e.g. "12,0 - 16,0", "< 35"), null if none is given. Not as a separate detail.
+  - flag: the mark ` + where + ` next to this value that shows it is outside the reference range (e.g. "H", "L", "+", "*", "↑"), exactly as ` + how + `; null if there is none. Never decide this yourself by comparing value and reference range.`
 }
 
 // readSchema is the JSON schema for the response. With structured output
@@ -123,8 +124,13 @@ func textSchema(allowedTypes []string) map[string]any {
 						"name":  map[string]any{"type": "string"},
 						"value": map[string]any{"type": "string"},
 						"unit":  stringOrNull,
+						"flag": map[string]any{
+							"type":        []string{"string", "null"},
+							"description": "The document's own mark for a value outside the reference range, e.g. H or L; null if none is printed",
+						},
+						"reference": stringOrNull,
 					},
-					"required": []string{"name", "value", "unit"},
+					"required": []string{"name", "value", "unit", "flag", "reference"},
 				},
 			},
 		},
@@ -140,9 +146,11 @@ type extractionJSON struct {
 	Type         string  `json:"type"`
 	FullText     string  `json:"fullText"`
 	Facts        []struct {
-		Name  string  `json:"name"`
-		Value string  `json:"value"`
-		Unit  *string `json:"unit"`
+		Name      string  `json:"name"`
+		Value     string  `json:"value"`
+		Unit      *string `json:"unit"`
+		Flag      *string `json:"flag"`
+		Reference *string `json:"reference"`
 	} `json:"facts"`
 }
 
@@ -234,7 +242,7 @@ func parseExtractionJSON(text string) (extractionJSON, error) {
 func (a extractionJSON) toExtraction() core.Extraction {
 	facts := make([]core.ExtractedFact, 0, len(a.Facts))
 	for _, f := range a.Facts {
-		facts = append(facts, core.ExtractedFact{Name: f.Name, Value: f.Value, Unit: f.Unit})
+		facts = append(facts, core.ExtractedFact{Name: f.Name, Value: f.Value, Unit: f.Unit, Flag: f.Flag, Reference: f.Reference})
 	}
 	return core.Extraction{
 		DocumentDate: a.DocumentDate,

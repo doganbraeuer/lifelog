@@ -87,6 +87,14 @@ type Fact struct {
 	Name  string
 	Value string
 	Unit  *string // nil if the document names no unit
+	// Flag: the mark the lab printed next to the value because it is
+	// outside the reference range ("H", "L", "+", "*"), exactly as printed;
+	// nil if none. Only the lab's own mark, never computed by us or the
+	// model (plan of 30.11., point H: no assessment of values).
+	Flag *string
+	// Reference: the reference range as printed ("12,0 - 16,0", "< 35");
+	// nil if none.
+	Reference *string
 }
 
 // File refers to the stored original file.

@@ -231,3 +231,37 @@ func TestCheckDate(t *testing.T) {
 		}
 	}
 }
+
+// Flag and reference as the lab printed them (plan of 30.11., point H).
+// Whitespace is trimmed, empty becomes nil, and a "flag" longer than a
+// mark is no flag.
+func TestCheckExtraction_FlagAndReference(t *testing.T) {
+	x := valid()
+	x.Facts = []ExtractedFact{
+		{Name: "Hämoglobin", Value: "17,2", Unit: ptr("g/dl"), Flag: ptr(" H "), Reference: ptr(" 12,0 - 16,0 ")},
+		{Name: "Leukozyten", Value: "6,8", Unit: ptr("G/l"), Flag: ptr(""), Reference: ptr("")},
+		{Name: "Zink", Value: "62", Unit: ptr("µg/dl"), Flag: ptr("zu niedrig"), Reference: ptr("70 - 120")},
+	}
+	e, _, err := CheckExtraction(x, "health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct{ flag, reference *string }{
+		{ptr("H"), ptr("12,0 - 16,0")},
+		{nil, nil},
+		{nil, ptr("70 - 120")},
+	}
+	for i, w := range want {
+		f := e.Facts[i]
+		if !equalPtr(f.Flag, w.flag) || !equalPtr(f.Reference, w.reference) {
+			t.Errorf("%s: flag %v reference %v, want %v %v", f.Name, showPtr(f.Flag), showPtr(f.Reference), showPtr(w.flag), showPtr(w.reference))
+		}
+	}
+}
+
+func showPtr(s *string) string {
+	if s == nil {
+		return "<nil>"
+	}
+	return *s
+}
