@@ -157,7 +157,17 @@ func (d *DiskFiles) save(uid, fid bson.ObjectID, data []byte) error {
 		_ = os.Remove(tmpName)
 		return fmt.Errorf("save file: %w", err)
 	}
+	syncDir(dir)
 	return nil
+}
+
+// syncDir makes the rename itself durable (the folder entry), not only the
+// file content. Best effort: Windows cannot sync a folder.
+func syncDir(dir string) {
+	if f, err := os.Open(dir); err == nil {
+		_ = f.Sync()
+		_ = f.Close()
+	}
 }
 
 // open reads and decrypts a file. found is false if it does not exist.
@@ -233,12 +243,19 @@ type MoveResult struct {
 	UserID  string // empty: the file has no owner and was skipped
 	Size    int64
 	Removed bool // deleted from GridFS after the copy was checked
+	Gone    bool // deleted by the user during the move: no copy kept
 }
 
 // MoveFilesToDisk copies every original from GridFS to the disk and checks
 // that it reads back byte for byte. With remove it then deletes the GridFS
 // copy; without, GridFS keeps it (a dry run that can be repeated). Files
 // without an owner are skipped (cmd/users assign-orphans first).
+//
+// Stop the server while moving (docs/SERVER.md): a user who deletes an
+// entry in the middle could otherwise leave its copy on disk. The two
+// windows that remain without a stop are handled: a file already gone
+// from GridFS is skipped, and a file deleted between reading and writing
+// is detected afterwards and its copy removed.
 func (s *Store) MoveFilesToDisk(ctx context.Context, remove bool, each func(MoveResult)) error {
 	if s.disk == nil {
 		return errors.New("FILES_DIR is not set")
@@ -264,6 +281,11 @@ func (s *Store) MoveFilesToDisk(ctx context.Context, remove bool, each func(Move
 		}
 		r.UserID = f.Metadata.UserID.Hex()
 		data, err := s.readGridFS(ctx, f.ID)
+		if errors.Is(err, mongo.ErrFileNotFound) {
+			r.Gone = true
+			each(r)
+			continue
+		}
 		if err != nil {
 			return err
 		}
@@ -274,6 +296,19 @@ func (s *Store) MoveFilesToDisk(ctx context.Context, remove bool, each func(Move
 		back, found, err := s.disk.open(f.Metadata.UserID, f.ID)
 		if err != nil || !found || string(back) != string(data) {
 			return fmt.Errorf("file %s: copy on disk does not match, GridFS kept", f.ID.Hex())
+		}
+		// Deleted while we copied? Then the copy must go too.
+		still, err := s.ownsFile(ctx, f.Metadata.UserID, f.ID)
+		if err != nil {
+			return err
+		}
+		if !still {
+			if err := s.disk.remove(f.Metadata.UserID, f.ID); err != nil {
+				return err
+			}
+			r.Gone = true
+			each(r)
+			continue
 		}
 		if remove {
 			if err := s.files.Delete(ctx, f.ID); err != nil && !errors.Is(err, mongo.ErrFileNotFound) {

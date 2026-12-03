@@ -5,8 +5,8 @@
 //	go run ./cmd/files            # copy and check every file, GridFS keeps it
 //	go run ./cmd/files -remove    # copy, check, then delete it from GridFS
 //
-// Every copy is read back and compared byte for byte before anything is
-// deleted. Running it twice is harmless. Files without an owner are
+// Stop the server first (sudo systemctl stop lifelog). Every copy is read
+// back and compared byte for byte before anything is deleted. Running it twice is harmless. Files without an owner are
 // skipped (first: cmd/users assign-orphans).
 package main
 
@@ -51,12 +51,17 @@ func run(remove bool) error {
 	}
 	defer db.Disconnect(context.Background())
 
-	var moved, removed, skipped int
+	var moved, removed, skipped, gone int
 	var bytes int64
 	err = db.MoveFilesToDisk(ctx, remove, func(r store.MoveResult) {
 		if r.UserID == "" {
 			skipped++
 			fmt.Printf("skipped %s: no owner\n", r.FileID)
+			return
+		}
+		if r.Gone {
+			gone++
+			fmt.Printf("gone %s: deleted by the user meanwhile, no copy kept\n", r.FileID)
 			return
 		}
 		moved++
@@ -66,8 +71,8 @@ func run(remove bool) error {
 		}
 		fmt.Printf("ok %s (%d KB)\n", r.FileID, r.Size/1024)
 	})
-	fmt.Printf("\nDatabase %q → %s: %d copied and checked (%.1f MB), %d deleted from GridFS, %d skipped.\n",
-		c.MongoDB, c.FilesDir, moved, float64(bytes)/1e6, removed, skipped)
+	fmt.Printf("\nDatabase %q → %s: %d copied and checked (%.1f MB), %d deleted from GridFS, %d skipped, %d deleted meanwhile.\n",
+		c.MongoDB, c.FilesDir, moved, float64(bytes)/1e6, removed, skipped, gone)
 	if !remove && moved > 0 {
 		fmt.Println("GridFS still has every file. Run with -remove to free the space in Atlas.")
 	}

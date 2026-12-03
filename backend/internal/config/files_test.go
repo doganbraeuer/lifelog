@@ -1,6 +1,7 @@
 package config
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -16,14 +17,15 @@ func TestLoad_FilesOff(t *testing.T) {
 }
 
 func TestLoad_FilesOn(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "files") // absolute on every system
 	e := complete()
-	e["FILES_DIR"] = "/var/lib/lifelog/files"
+	e["FILES_DIR"] = dir
 	e["FILES_KEY"] = testFilesKey
 	c, err := Load(env(e))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.FilesDir != "/var/lib/lifelog/files" || len(c.FilesKey) != 32 {
+	if c.FilesDir != dir || len(c.FilesKey) != 32 {
 		t.Errorf("dir %q, key %d bytes", c.FilesDir, len(c.FilesKey))
 	}
 }

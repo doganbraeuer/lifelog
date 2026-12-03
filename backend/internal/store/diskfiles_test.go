@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -39,7 +40,7 @@ func TestDiskFiles_RoundTrip(t *testing.T) {
 		t.Error("plain text on disk")
 	}
 	info, _ := os.Stat(d.path(uid, fid))
-	if info.Mode().Perm() != 0o640 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o640 { // Windows has no Unix modes
 		t.Errorf("mode = %v, want 640", info.Mode().Perm())
 	}
 }

@@ -186,6 +186,9 @@ Without `FILES_DIR` nothing changes.
 
 Switching on (with a deploy, after a backup):
 
+0. Before: a new consent version (the originals are then stored at
+   netcup, not at MongoDB Atlas; testers confirm again), and enough disk:
+   `df -h /var/lib` (about 3 MB per photo entry).
 1. Key: `openssl rand -base64 32` **on the Mac**, store it in the password
    manager („Lifelog Dateischlüssel (FILES_KEY)“) **before** using it.
    Without the key no file and no backup of a file can be read.
@@ -201,8 +204,10 @@ Switching on (with a deploy, after a backup):
 3. `lifelog.env`: `FILES_DIR=/var/lib/lifelog/files` and `FILES_KEY=…`
    (in the editor, never with echo). Then restart; the log says
    „original files on disk, encrypted“.
-4. Move the old files: `go run ./cmd/files` (copy and check), then
-   `go run ./cmd/files -remove` (frees Atlas). Built like the other
+4. Move the old files **with the server stopped**
+   (`sudo systemctl stop lifelog`; a delete during the move could leave a
+   copy on disk): `go run ./cmd/files` (copy and check), then
+   `go run ./cmd/files -remove` (frees Atlas), then start the server. Built like the other
    programs as `/opt/lifelog/bin/lifelog-files`, run with the configuration
    like `lifelog-users`.
 5. Backup: `sudo usermod -aG lifelog lifelog-backup` (files are 640,
