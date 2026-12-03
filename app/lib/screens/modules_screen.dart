@@ -164,9 +164,10 @@ class _ModulesScreenState extends State<ModulesScreen>
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
           // Two columns on a phone, more on wide devices. A height instead of
           // an aspect ratio: on narrow screens the tiles would otherwise be
-          // too low for their content. It grows with the system font size,
-          // so that the texts fit at 1.5 and 2.0 too.
-          maxCrossAxisExtent: 240,
+          // too low for their content. Width and height grow with the system
+          // font size, so that the texts fit at 1.5 and 2.0 too (at 2.0 one
+          // column on a phone, so that „Gesundheit“ is not cut off).
+          maxCrossAxisExtent: tileMaxWidth(MediaQuery.textScalerOf(context)),
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
           mainAxisExtent: tileHeight(MediaQuery.textScalerOf(context)),
@@ -205,6 +206,10 @@ class _ModulesScreenState extends State<ModulesScreen>
 /// description, „Bald verfügbar“) that grow with the font size. 200 dp at
 /// the normal size.
 double tileHeight(TextScaler scaler) => 120 + 80 * (scaler.scale(14) / 14);
+
+/// Widest a tile may get before another column starts: 240 dp at the normal
+/// font size, wider with larger text.
+double tileMaxWidth(TextScaler scaler) => 240 * (scaler.scale(14) / 14);
 
 class _ModuleTile extends StatefulWidget {
   const _ModuleTile({required this.module, required this.onOpen});

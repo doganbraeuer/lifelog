@@ -53,7 +53,8 @@ void main() {
     for (final scale in [1.0, 1.5, 2.0]) {
       testWidgets('360 dp wide, font size $scale: the tiles grow, nothing '
           'overflows', (tester) async {
-        tester.view.physicalSize = const Size(360, 800);
+        // Tall: with one column every tile has to be built.
+        tester.view.physicalSize = const Size(360, 2000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -84,6 +85,13 @@ void main() {
           tester.getSize(find.byType(Card).first).height,
           greaterThanOrEqualTo(200 * (scale == 1.0 ? 1 : 1.1)),
         );
+        // Wider tiles with larger text, so that names like „Gesundheit“ are
+        // not cut off: on 360 dp two columns at 1.0, one from 1.5 on.
+        final columns = {
+          for (final element in find.byType(Card).evaluate())
+            tester.getTopLeft(find.byWidget(element.widget)).dx,
+        };
+        expect(columns, hasLength(scale == 1.0 ? 2 : 1));
       });
     }
 
