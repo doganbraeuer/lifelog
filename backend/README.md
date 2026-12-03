@@ -159,9 +159,15 @@ Each user may make a limited number of costly requests per calendar day
 
 | Limit | Requests | Default | Variable |
 |---|---|---|---|
-| `uploads` | `POST /entries` | 30 | `LIMIT_UPLOADS_PER_DAY` |
+| `uploads` | `POST /entries`, `POST /entries/{id}/retry` | 0 (off) | `LIMIT_UPLOADS_PER_DAY` |
 | `questions` | `POST /questions` | 60 | `LIMIT_QUESTIONS_PER_DAY` |
 | `transcriptions` | `POST /transcriptions` | 30 | `LIMIT_TRANSCRIPTIONS_PER_DAY` |
+
+`0` switches a limit off: nothing is counted for it and it never answers
+`429`. Uploads are off by default since 2026-12-02, so a user can upload
+all her documents at once (proposal, background uploads); the duplicate
+check, the single worker (below) and the spend cap of the Gemini account
+protect the budget. Set a number to switch the limit on again.
 
 A request counts once its input has been checked and before any model is
 called; whether it succeeds afterwards does not matter. A duplicate upload
@@ -169,6 +175,45 @@ does not count. At the limit the answer is `429 LIMIT_REACHED`. The
 counters are in the collection `usage` (one document per user, day and
 limit, counted atomically), so a restart does not reset them; MongoDB
 deletes old counters two days after their day ends.
+
+### Uploads in the background
+
+With the form field `mode=background` (docs/API.md 3.1, proposal of
+2026-12-02) `POST /entries` checks the upload, stores the original and an
+entry with `status: processing` and answers `202 Accepted` at once. Without
+`mode` (or with `mode=wait`) the upload stays synchronous as before.
+
+- **One worker per process** (`service.UploadWorker`, started in
+  `cmd/server`) reads the accepted entries one after another, in the order
+  they were accepted (`queuedAt`), for all users together, with the same
+  steps and time limits as a synchronous upload. An accept or a retry wakes
+  it; otherwise it looks every 30 s. At most 3 minutes per entry.
+- It stores the chunks, the words read from the original and then the
+  entry with `status: ready`, last and only if the entry still exists and
+  is still `processing`. If it was deleted meanwhile, the worker removes
+  what it stored. A question only uses `ready` entries as sources.
+- If reading fails, the entry becomes `failed` with `error` (the same code
+  and German message as a synchronous upload); the original is kept and
+  `POST /entries/{id}/retry` puts it back into the queue. After
+  `MODEL_UNAVAILABLE` the upload is given back to the daily limit (if one
+  is set).
+- **Lock:** taking an entry sets `lockedUntil` to now + 5 minutes, so a
+  second backend on the same database never reads the same entry.
+- **Restart:** the entry being read when the backend stops stays
+  `processing`. After the restart the worker reads it again from the start,
+  **at the latest 5 minutes later** (when its lock ends); other waiting
+  entries go on at once. An entry that was started 3 times without
+  finishing becomes `failed` with `INTERNAL_ERROR`.
+- **Logs** name only the entry ID, the step (`claim`, `load`, `read`,
+  `save`), the code and the duration, e.g.
+  `upload worker: entry ready entry=… step=save duration=23.4s` or
+  `upload worker: entry failed … code=UNREADABLE`; only for
+  `INTERNAL_ERROR` also the cause (driver or store message, never content).
+
+Entries stored before have no `status` and count as `ready`; nothing needs
+to be migrated. Each entry also gets `needsReview`, computed on every read
+(`core.NeedsReview`): until the check requires every value in the row of
+its name (plan item F), every file needs a review.
 
 ### Failed attempts
 
@@ -237,6 +282,20 @@ Integration tests against MongoDB (use a database of their own,
 ```sh
 LIFELOG_MONGO_TEST=1 go test ./internal/store/ -run Integration -v
 ```
+
+Only the tests of the processing status and the worker's queue (they create
+no search index, unlike `TestIntegration_VectorSearch`):
+
+```sh
+LIFELOG_MONGO_TEST=1 go test ./internal/store/ -run IntegrationBackground -v -count=1
+```
+
+The worker runs in a goroutine of its own; CI also runs
+`go test -race ./internal/service/...`. The race detector needs cgo (gcc);
+on a Windows PC without gcc it only runs in CI.
+
+On a Windows checkout with CRLF line endings `gofmt -l .` lists every file;
+CI checks the LF files.
 
 ## Gemini models
 
@@ -524,7 +583,7 @@ sips -s format png lab_report.pdf --out lab_report.png
 
 | Package | Purpose |
 |---|---|
-| `cmd/server` | Start: configuration, MongoDB, HTTP server, clean shutdown |
+| `cmd/server` | Start: configuration, MongoDB, the upload worker, HTTP server, clean shutdown |
 | `cmd/seed` | Insert or remove the synthetic seed entries |
 | `cmd/users` | Create, reset, disable, enable, list and delete accounts; end sessions |
 | `cmd/calibrate` | Measure vector search scores for fixed questions (threshold) |
@@ -545,6 +604,6 @@ sips -s format png lab_report.pdf --out lab_report.png
 | `internal/speech` | Replaceable speech recognition: `Transcriber`, `Converter` (audio → 16 kHz PCM), `Engine`; `Pipeline` checks length and loudness and cleans the text |
 | `internal/speech/ffmpeg`, `internal/speech/whisper` | Implementations: ffmpeg (one temporary file, deleted right after), whisper-server over HTTP |
 | `internal/speech/fake` | Fake transcriber for tests |
-| `internal/service` | Use cases: upload, text import, question, correction, delete, login and account |
-| `internal/store` | MongoDB: entries, chunks with embeddings, words read from the originals (`ocr`), original files (GridFS), all filtered by owner; users, sessions, audit log, daily counters (`usage`), indexes |
+| `internal/service` | Use cases: upload (synchronous or in the background), the upload worker, retry, text import, question, correction and review, delete, login and account |
+| `internal/store` | MongoDB: entries, chunks with embeddings, words read from the originals (`ocr`), original files (GridFS), all filtered by owner; the worker's queue (`queue.go`, the only function across users is `ClaimNextEntry`); users, sessions, audit log, daily counters (`usage`), indexes |
 | `internal/api` | Router, auth middleware, handlers, error format, JSON types |

@@ -28,23 +28,26 @@ type UsageStore interface {
 }
 
 // Limits per user and day (config: LIMIT_UPLOADS_PER_DAY,
-// LIMIT_QUESTIONS_PER_DAY, LIMIT_TRANSCRIPTIONS_PER_DAY).
+// LIMIT_QUESTIONS_PER_DAY, LIMIT_TRANSCRIPTIONS_PER_DAY). 0 switches a
+// limit off (docs/API.md, daily limits): nothing is counted for it.
 type Limits struct {
 	Uploads        int
 	Questions      int
 	Transcriptions int
 }
 
-func (l Limits) of(kind core.LimitKind) int {
+// of returns the limit of kind. known is false for an unknown kind, which
+// is never allowed (unlike 0, which means off).
+func (l Limits) of(kind core.LimitKind) (max int, known bool) {
 	switch kind {
 	case core.LimitUploads:
-		return l.Uploads
+		return l.Uploads, true
 	case core.LimitQuestions:
-		return l.Questions
+		return l.Questions, true
 	case core.LimitTranscriptions:
-		return l.Transcriptions
+		return l.Transcriptions, true
 	}
-	return 0 // unknown kind: never allowed
+	return 0, false
 }
 
 // usageKeep: counters are kept two days after their day ends, then MongoDB
@@ -68,13 +71,21 @@ func NewUsage(s UsageStore, l Limits) *Usage {
 // *core.LimitReachedError and counts nothing. Checking and counting are one
 // atomic step in the database, so parallel requests cannot pass the limit.
 // A database error is returned as it is: no request gets through without
-// being counted.
+// being counted. A limit of 0 is off: Use allows the request without asking
+// the database.
 func (u *Usage) Use(ctx context.Context, userID string, kind core.LimitKind) error {
 	if userID == "" {
 		return core.ErrNoUser
 	}
+	max, known := u.limits.of(kind)
+	if !known {
+		return &core.LimitReachedError{Limit: kind}
+	}
+	if max == 0 {
+		return nil
+	}
 	now := u.now()
-	allowed, err := u.store.IncrementUsage(ctx, userID, core.UsageDay(now), kind, u.limits.of(kind),
+	allowed, err := u.store.IncrementUsage(ctx, userID, core.UsageDay(now), kind, max,
 		core.UsageDayEnd(now).Add(usageKeep))
 	if err != nil {
 		return err
@@ -93,14 +104,22 @@ const refundTimeout = 5 * time.Second
 // Refund gives back one counted request of the user whose model call failed
 // because the model was unavailable (llm.ErrUnavailable, 503
 // MODEL_UNAVAILABLE): an overload at the provider is not the user's fault
-// and costs no model budget. It never fails the request: a database error
-// is only logged, and the request then simply stays counted.
+// and costs no model budget. Retry also uses it when the entry changed
+// before it could be queued again, so nothing will be read. It never fails
+// the request: a database error is only logged, and the request then simply
+// stays counted. For a background upload the worker refunds, possibly on a
+// later day than the upload was counted.
 //
 // It refunds on today's counter (Europe/Vienna). A request counted shortly
 // before midnight that fails after it is refunded on the new day, if that
 // counter is above 0, otherwise not at all; one request either way.
+//
+// With the limit off (0) nothing was counted, so nothing is given back.
 func (u *Usage) Refund(ctx context.Context, userID string, kind core.LimitKind) {
 	if userID == "" {
+		return
+	}
+	if max, known := u.limits.of(kind); !known || max == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refundTimeout)
@@ -109,7 +128,7 @@ func (u *Usage) Refund(ctx context.Context, userID string, kind core.LimitKind) 
 		slog.Warn("daily limit not refunded", "user", userID, "limit", string(kind), "error", err)
 		return
 	}
-	slog.Info("daily limit refunded: model unavailable", "user", userID, "limit", string(kind))
+	slog.Info("daily limit refunded", "user", userID, "limit", string(kind))
 }
 
 // refundIfUnavailable refunds the request if err means the model was

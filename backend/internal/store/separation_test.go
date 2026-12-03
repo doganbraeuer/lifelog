@@ -27,24 +27,43 @@ func TestOwnerRequiredEverywhere(t *testing.T) {
 	routine := core.Routine{ID: id, Name: "x", Schedule: core.Schedule{Frequency: core.FrequencyDaily, Interval: 1}}
 	routineLog := core.RoutineLog{ID: id, RoutineID: id}
 	calls := map[string]func(userID string) error{
-		"ListSummaries": func(u string) error { _, err := s.ListSummaries(ctx, u, "health"); return err },
-		"CountEntries":  func(u string) error { _, err := s.CountEntries(ctx, u); return err },
-		"SaveEntry":     func(u string) error { return s.SaveEntry(ctx, u, entry) },
-		"GetEntry":      func(u string) error { _, _, err := s.GetEntry(ctx, u, id); return err },
-		"OpenFile":      func(u string) error { _, _, err := s.OpenFile(ctx, u, id); return err },
-		"EntryByHash":   func(u string) error { _, _, err := s.EntryByHash(ctx, u, "abc"); return err },
-		"SaveFile":      func(u string) error { return s.SaveFile(ctx, u, id, "a.pdf", core.MimePDF, []byte("x")) },
-		"DeleteFile":    func(u string) error { return s.DeleteFile(ctx, u, id) },
-		"SaveChunks":    func(u string) error { return s.SaveChunks(ctx, u, nil) },
-		"DeleteChunks":  func(u string) error { return s.DeleteChunks(ctx, u, id) },
+		"ListSummaries": func(u string) error { _, err := s.ListSummaries(ctx, u, "health", core.ListAll); return err },
+		"ListSummaries/ready": func(u string) error {
+			_, err := s.ListSummaries(ctx, u, "health", core.ListReady)
+			return err
+		},
+		"CountEntries": func(u string) error { _, err := s.CountEntries(ctx, u); return err },
+		"SaveEntry":    func(u string) error { return s.SaveEntry(ctx, u, entry) },
+		"GetEntry":     func(u string) error { _, _, err := s.GetEntry(ctx, u, id); return err },
+		"OpenFile":     func(u string) error { _, _, err := s.OpenFile(ctx, u, id); return err },
+		"EntryByHash":  func(u string) error { _, _, _, err := s.EntryByHash(ctx, u, "abc"); return err },
+		"SaveFile":     func(u string) error { return s.SaveFile(ctx, u, id, "a.pdf", core.MimePDF, []byte("x")) },
+		"DeleteFile":   func(u string) error { return s.DeleteFile(ctx, u, id) },
+		"SaveChunks":   func(u string) error { return s.SaveChunks(ctx, u, nil) },
+		"DeleteChunks": func(u string) error { return s.DeleteChunks(ctx, u, id) },
 		"SaveCorrection": func(u string) error {
 			_, err := s.SaveCorrection(ctx, u, entry)
 			return err
 		},
 		"DeleteEntry": func(u string) error { _, err := s.DeleteEntry(ctx, u, id); return err },
-		"SaveOCR":     func(u string) error { return s.SaveOCR(ctx, u, id, core.OCRResult{}) },
-		"GetOCR":      func(u string) error { _, _, err := s.GetOCR(ctx, u, id); return err },
-		"DeleteOCR":   func(u string) error { return s.DeleteOCR(ctx, u, id) },
+
+		// The worker's queue (queue.go). ClaimNextEntry is the only store
+		// function without a user and therefore not in this list: the queue
+		// serves all users, so it takes the next entry of anyone and returns
+		// its owner, and every later step (these) filters by that owner.
+		"CompleteEntry": func(u string) error { _, err := s.CompleteEntry(ctx, u, entry); return err },
+		"FailEntry": func(u string) error {
+			_, err := s.FailEntry(ctx, u, id, core.EntryErrorInternal)
+			return err
+		},
+		"RetryEntry": func(u string) error { _, err := s.RetryEntry(ctx, u, id, time.Now()); return err },
+		"MarkReviewed": func(u string) error {
+			_, err := s.MarkReviewed(ctx, u, id, time.Now())
+			return err
+		},
+		"SaveOCR":   func(u string) error { return s.SaveOCR(ctx, u, id, core.OCRResult{}) },
+		"GetOCR":    func(u string) error { _, _, err := s.GetOCR(ctx, u, id); return err },
+		"DeleteOCR": func(u string) error { return s.DeleteOCR(ctx, u, id) },
 		"SaveVerification": func(u string) error {
 			_, err := s.SaveVerification(ctx, u, id, core.Verification{})
 			return err

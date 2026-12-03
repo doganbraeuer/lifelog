@@ -37,6 +37,7 @@ func sampleEntry() core.Entry {
 			CorrectedAt: time.Date(2026, 11, 3, 19, 5, 31, 0, time.UTC),
 		}},
 		Verification: sampleVerification(),
+		Status:       core.EntryReady,
 	}
 }
 

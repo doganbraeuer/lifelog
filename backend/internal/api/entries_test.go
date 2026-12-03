@@ -22,16 +22,26 @@ type fakeStore struct {
 	err         error
 	calls       int
 	askedModule string
+	askedStatus core.ListStatus
 
 	entries map[string]core.Entry // ID → entry (for GET /entries/{id})
 	files   map[string][]byte     // file ID → content (for …/file)
 	fileErr error                 // if set, OpenFile fails with it
 }
 
-func (s *fakeStore) ListSummaries(_ context.Context, _ string, module string) ([]core.EntrySummary, error) {
+// ListSummaries filters by status like the real store: with core.ListReady
+// only ready entries (a missing status counts as ready).
+func (s *fakeStore) ListSummaries(_ context.Context, _ string, module string, status core.ListStatus) ([]core.EntrySummary, error) {
 	s.calls++
 	s.askedModule = module
-	return slices.Clone(s.list), s.err
+	s.askedStatus = status
+	list := slices.Clone(s.list)
+	if status != core.ListAll {
+		list = slices.DeleteFunc(list, func(e core.EntrySummary) bool {
+			return core.StatusOrReady(e.Status) != core.EntryReady
+		})
+	}
+	return list, s.err
 }
 
 func (s *fakeStore) GetEntry(_ context.Context, _ string, id string) (core.Entry, bool, error) {
@@ -184,6 +194,8 @@ func TestList_InvalidParameters(t *testing.T) {
 		{"?order=absteigend", "order", "absteigend"},
 		{"?module=sport", "module", "sport"},
 		{"?module=Health", "module", "Health"},
+		{"?status=processing", "status", "processing"},
+		{"?status=ALL", "status", "ALL"},
 	}
 	for _, c := range cases {
 		t.Run(c.query, func(t *testing.T) {

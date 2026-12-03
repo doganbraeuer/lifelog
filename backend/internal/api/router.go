@@ -15,6 +15,10 @@ type Dependencies struct {
 	Asker     Asker
 	Corrector Corrector
 	Deleter   Deleter
+	// Retrier reads a failed entry again, Reviewer marks one as reviewed
+	// (API.md 3.30, 3.31).
+	Retrier  Retrier
+	Reviewer Reviewer
 	// Transcriber: nil means speech recognition is switched off
 	// (SPEECH_ENGINE=none); /status then says "off".
 	Transcriber Transcriber
@@ -50,6 +54,8 @@ func routes(deps Dependencies) []route {
 		{"PATCH /api/v1/entries/{id}", correctHandler(deps.Corrector)},
 		{"DELETE /api/v1/entries/{id}", deleteHandler(deps.Deleter)},
 		{"GET /api/v1/entries/{id}/file", fileHandler(deps.Entries)},
+		{"POST /api/v1/entries/{id}/retry", retryHandler(deps.Retrier)},
+		{"PUT /api/v1/entries/{id}/review", reviewHandler(deps.Reviewer)},
 		{"POST /api/v1/questions", questionsHandler(deps.Asker)},
 		{"POST /api/v1/transcriptions", transcribeHandler(deps.Transcriber, deps.Usage)},
 		{"POST /api/v1/auth/login", loginHandler(deps)},

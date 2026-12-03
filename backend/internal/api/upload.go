@@ -74,6 +74,19 @@ func uploadHandler(u Uploader) http.HandlerFunc {
 		}
 		defer func() { _ = r.MultipartForm.RemoveAll() }()
 
+		// mode (API.md 3.1): wait (default, synchronous) or background
+		// (202, the worker reads it).
+		var background bool
+		switch firstValue(r.MultipartForm.Value["mode"]) {
+		case "", modeWait:
+		case modeBackground:
+			background = true
+		default:
+			writeError(w, http.StatusBadRequest, CodeInvalidRequest,
+				"Unbekannter Modus. Erlaubt sind wait und background.", map[string]any{"field": "mode"})
+			return
+		}
+
 		files := r.MultipartForm.File["file"]
 		texts := r.MultipartForm.Value["text"]
 		// Empty or only whitespace counts as missing (API.md 3.1).
@@ -89,7 +102,7 @@ func uploadHandler(u Uploader) http.HandlerFunc {
 			return
 		case hasText:
 			// The text goes on unchanged, not trimmed.
-			entry, err := u.UploadText(r.Context(), user.ID, service.TextUpload{Text: texts[0], Module: module})
+			entry, err := u.UploadText(r.Context(), user.ID, service.TextUpload{Text: texts[0], Module: module, Background: background})
 			writeUploadResult(w, r, entry, err, kindText, module)
 			return
 		case len(files) == 0 && len(texts) == 1:
@@ -109,20 +122,32 @@ func uploadHandler(u Uploader) http.HandlerFunc {
 			return
 		}
 		entry, err := u.Upload(r.Context(), user.ID, service.Upload{
-			Data: data, FileName: files[0].Filename, Module: module,
+			Data: data, FileName: files[0].Filename, Module: module, Background: background,
 		})
 		writeUploadResult(w, r, entry, err, kindFile, module)
 	}
 }
 
-// writeUploadResult: 201 with Location and entry, or the matching error.
+// Values of the form field mode (API.md 3.1).
+const (
+	modeWait       = "wait"
+	modeBackground = "background"
+)
+
+// writeUploadResult: 201 with Location and the read entry, 202 with
+// Location and the entry in its processing form (mode=background), or the
+// matching error.
 func writeUploadResult(w http.ResponseWriter, r *http.Request, entry core.Entry, err error, kind uploadKind, module string) {
 	if err != nil {
 		writeUploadError(w, r, err, kind, module)
 		return
 	}
+	status := http.StatusCreated
+	if entry.Status == core.EntryProcessing {
+		status = http.StatusAccepted
+	}
 	w.Header().Set("Location", "/api/v1/entries/"+entry.ID)
-	writeJSON(w, http.StatusCreated, entryToJSON(entry))
+	writeJSON(w, status, entryToJSON(entry))
 }
 
 // writeUploadError maps every error of the service to the code from
@@ -143,7 +168,7 @@ func writeUploadError(w http.ResponseWriter, r *http.Request, err error, kind up
 			"Der Text ist länger als 100 000 Zeichen.", map[string]any{"maxChars": core.MaxTextChars})
 	case kind == kindText && errors.As(err, &duplicate):
 		writeError(w, http.StatusConflict, CodeDuplicate, "Diesen Text hast du schon importiert.",
-			map[string]any{"entryId": duplicate.EntryID})
+			duplicateDetails(duplicate))
 	case errors.Is(err, core.ErrUnknownModule):
 		writeError(w, http.StatusBadRequest, CodeInvalidRequest,
 			"Unbekanntes Modul. Im Prototyp gibt es nur health.",
@@ -157,24 +182,35 @@ func writeUploadError(w http.ResponseWriter, r *http.Request, err error, kind up
 			"Dieser Dateityp wird nicht unterstützt. Erlaubt sind JPEG, PNG, HEIC, WebP und PDF.", nil)
 	case errors.As(err, &duplicate):
 		writeError(w, http.StatusConflict, CodeDuplicate, "Diese Datei hast du schon hochgeladen.",
-			map[string]any{"entryId": duplicate.EntryID})
+			duplicateDetails(duplicate))
+	// The texts of these three are those of a failed entry too (core.EntryError).
 	case errors.Is(err, core.ErrUnreadable):
-		writeError(w, http.StatusUnprocessableEntity, CodeUnreadable,
-			"Darauf ist kein lesbares Dokument zu erkennen. Versuche es mit einem schärferen Foto.", nil)
+		writeEntryError(w, http.StatusUnprocessableEntity, core.EntryErrorUnreadable)
 	case errors.Is(err, core.ErrInvalidExtraction), errors.Is(err, llm.ErrInvalidResponse):
 		slog.Warn("extraction failed", "error", err)
-		writeError(w, http.StatusBadGateway, CodeExtractionFailed,
-			"Das Dokument konnte nicht ausgelesen werden. Bitte versuche es noch einmal.", nil)
+		writeEntryError(w, http.StatusBadGateway, core.EntryErrorExtractionFailed)
 	case errors.Is(err, llm.ErrUnavailable):
 		slog.Warn("model unavailable", "error", err)
-		writeError(w, http.StatusServiceUnavailable, CodeModelUnavailable,
-			"Die Texterkennung ist gerade nicht erreichbar. Bitte versuche es später noch einmal.", nil)
+		writeEntryError(w, http.StatusServiceUnavailable, core.EntryErrorModelUnavailable)
 	case errors.Is(err, context.Canceled):
 		// The app dropped the connection; nobody reads the response anymore.
 		slog.Info("upload canceled")
 	default:
 		writeInternalError(w, r, err)
 	}
+}
+
+// duplicateDetails: the existing entry and its status (API.md 3.1). An
+// entry that is still processing or failed counts as uploaded too.
+func duplicateDetails(d *service.DuplicateError) map[string]any {
+	return map[string]any{"entryId": d.EntryID, "status": string(core.StatusOrReady(d.Status))}
+}
+
+// writeEntryError answers with the code and message a failed entry would
+// carry (core.EntryError), so a synchronous upload and the worker say the
+// same.
+func writeEntryError(w http.ResponseWriter, status int, e core.EntryError) {
+	writeError(w, status, e.Code, e.Message, nil)
 }
 
 func readFile(fh *multipart.FileHeader) ([]byte, error) {

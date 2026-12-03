@@ -58,6 +58,12 @@ type Verification struct {
 	Corrected int        // fields the user corrected
 	Total     int
 	Fields    []FieldCheck // never nil
+	// NameRowRule: true if Verify looked for every value only in the row of
+	// its name. Only then can a digital PDF (pdf_text) count as needing no
+	// review (NeedsReview, rule 3). Verify does not set it yet (a value with
+	// a unit or longer than shortValueChars counts anywhere in the
+	// document); plan item F sets it. Stored, not part of the API response.
+	NameRowRule bool
 }
 
 // MatchPercent is Confirmed/Total in percent, rounded. nil if the entry is

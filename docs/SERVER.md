@@ -164,6 +164,24 @@ sudo install -o root -g root -m 755 /opt/lifelog/bin/lifelog-server.prev /opt/li
 sudo systemctl restart lifelog
 ```
 
+**Uploads in the background** (since the backend of plan item E,
+docs/API.md 3.1): one worker in `lifelog-server` reads the uploads one
+after another. A restart (deploy, `systemctl restart`, a crash) interrupts
+the document it is reading; nothing is lost. After the restart that
+document is read again from the start at the latest 5 minutes later (when
+its lock ends); the other waiting documents go on at once. A document that
+was interrupted 3 times becomes „Fehlgeschlagen“ (`INTERNAL_ERROR`) and can
+be retried in the app. So restart when no large batch is running, if you
+can. What the worker does:
+
+```sh
+sudo journalctl -u lifelog --no-pager | grep 'upload worker'   # entry ID, step, code, duration; never content
+```
+
+The daily limit for uploads is off by default (`LIMIT_UPLOADS_PER_DAY`
+missing or `0`); a number in `/etc/lifelog/lifelog.env` switches it on.
+The spend cap of the Gemini account stays the protection of the budget.
+
 Deploy backend and app together when the app needs new endpoints: first
 the backend (the old app keeps working with it), then the new APK. Raise
 the app version in `app/pubspec.yaml` before building, so that the

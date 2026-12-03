@@ -230,9 +230,10 @@ func (s *Store) SimilarChunks(ctx context.Context, userID string, vector []float
 }
 
 // SummariesByIDs loads the short form of several entries of the user at
-// once. Entries that do not exist (anymore) or belong to someone else are
-// simply missing in the map; the service then drops the matching chunks.
-// This is the second filter after the vector search.
+// once, only ready ones. Entries that do not exist (anymore), belong to
+// someone else or are not read yet (processing, failed) are simply missing
+// in the map; the service then drops the matching chunks. This is the
+// second filter after the vector search.
 func (s *Store) SummariesByIDs(ctx context.Context, userID string, ids []string) (map[string]core.EntrySummary, error) {
 	uid, err := ownerID(userID)
 	if err != nil {
@@ -250,8 +251,11 @@ func (s *Store) SummariesByIDs(ctx context.Context, userID string, ids []string)
 	if len(oids) == 0 {
 		return result, nil
 	}
+	// Only ready entries: the worker stores the chunks just before it sets
+	// ready, and after a crash they stay until the next attempt. A question
+	// must never name an entry that is not read (API.md 3.6).
 	cur, err := s.entries.Find(ctx,
-		bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: oids}}}, {Key: "userId", Value: uid}},
+		bson.D{{Key: "_id", Value: bson.D{{Key: "$in", Value: oids}}}, {Key: "userId", Value: uid}, readyOnly},
 		options.Find().SetProjection(summaryProjection))
 	if err != nil {
 		return nil, fmt.Errorf("read entries: %w", err)

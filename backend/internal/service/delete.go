@@ -41,6 +41,12 @@ func NewDeleter(s DeleteStore) *Deleter {
 //  3. Delete the words read from the original (collection ocr).
 //  4. Delete the original file. If it is already missing, that is no error.
 //  5. Delete the entry last.
+//  6. Only if the entry was not ready (processing, or failed and perhaps
+//     retried at the same moment): delete chunks and words once more. The
+//     worker may have stored them between steps 2 and 5, and its final
+//     conditional update may have found the entry still there. Whatever it
+//     stores after step 5, it removes itself, because its update then
+//     finds nothing (docs/API.md 3.7). The upload is not given back.
 //
 // Every step filters by the user, so even a wrong ID can never delete
 // something of someone else.
@@ -90,6 +96,17 @@ func (d *Deleter) Delete(ctx context.Context, userID, id string) error {
 	if !found {
 		// A simultaneous call was faster.
 		return core.ErrEntryNotFound
+	}
+	if core.StatusOrReady(e.Status) != core.EntryReady {
+		// Step 6. The entry is gone already, so a failure here only leaves
+		// parts nobody can see (questions drop chunks without an entry);
+		// it is logged, and deleting counts as done.
+		if err := d.store.DeleteChunks(ctx, userID, id); err != nil {
+			slog.Error("delete: chunks of an entry that was being read not removed", "entry", id, "error", err)
+		}
+		if err := d.store.DeleteOCR(ctx, userID, id); err != nil {
+			slog.Error("delete: ocr words of an entry that was being read not removed", "entry", id, "error", err)
+		}
 	}
 	// Only IDs, never content.
 	slog.Info("entry deleted", "entry", id, "user", userID)

@@ -30,6 +30,9 @@ type verificationDoc struct {
 	Corrected int             `bson:"corrected"`
 	Total     int             `bson:"total"`
 	Fields    []fieldCheckDoc `bson:"fields"`
+	// NameRowRule: every value was only looked for in the row of its name
+	// (core.Verification.NameRowRule). Missing = false.
+	NameRowRule bool `bson:"nameRowRule,omitempty"`
 }
 
 type fieldCheckDoc struct {
@@ -60,7 +63,8 @@ func toVerificationDoc(v core.Verification) *verificationDoc {
 	d := &verificationDoc{
 		Status: v.Status, Reason: v.Reason, Source: v.Source, Engine: v.Engine,
 		Confirmed: v.Confirmed, Corrected: v.Corrected, Total: v.Total,
-		Fields: make([]fieldCheckDoc, 0, len(v.Fields)),
+		Fields:      make([]fieldCheckDoc, 0, len(v.Fields)),
+		NameRowRule: v.NameRowRule,
 	}
 	if v.CheckedAt != nil {
 		t := v.CheckedAt.UTC()
@@ -87,7 +91,8 @@ func (d *verificationDoc) toCore() core.Verification {
 	v := core.Verification{
 		Status: d.Status, Reason: d.Reason, Source: d.Source, Engine: d.Engine,
 		Confirmed: d.Confirmed, Corrected: d.Corrected, Total: d.Total,
-		Fields: make([]core.FieldCheck, 0, len(d.Fields)),
+		Fields:      make([]core.FieldCheck, 0, len(d.Fields)),
+		NameRowRule: d.NameRowRule,
 	}
 	if d.CheckedAt != nil {
 		t := d.CheckedAt.UTC()

@@ -6,7 +6,9 @@
 // or routine logs takes the user ID as a required parameter and always
 // filters by it. An empty or
 // invalid user ID is a programming error (core.ErrNoUser); no function ever
-// falls back to "all users".
+// falls back to "all users". The one exception is ClaimNextEntry (queue.go):
+// the worker's queue serves all users, so it takes the next entry of anyone
+// and returns its owner, and every later step filters by that owner.
 package store
 
 import (
@@ -159,6 +161,12 @@ func (s *Store) CreateIndexes(ctx context.Context) error {
 			Keys:    bson.D{{Key: "module", Value: 1}},
 			Options: options.Index().SetName("module"),
 		},
+		{
+			// The worker takes the oldest processing entry (docs/API.md 3.1,
+			// in the background).
+			Keys:    bson.D{{Key: "status", Value: 1}, {Key: "queuedAt", Value: 1}},
+			Options: options.Index().SetName("status_queued"),
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("create indexes: %w", err)
@@ -224,17 +232,26 @@ func dropIndexIfExists(ctx context.Context, coll *mongo.Collection, name string)
 	return nil
 }
 
-// ListSummaries returns all entries of the user in a module in short form,
-// unsorted. Sorting happens in core.SortEntries, because the rules (null at
-// the end etc.) are tested there.
-func (s *Store) ListSummaries(ctx context.Context, userID, module string) ([]core.EntrySummary, error) {
+// readyOnly matches the entries that have been read: status ready, or no
+// status at all (stored before 2026-12-02). The timeline without
+// status=all and the sources of an answer use it (docs/API.md 3.2, 3.6).
+var readyOnly = bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{string(core.EntryReady), nil}}}}
+
+// ListSummaries returns the entries of the user in a module in short form,
+// unsorted: with core.ListReady only those that have been read, with
+// core.ListAll also those that are processing or failed. Sorting happens in
+// core.SortEntries, because the rules (null at the end etc.) are tested
+// there.
+func (s *Store) ListSummaries(ctx context.Context, userID, module string, status core.ListStatus) ([]core.EntrySummary, error) {
 	uid, err := ownerID(userID)
 	if err != nil {
 		return nil, err
 	}
-	cur, err := s.entries.Find(ctx,
-		bson.D{{Key: "userId", Value: uid}, {Key: "module", Value: module}},
-		options.Find().SetProjection(summaryProjection))
+	filter := bson.D{{Key: "userId", Value: uid}, {Key: "module", Value: module}}
+	if status != core.ListAll {
+		filter = append(filter, readyOnly)
+	}
+	cur, err := s.entries.Find(ctx, filter, options.Find().SetProjection(summaryProjection))
 	if err != nil {
 		return nil, fmt.Errorf("read entries: %w", err)
 	}
@@ -362,28 +379,30 @@ func (s *Store) ownsFile(ctx context.Context, uid, fileID bson.ObjectID) (bool, 
 	return n > 0, nil
 }
 
-// EntryByHash looks for the user's entry whose file has this SHA-256 hash.
-// The search applies across all modules of the user, never across users
-// (API.md 3.1).
-func (s *Store) EntryByHash(ctx context.Context, userID, sha256 string) (id string, found bool, err error) {
+// EntryByHash looks for the user's entry whose file has this SHA-256 hash,
+// in every status: a processing or failed entry counts as uploaded too.
+// status is its status (for details.status of 409 DUPLICATE). The search
+// applies across all modules of the user, never across users (API.md 3.1).
+func (s *Store) EntryByHash(ctx context.Context, userID, sha256 string) (id string, status core.EntryStatus, found bool, err error) {
 	uid, err := ownerID(userID)
 	if err != nil {
-		return "", false, err
+		return "", "", false, err
 	}
 	var hit struct {
-		ID bson.ObjectID `bson:"_id"`
+		ID     bson.ObjectID `bson:"_id"`
+		Status string        `bson:"status,omitempty"`
 	}
 	err = s.entries.FindOne(ctx,
 		bson.D{{Key: "userId", Value: uid}, {Key: "file.sha256", Value: sha256}},
-		options.FindOne().SetProjection(bson.D{{Key: "_id", Value: 1}}),
+		options.FindOne().SetProjection(bson.D{{Key: "_id", Value: 1}, {Key: "status", Value: 1}}),
 	).Decode(&hit)
 	if errors.Is(err, mongo.ErrNoDocuments) {
-		return "", false, nil
+		return "", "", false, nil
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("check duplicate: %w", err)
+		return "", "", false, fmt.Errorf("check duplicate: %w", err)
 	}
-	return hit.ID.Hex(), true, nil
+	return hit.ID.Hex(), core.StatusOrReady(core.EntryStatus(hit.Status)), true, nil
 }
 
 // SaveFile stores the user's original file in GridFS, with the owner in
@@ -511,6 +530,28 @@ func (s *Store) SaveCorrection(ctx context.Context, userID string, e core.Entry)
 	)
 	if err != nil {
 		return false, fmt.Errorf("save correction: %w", err)
+	}
+	return res.MatchedCount > 0, nil
+}
+
+// MarkReviewed sets reviewedAt of the user's ready entry (API.md 3.31),
+// only if it is not set yet: the first time stays. found is false if the
+// entry does not exist, is not ready, or was already reviewed; the caller
+// reads it again to tell these apart.
+func (s *Store) MarkReviewed(ctx context.Context, userID, id string, at time.Time) (found bool, err error) {
+	uid, err := ownerID(userID)
+	if err != nil {
+		return false, err
+	}
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return false, fmt.Errorf("invalid entry ID: %w", err)
+	}
+	res, err := s.entries.UpdateOne(ctx,
+		bson.D{{Key: "_id", Value: oid}, {Key: "userId", Value: uid}, readyOnly, {Key: "reviewedAt", Value: nil}},
+		bson.D{{Key: "$set", Value: bson.D{{Key: "reviewedAt", Value: at.UTC()}}}})
+	if err != nil {
+		return false, fmt.Errorf("mark reviewed: %w", err)
 	}
 	return res.MatchedCount > 0, nil
 }
