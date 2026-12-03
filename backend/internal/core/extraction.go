@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Extraction is what a model has read from a document, not yet checked. The
@@ -21,9 +22,11 @@ type Extraction struct {
 
 // ExtractedFact is a fact as the model returns it (still without an ID).
 type ExtractedFact struct {
-	Name  string
-	Value string
-	Unit  *string
+	Name      string
+	Value     string
+	Unit      *string
+	Flag      *string
+	Reference *string
 }
 
 // ErrUnreadable: the model recognizes no document (→ 422 UNREADABLE).
@@ -146,6 +149,10 @@ func CheckExtraction(x Extraction, module string) (entry Entry, dropped []string
 			Name:  name,
 			Value: value,
 			Unit:  trimmedOrNil(xf.Unit),
+			// A flag is a short mark; anything longer is not one (e.g. a
+			// comment the model put there) and is dropped.
+			Flag:      shortOrNil(trimmedOrNil(xf.Flag), maxFlagChars),
+			Reference: trimmedOrNil(xf.Reference),
 		})
 	}
 
@@ -159,6 +166,17 @@ func CheckExtraction(x Extraction, module string) (entry Entry, dropped []string
 		Facts:              facts,
 		Corrections:        []Correction{},
 	}, dropped, nil
+}
+
+// maxFlagChars: the longest lab mark we accept ("H", "LL", "+++", "↑↑").
+const maxFlagChars = 3
+
+// shortOrNil returns s if it has at most n characters, otherwise nil.
+func shortOrNil(s *string, n int) *string {
+	if s == nil || utf8.RuneCountInString(*s) > n {
+		return nil
+	}
+	return s
 }
 
 // trimmedOrNil removes whitespace at the edges. If nothing remains, the

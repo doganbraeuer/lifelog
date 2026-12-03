@@ -46,10 +46,12 @@ type entryDoc struct {
 // factDoc and correctionDoc have exactly the field names of core.Fact and
 // core.Correction, so they can be converted directly (factDoc(f)).
 type factDoc struct {
-	ID    string  `bson:"id"`
-	Name  string  `bson:"name"`
-	Value string  `bson:"value"`
-	Unit  *string `bson:"unit,omitempty"`
+	ID        string  `bson:"id"`
+	Name      string  `bson:"name"`
+	Value     string  `bson:"value"`
+	Unit      *string `bson:"unit,omitempty"`
+	Flag      *string `bson:"flag,omitempty"`
+	Reference *string `bson:"reference,omitempty"`
 }
 
 type fileDoc struct {

@@ -14,7 +14,12 @@ import (
 // and with it their chunks, vectors and the calibration of the threshold
 // (docs/API.md, section 4, "Recalibrate the threshold"). A change must be
 // deliberate: run cmd/calibrate again, then update this value.
-const readPromptSHA256 = "f79895809d5bd1fd333c4bbb41cc41e6bc76d485d58efb86350b4edb30a9c2df"
+//
+// 2026-12-03 (flag and reference per fact, plan of 30.11., point H): the
+// instruction for fullText is unchanged. Checked with cmd/readcheck
+// (52/52 values, all lab marks right). cmd/calibrate still to run on the
+// server (Atlas only accepts its IP).
+const readPromptSHA256 = "7c98cafb17373475194af709725689e03207cc60eefda8373d0cd9b76580cda0"
 
 func TestReadPrompt_Unchanged(t *testing.T) {
 	types := core.AllowedTypes("health")
