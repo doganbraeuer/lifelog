@@ -506,6 +506,27 @@ class LegacyMock extends MockApiClient {
   Future<Entry> getEntry(String id) async =>
       withoutStatus(await super.getEntry(id));
 
+  @override
+  Future<List<EntrySummary>> listEntriesWithParameters(
+    Map<String, String> parameter,
+  ) async => [
+    for (final e in await super.listEntriesWithParameters({
+      ...parameter,
+      // It does not know `status` and lists only what it has read.
+      'status': 'ready',
+    }))
+      EntrySummary(
+        id: e.id,
+        module: e.module,
+        type: e.type,
+        documentDate: e.documentDate,
+        documentDateSource: e.documentDateSource,
+        importedAt: e.importedAt,
+        issuer: e.issuer,
+        fileName: e.fileName,
+      ),
+  ];
+
   static Entry withoutStatus(Entry entry) => Entry(
     id: entry.id,
     module: entry.module,
@@ -521,4 +542,12 @@ class LegacyMock extends MockApiClient {
     corrections: entry.corrections,
     verification: entry.verification,
   );
+}
+
+/// „Animationen entfernen“ on the device: spinners become still icons, so
+/// `pumpAndSettle` can settle even while an entry is being read.
+void turnOffAnimations(WidgetTester tester) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 }

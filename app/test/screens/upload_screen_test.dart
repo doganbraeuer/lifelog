@@ -231,6 +231,9 @@ void main() {
         delay: const Duration(milliseconds: 500),
         backgroundDelay: const Duration(hours: 1),
       );
+      // The timeline (alive on its page) shows the entries as processing;
+      // a still hourglass instead of a spinner lets the test settle.
+      turnOffAnimations(tester);
       final chooser = FakeFileChooser()
         ..pdfs = [testPdf('a.pdf'), testPdf('b.pdf'), testPdf('c.pdf')];
       await goToUpload(tester, mock, chooser);
@@ -353,6 +356,7 @@ void main() {
 
       testWidgets('processing: „wird noch verarbeitet“', (tester) async {
         final mock = fastMock(backgroundDelay: const Duration(hours: 1));
+        turnOffAnimations(tester);
         final file = testPdf('laeuft.pdf');
         await mock.upload(
           file.bytes,
@@ -609,11 +613,7 @@ void main() {
     testWidgets('„Animationen entfernen“: an hourglass, no spinner', (
       tester,
     ) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(
-        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-      );
+      turnOffAnimations(tester);
       final chooser = _SlowGallery();
       await goToUpload(tester, fastMock(), chooser);
 

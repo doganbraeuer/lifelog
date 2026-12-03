@@ -1,0 +1,105 @@
+import 'package:flutter/material.dart';
+
+import '../model/entry.dart';
+import 'motion.dart';
+
+/// Red of „Fehlgeschlagen“. The three fixed colors keep a contrast of at
+/// least 3:1 to their white sign and to the surface around them.
+const statusFailedColor = Color(0xFFC62828);
+
+/// Orange of „Bitte prüfen“.
+const statusReviewColor = Color(0xFFB45309);
+
+/// Green of „In Ordnung“.
+const statusOkColor = Color(0xFF2E7D32);
+
+/// What the status icon of an entry shows.
+enum EntryStatusKind {
+  /// Still being read on the server.
+  processing('Wird verarbeitet'),
+
+  /// Reading failed; it can be tried again.
+  failed('Fehlgeschlagen'),
+
+  /// Read, but the user should check the recognized values.
+  review('Bitte prüfen'),
+
+  /// Read and checked (or nothing to check).
+  ok('In Ordnung');
+
+  const EntryStatusKind(this.label);
+
+  /// Text for screen readers.
+  final String label;
+
+  /// `null` for an entry without a known status (older backend): no icon.
+  static EntryStatusKind? of(EntrySummary entry) {
+    if (!entry.statusKnown) return null;
+    return switch (entry.status) {
+      EntryStatus.processing => processing,
+      EntryStatus.failed => failed,
+      EntryStatus.ready => entry.needsOpenReview ? review : ok,
+    };
+  }
+}
+
+/// The status of an entry as a small round icon (24 dp in the timeline):
+/// a spinner while it is read (a still hourglass with „Animationen
+/// entfernen“), a red X, an orange ! or a green check. Each one has a text
+/// for screen readers. Empty for an entry without a known status.
+class EntryStatusIcon extends StatelessWidget {
+  const EntryStatusIcon({super.key, required this.entry, this.size = 24});
+
+  final EntrySummary entry;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = EntryStatusKind.of(entry);
+    if (kind == null) return SizedBox.square(dimension: size);
+    final primary = Theme.of(context).colorScheme.primary;
+    final Widget icon = switch (kind) {
+      EntryStatusKind.processing when motionDisabled(context) => Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: primary, width: 2),
+        ),
+        child: Icon(Icons.hourglass_empty, size: size * 0.6, color: primary),
+      ),
+      EntryStatusKind.processing => Padding(
+        padding: EdgeInsets.all(size / 12),
+        child: const CircularProgressIndicator(strokeWidth: 2.5),
+      ),
+      EntryStatusKind.failed => _Badge(statusFailedColor, Icons.close, size),
+      EntryStatusKind.review => _Badge(
+        statusReviewColor,
+        Icons.priority_high,
+        size,
+      ),
+      EntryStatusKind.ok => _Badge(statusOkColor, Icons.check, size),
+    };
+    return Semantics(
+      label: kind.label,
+      child: ExcludeSemantics(
+        child: SizedBox.square(dimension: size, child: icon),
+      ),
+    );
+  }
+}
+
+/// A filled circle with a white sign.
+class _Badge extends StatelessWidget {
+  const _Badge(this.color, this.icon, this.size);
+
+  final Color color;
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      child: Icon(icon, size: size * 0.7, color: Colors.white),
+    );
+  }
+}

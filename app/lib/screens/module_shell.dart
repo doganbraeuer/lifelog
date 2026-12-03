@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -96,8 +94,6 @@ class _ModuleShellState extends State<ModuleShell> {
   @override
   void initState() {
     super.initState();
-    _lastSent = widget.queue.sent;
-    widget.queue.addListener(_queueChanged);
     widget.queue.onLegacySingleUpload = _legacySingleUpload;
   }
 
@@ -105,46 +101,11 @@ class _ModuleShellState extends State<ModuleShell> {
   void dispose() {
     _sync?.pendingTap.removeListener(_reminderTapped);
     _sync?.moduleClosed(widget.module.id);
-    widget.queue.removeListener(_queueChanged);
     if (widget.queue.onLegacySingleUpload == _legacySingleUpload) {
       widget.queue.onLegacySingleUpload = null;
     }
-    _reloadTimer?.cancel();
     _pages.dispose();
     super.dispose();
-  }
-
-  // -------------------------------------------------------------------------
-  // Upload queue
-  // -------------------------------------------------------------------------
-
-  var _lastSent = 0;
-  DateTime? _lastReload;
-  Timer? _reloadTimer;
-
-  /// After each file the queue sent, the timeline reloads, at most once a
-  /// second (a batch of 100 must not mean 100 requests at once).
-  void _queueChanged() {
-    final sent = widget.queue.sent;
-    final more = sent > _lastSent;
-    _lastSent = sent;
-    if (!more || _reloadTimer != null) return;
-    const gap = Duration(seconds: 1);
-    final last = _lastReload;
-    final wait = last == null
-        ? Duration.zero
-        : gap - DateTime.now().difference(last);
-    if (wait <= Duration.zero) {
-      _reloadTimeline();
-    } else {
-      _reloadTimer = Timer(wait, _reloadTimeline);
-    }
-  }
-
-  void _reloadTimeline() {
-    _reloadTimer = null;
-    _lastReload = DateTime.now();
-    _timeline.currentState?.reload();
   }
 
   /// Fallback A: an older backend read the only file of the batch at once
@@ -238,6 +199,8 @@ class _ModuleShellState extends State<ModuleShell> {
               key: _timeline,
               api: widget.api,
               moduleId: widget.module.id,
+              // Reloads after each file the queue sent.
+              queue: widget.queue,
               onUpload: () => _showPage(ModulePage.upload.index),
             ),
           ),

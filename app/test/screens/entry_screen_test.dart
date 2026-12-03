@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/api_client.dart';
 import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/entry_patch.dart';
 
@@ -271,4 +273,141 @@ void main() {
     expect(find.textContaining('Fehler aufgetreten'), findsOneWidget);
     expect(find.text('14,2 g/dl'), findsOneWidget);
   });
+
+  group('by status (background uploads)', () {
+    testWidgets('processing: file name, „Wird verarbeitet“, the original, '
+        'no pencils; switches as soon as it is read', (tester) async {
+      var now = mockNow;
+      final mock = fastMock(
+        clock: () => now,
+        backgroundDelay: const Duration(seconds: 20),
+      );
+      await uploadInBackground(mock, 'neu.pdf');
+      await openFromTimeline(tester, mock, 'neu.pdf');
+
+      expect(find.byKey(const Key('processingCard')), findsOneWidget);
+      expect(find.text('Wird verarbeitet'), findsOneWidget);
+      expect(
+        find.text(
+          'Das Lesen dauert etwa 20 bis 60 Sekunden. Du kannst die App '
+          'schließen.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Originaldatei öffnen'), findsOneWidget);
+      expect(find.byTooltip('Typ korrigieren'), findsNothing);
+      expect(find.text('Erkannte Angaben'), findsNothing);
+      expect(find.byTooltip('Eintrag löschen'), findsOneWidget);
+      expect(find.byKey(const Key('markReviewed')), findsNothing);
+
+      // Read on the server; the next check after 5 s shows the values.
+      now = now.add(const Duration(seconds: 30));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('processingCard')), findsNothing);
+      expect(find.text('Erkannte Angaben'), findsOneWidget);
+      expect(find.byTooltip('Typ korrigieren'), findsOneWidget);
+    });
+
+    testWidgets('processing: can be deleted', (tester) async {
+      final mock = fastMock(backgroundDelay: const Duration(hours: 1));
+      final entry = await uploadInBackground(mock, 'weg.pdf');
+      await openFromTimeline(tester, mock, 'weg.pdf');
+
+      await tester.tap(find.byTooltip('Eintrag löschen'));
+      await tester.pumpAndSettle();
+      await confirmDelete(tester);
+
+      expect(find.text('Eintrag gelöscht.'), findsOneWidget);
+      expect(find.text('weg.pdf'), findsNothing);
+      final all = await mock.listEntries(
+        module: 'health',
+        status: ListStatus.all,
+      );
+      expect(all.map((e) => e.id), isNot(contains(entry.id)));
+    });
+
+    testWidgets('failed: the reason; „Erneut versuchen“ leads to processing', (
+      tester,
+    ) async {
+      final mock = fastMock();
+      final entry = await uploadInBackground(mock, 'modelerror.pdf');
+      final failed = await mock.getEntry(entry.id);
+      expect(failed.isFailed, isTrue);
+      await openFromTimeline(tester, mock, 'modelerror.pdf');
+
+      expect(find.byKey(const Key('failedCard')), findsOneWidget);
+      expect(find.text(failed.error!.message), findsOneWidget);
+      expect(find.text('Erkannte Angaben'), findsNothing);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Erneut versuchen'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Wird erneut verarbeitet.'), findsOneWidget);
+      expect(find.byKey(const Key('processingCard')), findsOneWidget);
+      // The overload is gone on the second attempt: read at the next check.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Erkannte Angaben'), findsOneWidget);
+    });
+
+    testWidgets('failed: „Löschen“ with the same question', (tester) async {
+      final mock = fastMock();
+      await uploadInBackground(mock, 'unreadable.pdf');
+      await openFromTimeline(tester, mock, 'unreadable.pdf');
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Löschen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Eintrag löschen?'), findsOneWidget);
+      await confirmDelete(tester);
+
+      expect(find.text('Eintrag gelöscht.'), findsOneWidget);
+      expect(find.text('unreadable.pdf'), findsNothing);
+    });
+
+    testWidgets('ready and asks for a review: „Geprüft“ marks it', (
+      tester,
+    ) async {
+      final mock = fastMock();
+      final before = await mock.getEntry(doctorLetterId);
+      expect(before.needsOpenReview, isTrue);
+      await openEntryNamed(tester, mock, doctorIssuer);
+
+      await tapAndSettle(tester, find.byKey(const Key('markReviewed')));
+
+      expect(find.text('Als geprüft markiert.'), findsOneWidget);
+      expect(find.byKey(const Key('markReviewed')), findsNothing);
+      expect((await mock.getEntry(doctorLetterId)).reviewedAt, isNotNull);
+    });
+
+    testWidgets('ready without an open review: no „Geprüft“', (tester) async {
+      await openEntryNamed(tester, fastMock(), labIssuer);
+      expect(find.byKey(const Key('markReviewed')), findsNothing);
+    });
+  });
+}
+
+/// Opens the timeline of [mock] (spinners as still icons) and taps the row
+/// with [text].
+Future<void> openFromTimeline(
+  WidgetTester tester,
+  MockApiClient mock,
+  String text,
+) async {
+  turnOffAnimations(tester);
+  useLargeScreen(tester);
+  await tester.pumpWidget(testApp(mock));
+  await tester.pumpAndSettle();
+  await openHealth(tester);
+  await tester.tap(find.text(text));
+  await tester.pumpAndSettle();
+}
+
+Future<Entry> uploadInBackground(MockApiClient mock, String name) =>
+    mock.upload(testPdf(name).bytes, name, module: 'health', background: true);
+
+/// Confirms the delete dialog.
+Future<void> confirmDelete(WidgetTester tester) async {
+  await tester.tap(find.widgetWithText(FilledButton, 'Löschen'));
+  await tester.pumpAndSettle();
 }

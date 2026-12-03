@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,6 +14,7 @@ import '../platform/pdf_viewer.dart';
 import '../widgets/error_view.dart';
 import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
+import '../widgets/motion.dart';
 import '../widgets/navigation.dart';
 import 'correction_dialogs.dart';
 import 'original_file_screen.dart';
@@ -29,12 +32,26 @@ import 'verification_view.dart';
 /// back to the timeline. The backend has already stored the entry when
 /// this screen opens, so leaving with „Zurück“ keeps it, like „Speichern“.
 /// Categories to tick will join this bar later (phase B).
+///
+/// The view follows the status of the entry (background uploads):
+/// - `processing`: only the file name, „Wird verarbeitet“ and the original;
+///   it asks again every 5 s while the app is in the foreground and
+///   switches as soon as the status changes.
+/// - `failed`: the reason with „Erneut versuchen“ and „Löschen“.
+/// - `ready`: the values with their pencils. If they ask for a review, a
+///   bar at the bottom offers „Geprüft“.
+///
+/// In a series ([series], „Alle prüfen“) the bar has „Überspringen“ and
+/// „Geprüft“ instead, and the title says which entry of how many it is.
 class EntryScreen extends StatefulWidget {
   const EntryScreen({
     super.key,
     required this.api,
     required this.entryId,
     this.review = false,
+    this.series,
+    this.onSkip,
+    this.onReviewed,
     this.pdfViewer = const PdfxViewer(),
   });
 
@@ -43,6 +60,15 @@ class EntryScreen extends StatefulWidget {
 
   /// `true` right after an upload: shows „Speichern“ / „Verwerfen“.
   final bool review;
+
+  /// Position in a review series: (number, count), e.g. (2, 5).
+  final (int, int)? series;
+
+  /// In a series: „Überspringen“.
+  final VoidCallback? onSkip;
+
+  /// In a series: called after „Geprüft“ succeeded.
+  final VoidCallback? onReviewed;
 
   /// Shows and renders PDFs; replaced by a fake viewer in tests.
   final PdfViewer pdfViewer;
@@ -60,10 +86,38 @@ class _EntryScreenState extends State<EntryScreen> {
   /// image is not loaded again on every correction.
   Future<FileContent>? _image;
 
+  late final AppLifecycleListener _lifecycle;
+
+  /// The app is in the foreground; only then a processing entry is polled.
+  var _foreground = true;
+
+  Timer? _pollTimer;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _foreground = true;
+        if (_entry?.isProcessing ?? false) _poll();
+      },
+      onInactive: _toBackground,
+      onPause: _toBackground,
+    );
     _load();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  void _toBackground() {
+    _foreground = false;
+    _pollTimer?.cancel();
+    _pollTimer = null;
   }
 
   Future<void> _load() async {
@@ -71,13 +125,46 @@ class _EntryScreenState extends State<EntryScreen> {
     try {
       final entry = await widget.api.getEntry(widget.entryId);
       if (!mounted) return;
-      setState(() {
-        _entry = entry;
-        if (entry.file.isImage) _image = widget.api.getFile(entry.id);
-      });
+      _show(entry);
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error);
     }
+  }
+
+  /// Shows [entry] and polls again if it is still being read.
+  void _show(Entry entry) {
+    setState(() {
+      _entry = entry;
+      if (entry.file.isImage) _image ??= widget.api.getFile(entry.id);
+    });
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    if (entry.isProcessing && _foreground) {
+      _pollTimer = Timer(const Duration(seconds: 5), _poll);
+    }
+  }
+
+  /// Asks quietly whether a processing entry is done; an error keeps the
+  /// view and tries again later.
+  Future<void> _poll() async {
+    _pollTimer = null;
+    try {
+      final entry = await widget.api.getEntry(widget.entryId);
+      if (mounted) _show(entry);
+    } on ApiException {
+      if (mounted && _foreground) {
+        _pollTimer = Timer(const Duration(seconds: 5), _poll);
+      }
+    }
+  }
+
+  /// A 409 `ENTRY_NOT_READY`: the entry changed its status meanwhile (a
+  /// race). Says so and loads it again.
+  bool _notReady(ApiException error, ScaffoldMessengerState message) {
+    if (error.code != ErrorCode.entryNotReady) return false;
+    message.showSnackBar(SnackBar(content: Text(error.message)));
+    if (mounted) _load();
+    return true;
   }
 
   // -------------------------------------------------------------------------
@@ -98,7 +185,9 @@ class _EntryScreenState extends State<EntryScreen> {
       );
     } on ApiException catch (error) {
       // The old state stays on screen; the backend changed nothing.
-      message.showSnackBar(SnackBar(content: Text(error.message)));
+      if (!_notReady(error, message)) {
+        message.showSnackBar(SnackBar(content: Text(error.message)));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -301,23 +390,87 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 
   // -------------------------------------------------------------------------
+  // Failed and review
+  // -------------------------------------------------------------------------
+
+  /// „Erneut versuchen“ on a failed entry: back to processing.
+  Future<void> _retry() async {
+    final message = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+    try {
+      final entry = await widget.api.retryEntry(widget.entryId);
+      if (!mounted) return;
+      _show(entry);
+      message.showSnackBar(
+        const SnackBar(content: Text('Wird erneut verarbeitet.')),
+      );
+    } on ApiException catch (error) {
+      // E.g. the daily limit; or it is no longer failed: show it as it is.
+      message.showSnackBar(SnackBar(content: Text(error.message)));
+      if (error.code == ErrorCode.entryNotFailed && mounted) _load();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// „Geprüft“: the user has checked the recognized values. In a series
+  /// the next entry follows.
+  Future<void> _markReviewed() async {
+    final message = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+    try {
+      final entry = await widget.api.reviewEntry(widget.entryId);
+      if (!mounted) return;
+      final onReviewed = widget.onReviewed;
+      if (onReviewed != null) {
+        onReviewed();
+        return;
+      }
+      _show(entry);
+      HapticFeedback.lightImpact();
+      message.showSnackBar(
+        const SnackBar(content: Text('Als geprüft markiert.')),
+      );
+    } on ApiException catch (error) {
+      if (!_notReady(error, message)) {
+        message.showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  // -------------------------------------------------------------------------
   // Display
   // -------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     final entry = _entry;
+    final title = entry == null
+        ? 'Eintrag'
+        : entryTitle(ModuleCatalog.of(context), entry);
+    final series = widget.series;
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          entry == null
-              ? 'Eintrag'
-              : entryTitle(ModuleCatalog.of(context), entry),
-        ),
+        title: series == null
+            ? Text(title)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    '${series.$1} von ${series.$2}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
         actions: [
           MockBanner(visible: widget.api.isMock),
-          // In the review, „Verwerfen“ below does the deleting.
-          if (!widget.review)
+          // In the review, „Verwerfen“ below does the deleting; in a series
+          // deleting would end it.
+          if (!widget.review && series == null)
             IconButton(
               icon: const Icon(Icons.delete_outline),
               tooltip: 'Eintrag löschen',
@@ -333,11 +486,76 @@ class _EntryScreenState extends State<EntryScreen> {
         ),
       ),
       body: _content(context),
-      bottomNavigationBar: widget.review && entry != null
-          ? _reviewBar(context)
-          : null,
+      bottomNavigationBar: switch (entry) {
+        null => null,
+        _ when widget.review => _reviewBar(context),
+        _ when series != null => _seriesBar(context),
+        final e when e.needsOpenReview => _checkedBar(context),
+        _ => null,
+      },
     );
   }
+
+  /// A fixed bar at the bottom with [children] side by side.
+  Widget _bottomBar(BuildContext context, List<Widget> children) {
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Row(children: children),
+        ),
+      ),
+    );
+  }
+
+  /// A read entry that asks for a review: „Geprüft“.
+  Widget _checkedBar(BuildContext context) => _bottomBar(context, [
+    Expanded(
+      child: FilledButton.icon(
+        key: const Key('markReviewed'),
+        onPressed: _saving ? null : _markReviewed,
+        icon: const Icon(Icons.check),
+        label: const Text('Geprüft'),
+      ),
+    ),
+  ]);
+
+  /// „Alle prüfen“: „Überspringen“ and „Geprüft“, same width.
+  Widget _seriesBar(BuildContext context) => _bottomBar(context, [
+    Expanded(
+      child: OutlinedButton.icon(
+        key: const Key('seriesSkip'),
+        onPressed: _saving ? null : widget.onSkip,
+        icon: const Icon(Icons.skip_next),
+        label: const Text(
+          'Überspringen',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    ),
+    const SizedBox(width: 8),
+    Expanded(
+      child: FilledButton.icon(
+        key: const Key('markReviewed'),
+        // Only a read entry can be marked; otherwise skip it.
+        onPressed:
+            _saving ||
+                (_entry?.isProcessing ?? true) ||
+                (_entry?.isFailed ?? true)
+            ? null
+            : _markReviewed,
+        icon: const Icon(Icons.check),
+        label: const Text(
+          'Geprüft',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    ),
+  ]);
 
   /// Fixed bar of the review: „Verwerfen“ and „Speichern“.
   Widget _reviewBar(BuildContext context) {
@@ -390,6 +608,32 @@ class _EntryScreenState extends State<EntryScreen> {
     if (entry == null) {
       return const Center(child: CircularProgressIndicator());
     }
+    final original = _OriginalFileCard(
+      file: entry.file,
+      image: _image,
+      onOpen: (preloaded) => _openOriginal(entry, preloaded),
+    );
+    if (entry.isProcessing) {
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [const _ProcessingCard(), original],
+      );
+    }
+    if (entry.isFailed) {
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          _FailedCard(
+            message:
+                entry.error?.message ??
+                'Das Dokument konnte nicht gelesen werden.',
+            onRetry: _saving ? null : _retry,
+            onDelete: _saving ? null : _delete,
+          ),
+          original,
+        ],
+      );
+    }
 
     // While saving, the pencil buttons are disabled.
     VoidCallback? edit(Future<void> Function() action) =>
@@ -403,11 +647,7 @@ class _EntryScreenState extends State<EntryScreen> {
       padding: const EdgeInsets.only(bottom: 24),
       children: [
         if (widget.review) const _ReviewNotice(),
-        _OriginalFileCard(
-          file: entry.file,
-          image: _image,
-          onOpen: (preloaded) => _openOriginal(entry, preloaded),
-        ),
+        original,
         VerificationSummary(verification: entry.verification, file: entry.file),
         const _Section('Angaben'),
         _FieldRow(
@@ -544,6 +784,121 @@ class _ReviewNotice extends StatelessWidget {
                 'Stift korrigieren. Dann speichern oder verwerfen.',
                 style: TextStyle(color: colors.onSecondaryContainer),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An entry that is still being read: no values yet.
+class _ProcessingCard extends StatelessWidget {
+  const _ProcessingCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Card(
+      key: const Key('processingCard'),
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      color: colors.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SizedBox.square(
+                  dimension: 24,
+                  // With „Animationen entfernen“ a still hourglass.
+                  child: motionDisabled(context)
+                      ? Icon(
+                          Icons.hourglass_empty,
+                          color: colors.onSecondaryContainer,
+                        )
+                      : const CircularProgressIndicator(strokeWidth: 3),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Wird verarbeitet',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: colors.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Das Lesen dauert etwa 20 bis 60 Sekunden. Du kannst die App '
+              'schließen.',
+              style: TextStyle(color: colors.onSecondaryContainer),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Reading failed: the reason, „Erneut versuchen“ and „Löschen“.
+class _FailedCard extends StatelessWidget {
+  const _FailedCard({
+    required this.message,
+    required this.onRetry,
+    required this.onDelete,
+  });
+
+  final String message;
+  final VoidCallback? onRetry;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      key: const Key('failedCard'),
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      color: colors.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline, color: colors.onErrorContainer),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: TextStyle(color: colors.onErrorContainer),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Löschen'),
+                ),
+                FilledButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Erneut versuchen'),
+                ),
+              ],
             ),
           ],
         ),

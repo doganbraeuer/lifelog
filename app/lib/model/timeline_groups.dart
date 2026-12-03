@@ -20,6 +20,10 @@ const monthNames = [
 /// Title of the group for entries without a document date.
 const noDateTitle = 'Ohne Datum';
 
+/// Title of the group at the top for entries that are still being read or
+/// whose reading failed (Dylan, 03.12.).
+const notReadyTitle = 'Noch nicht fertig';
+
 /// A section of the timeline axis, e.g. „Oktober 2026“.
 class TimelineGroup {
   const TimelineGroup(this.title, this.entries);
@@ -37,10 +41,19 @@ class TimelineGroup {
 ///   time (as it is also displayed).
 /// - Entries without a document date go into their own group
 ///   [noDateTitle] at the end.
+/// - Entries that are not read yet (`processing`) or failed go into the
+///   group [notReadyTitle] at the top, in the order of the backend, for
+///   both sorts. An entry without a known status (older backend) counts as
+///   read.
 List<TimelineGroup> groupTimeline(List<EntrySummary> entries, Sort sort) {
   final groups = <(String, List<EntrySummary>)>[];
+  final notReady = <EntrySummary>[];
   final withoutDate = <EntrySummary>[];
   for (final entry in entries) {
+    if (entry.statusKnown && entry.status != EntryStatus.ready) {
+      notReady.add(entry);
+      continue;
+    }
     final title = _monthTitle(entry, sort);
     if (title == null) {
       withoutDate.add(entry);
@@ -51,6 +64,8 @@ List<TimelineGroup> groupTimeline(List<EntrySummary> entries, Sort sort) {
     }
   }
   return [
+    if (notReady.isNotEmpty)
+      TimelineGroup(notReadyTitle, List.unmodifiable(notReady)),
     for (final (title, list) in groups)
       TimelineGroup(title, List.unmodifiable(list)),
     if (withoutDate.isNotEmpty)

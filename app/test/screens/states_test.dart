@@ -15,13 +15,9 @@ import '../helpers.dart';
 MockApiClient slowMock() => MockApiClient(
   delay: Durations.extralong4,
   uploadDelay: Durations.extralong4 * 2,
+  // Read at once: a spinner in the timeline would never let it settle.
+  backgroundDelay: Duration.zero,
 );
-
-void turnOffAnimations(WidgetTester tester) {
-  tester.platformDispatcher.accessibilityFeaturesTestValue =
-      const FakeAccessibilityFeatures(disableAnimations: true);
-  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-}
 
 Finder navItem(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
