@@ -208,6 +208,15 @@ func TestNameRowRule_Cases(t *testing.T) {
 		{"unit missing in line", "Hämoglobin 14,2 12,0 - 16,0", Fact{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, false},
 		{"value of another line", "Kalium 4,1 mmol/l", Fact{Name: "Natrium", Value: "4,1", Unit: ptr("mmol/l")}, false},
 		{"name spelled differently: safe side", "25-OH-Vitamin D3 18 ng/ml", Fact{Name: "Vitamin D", Value: "18", Unit: ptr("ng/ml")}, false},
+		// Review #42: word values, short names, two units in a line.
+		{"word value: result", "Nitrit positiv negativ", Fact{Name: "Nitrit", Value: "positiv"}, true},
+		{"word value: reference not taken", "Nitrit positiv negativ", Fact{Name: "Nitrit", Value: "negativ"}, false},
+		{"short name: Mg is not mg/dl", "Kreatinin 0,92 mg/dl H 0,50 - 0,90", Fact{Name: "Mg", Value: "0,50"}, false},
+		{"short name: MCH is not MCHC", "MCHC 33,6 g/dl 32 - 36", Fact{Name: "MCH", Value: "33,6", Unit: ptr("g/dl")}, false},
+		{"two units: own unit next to value", "HbA1c 5,4 % 36 mmol/mol", Fact{Name: "HbA1c", Value: "5,4", Unit: ptr("%")}, true},
+		{"two units: other unit is not enough", "HbA1c 5,4 % 36 mmol/mol", Fact{Name: "HbA1c", Value: "5,4", Unit: ptr("mmol/mol")}, false},
+		{"two units: flag between value and unit", "Glukose 94 H mg/dl 5,2 mmol/l", Fact{Name: "Glukose", Value: "94", Unit: ptr("mg/dl")}, true},
+		{"two units, unit far away: safe side", "Glukose 94 H 70 - 100 mg/dl 5,2 mmol/l", Fact{Name: "Glukose", Value: "94", Unit: ptr("mg/dl")}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
