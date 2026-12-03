@@ -421,9 +421,7 @@ class _EntryRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                Flexible(
-                  child: Text(catalog.typeName(entry.module, entry.type)),
-                ),
+                Flexible(child: Text(entryTitle(catalog, entry))),
                 const SizedBox(width: 12),
                 // A date set from the import day shows the time of the
                 // import too, so it is clear that it is not from the

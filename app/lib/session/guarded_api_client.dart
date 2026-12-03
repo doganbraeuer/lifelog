@@ -62,8 +62,15 @@ class GuardedApiClient implements ApiClient {
     required String module,
     Sort sort = Sort.documentDate,
     SortOrder order = SortOrder.desc,
-  }) =>
-      _guard(() => inner.listEntries(module: module, sort: sort, order: order));
+    ListStatus status = ListStatus.ready,
+  }) => _guard(
+    () => inner.listEntries(
+      module: module,
+      sort: sort,
+      order: order,
+      status: status,
+    ),
+  );
 
   @override
   Future<Entry> getEntry(String id) => _guard(() => inner.getEntry(id));
@@ -76,7 +83,16 @@ class GuardedApiClient implements ApiClient {
     Uint8List bytes,
     String fileName, {
     required String module,
-  }) => _guard(() => inner.upload(bytes, fileName, module: module));
+    bool background = false,
+  }) => _guard(
+    () => inner.upload(bytes, fileName, module: module, background: background),
+  );
+
+  @override
+  Future<Entry> retryEntry(String id) => _guard(() => inner.retryEntry(id));
+
+  @override
+  Future<Entry> reviewEntry(String id) => _guard(() => inner.reviewEntry(id));
 
   @override
   Future<Entry> importText(String text, {required String module}) =>

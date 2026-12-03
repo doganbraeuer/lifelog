@@ -105,11 +105,14 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 
   Future<void> _correctType(Entry entry) async {
+    // Only a read entry can be corrected, and it always has a type.
+    final current = entry.type;
+    if (current == null) return;
     final type = await showTypeDialog(
       context,
       // Allowed are the types of the module the entry belongs to.
       moduleId: entry.module,
-      current: entry.type,
+      current: current,
       correction: entry.correctionFor('type'),
     );
     if (type != null && type != entry.type) {
@@ -287,7 +290,7 @@ class _EntryScreenState extends State<EntryScreen> {
         title: Text(
           entry == null
               ? 'Eintrag'
-              : ModuleCatalog.of(context).typeName(entry.module, entry.type),
+              : entryTitle(ModuleCatalog.of(context), entry),
         ),
         actions: [
           MockBanner(visible: widget.api.isMock),
@@ -387,7 +390,7 @@ class _EntryScreenState extends State<EntryScreen> {
         const _Section('Angaben'),
         _FieldRow(
           label: 'Typ',
-          value: typeName(entry.type),
+          value: entryTitle(catalog, entry),
           correction: _correctionHint(entry.correctionFor('type'), typeName),
           edit: edit(() => _correctType(entry)),
         ),

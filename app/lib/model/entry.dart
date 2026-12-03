@@ -23,6 +23,45 @@ enum DocumentDateSource {
   String get json => this == importDay ? 'import' : 'document';
 }
 
+/// How far an entry has been read (`status`, docs/API.md, section 2
+/// "Processing status and review"). Never just "status" in code:
+/// `verification.status` exists too.
+enum EntryStatus {
+  /// Accepted with `mode=background`, being read on the server. Nothing is
+  /// read yet: no type, date, issuer or facts.
+  processing,
+
+  /// Read and stored, like every entry before background uploads.
+  ready,
+
+  /// Reading failed, see [EntrySummary.error]. The original is kept.
+  failed;
+
+  /// The value from the JSON; `null` if it is missing or unknown (e.g. a
+  /// status a newer backend adds).
+  static EntryStatus? fromJson(Object? value) =>
+      values.where((s) => s.name == value).firstOrNull;
+}
+
+/// Why reading a failed entry failed (`error`): code and German message, the
+/// same as a synchronous upload answers.
+class EntryError {
+  const EntryError({required this.code, required this.message});
+
+  /// `null` for JSON `null`.
+  static EntryError? fromJson(Object? json) {
+    if (json == null) return null;
+    final object = asObject(json, 'error');
+    return EntryError(
+      code: readString(object, 'code'),
+      message: readString(object, 'message'),
+    );
+  }
+
+  final String code;
+  final String message;
+}
+
 /// Short form of an entry for the timeline (docs/API.md, section 2).
 class EntrySummary {
   const EntrySummary({
@@ -33,23 +72,45 @@ class EntrySummary {
     required this.importedAt,
     required this.issuer,
     this.documentDateSource = DocumentDateSource.document,
+    this.status = EntryStatus.ready,
+    this.statusKnown = false,
+    this.error,
+    this.needsReview = false,
+    this.reviewedAt,
+    this.fileName,
   });
 
-  factory EntrySummary.fromJson(Map<String, dynamic> json) => EntrySummary(
-    id: readString(json, 'id'),
-    module: readString(json, 'module'),
-    type: readString(json, 'type'),
-    documentDate: readDateOrNull(json, 'documentDate'),
-    documentDateSource: DocumentDateSource.fromJson(
-      readStringOrNull(json, 'documentDateSource'),
-    ),
-    importedAt: readTimestamp(json, 'importedAt'),
-    issuer: readStringOrNull(json, 'issuer'),
-  );
+  factory EntrySummary.fromJson(Map<String, dynamic> json) {
+    final status = EntryStatus.fromJson(json['status']);
+    return EntrySummary(
+      id: readString(json, 'id'),
+      module: readString(json, 'module'),
+      type: readStringOrNull(json, 'type'),
+      documentDate: readDateOrNull(json, 'documentDate'),
+      documentDateSource: DocumentDateSource.fromJson(
+        readStringOrNull(json, 'documentDateSource'),
+      ),
+      importedAt: readTimestamp(json, 'importedAt'),
+      issuer: readStringOrNull(json, 'issuer'),
+      status: status ?? EntryStatus.ready,
+      statusKnown: status != null,
+      error: EntryError.fromJson(json['error']),
+      // Missing (older backend): no review asked for.
+      needsReview: json['needsReview'] == null
+          ? false
+          : readBool(json, 'needsReview'),
+      reviewedAt: readTimestampOrNull(json, 'reviewedAt'),
+      fileName: readStringOrNull(json, 'fileName'),
+    );
+  }
 
   final String id;
   final String module;
-  final String type;
+
+  /// `null` while the entry is [EntryStatus.processing] or
+  /// [EntryStatus.failed]: nothing has been read yet. `entryTitle` names
+  /// such an entry.
+  final String? type;
 
   /// `null` if the vision LLM recognized no date. A text import always has
   /// one: without a date in the text it is the day of the import
@@ -69,6 +130,41 @@ class EntrySummary {
 
   /// Issuing body, `null` if not recognized.
   final String? issuer;
+
+  /// [EntryStatus.ready] if the backend sent no status, or one the app does
+  /// not know; then [statusKnown] is `false`.
+  final EntryStatus status;
+
+  /// `false` for an older backend without `status`, or an unknown value. The
+  /// timeline then shows no status symbol, rather than failing.
+  final bool statusKnown;
+
+  /// Only for [EntryStatus.failed], otherwise `null`.
+  final EntryError? error;
+
+  /// The user should check the recognized values against the original. The
+  /// backend computes it; `false` if it is missing.
+  final bool needsReview;
+
+  /// When the user marked the entry as checked, in UTC; `null` until then.
+  final DateTime? reviewedAt;
+
+  /// Name of the original file (`file.fileName`), to name an entry without a
+  /// type. `null` in the short form of an older backend.
+  final String? fileName;
+
+  /// Being read on the server. Only with a known status.
+  bool get isProcessing => statusKnown && status == EntryStatus.processing;
+
+  /// Reading failed. Only with a known status.
+  bool get isFailed => statusKnown && status == EntryStatus.failed;
+
+  /// Read, but not yet checked by the user although it should be.
+  bool get needsOpenReview =>
+      statusKnown &&
+      status == EntryStatus.ready &&
+      needsReview &&
+      reviewedAt == null;
 }
 
 /// Full entry with full text, facts, file, corrections and verification.
@@ -81,6 +177,12 @@ class Entry extends EntrySummary {
     required super.importedAt,
     required super.issuer,
     super.documentDateSource,
+    super.status,
+    super.statusKnown,
+    super.error,
+    super.needsReview,
+    super.reviewedAt,
+    super.fileName,
     required this.fullText,
     required this.facts,
     required this.file,
@@ -90,6 +192,7 @@ class Entry extends EntrySummary {
 
   factory Entry.fromJson(Map<String, dynamic> json) {
     final summary = EntrySummary.fromJson(json);
+    final file = File.fromJson(asObject(json['file'], 'file'));
     return Entry(
       id: summary.id,
       module: summary.module,
@@ -98,9 +201,16 @@ class Entry extends EntrySummary {
       documentDateSource: summary.documentDateSource,
       importedAt: summary.importedAt,
       issuer: summary.issuer,
+      status: summary.status,
+      statusKnown: summary.statusKnown,
+      error: summary.error,
+      needsReview: summary.needsReview,
+      reviewedAt: summary.reviewedAt,
+      // The full entry has no `fileName` of its own; it is in `file`.
+      fileName: summary.fileName ?? file.fileName,
       fullText: readString(json, 'fullText'),
       facts: readList(json, 'facts', Fact.fromJson),
-      file: File.fromJson(asObject(json['file'], 'file')),
+      file: file,
       corrections: readList(json, 'corrections', Correction.fromJson),
       // Always present according to docs/API.md; an older backend without
       // it counts as "never checked".

@@ -85,6 +85,8 @@ Future<http.Response> anyEndpoint(http.Request request) async {
       200,
       headers: {'content-type': 'application/pdf'},
     ),
+    ('POST', final p) when p.endsWith('/retry') => jsonResponse(sample(), 202),
+    ('PUT', final p) when p.endsWith('/review') => jsonResponse(sample()),
     ('GET' || 'PATCH', _) || ('POST', '/entries') => jsonResponse(sample()),
     _ => http.Response('', 204),
   };
@@ -101,6 +103,8 @@ final protectedCalls = <String, Future<Object?> Function(HttpApiClient)>{
   'correct': (api) =>
       api.correct(labReportId, const EntryPatch(issuer: Value('X'))),
   'deleteEntry': (api) => api.deleteEntry(labReportId),
+  'retryEntry': (api) => api.retryEntry(labReportId),
+  'reviewEntry': (api) => api.reviewEntry(labReportId),
   'ask': (api) => api.ask('Wie war der Wert?', module: 'health'),
   'transcribe': (api) => api.transcribe(testM4a(), 'note.m4a'),
   'logout': (api) => api.logout(),
