@@ -50,6 +50,43 @@ void main() {
       expect(find.byType(TimelineScreen), findsNothing);
     });
 
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('360 dp wide, font size $scale: the tiles grow, nothing '
+          'overflows', (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(testApp(fastMock()));
+        await tester.pumpAndSettle();
+
+        // An overflow would have failed the test already; the texts are
+        // inside their tile, „Bald verfügbar“ too.
+        expect(tester.takeException(), isNull);
+        for (final name in ['Gesundheit', 'Sport']) {
+          final tile = find.ancestor(
+            of: find.text(name),
+            matching: find.byType(Card),
+          );
+          final tileRect = tester.getRect(tile);
+          final texts = find.descendant(of: tile, matching: find.byType(Text));
+          for (final text in texts.evaluate()) {
+            final rect = tester.getRect(find.byWidget(text.widget));
+            expect(
+              tileRect.contains(rect.bottomRight - const Offset(1, 1)),
+              isTrue,
+              reason: '$name: ${(text.widget as Text).data}',
+            );
+          }
+        }
+        expect(
+          tester.getSize(find.byType(Card).first).height,
+          greaterThanOrEqualTo(200 * (scale == 1.0 ? 1 : 1.1)),
+        );
+      });
+    }
+
     testWidgets('inactive tile does not react', (tester) async {
       await startApp(tester);
 

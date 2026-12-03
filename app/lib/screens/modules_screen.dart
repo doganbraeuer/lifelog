@@ -161,14 +161,15 @@ class _ModulesScreenState extends State<ModulesScreen>
       ),
       body: GridView.builder(
         padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          // Two columns on a phone, more on wide devices. A fixed height instead
-          // of an aspect ratio: on narrow screens the tiles would otherwise be
-          // too low for their content.
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          // Two columns on a phone, more on wide devices. A height instead of
+          // an aspect ratio: on narrow screens the tiles would otherwise be
+          // too low for their content. It grows with the system font size,
+          // so that the texts fit at 1.5 and 2.0 too.
           maxCrossAxisExtent: 240,
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          mainAxisExtent: 200,
+          mainAxisExtent: tileHeight(MediaQuery.textScalerOf(context)),
         ),
         itemCount: modules.length,
         itemBuilder: (context, i) {
@@ -198,6 +199,12 @@ class _ModulesScreenState extends State<ModulesScreen>
     );
   }
 }
+
+/// Height of a tile on the „Bereiche“ screen: 120 dp that do not grow
+/// (padding, icon, gaps) and about 80 dp of text (name, two lines of
+/// description, „Bald verfügbar“) that grow with the font size. 200 dp at
+/// the normal size.
+double tileHeight(TextScaler scaler) => 120 + 80 * (scaler.scale(14) / 14);
 
 class _ModuleTile extends StatefulWidget {
   const _ModuleTile({required this.module, required this.onOpen});

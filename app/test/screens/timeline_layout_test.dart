@@ -143,11 +143,10 @@ void main() {
     for (final scale in [1.0, 1.5, 2.0]) {
       testWidgets('the middle of the dot is on the middle of the title line '
           '(text × $scale)', (tester) async {
-        await goToTimeline(tester);
-        // Only now: the „Bereiche“ grid itself overflows at large text.
+        // From the start: the „Bereiche“ grid grows with the font size.
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        await tester.pumpAndSettle();
+        await goToTimeline(tester);
 
         for (final issuer in [labIssuer, unknown]) {
           final row = rowOf(issuer);
