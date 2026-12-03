@@ -251,12 +251,34 @@ class _EntryScreenState extends State<EntryScreen> {
   // Review after an upload
   // -------------------------------------------------------------------------
 
-  /// „Speichern“: the entry is already stored; close and confirm.
-  void _keep() {
+  /// „Speichern“: the entry is already stored; close and confirm. If it
+  /// asks for a review, saving marks it as checked too (Dylan, 03.12.): the
+  /// user has just seen the values. If that fails, it is saved anyway and a
+  /// message says so.
+  Future<void> _keep() async {
+    final navigator = Navigator.of(context);
     final message = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
+    String? reviewFailed;
+    if (_entry?.needsOpenReview ?? false) {
+      setState(() => _saving = true);
+      try {
+        await widget.api.reviewEntry(widget.entryId);
+      } on ApiException catch (error) {
+        reviewFailed = error.message;
+      }
+      if (!mounted) return;
+    }
+    navigator.pop();
     HapticFeedback.lightImpact();
-    message.showSnackBar(const SnackBar(content: Text('Gespeichert.')));
+    message.showSnackBar(
+      SnackBar(
+        content: Text(
+          reviewFailed == null
+              ? 'Gespeichert.'
+              : 'Gespeichert, aber nicht als geprüft markiert: $reviewFailed',
+        ),
+      ),
+    );
   }
 
   /// „Verwerfen“: deletes the entry with its original file and chunks,

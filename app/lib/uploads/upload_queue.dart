@@ -1,0 +1,498 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import '../api/api_client.dart';
+import '../api/api_exception.dart';
+import '../model/entry.dart';
+import '../platform/file_chooser.dart';
+import 'queue_storage.dart';
+
+/// A file waiting to be sent, as kept in `queue.json`.
+@immutable
+class QueueItem {
+  const QueueItem({
+    required this.id,
+    required this.module,
+    required this.fileName,
+    required this.file,
+    this.attempts = 0,
+  });
+
+  factory QueueItem.fromJson(Map<String, dynamic> json) => QueueItem(
+    id: json['id'] as String,
+    module: json['module'] as String,
+    fileName: json['fileName'] as String,
+    file: json['file'] as String,
+    attempts: json['attempts'] as int? ?? 0,
+  );
+
+  final String id;
+  final String module;
+
+  /// The name sent to the backend, e.g. `befund.pdf`.
+  final String fileName;
+
+  /// Name of the copy in the queue's folder (relative, see [QueueStorage]).
+  final String file;
+
+  /// Failed attempts without an answer (no connection, server error).
+  final int attempts;
+
+  QueueItem withAttempts(int attempts) => QueueItem(
+    id: id,
+    module: module,
+    fileName: fileName,
+    file: file,
+    attempts: attempts,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'module': module,
+    'fileName': fileName,
+    'file': file,
+    'attempts': attempts,
+  };
+}
+
+/// What happened to a file that was not simply sent.
+enum QueueNoticeKind {
+  /// `409 DUPLICATE`: already uploaded, not an error.
+  duplicate,
+
+  /// Rejected or unreadable; it is out of the queue.
+  notPossible,
+}
+
+/// One line under the queue card: „befund.pdf: schon hochgeladen“ or
+/// „nicht möglich: befund.pdf – Grund“.
+@immutable
+class QueueNotice {
+  const QueueNotice({
+    required this.kind,
+    required this.fileName,
+    required this.text,
+    this.entryId,
+  });
+
+  final QueueNoticeKind kind;
+  final String fileName;
+
+  /// The German line as shown.
+  final String text;
+
+  /// The existing entry for a duplicate that is read („Vorhandenen Eintrag
+  /// öffnen“).
+  final String? entryId;
+}
+
+/// Why sending stopped before the queue was empty.
+enum QueuePauseReason {
+  /// `429 LIMIT_REACHED`: the daily limit.
+  limit,
+
+  /// No connection or a server error, three times in a row.
+  connection,
+}
+
+@immutable
+class QueuePause {
+  const QueuePause(this.reason, this.message);
+
+  final QueuePauseReason reason;
+  final String message;
+}
+
+/// The files the user chose for uploading, sent one after another in the
+/// background (docs/API.md 3.1 "In the background").
+///
+/// Each file is copied first (see [QueueStorage]) and listed in
+/// `queue.json`, so the queue survives a restart. Then one POST per file
+/// with `mode=background`; only while the session is ready ([start]).
+/// There is no background service: files are sent while the app process
+/// lives. Reading on the server goes on without the app.
+///
+/// A batch lasts until the queue is empty; files added meanwhile join it.
+class UploadQueue extends ChangeNotifier {
+  UploadQueue({
+    required this._storage,
+    required this._api,
+    this._retryPauses = defaultRetryPauses,
+  });
+
+  final QueueStorage _storage;
+  final ApiClient _api;
+  final List<Duration> _retryPauses;
+
+  /// Pauses after a failed attempt without an answer; after the last one
+  /// the queue stops with „Erneut versuchen“. No endless loop.
+  static const defaultRetryPauses = [
+    Duration(seconds: 5),
+    Duration(seconds: 15),
+    Duration(seconds: 45),
+  ];
+
+  /// Called once a batch of exactly one file is sent and the backend
+  /// answered without `status` (an older backend without background
+  /// uploads, fallback A): the app then opens the entry for review as
+  /// before. Arguments: the entry and its module.
+  void Function(String entryId, String module)? onLegacySingleUpload;
+
+  String? _userId;
+  final _items = <QueueItem>[];
+  var _total = 0;
+  var _sent = 0;
+  var _legacy = false;
+  String? _lastEntryId;
+  final _notices = <QueueNotice>[];
+  QueuePause? _pause;
+
+  /// Sending is allowed (the session is ready).
+  var _active = false;
+  var _sending = false;
+  Timer? _retryTimer;
+
+  /// Changes with [clear]: an answer that arrives afterwards is ignored.
+  var _generation = 0;
+  var _counter = 0;
+
+  /// Writes of `queue.json` one after another, never two at once.
+  Future<void> _saving = Future.value();
+
+  /// Files still waiting, the next one first.
+  List<QueueItem> get items => List.unmodifiable(_items);
+
+  /// Files in this batch that went into the queue.
+  int get total => _total;
+
+  /// Files of this batch that are done, whatever the outcome.
+  int get finished => _total - _items.length;
+
+  /// Files of this batch the backend accepted.
+  int get sent => _sent;
+
+  /// At least one answer of this batch came from an older backend without
+  /// `status`: the entries are read already but nobody asks to check them.
+  bool get legacy => _legacy;
+
+  List<QueueNotice> get notices => List.unmodifiable(_notices);
+
+  int get duplicates =>
+      _notices.where((n) => n.kind == QueueNoticeKind.duplicate).length;
+
+  /// Why sending stopped; `null` while it runs or when all is sent.
+  QueuePause? get pause => _pause;
+
+  /// There is a batch to show.
+  bool get hasBatch => _total > 0 || _notices.isNotEmpty;
+
+  /// The batch is completely sent.
+  bool get isDone => hasBatch && _items.isEmpty;
+
+  /// The session is ready for [userId]: load the list kept on the phone and
+  /// go on sending. A list of another user is deleted.
+  Future<void> start(String userId) async {
+    final generation = _generation;
+    _active = true;
+    if (_userId != userId) {
+      _userId = userId;
+      await _load(userId);
+      if (generation != _generation) return;
+    }
+    _send();
+  }
+
+  /// The session is not ready (e.g. a new password is demanded): stop
+  /// sending, keep the list.
+  void suspend() {
+    _active = false;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+  }
+
+  /// „Erneut versuchen“ after a pause, or the app is back in the
+  /// foreground.
+  void resume() {
+    if (_pause == null) return;
+    _pause = null;
+    if (_items.isNotEmpty) _items[0] = _items[0].withAttempts(0);
+    notifyListeners();
+    _send();
+  }
+
+  /// Logout or an ended session: stop, delete every copy and the list.
+  Future<void> clear() async {
+    _generation++;
+    suspend();
+    _userId = null;
+    _items.clear();
+    _resetBatch();
+    _sending = false;
+    notifyListeners();
+    final storage = _storage;
+    _saving = _saving.then((_) => storage.clear()).catchError((_) {});
+    await _saving;
+  }
+
+  @override
+  void dispose() {
+    _retryTimer?.cancel();
+    super.dispose();
+  }
+
+  void _resetBatch() {
+    _total = 0;
+    _sent = 0;
+    _legacy = false;
+    _lastEntryId = null;
+    _notices.clear();
+    _pause = null;
+  }
+
+  /// Copies [files] into the queue for [module], one after another, then
+  /// starts sending. A file over 10 MB or one that cannot be read is not
+  /// copied; a line says so.
+  Future<void> add(List<PickedFile> files, {required String module}) async {
+    final generation = _generation;
+    // A finished batch makes room for a new one.
+    if (_items.isEmpty) _resetBatch();
+    for (final file in files) {
+      Uint8List bytes;
+      try {
+        bytes = await file.readAsBytes();
+      } on Exception {
+        if (generation != _generation) return;
+        _notPossible(file.name, 'Datei nicht mehr vorhanden');
+        continue;
+      }
+      if (generation != _generation) return;
+      if (bytes.length > maxFileSize) {
+        _notPossible(file.name, 'größer als 10 MB');
+        continue;
+      }
+      final id = '${DateTime.now().microsecondsSinceEpoch}_${_counter++}';
+      try {
+        await _storage.writeFile(id, bytes);
+      } on Exception {
+        if (generation != _generation) return;
+        _notPossible(file.name, 'konnte nicht zwischengespeichert werden');
+        continue;
+      }
+      if (generation != _generation) return;
+      _items.add(
+        QueueItem(id: id, module: module, fileName: file.name, file: id),
+      );
+      _total++;
+      _persist();
+      notifyListeners();
+    }
+    // Only now, so the card never shows a batch as done while files are
+    // still being copied.
+    _send();
+  }
+
+  void _notPossible(String fileName, String reason) {
+    _notices.add(
+      QueueNotice(
+        kind: QueueNoticeKind.notPossible,
+        fileName: fileName,
+        text: 'nicht möglich: $fileName – $reason',
+      ),
+    );
+    notifyListeners();
+  }
+
+  /// Sends the next file, then the one after, until the queue is empty or
+  /// stops. Only one runs at a time.
+  Future<void> _send() async {
+    if (_sending) return;
+    _sending = true;
+    final generation = _generation;
+    try {
+      while (_active && _pause == null && _retryTimer == null) {
+        if (_items.isEmpty) break;
+        final item = _items.first;
+        final bytes = await _storage.readFile(item.file);
+        if (generation != _generation) return;
+        if (bytes == null) {
+          // The copy is gone (iOS emptied the cache): no crash, next file.
+          _remove(item);
+          _notPossible(item.fileName, 'Datei nicht mehr vorhanden');
+          continue;
+        }
+        try {
+          final entry = await _api.upload(
+            bytes,
+            item.fileName,
+            module: item.module,
+            background: true,
+          );
+          if (generation != _generation) return;
+          _accepted(item, entry);
+        } on ApiException catch (error) {
+          if (generation != _generation) return;
+          if (!_failed(item, error)) break;
+        }
+      }
+    } finally {
+      if (generation == _generation) _sending = false;
+    }
+  }
+
+  void _accepted(QueueItem item, Entry entry) {
+    _remove(item);
+    _sent++;
+    // 201 without status: an older backend read it at once (fallback A).
+    if (!entry.statusKnown) _legacy = true;
+    _lastEntryId = entry.id;
+    _persist();
+    notifyListeners();
+    if (_items.isEmpty && _legacy && _total == 1 && _sent == 1) {
+      onLegacySingleUpload?.call(entry.id, item.module);
+    }
+  }
+
+  /// Handles a failed upload. Returns whether sending goes on with the next
+  /// file now.
+  bool _failed(QueueItem item, ApiException error) {
+    switch (error.code) {
+      case ErrorCode.duplicate:
+        _remove(item);
+        _notices.add(_duplicateNotice(item.fileName, error));
+        _persist();
+        notifyListeners();
+        return true;
+      case ErrorCode.limitReached:
+        _pause = QueuePause(QueuePauseReason.limit, error.message);
+        notifyListeners();
+        return false;
+      case ErrorCode.unauthorized || ErrorCode.passwordChangeRequired:
+        // The GuardedApiClient reports it to the session, which ends or
+        // suspends the queue.
+        _active = false;
+        return false;
+    }
+    if (_isRetryable(error)) {
+      final attempts = item.attempts + 1;
+      _items[0] = item.withAttempts(attempts);
+      _persist();
+      if (attempts > _retryPauses.length) {
+        _pause = const QueuePause(
+          QueuePauseReason.connection,
+          'Keine Verbindung zum Server. Die übrigen Dateien warten, bis du '
+          'es erneut versuchst.',
+        );
+        notifyListeners();
+        return false;
+      }
+      _retryTimer = Timer(_retryPauses[attempts - 1], () {
+        _retryTimer = null;
+        _send();
+      });
+      return false;
+    }
+    // 400, 413, 415, and from an older backend 422 UNREADABLE and 502: the
+    // same file would fail again.
+    _remove(item);
+    _notPossible(item.fileName, error.message);
+    _persist();
+    return true;
+  }
+
+  static bool _isRetryable(ApiException error) =>
+      error.code == ErrorCode.networkError ||
+      error.code == ErrorCode.unexpectedResponse ||
+      error.httpStatus == 500 ||
+      error.httpStatus == 503;
+
+  /// The line for `409 DUPLICATE`, by the status of the existing entry
+  /// (`details.status`; missing from an older backend: read).
+  static QueueNotice _duplicateNotice(String fileName, ApiException error) {
+    final status = error.entryStatus;
+    final entryId = error.details['entryId'];
+    return QueueNotice(
+      kind: QueueNoticeKind.duplicate,
+      fileName: fileName,
+      text: switch (status) {
+        EntryStatus.failed =>
+          '$fileName: schon hochgeladen, fehlgeschlagen – in der Zeitleiste '
+              'erneut versuchen',
+        EntryStatus.processing =>
+          '$fileName: schon hochgeladen, wird noch verarbeitet',
+        _ => '$fileName: schon hochgeladen',
+      },
+      entryId:
+          (status == null || status == EntryStatus.ready) && entryId is String
+          ? entryId
+          : null,
+    );
+  }
+
+  void _remove(QueueItem item) {
+    _items.remove(item);
+    final storage = _storage;
+    _saving = _saving
+        .then((_) => storage.deleteFile(item.file))
+        .catchError((_) {});
+  }
+
+  /// Writes `queue.json`: the user, the batch and the waiting files.
+  void _persist() {
+    final userId = _userId;
+    if (userId == null) return;
+    final json = jsonEncode({
+      'userId': userId,
+      'total': _total,
+      'sent': _sent,
+      'legacy': _legacy,
+      'lastEntryId': _lastEntryId,
+      'items': [for (final item in _items) item.toJson()],
+    });
+    final storage = _storage;
+    _saving = _saving.then((_) => storage.writeIndex(json)).catchError((_) {});
+  }
+
+  /// Waits until every write to the phone is done (for tests).
+  @visibleForTesting
+  Future<void> get saved => _saving;
+
+  Future<void> _load(String userId) async {
+    _items.clear();
+    _resetBatch();
+    String? text;
+    try {
+      text = await _storage.readIndex();
+    } on Exception {
+      text = null;
+    }
+    if (text == null) return;
+    Map<String, dynamic>? json;
+    try {
+      json = jsonDecode(text) as Map<String, dynamic>;
+    } on FormatException {
+      json = null;
+    } on TypeError {
+      json = null;
+    }
+    if (json == null || json['userId'] != userId) {
+      // Another user's list (or a broken one): it must not be sent.
+      final storage = _storage;
+      _saving = _saving.then((_) => storage.clear()).catchError((_) {});
+      await _saving;
+      return;
+    }
+    final items = [
+      for (final item in json['items'] as List? ?? const [])
+        QueueItem.fromJson(item as Map<String, dynamic>),
+    ];
+    if (items.isEmpty) return; // the last batch was finished
+    _items.addAll(items);
+    _total = json['total'] as int? ?? items.length;
+    _sent = json['sent'] as int? ?? 0;
+    _legacy = json['legacy'] as bool? ?? false;
+    _lastEntryId = json['lastEntryId'] as String?;
+    notifyListeners();
+  }
+}

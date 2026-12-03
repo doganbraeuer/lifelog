@@ -2,14 +2,40 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../api/api_client.dart';
+/// A file the user picked. The bytes are only read when they are needed
+/// (when the upload queue copies the file), file by file, so the app never
+/// holds a hundred photos in memory at once.
+abstract interface class PickedFile {
+  /// File name as shown and sent, e.g. `IMG_1234.jpg`.
+  String get name;
 
-/// A file chosen by the user.
-class ChosenFile {
+  /// Path on the device, for a thumbnail without reading the whole file.
+  /// `null` if there is none (camera photo in memory, tests).
+  String? get path;
+
+  /// Size in bytes.
+  Future<int> length();
+
+  Future<Uint8List> readAsBytes();
+}
+
+/// A file already in memory: a camera photo, a restored photo, tests.
+class ChosenFile implements PickedFile {
   const ChosenFile({required this.bytes, required this.name});
 
   final Uint8List bytes;
+
+  @override
   final String name;
+
+  @override
+  String? get path => null;
+
+  @override
+  Future<int> length() async => bytes.length;
+
+  @override
+  Future<Uint8List> readAsBytes() async => bytes;
 }
 
 /// The name of an image from image_picker without the `scaled_` it puts in
@@ -22,26 +48,64 @@ String pickedImageName(String name) {
   return name.substring(prefix.length);
 }
 
-/// The chosen file is larger than allowed. Thrown before the file is read
-/// if its size is known in advance.
-class FileTooLargeException implements Exception {
-  const FileTooLargeException(this.size);
+/// The images image_picker returned, with their names cleaned up
+/// ([pickedImageName]).
+@visibleForTesting
+List<PickedFile> pickedImages(List<XFile> files) => [
+  for (final file in files) _PickedImage(file),
+];
 
-  final int size;
+class _PickedImage implements PickedFile {
+  _PickedImage(this._file) : name = pickedImageName(_file.name);
+
+  final XFile _file;
+
+  @override
+  final String name;
+
+  @override
+  String? get path => _file.path.isEmpty ? null : _file.path;
+
+  @override
+  Future<int> length() => _file.length();
+
+  @override
+  Future<Uint8List> readAsBytes() => _file.readAsBytes();
+}
+
+class _PickedPdf implements PickedFile {
+  _PickedPdf(this._file);
+
+  final PlatformFile _file;
+
+  @override
+  String get name => _file.name;
+
+  @override
+  String? get path => _file.path;
+
+  @override
+  Future<int> length() async =>
+      _file.lengthSync() ?? (await _file.readAsBytes()).length;
+
+  @override
+  Future<Uint8List> readAsBytes() => _file.readAsBytes();
 }
 
 /// Camera, gallery and file picker behind one interface.
 ///
 /// The plugins open windows of the operating system that cannot be used in
 /// tests. Tests therefore pass their own implementation.
-///
-/// All methods return `null` if the user cancels.
 abstract interface class FileChooser {
+  /// One photo with the camera; `null` if the user cancels.
   Future<ChosenFile?> takePhoto();
 
-  Future<ChosenFile?> pickImage();
+  /// Several images from the gallery; an empty list if the user cancels.
+  /// Can take a while: the images are scaled down before it returns.
+  Future<List<PickedFile>> pickImages();
 
-  Future<ChosenFile?> pickPdf();
+  /// Several PDFs; an empty list if the user cancels.
+  Future<List<PickedFile>> pickPdfs();
 
   /// Android can end the app while the camera app is open (low memory).
   /// The photo can be retrieved here after the restart.
@@ -63,14 +127,9 @@ class PluginFileChooser implements FileChooser {
   final _imagePicker = ImagePicker();
 
   @override
-  Future<ChosenFile?> takePhoto() => _image(ImageSource.camera);
-
-  @override
-  Future<ChosenFile?> pickImage() => _image(ImageSource.gallery);
-
-  Future<ChosenFile?> _image(ImageSource source) async {
+  Future<ChosenFile?> takePhoto() async {
     final file = await _imagePicker.pickImage(
-      source: source,
+      source: ImageSource.camera,
       maxWidth: maxSide,
       maxHeight: maxSide,
       imageQuality: jpegQuality,
@@ -86,17 +145,24 @@ class PluginFileChooser implements FileChooser {
   }
 
   @override
-  Future<ChosenFile?> pickPdf() async {
-    final file = await FilePicker.pickFile(
+  Future<List<PickedFile>> pickImages() async {
+    // Same options as for one photo. No limit: a whole batch of reports.
+    final files = await _imagePicker.pickMultiImage(
+      maxWidth: maxSide,
+      maxHeight: maxSide,
+      imageQuality: jpegQuality,
+      requestFullMetadata: false,
+    );
+    return pickedImages(files);
+  }
+
+  @override
+  Future<List<PickedFile>> pickPdfs() async {
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['pdf'],
     );
-    if (file == null) return null;
-    final size = file.lengthSync();
-    if (size != null && size > maxFileSize) {
-      throw FileTooLargeException(size);
-    }
-    return ChosenFile(bytes: await file.readAsBytes(), name: file.name);
+    return [for (final file in files) _PickedPdf(file)];
   }
 
   @override

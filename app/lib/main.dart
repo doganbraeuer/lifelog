@@ -20,6 +20,8 @@ import 'screens/modules_screen.dart';
 import 'session/local_data.dart';
 import 'session/session_controller.dart';
 import 'session/session_store.dart';
+import 'uploads/queue_storage.dart';
+import 'uploads/upload_queue.dart';
 import 'widgets/error_view.dart';
 
 void main() {
@@ -38,6 +40,7 @@ void main() {
       reminders: PluginReminders(
         backgroundButtons: api.isMock ? null : reminderButtonInBackground,
       ),
+      queueStorage: FileQueueStorage(),
     ),
   );
 }
@@ -53,6 +56,7 @@ class LifelogApp extends StatefulWidget {
     required this.localData,
     required this.deviceTimeZone,
     required this.reminders,
+    required this.queueStorage,
     this.clock,
   });
 
@@ -81,6 +85,9 @@ class LifelogApp extends StatefulWidget {
   /// Local reminders of routines. A fake in tests.
   final Reminders reminders;
 
+  /// Copies and list of the upload queue. In memory in tests.
+  final QueueStorage queueStorage;
+
   /// "Now" for planning reminders; the phone's clock if `null`. Tests pass
   /// the mock's clock.
   final DateTime Function()? clock;
@@ -102,6 +109,13 @@ class _LifelogAppState extends State<LifelogApp> {
     reminders: widget.reminders,
     modules: widget.catalog.activeIds,
     clock: widget.clock,
+  );
+
+  /// The files chosen for uploading, sent one after another while the
+  /// session is ready.
+  late final _queue = UploadQueue(
+    storage: widget.queueStorage,
+    api: _session.api,
   );
 
   /// Back in the foreground: the time zone may have changed (travel), the
@@ -148,6 +162,7 @@ class _LifelogAppState extends State<LifelogApp> {
     _session.removeListener(_sessionChanged);
     _session.dispose();
     _sync.dispose();
+    _queue.dispose();
     super.dispose();
   }
 
@@ -155,18 +170,34 @@ class _LifelogAppState extends State<LifelogApp> {
   /// sync runs. When a session ends (logout, 401, …) or the app starts
   /// without one, every reminder is removed: none of a previous user stays
   /// on the phone.
+  ///
+  /// The upload queue sends only while the session is ready. Signed out
+  /// (logout, 401, expired, or a start without a session) deletes it with
+  /// its copies; its `userId` guards the case that the app was ended in
+  /// between. Other phases (offline, new password) only stop it.
   void _sessionChanged() {
     final phase = _session.phase;
     final ready = phase == SessionPhase.ready;
-    if (ready && !_wasReady) _sync.refresh();
+    if (ready && !_wasReady) {
+      _sync.refresh();
+      if (_session.user case final user?) _queue.start(user.id);
+    }
     if (!ready && (_wasReady || phase == SessionPhase.signedOut)) {
       _sync.clear();
+    }
+    if (phase == SessionPhase.signedOut) {
+      _queue.clear();
+    } else if (!ready) {
+      _queue.suspend();
     }
     _wasReady = ready;
   }
 
   void _refreshIfReady() {
-    if (_session.phase == SessionPhase.ready) _sync.refresh();
+    if (_session.phase != SessionPhase.ready) return;
+    _sync.refresh();
+    // A pause (no connection, daily limit) gets another try.
+    _queue.resume();
   }
 
   /// The screen for the current state of the session.
@@ -187,6 +218,7 @@ class _LifelogAppState extends State<LifelogApp> {
       api: _session.api,
       fileChooser: widget.fileChooser,
       voiceRecorder: widget.voiceRecorder,
+      queue: _queue,
     ),
   };
 

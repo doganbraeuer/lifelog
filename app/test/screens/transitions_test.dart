@@ -245,11 +245,13 @@ void main() {
       expect(haptics, [chooser, chooser, chooser, chooser]);
     });
 
-    testWidgets('upload success: light impact, no tab click on the '
-        'automatic switch', (tester) async {
+    testWidgets('„Hochladen (n)“: one light impact, no switch, no review', (
+      tester,
+    ) async {
       final haptics = recordHaptics(tester);
       useLargeScreen(tester);
-      final chooser = FakeFileChooser()..pdf = testPdf('haptik.pdf');
+      final chooser = FakeFileChooser()
+        ..pdfs = [testPdf('haptik1.pdf'), testPdf('haptik2.pdf')];
       await tester.pumpWidget(testApp(fastMock(), chooser: chooser));
       await tester.pumpAndSettle();
       await openHealth(tester);
@@ -257,12 +259,11 @@ void main() {
       await tester.pumpAndSettle();
       haptics.clear();
 
-      await tester.tap(find.text('PDF auswählen'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Hochladen'));
-      await tester.pumpAndSettle();
+      await uploadPdfs(tester, 2);
 
-      expect(find.byType(EntryScreen), findsOneWidget);
+      // One impact for the whole batch, not one per file.
+      expect(find.textContaining('2 Dateien gesendet.'), findsOneWidget);
+      expect(find.byType(EntryScreen), findsNothing);
       expect(haptics, [light]);
     });
 

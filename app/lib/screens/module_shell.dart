@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,6 +9,7 @@ import '../module/module_definition.dart';
 import '../platform/file_chooser.dart';
 import '../platform/voice_recorder.dart';
 import '../reminders/routine_sync.dart';
+import '../uploads/upload_queue.dart';
 import '../widgets/motion.dart';
 import '../widgets/navigation.dart';
 import 'entry_screen.dart';
@@ -32,6 +35,7 @@ class ModuleShell extends StatefulWidget {
     required this.api,
     required this.fileChooser,
     required this.voiceRecorder,
+    required this.queue,
     this.initialPage = ModulePage.timeline,
   });
 
@@ -39,6 +43,9 @@ class ModuleShell extends StatefulWidget {
   final ApiClient api;
   final FileChooser fileChooser;
   final VoiceRecorder voiceRecorder;
+
+  /// The upload queue of the session; „Hochladen“ fills it.
+  final UploadQueue queue;
 
   /// The page it opens on: [ModulePage.routines] after a tap on a reminder.
   final ModulePage initialPage;
@@ -87,11 +94,66 @@ class _ModuleShellState extends State<ModuleShell> {
   final _timeline = GlobalKey<TimelineScreenState>();
 
   @override
+  void initState() {
+    super.initState();
+    _lastSent = widget.queue.sent;
+    widget.queue.addListener(_queueChanged);
+    widget.queue.onLegacySingleUpload = _legacySingleUpload;
+  }
+
+  @override
   void dispose() {
     _sync?.pendingTap.removeListener(_reminderTapped);
     _sync?.moduleClosed(widget.module.id);
+    widget.queue.removeListener(_queueChanged);
+    if (widget.queue.onLegacySingleUpload == _legacySingleUpload) {
+      widget.queue.onLegacySingleUpload = null;
+    }
+    _reloadTimer?.cancel();
     _pages.dispose();
     super.dispose();
+  }
+
+  // -------------------------------------------------------------------------
+  // Upload queue
+  // -------------------------------------------------------------------------
+
+  var _lastSent = 0;
+  DateTime? _lastReload;
+  Timer? _reloadTimer;
+
+  /// After each file the queue sent, the timeline reloads, at most once a
+  /// second (a batch of 100 must not mean 100 requests at once).
+  void _queueChanged() {
+    final sent = widget.queue.sent;
+    final more = sent > _lastSent;
+    _lastSent = sent;
+    if (!more || _reloadTimer != null) return;
+    const gap = Duration(seconds: 1);
+    final last = _lastReload;
+    final wait = last == null
+        ? Duration.zero
+        : gap - DateTime.now().difference(last);
+    if (wait <= Duration.zero) {
+      _reloadTimeline();
+    } else {
+      _reloadTimer = Timer(wait, _reloadTimeline);
+    }
+  }
+
+  void _reloadTimeline() {
+    _reloadTimer = null;
+    _lastReload = DateTime.now();
+    _timeline.currentState?.reload();
+  }
+
+  /// Fallback A: an older backend read the only file of the batch at once
+  /// and nobody would ask to check it, so it opens for review as before.
+  /// Only in the module it was sent from.
+  void _legacySingleUpload(String entryId, String module) {
+    if (module != widget.module.id || !mounted) return;
+    _timeline.currentState?.reload(toTop: true);
+    _openEntry(entryId, review: true);
   }
 
   /// Tap in the navigation bar: switch the bar at once, the page animates
@@ -187,9 +249,11 @@ class _ModuleShellState extends State<ModuleShell> {
               api: widget.api,
               fileChooser: widget.fileChooser,
               voiceRecorder: widget.voiceRecorder,
+              queue: widget.queue,
               moduleId: widget.module.id,
               uploaded: _uploaded,
               openEntry: _openEntry,
+              showTimeline: () => _showPage(ModulePage.timeline.index),
             ),
           ),
           _KeepAlivePage(

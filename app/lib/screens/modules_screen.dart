@@ -9,6 +9,7 @@ import '../reminders/routine_sync.dart';
 import '../widgets/motion.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
+import '../uploads/upload_queue.dart';
 import 'module_shell.dart';
 import 'settings_screen.dart';
 
@@ -23,11 +24,15 @@ class ModulesScreen extends StatefulWidget {
     required this.api,
     required this.fileChooser,
     required this.voiceRecorder,
+    required this.queue,
   });
 
   final ApiClient api;
   final FileChooser fileChooser;
   final VoiceRecorder voiceRecorder;
+
+  /// The upload queue of the session, for „Hochladen“.
+  final UploadQueue queue;
 
   @override
   State<ModulesScreen> createState() => _ModulesScreenState();
@@ -98,6 +103,7 @@ class _ModulesScreenState extends State<ModulesScreen>
             api: widget.api,
             fileChooser: widget.fileChooser,
             voiceRecorder: widget.voiceRecorder,
+            queue: widget.queue,
             initialPage: ModulePage.routines,
           ),
         ),
@@ -120,6 +126,7 @@ class _ModulesScreenState extends State<ModulesScreen>
             api: widget.api,
             fileChooser: widget.fileChooser,
             voiceRecorder: widget.voiceRecorder,
+            queue: widget.queue,
           ),
         ),
       ),
