@@ -398,6 +398,59 @@ void main() {
       expect(queue.pause, isNull);
     });
 
+    testWidgets('a StateError from the storage: like no connection, then '
+        '„Erneut versuchen“; nothing is thrown', (tester) async {
+      final broken = BrokenStorage();
+      final mock = RecordingMock();
+      final queue = UploadQueue(storage: broken, api: mock);
+      addTearDown(queue.dispose);
+      await queue.start(user);
+      await queue.add([testPdf('a.pdf'), testPdf('b.pdf')], module: 'health');
+      await tester.pump();
+      expect(broken.reads, 1);
+      expect(queue.items.first.attempts, 1);
+      expect(queue.pause, isNull);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump(const Duration(seconds: 45));
+      expect(broken.reads, 4);
+      expect(queue.pause?.reason, QueuePauseReason.connection);
+      expect(queue.items, hasLength(2));
+      expect(mock.sentNames, isEmpty);
+      expect(tester.takeException(), isNull);
+
+      // The storage works again: „Erneut versuchen“ sends everything.
+      broken.failReads = false;
+      queue.resume();
+      await tester.pump();
+      await tester.pump();
+      expect(mock.sentNames, ['a.pdf', 'b.pdf']);
+      expect(queue.isDone, isTrue);
+    });
+
+    test('a StateError while copying: „nicht möglich“, the next file is '
+        'sent', () async {
+      final broken = BrokenStorage()
+        ..failReads = false
+        ..failFirstWrite = true;
+      final mock = RecordingMock();
+      final queue = UploadQueue(storage: broken, api: mock);
+      addTearDown(queue.dispose);
+      await queue.start(user);
+      await queue.add([
+        testPdf('kaputt.pdf'),
+        testPdf('ok.pdf'),
+      ], module: 'health');
+      await idle(queue);
+
+      expect(mock.sentNames, ['ok.pdf']);
+      expect(
+        queue.notices.single.text,
+        'nicht möglich: kaputt.pdf – konnte nicht zwischengespeichert werden',
+      );
+    });
+
     test('401: stops without losing a file', () async {
       final mock = RecordingMock()
         ..failAll = const ApiException(
@@ -540,3 +593,28 @@ void main() {
 }
 
 typedef ChosenFileFactory = ChosenFile Function();
+
+/// [MemoryQueueStorage] whose [readFile] throws a [StateError] (not an
+/// [Exception]) while [failReads] is set, and whose first [writeFile]
+/// throws one if [failFirstWrite] is set.
+class BrokenStorage extends MemoryQueueStorage {
+  var failReads = true;
+  var failFirstWrite = false;
+  var reads = 0;
+
+  @override
+  Future<Uint8List?> readFile(String name) async {
+    reads++;
+    if (failReads) throw StateError('storage not available');
+    return super.readFile(name);
+  }
+
+  @override
+  Future<void> writeFile(String name, Uint8List bytes) async {
+    if (failFirstWrite) {
+      failFirstWrite = false;
+      throw StateError('storage not available');
+    }
+    return super.writeFile(name, bytes);
+  }
+}

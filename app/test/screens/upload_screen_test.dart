@@ -125,6 +125,83 @@ void main() {
       expect(uploadSelectionButton(2), findsOneWidget);
     });
 
+    testWidgets('„Bilder hinzufügen“ and „PDFs hinzufügen“ add to the end of '
+        'the list', (tester) async {
+      final chooser = FakeFileChooser()..photo = testWebp('foto.webp');
+      await goToUpload(tester, fastMock(), chooser);
+
+      await tester.tap(find.text('Foto aufnehmen'));
+      await tester.pumpAndSettle();
+      chooser.images = [testWebp('bild1.webp'), testWebp('bild2.webp')];
+      await tapVisible(tester, find.text('Bilder hinzufügen'));
+      chooser.pdfs = [testPdf('brief.pdf')];
+      await tapVisible(tester, find.text('PDFs hinzufügen'));
+
+      final names = ['foto.webp', 'bild1.webp', 'bild2.webp', 'brief.pdf'];
+      final tops = [
+        for (final name in names) tester.getTopLeft(find.text(name)).dy,
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+      expect(uploadSelectionButton(4), findsOneWidget);
+
+      // Cancelling a picker keeps the list as it is.
+      chooser.pdfs = [];
+      await tapVisible(tester, find.text('PDFs hinzufügen'));
+      expect(uploadSelectionButton(4), findsOneWidget);
+    });
+
+    testWidgets('„Bilder hinzufügen“: „Bilder werden vorbereitet …“ and '
+        'every button locked until the gallery returns', (tester) async {
+      final chooser = _SlowGallery()..pdfs = [testPdf('brief.pdf')];
+      await goToUpload(tester, fastMock(), chooser);
+      await tester.tap(find.text('PDFs auswählen'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Bilder hinzufügen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bilder hinzufügen'));
+      await tester.pump();
+      expect(find.text('Bilder werden vorbereitet …'), findsOneWidget);
+      for (final label in [
+        'Weiteres Foto',
+        'Bilder hinzufügen',
+        'PDFs hinzufügen',
+        'Hochladen (1)',
+        'Auswahl verwerfen',
+      ]) {
+        expect(_button(tester, label).onPressed, isNull, reason: label);
+      }
+
+      chooser.gallery.complete([testWebp('bild.webp')]);
+      await tester.pumpAndSettle();
+      expect(find.text('Bilder werden vorbereitet …'), findsNothing);
+      expect(find.text('brief.pdf'), findsOneWidget);
+      expect(find.text('bild.webp'), findsOneWidget);
+      expect(_button(tester, 'Hochladen (2)').onPressed, isNotNull);
+    });
+
+    testWidgets('„Auswahl verwerfen“ empties the list without a question; '
+        'nothing is sent', (tester) async {
+      final mock = fastMock();
+      final chooser = FakeFileChooser()
+        ..pdfs = [SizedFile('riesig.pdf', maxFileSize + 1), testPdf('a.pdf')];
+      await goToUpload(tester, mock, chooser);
+      await tester.tap(find.text('PDFs auswählen'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('riesig.pdf ist größer'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Auswahl verwerfen'));
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('a.pdf'), findsNothing);
+      expect(find.textContaining('Hochladen ('), findsNothing);
+      // The message about the list goes with it.
+      expect(find.textContaining('riesig.pdf ist größer'), findsNothing);
+      expect(find.text('PDFs auswählen'), findsOneWidget);
+      expect(queueCard(), findsNothing);
+      expect(await allIds(mock), hasLength(sampleCount));
+    });
+
     testWidgets('an image gets a small preview, a PDF the icon', (
       tester,
     ) async {
@@ -140,7 +217,14 @@ void main() {
       final image = preview.image as ResizeImage;
       expect(image.imageProvider, isA<MemoryImage>());
       expect(image.width, isNotNull);
-      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsNothing);
+      // In the list; „PDFs hinzufügen“ below has the same icon.
+      expect(
+        find.descendant(
+          of: find.byType(ListTile),
+          matching: find.byIcon(Icons.picture_as_pdf_outlined),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('over 10 MB: not taken over, with a message; the rest is', (
@@ -288,6 +372,22 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('done: no empty strip below „Zur Zeitleiste“', (tester) async {
+      final chooser = FakeFileChooser()..pdfs = [testPdf('a.pdf')];
+      await goToUpload(tester, fastMock(), chooser);
+      await uploadPdfs(tester, 1);
+
+      final button = find.ancestor(
+        of: find.text('Zur Zeitleiste'),
+        matching: find.byType(TextButton),
+      );
+      final gap =
+          tester.getBottomLeft(queueCard()).dy -
+          tester.getBottomLeft(button).dy;
+      // 4 inside the card plus the card's own margin of 4 (was 16 + 4).
+      expect(gap, lessThanOrEqualTo(8));
     });
 
     testWidgets('a WebP image is sent as image/webp', (tester) async {

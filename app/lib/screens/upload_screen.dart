@@ -257,6 +257,12 @@ class _UploadScreenState extends State<UploadScreen> {
   void _removeFromSelection(_Selected selected) =>
       setState(() => _selection.remove(selected));
 
+  /// „Auswahl verwerfen“: empties the list. Nothing was copied or sent.
+  void _discardSelection() => setState(() {
+    _selection.clear();
+    _error = null;
+  });
+
   /// „Hochladen (n)“: the selection goes into the queue, which copies and
   /// sends the files one after another.
   void _upload() {
@@ -676,9 +682,11 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   /// The chosen files with a thumbnail, name, size and an X each; below
-  /// „Weiteres Foto“ and „Hochladen (n)“.
+  /// „Weiteres Foto“, „Bilder hinzufügen“, „PDFs hinzufügen“, „Hochladen
+  /// (n)“ and „Auswahl verwerfen“.
   Widget _selectionList() {
     final count = _selection.length;
+    final locked = _picking;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -710,16 +718,44 @@ class _UploadScreenState extends State<UploadScreen> {
           _LongBatchNotice(count: count),
         ],
         const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: _picking ? null : _takePhoto,
-          icon: const Icon(Icons.photo_camera_outlined),
-          label: const Text('Weiteres Foto'),
+        // Each adds to the list; locked while a picker is open.
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: locked ? null : _takePhoto,
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: const Text('Weiteres Foto'),
+            ),
+            OutlinedButton.icon(
+              onPressed: locked ? null : _pickImages,
+              icon: const Icon(Icons.photo_library_outlined),
+              label: const Text('Bilder hinzufügen'),
+            ),
+            OutlinedButton.icon(
+              onPressed: locked ? null : _pickPdfs,
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('PDFs hinzufügen'),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
+        if (_preparingImages) ...[
+          const SizedBox(height: 16),
+          const _Preparing(),
+        ],
+        const SizedBox(height: 16),
         FilledButton.icon(
-          onPressed: _picking ? null : _upload,
+          onPressed: locked ? null : _upload,
           icon: const Icon(Icons.cloud_upload),
           label: Text('Hochladen ($count)'),
+        ),
+        const SizedBox(height: 4),
+        // Nothing was sent yet, so no question first.
+        TextButton(
+          onPressed: locked ? null : _discardSelection,
+          child: const Text('Auswahl verwerfen'),
         ),
       ],
     );
@@ -859,6 +895,11 @@ class _QueueCard extends StatelessWidget {
       for (final notice in queue.notices)
         if (notice.kind == QueueNoticeKind.duplicate) notice,
     ];
+    // „Erneut versuchen“ or „Zur Zeitleiste“ is the last line.
+    final endsWithButton =
+        duplicates.isEmpty &&
+        notPossible.isEmpty &&
+        (pause != null || (queue.isDone && queue.sent > 0));
 
     return Card(
       key: const Key('queueCard'),
@@ -866,7 +907,9 @@ class _QueueCard extends StatelessWidget {
           ? colors.surfaceContainerHigh
           : colors.errorContainer,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        // A text button brings its own space (48 px to tap); 16 more below
+        // it would leave an empty strip.
+        padding: EdgeInsets.fromLTRB(16, 16, 16, endsWithButton ? 4 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

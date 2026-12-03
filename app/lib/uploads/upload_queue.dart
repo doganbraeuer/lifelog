@@ -262,7 +262,7 @@ class UploadQueue extends ChangeNotifier {
       Uint8List bytes;
       try {
         bytes = await file.readAsBytes();
-      } on Exception {
+      } catch (_) {
         if (generation != _generation) return;
         _notPossible(file.name, 'Datei nicht mehr vorhanden');
         continue;
@@ -275,7 +275,7 @@ class UploadQueue extends ChangeNotifier {
       final id = '${DateTime.now().microsecondsSinceEpoch}_${_counter++}';
       try {
         await _storage.writeFile(id, bytes);
-      } on Exception {
+      } catch (_) {
         if (generation != _generation) return;
         _notPossible(file.name, 'konnte nicht zwischengespeichert werden');
         continue;
@@ -314,15 +314,15 @@ class UploadQueue extends ChangeNotifier {
       while (_active && _pause == null && _retryTimer == null) {
         if (_items.isEmpty) break;
         final item = _items.first;
-        final bytes = await _storage.readFile(item.file);
-        if (generation != _generation) return;
-        if (bytes == null) {
-          // The copy is gone (iOS emptied the cache): no crash, next file.
-          _remove(item);
-          _notPossible(item.fileName, 'Datei nicht mehr vorhanden');
-          continue;
-        }
         try {
+          final bytes = await _storage.readFile(item.file);
+          if (generation != _generation) return;
+          if (bytes == null) {
+            // The copy is gone (iOS emptied the cache): no crash, next file.
+            _remove(item);
+            _notPossible(item.fileName, 'Datei nicht mehr vorhanden');
+            continue;
+          }
           final entry = await _api.upload(
             bytes,
             item.fileName,
@@ -334,6 +334,12 @@ class UploadQueue extends ChangeNotifier {
         } on ApiException catch (error) {
           if (generation != _generation) return;
           if (!_failed(item, error)) break;
+        } catch (_) {
+          // Anything else (e.g. the phone's storage): like no connection,
+          // so the queue never stops without „Erneut versuchen“.
+          if (generation != _generation) return;
+          _retryLater(item);
+          break;
         }
       }
     } finally {
@@ -375,22 +381,7 @@ class UploadQueue extends ChangeNotifier {
         return false;
     }
     if (_isRetryable(error)) {
-      final attempts = item.attempts + 1;
-      _items[0] = item.withAttempts(attempts);
-      _persist();
-      if (attempts > _retryPauses.length) {
-        _pause = const QueuePause(
-          QueuePauseReason.connection,
-          'Keine Verbindung zum Server. Die übrigen Dateien warten, bis du '
-          'es erneut versuchst.',
-        );
-        notifyListeners();
-        return false;
-      }
-      _retryTimer = Timer(_retryPauses[attempts - 1], () {
-        _retryTimer = null;
-        _send();
-      });
+      _retryLater(item);
       return false;
     }
     // 400, 413, 415, and from an older backend 422 UNREADABLE and 502: the
@@ -399,6 +390,27 @@ class UploadQueue extends ChangeNotifier {
     _notPossible(item.fileName, error.message);
     _persist();
     return true;
+  }
+
+  /// The first file stays: try again after a pause of 5, 15 and 45 s, then
+  /// stop with „Keine Verbindung …“ and „Erneut versuchen“.
+  void _retryLater(QueueItem item) {
+    final attempts = item.attempts + 1;
+    _items[0] = item.withAttempts(attempts);
+    _persist();
+    if (attempts > _retryPauses.length) {
+      _pause = const QueuePause(
+        QueuePauseReason.connection,
+        'Keine Verbindung zum Server. Die übrigen Dateien warten, bis du '
+        'es erneut versuchst.',
+      );
+      notifyListeners();
+      return;
+    }
+    _retryTimer = Timer(_retryPauses[attempts - 1], () {
+      _retryTimer = null;
+      _send();
+    });
   }
 
   static bool _isRetryable(ApiException error) =>
@@ -464,7 +476,7 @@ class UploadQueue extends ChangeNotifier {
     String? text;
     try {
       text = await _storage.readIndex();
-    } on Exception {
+    } catch (_) {
       text = null;
     }
     if (text == null) return;
