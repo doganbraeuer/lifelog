@@ -3,15 +3,22 @@ import 'package:flutter/material.dart';
 import '../model/entry.dart';
 import 'motion.dart';
 
-/// Red of „Fehlgeschlagen“. The three fixed colors keep a contrast of at
-/// least 3:1 to their white sign and to the surface around them.
+/// Red of „Fehlgeschlagen“. Red and orange keep a contrast of at least 3:1
+/// to their white sign and to the surface around them.
 const statusFailedColor = Color(0xFFC62828);
 
 /// Orange of „Bitte prüfen“.
 const statusReviewColor = Color(0xFFB45309);
 
-/// Green of „In Ordnung“.
-const statusOkColor = Color(0xFF2E7D32);
+/// Muted green of the small check of „In Ordnung“: nothing to do there, so
+/// it is quieter than red and orange. As a graphic it needs a contrast of
+/// at least 3:1 to the surface (WCAG 1.4.11); on every surface of every
+/// module (surface up to surfaceContainerHighest) it has at least 3.75:1
+/// (checked in status_icon_test).
+const statusOkColor = Color(0xFF4A7C59);
+
+/// Size of the check of „In Ordnung“ relative to the space: 16 dp of 24.
+const okCheckRatio = 2 / 3;
 
 /// What the status icon of an entry shows.
 enum EntryStatusKind {
@@ -43,10 +50,12 @@ enum EntryStatusKind {
   }
 }
 
-/// The status of an entry as a small round icon (24 dp in the timeline):
-/// a spinner while it is read (a still hourglass with „Animationen
-/// entfernen“), a red X, an orange ! or a green check. Each one has a text
-/// for screen readers. Empty for an entry without a known status.
+/// The status of an entry as an icon (24 dp in the timeline): a spinner
+/// while it is read (a still hourglass with „Animationen entfernen“), a red
+/// X or an orange ! in a filled circle: something to do. „In Ordnung“ is
+/// only a small muted check (two thirds of the size), centered in the same
+/// space. Each one has a text for screen readers. Empty for an entry
+/// without a known status.
 class EntryStatusIcon extends StatelessWidget {
   const EntryStatusIcon({super.key, required this.entry, this.size = 24});
 
@@ -76,7 +85,13 @@ class EntryStatusIcon extends StatelessWidget {
         Icons.priority_high,
         size,
       ),
-      EntryStatusKind.ok => _Badge(statusOkColor, Icons.check, size),
+      EntryStatusKind.ok => Center(
+        child: Icon(
+          Icons.check,
+          size: size * okCheckRatio,
+          color: statusOkColor,
+        ),
+      ),
     };
     return Semantics(
       label: kind.label,

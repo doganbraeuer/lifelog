@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/model/entry.dart';
+import 'package:lifelog/module/module_catalog.dart';
 import 'package:lifelog/widgets/status_icon.dart';
 
 /// Contrast ratio as in WCAG 2.
@@ -78,14 +79,6 @@ void main() {
       statusReviewColor,
       'Bitte prüfen',
     ),
-    ('ready', entryWith(), Icons.check, statusOkColor, 'In Ordnung'),
-    (
-      'ready, reviewed',
-      entryWith(needsReview: true, reviewedAt: DateTime.utc(2026, 12, 3)),
-      Icons.check,
-      statusOkColor,
-      'In Ordnung',
-    ),
   ];
 
   for (final (name, entry, icon, color, label) in cases) {
@@ -98,6 +91,40 @@ void main() {
       expect(tester.widget<Icon>(find.byIcon(icon)).color, Colors.white);
       expect(find.bySemanticsLabel(label), findsOneWidget);
       expect(tester.getSize(find.byType(EntryStatusIcon)), const Size(24, 24));
+      semantics.dispose();
+    });
+  }
+
+  final okCases = [
+    ('ready', entryWith()),
+    (
+      'ready, reviewed',
+      entryWith(needsReview: true, reviewedAt: DateTime.utc(2026, 12, 3)),
+    ),
+  ];
+
+  for (final (name, entry) in okCases) {
+    testWidgets('$name: a small muted check, no circle, centered in the same '
+        'space; „In Ordnung“', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester, entry);
+
+      final check = tester.widget<Icon>(find.byIcon(Icons.check));
+      expect(check.color, statusOkColor);
+      expect(check.size, 16);
+      expect(
+        find.descendant(
+          of: find.byType(EntryStatusIcon),
+          matching: find.byType(DecoratedBox),
+        ),
+        findsNothing,
+      );
+      expect(
+        tester.getCenter(find.byIcon(Icons.check)),
+        tester.getCenter(find.byType(EntryStatusIcon)),
+      );
+      expect(tester.getSize(find.byType(EntryStatusIcon)), const Size(24, 24));
+      expect(find.bySemanticsLabel('In Ordnung'), findsOneWidget);
       semantics.dispose();
     });
   }
@@ -140,12 +167,34 @@ void main() {
     expect(EntryStatusKind.values.map((k) => k.label).toSet(), hasLength(4));
   });
 
-  test('the fixed colors keep a contrast of at least 3:1 to white and to '
+  test('red and orange keep a contrast of at least 3:1 to white and to '
       'the surface', () {
     final surface = ThemeData().colorScheme.surface;
-    for (final color in [statusFailedColor, statusReviewColor, statusOkColor]) {
+    for (final color in [statusFailedColor, statusReviewColor]) {
       expect(contrast(color, Colors.white), greaterThanOrEqualTo(3));
       expect(contrast(color, surface), greaterThanOrEqualTo(3));
     }
+  });
+
+  test('the green check keeps at least 3:1 (graphics) on every surface of '
+      'every module, as its comment says (3.75:1)', () {
+    final seeds = [
+      Colors.blueGrey,
+      for (final module in ModuleCatalog.defaults().modules) module.color,
+    ];
+    var lowest = double.infinity;
+    for (final seed in seeds) {
+      final colors = ThemeData(colorSchemeSeed: seed).colorScheme;
+      for (final surface in [
+        colors.surface,
+        colors.surfaceContainerLow,
+        colors.surfaceContainer,
+        colors.surfaceContainerHigh,
+        colors.surfaceContainerHighest,
+      ]) {
+        lowest = min(lowest, contrast(statusOkColor, surface));
+      }
+    }
+    expect(lowest, greaterThanOrEqualTo(3.75));
   });
 }
