@@ -17,7 +17,7 @@ class PluginDeviceTimeZone implements DeviceTimeZone {
   Future<String?> name() async {
     try {
       final info = await FlutterTimezone.getLocalTimezone();
-      return info.identifier;
+      return normalizeUtcAlias(info.identifier);
     } on PlatformException {
       return null;
     } on ArgumentError {
@@ -25,3 +25,29 @@ class PluginDeviceTimeZone implements DeviceTimeZone {
     }
   }
 }
+
+/// Names that mean UTC without daylight saving time. The backend accepts
+/// only "UTC", "Etc/UTC" and Area/Place names (core.CheckTimeZone in
+/// backend/internal/core/timezone.go) and refuses these with 400, although
+/// some devices report them (the Android emulator says "GMT").
+const _utcAliases = {
+  'GMT',
+  'Etc/GMT',
+  'Etc/GMT+0',
+  'Etc/GMT-0',
+  'Etc/GMT0',
+  'GMT0',
+  'Greenwich',
+  'Etc/Greenwich',
+  'UCT',
+  'Etc/UCT',
+  'Universal',
+  'Etc/Universal',
+  'Zulu',
+  'Etc/Zulu',
+};
+
+/// [name], or "UTC" if it is one of the other names for UTC that the
+/// backend refuses. Other names are returned unchanged.
+String normalizeUtcAlias(String name) =>
+    _utcAliases.contains(name) ? 'UTC' : name;
