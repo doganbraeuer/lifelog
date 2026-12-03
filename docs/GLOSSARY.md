@@ -10,8 +10,9 @@ proposal that is not built yet; the routine names of stage 1 are binding
 since 2026-11-23. See [Routines](#routines-2026-11-23).
 
 Names marked "proposed, background uploads" (2026-12-02) belong to the
-proposal for uploads in the background and the review by the user, not
-built yet. See [Background uploads](#background-uploads-proposed-2026-12-02).
+proposal for uploads in the background and the review by the user, built
+on branches but not merged yet. See
+[Background uploads](#background-uploads-proposed-2026-12-02).
 
 ## Conventions
 
@@ -776,7 +777,8 @@ docs/API.md section 2 "Processing status and review", 3.1 "In the
 background", 3.2, 3.30, 3.31. Plan item E (meeting of 2026-11-30). The
 backend is built (2026-12-03, Dylan; Dogan reviews): the Go names below are
 those in the code. The contract stays a proposal until Dogan has accepted
-it; the Dart names are proposals for the app.
+it. The app is built too (2026-12-03, branch `background-uploads-app`):
+the Dart names below are those in the code.
 
 | German | English | Go / Dart type, field | Display text in the app |
 |---|---|---|---|
@@ -793,6 +795,16 @@ it; the Dart names are proposals for the app.
 | Eintrag noch nicht gelesen / nicht fehlgeschlagen (Fehlercodes) | entry not ready / not failed | `409 ENTRY_NOT_READY`, `409 ENTRY_NOT_FAILED`; Go `api.CodeEntryNotReady`, `api.CodeEntryNotFailed` | „Dieser Eintrag wird noch verarbeitet.“, „Dieser Eintrag konnte nicht verarbeitet werden.“, „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
 | Prüfung nötig | needs review | `needsReview`; Go `core.NeedsReview` (computed on every read; `core.EntrySummary.NeedsReview` for the short form) | „Bitte prüfen“ |
 | als geprüft markieren, Zeitpunkt der Prüfung | review, reviewed at | `PUT /entries/{id}/review`; `reviewedAt`; Go `Corrector.Review`, store `MarkReviewed`, api `Reviewer` | „Geprüft“ |
-| Status-Symbol in der Zeitleiste | status icon | `statusIconSize` (24, since 2026-12-02); grün (Haken), orange (!), rot (X), Ladekreis | screen reader texts „In Ordnung“, „Bitte prüfen“, „Fehlgeschlagen“, „Wird verarbeitet“ |
-| alle offenen Prüfungen nacheinander | review all | | „Alle prüfen (n)“ |
-| Fortschritt mehrerer Uploads | upload progress | | „3 von 12 verarbeitet“ |
+| Status-Symbol in der Zeitleiste | status icon | `statusIconSize` (24, since 2026-12-02); Dart `EntryStatusIcon`, `EntryStatusKind` (`.processing`, `.failed`, `.review`, `.ok`), `statusFailedColor`, `statusReviewColor`, `statusOkColor` (`widgets/status_icon.dart`); grün (Haken), orange (!), rot (X), Ladekreis (with „Animationen entfernen“ a still hourglass) | screen reader texts „In Ordnung“, „Bitte prüfen“, „Fehlgeschlagen“, „Wird verarbeitet“ |
+| alle offenen Prüfungen nacheinander | review all, review series | Dart `ReviewSeriesScreen`, `ReviewSeriesResult` (`screens/review_series_screen.dart`); `EntryScreen.series` | „Alle prüfen (n)“, „2 von 5“, „Überspringen“, „Geprüft“, „3 geprüft, 2 übersprungen.“ |
+| Fortschritt mehrerer Uploads | upload progress | `UploadQueue.total`, `.finished`, `.sent` | „3 von 12 gesendet“ (since 2026-12-03, Dylan; was „verarbeitet“: the queue only sends, the server reads later) |
+| Gruppe der nicht fertigen Einträge | not ready group | Dart `notReadyTitle` (`model/timeline_groups.dart`; entries with `statusKnown` and a status other than `ready`, at the top for both sorts) | „Noch nicht fertig“ |
+| Status bekannt (das alte Backend sendet keinen) | status known | Dart `EntrySummary.statusKnown` (`false` if `status` is missing or unknown; then no icon); `isProcessing`, `isFailed`, `needsOpenReview` (= status known, `ready`, `needsReview` and no `reviewedAt`) | |
+| Titel eines Eintrags | entry title | Dart `entryTitle(catalog, entry)`: type name, without a type `fileName`, otherwise „Dokument“ | |
+| App: Liste, erneut verarbeiten, prüfen | app client | Dart `ListStatus` (`.ready`, `.all`), `ApiClient.listEntries(status:)`, `upload(background:)`, `retryEntry`, `reviewEntry`; `ErrorCode.entryNotReady`, `ErrorCode.entryNotFailed`; `ApiException.entryStatus` (reads `details.status`) | |
+| alle fehlgeschlagenen erneut verarbeiten | retry all | (timeline, from 2 failed entries; the daily limit stops it, `ENTRY_NOT_FAILED` is skipped) | „Alle erneut versuchen (n)“, „2 Einträge werden erneut verarbeitet.“ |
+| Abfragen, solange etwas gelesen wird | polling | Dart `pollPauses` (5, 10, 20, 30 s; only in the foreground); the entry view asks every 5 s | „Wird verarbeitet“, „Das Lesen dauert etwa 20 bis 60 Sekunden. Du kannst die App schließen.“, „Wird erneut verarbeitet.“, „Als geprüft markiert.“ |
+| gewählte Datei (Bild oder PDF) | picked file | Dart `PickedFile` (`name`, `path`, `length()`, `readAsBytes()`; read late), `ChosenFile`; `FileChooser.pickImages`, `FileChooser.pickPdfs` (several at once) | „Bilder auswählen“, „PDFs auswählen“, „Bilder werden vorbereitet …“ |
+| Auswahlliste vor dem Hochladen | selection list | (`screens/upload_screen.dart`; from `longBatch` = 50 files a hint how long it takes) | „Hochladen (n)“, „Weiteres Foto“, „Datei entfernen“ |
+| Warteschlange auf dem Handy | upload queue | Dart `UploadQueue` (`uploads/upload_queue.dart`; one file per POST with `mode=background`), `QueueItem`, `QueueNotice` (`QueueNoticeKind.duplicate`, `.notPossible`), `QueuePause` (`QueuePauseReason.limit`, `.connection`), `UploadQueue.onLegacySingleUpload` (an older backend answered `201` without `status` for a single file: it opens for review as before) | „schon vorhanden“, „nicht möglich“, „Datei nicht mehr vorhanden“, „schon hochgeladen“, „schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen“, „schon hochgeladen, wird noch verarbeitet“, „Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es erneut versuchst.“, „Bitte prüfe die neuen Einträge in der Zeitleiste.“, „Zur Zeitleiste“ |
+| Ablage der Warteschlange | queue storage | Dart `QueueStorage`, `FileQueueStorage` (folder `upload_queue/` with `queue.json`), `QueueBase` (`.applicationSupport`, `.applicationCache`), `queueBaseDirectory` (iOS: cache, not in the iCloud backup; Android: application support) | |
