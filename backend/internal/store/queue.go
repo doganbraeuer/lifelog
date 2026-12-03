@@ -91,7 +91,8 @@ func (s *Store) CompleteEntry(ctx context.Context, userID string, e core.Entry) 
 			{Key: "verification", Value: doc.Verification},
 			{Key: "status", Value: string(core.EntryReady)},
 		}},
-		{Key: "$unset", Value: bson.D{{Key: "error", Value: ""}, {Key: "lockedUntil", Value: ""}}},
+		// modelWaits too: a ready entry waits for nothing (Dylan, #53).
+		{Key: "$unset", Value: bson.D{{Key: "error", Value: ""}, {Key: "lockedUntil", Value: ""}, {Key: "modelWaits", Value: ""}}},
 	})
 	if err != nil {
 		return false, fmt.Errorf("complete entry: %w", err)

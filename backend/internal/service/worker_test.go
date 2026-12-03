@@ -389,6 +389,7 @@ func (s *queueStore) CompleteEntry(_ context.Context, userID string, e core.Entr
 	q.e.Type, q.e.DocumentDate, q.e.DocumentDateSource, q.e.Issuer = e.Type, e.DocumentDate, e.DocumentDateSource, e.Issuer
 	q.e.FullText, q.e.Facts, q.e.Corrections, q.e.Verification = e.FullText, slices.Clone(e.Facts), slices.Clone(e.Corrections), e.Verification
 	q.e.Status, q.e.Error, q.lockedUntil = core.EntryReady, nil, nil
+	q.e.ModelWaits = 0
 	return true, nil
 }
 
@@ -1282,8 +1283,8 @@ func TestWorker_ModelWaits(t *testing.T) {
 			}
 			q := b.entry(t, e.ID)
 			switch {
-			case recovers && q.e.Status != core.EntryReady:
-				t.Errorf("status %q, want ready once the model is back", q.e.Status)
+			case recovers && (q.e.Status != core.EntryReady || q.e.ModelWaits != 0):
+				t.Errorf("status %q, waits %d; want ready with 0 waits once the model is back", q.e.Status, q.e.ModelWaits)
 			case !recovers && (q.e.Status != core.EntryFailed || q.e.Error == nil || *q.e.Error != core.EntryErrorModelUnavailable):
 				t.Errorf("status %q, error %+v; want failed with MODEL_UNAVAILABLE after the last pause", q.e.Status, q.e.Error)
 			}
