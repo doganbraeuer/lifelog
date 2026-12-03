@@ -118,7 +118,7 @@ func run(o options) error {
 	pipeline := &ocr.Pipeline{Engine: engine, PDF: pdf, Image: images}
 	programs := pdf.Name() + ", " + engine.Name()
 
-	db, err := store.Connect(ctx, c.MongoURI, c.MongoDB)
+	db, err := store.ConnectConfig(ctx, c)
 	if err != nil {
 		return err
 	}

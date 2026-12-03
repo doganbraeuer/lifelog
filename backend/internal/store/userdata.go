@@ -138,6 +138,13 @@ func (s *Store) DeleteUserData(ctx context.Context, userID string) (DataCounts, 
 		}
 		c.Files++
 	}
+	if s.disk != nil {
+		n, err := s.disk.removeUser(uid)
+		if err != nil {
+			return c, err
+		}
+		c.Files += n
+	}
 
 	res, err = s.entries.DeleteMany(ctx, owner)
 	if err != nil {
@@ -174,7 +181,12 @@ func (s *Store) CountUserData(ctx context.Context, userID string) (DataCounts, e
 	count(&c.Chunks, func() (int64, error) { return s.chunks.CountDocuments(ctx, owner) })
 	count(&c.OCR, func() (int64, error) { return s.ocr.CountDocuments(ctx, owner) })
 	count(&c.Files, func() (int64, error) {
-		return s.fileDocs.CountDocuments(ctx, bson.D{{Key: "metadata.userId", Value: uid}})
+		n, err := s.fileDocs.CountDocuments(ctx, bson.D{{Key: "metadata.userId", Value: uid}})
+		if err != nil || s.disk == nil {
+			return n, err
+		}
+		d, err := s.disk.count(uid)
+		return n + d, err
 	})
 	count(&c.Usage, func() (int64, error) { return s.usage.CountDocuments(ctx, owner) })
 	count(&c.Routines, func() (int64, error) { return s.routines.CountDocuments(ctx, owner) })

@@ -5,6 +5,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -107,6 +108,12 @@ type Config struct {
 	TesseractLang         string // language pack, e.g. "deu" or "deu+eng"
 	SpeechEngine          string // SpeechEngineWhisper, SpeechEngineGemini or SpeechEngineNone
 	WhisperURL            string // base URL of the local whisper-server
+
+	// FilesDir (FILES_DIR): folder for the original files, encrypted with
+	// FilesKey (FILES_KEY, 32 bytes as base64). Empty = originals stay in
+	// GridFS (Atlas). store.ConnectConfig uses both.
+	FilesDir string
+	FilesKey []byte
 
 	// TrustedProxies (TRUSTED_PROXIES): reverse proxies whose
 	// X-Forwarded-For header is believed for the client IP (failed-attempt
@@ -240,6 +247,10 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	c.GeminiFallbackReserve = time.Duration(sec) * time.Second
 
+	if err := loadFiles(getenv, &c); err != nil {
+		return Config{}, err
+	}
+
 	proxies, err := parseTrustedProxies(getenv("TRUSTED_PROXIES"))
 	if err != nil {
 		return Config{}, err
@@ -263,6 +274,30 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	return c, nil
+}
+
+// loadFiles reads FILES_DIR and FILES_KEY. Either both or neither: a key
+// without a folder is a typo, a folder without a key cannot encrypt. The
+// error never contains the key.
+func loadFiles(getenv func(string) string, c *Config) error {
+	dir := strings.TrimSpace(getenv("FILES_DIR"))
+	key := strings.TrimSpace(getenv("FILES_KEY"))
+	switch {
+	case dir == "" && key == "":
+		return nil
+	case dir == "":
+		return errors.New("FILES_KEY is set but FILES_DIR is empty")
+	case key == "":
+		return errors.New("FILES_DIR is set but FILES_KEY is empty (create one with: openssl rand -base64 32)")
+	case !filepath.IsAbs(dir):
+		return errors.New("FILES_DIR must be an absolute path, e.g. /var/lib/lifelog/files")
+	}
+	raw, err := base64.StdEncoding.DecodeString(key)
+	if err != nil || len(raw) != 32 {
+		return errors.New("FILES_KEY must be 32 bytes as base64 (openssl rand -base64 32)")
+	}
+	c.FilesDir, c.FilesKey = dir, raw
+	return nil
 }
 
 // parseTrustedProxies reads a comma-separated list of IP addresses

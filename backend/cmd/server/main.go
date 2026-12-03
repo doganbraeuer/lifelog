@@ -49,12 +49,17 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	db, err := store.Connect(ctx, c.MongoURI, c.MongoDB)
+	db, err := store.ConnectConfig(ctx, c)
 	if err != nil {
 		return err
 	}
 	defer db.Disconnect(context.Background())
 	slog.Info("MongoDB connected", "database", c.MongoDB)
+	if c.FilesDir != "" {
+		slog.Info("original files on disk, encrypted", "dir", c.FilesDir)
+	} else {
+		slog.Info("original files in GridFS")
+	}
 
 	if err := db.CreateIndexes(ctx); err != nil {
 		return err

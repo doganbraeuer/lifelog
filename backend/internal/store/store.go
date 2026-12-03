@@ -53,6 +53,10 @@ type Store struct {
 	files   *mongo.GridFSBucket
 	// fileDocs is originals.files: GridFS keeps the owner in metadata.userId.
 	fileDocs *mongo.Collection
+	// disk: originals on the server's disk (FILES_DIR, diskfiles.go); nil =
+	// GridFS only. Reading and deleting also look in GridFS, for files from
+	// before the move.
+	disk *DiskFiles
 
 	// Accounts and login (accounts.go).
 	users    *mongo.Collection
@@ -351,6 +355,15 @@ func (s *Store) OpenFile(ctx context.Context, userID, fileID string) (content io
 	if err != nil {
 		return nil, 0, core.ErrInvalidID
 	}
+	if s.disk != nil {
+		data, found, err := s.disk.open(uid, oid)
+		if err != nil {
+			return nil, 0, err
+		}
+		if found {
+			return io.NopCloser(bytes.NewReader(data)), int64(len(data)), nil
+		}
+	}
 	owned, err := s.ownsFile(ctx, uid, oid)
 	if err != nil {
 		return nil, 0, err
@@ -405,7 +418,8 @@ func (s *Store) EntryByHash(ctx context.Context, userID, sha256 string) (id stri
 	return hit.ID.Hex(), core.StatusOrReady(core.EntryStatus(hit.Status)), true, nil
 }
 
-// SaveFile stores the user's original file in GridFS, with the owner in
+// SaveFile stores the user's original file: encrypted on disk if FILES_DIR
+// is set (diskfiles.go), otherwise in GridFS with the owner in
 // metadata.userId. GridFS splits files into pieces, because a single
 // MongoDB document may be at most 16 MB. Our files are ≤ 10 MB, but this
 // way the entry document stays small and the file is only loaded when
@@ -418,6 +432,10 @@ func (s *Store) SaveFile(ctx context.Context, userID, id, fileName, mimeType str
 	oid, err := bson.ObjectIDFromHex(id)
 	if err != nil {
 		return fmt.Errorf("invalid file ID: %w", err)
+	}
+	if s.disk != nil {
+		// Name and type are in the entry (file.fileName, file.mimeType).
+		return s.disk.save(uid, oid, data)
 	}
 	err = s.files.UploadFromStreamWithID(ctx, oid, fileName, bytes.NewReader(data),
 		options.GridFSUpload().SetMetadata(bson.D{
@@ -442,6 +460,11 @@ func (s *Store) DeleteFile(ctx context.Context, userID, id string) error {
 	oid, err := bson.ObjectIDFromHex(id)
 	if err != nil {
 		return fmt.Errorf("invalid file ID: %w", err)
+	}
+	if s.disk != nil {
+		if err := s.disk.remove(uid, oid); err != nil {
+			return err
+		}
 	}
 	owned, err := s.ownsFile(ctx, uid, oid)
 	if err != nil || !owned {
