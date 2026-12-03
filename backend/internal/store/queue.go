@@ -125,9 +125,38 @@ func (s *Store) FailEntry(ctx context.Context, userID, id string, e core.EntryEr
 	return res.MatchedCount > 0, nil
 }
 
+// PostponeEntry puts reading the user's processing entry off until until,
+// because the model was unavailable: the entry stays processing and keeps
+// its place in the queue, but nobody claims it before until (lockedUntil).
+// modelWaits + 1, attempts back to 0 (a postponed attempt finished; the
+// crash guard MaxAttempts counts only starts without an end), the error
+// stays unset. Only if it is still processing: found is false if it was
+// deleted in the meantime.
+func (s *Store) PostponeEntry(ctx context.Context, userID, id string, until time.Time) (found bool, err error) {
+	uid, err := ownerID(userID)
+	if err != nil {
+		return false, err
+	}
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return false, fmt.Errorf("invalid entry ID: %w", err)
+	}
+	res, err := s.entries.UpdateOne(ctx, stillProcessing(uid, oid), bson.D{
+		{Key: "$set", Value: bson.D{
+			{Key: "lockedUntil", Value: until.UTC()},
+			{Key: "attempts", Value: 0},
+		}},
+		{Key: "$inc", Value: bson.D{{Key: "modelWaits", Value: 1}}},
+	})
+	if err != nil {
+		return false, fmt.Errorf("postpone entry: %w", err)
+	}
+	return res.MatchedCount > 0, nil
+}
+
 // RetryEntry puts the user's failed entry back into the queue (API.md
-// 3.30): status processing, no error, start count 0, at the end of the
-// queue (queuedAt = now), no lock. Only if it is still failed: found is
+// 3.30): status processing, no error, start count 0, no model waits, at
+// the end of the queue (queuedAt = now), no lock. Only if it is still failed: found is
 // false if it was deleted or another retry was faster.
 func (s *Store) RetryEntry(ctx context.Context, userID, id string, now time.Time) (found bool, err error) {
 	uid, err := ownerID(userID)
@@ -146,7 +175,7 @@ func (s *Store) RetryEntry(ctx context.Context, userID, id string, now time.Time
 				{Key: "attempts", Value: 0},
 				{Key: "queuedAt", Value: now.UTC()},
 			}},
-			{Key: "$unset", Value: bson.D{{Key: "error", Value: ""}, {Key: "lockedUntil", Value: ""}}},
+			{Key: "$unset", Value: bson.D{{Key: "error", Value: ""}, {Key: "lockedUntil", Value: ""}, {Key: "modelWaits", Value: ""}}},
 		})
 	if err != nil {
 		return false, fmt.Errorf("retry entry: %w", err)

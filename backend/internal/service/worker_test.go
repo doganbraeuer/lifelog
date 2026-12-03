@@ -424,6 +424,24 @@ func (s *queueStore) RetryEntry(_ context.Context, userID, id string, now time.T
 		return false, nil
 	}
 	q.e.Status, q.e.Error, q.attempts, q.queuedAt, q.lockedUntil = core.EntryProcessing, nil, 0, now, nil
+	q.e.ModelWaits = 0
+	return true, nil
+}
+
+// PostponeEntry as store.Store: still processing, locked until until,
+// attempts 0, modelWaits + 1.
+func (s *queueStore) PostponeEntry(_ context.Context, userID, id string, until time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.begin("PostponeEntry", userID); err != nil {
+		return false, err
+	}
+	q := s.own(userID, id)
+	if q == nil || q.e.Status != core.EntryProcessing {
+		return false, nil
+	}
+	q.attempts, q.lockedUntil = 0, &until
+	q.e.ModelWaits++
 	return true, nil
 }
 
@@ -543,6 +561,9 @@ func newBG() *bg {
 func (b *bg) newWorker() *UploadWorker {
 	w := NewUploadWorker(b.store, b.uploader)
 	w.now = b.clock.Now
+	// Without model waits, so MODEL_UNAVAILABLE fails at once as before;
+	// the waits have their own test (TestWorker_ModelWaits).
+	w.waits = nil
 	return w
 }
 
@@ -1219,4 +1240,88 @@ func (s *queueStore) MarkReviewed(_ context.Context, userID, id string, at time.
 	t := at
 	q.e.ReviewedAt = &t
 	return true, nil
+}
+
+// An unavailable model does not fail the entry at once: the worker puts
+// it off by each pause of ModelWaitDelays (here 1 and 5 minutes), the
+// entry stays processing, nobody claims it before the pause is over, and
+// the upload is given back only once. After the last pause it fails with
+// MODEL_UNAVAILABLE. A model that is back in time makes it ready.
+func TestWorker_ModelWaits(t *testing.T) {
+	for _, recovers := range []bool{false, true} {
+		t.Run(fmt.Sprintf("recovers=%v", recovers), func(t *testing.T) {
+			b := newBG()
+			b.worker.waits = []time.Duration{time.Minute, 5 * time.Minute}
+			e := b.accept(t, testUser, pdf)
+			b.reader.Err = fmt.Errorf("Gemini 503: %w", llm.ErrUnavailable)
+
+			for i, pause := range b.worker.waits {
+				if !b.worker.next(context.Background()) {
+					t.Fatalf("attempt %d: next returned false", i+1)
+				}
+				q := b.entry(t, e.ID)
+				if q.e.Status != core.EntryProcessing || q.e.Error != nil || q.e.ModelWaits != i+1 || q.attempts != 0 {
+					t.Fatalf("after attempt %d: status %q, error %v, waits %d, attempts %d; want processing, no error, waits %d, attempts 0",
+						i+1, q.e.Status, q.e.Error, q.e.ModelWaits, q.attempts, i+1)
+				}
+				if file, chunks, words := b.store.parts(e); !file || chunks || words {
+					t.Errorf("file %v, chunks %v, words %v; want only the file", file, chunks, words)
+				}
+				// Not claimed before the pause is over.
+				b.clock.Advance(pause - time.Second)
+				if b.worker.next(context.Background()) {
+					t.Fatalf("attempt %d: claimed before the pause of %v was over", i+1, pause)
+				}
+				b.clock.Advance(2 * time.Second)
+			}
+			if recovers {
+				b.reader.Err = nil
+			}
+			if !b.worker.next(context.Background()) {
+				t.Fatal("last attempt: next returned false")
+			}
+			q := b.entry(t, e.ID)
+			switch {
+			case recovers && q.e.Status != core.EntryReady:
+				t.Errorf("status %q, want ready once the model is back", q.e.Status)
+			case !recovers && (q.e.Status != core.EntryFailed || q.e.Error == nil || *q.e.Error != core.EntryErrorModelUnavailable):
+				t.Errorf("status %q, error %+v; want failed with MODEL_UNAVAILABLE after the last pause", q.e.Status, q.e.Error)
+			}
+			if _, refunded := b.usage.counts(); refunded != 1 {
+				t.Errorf("refunded %d times, want once", refunded)
+			}
+		})
+	}
+}
+
+// Other errors still fail at once, without a wait.
+func TestWorker_ModelWaitsOnlyForUnavailable(t *testing.T) {
+	b := newBG()
+	b.worker.waits = []time.Duration{time.Minute}
+	e := b.accept(t, testUser, pdf)
+	b.reader.Err = core.ErrUnreadable
+	b.worker.next(context.Background())
+	if q := b.entry(t, e.ID); q.e.Status != core.EntryFailed || q.e.ModelWaits != 0 {
+		t.Errorf("status %q, waits %d; want failed at once", q.e.Status, q.e.ModelWaits)
+	}
+}
+
+// „Erneut versuchen“ after the last wait starts with all waits again.
+func TestWorker_RetryResetsModelWaits(t *testing.T) {
+	b := newBG()
+	b.worker.waits = []time.Duration{time.Minute}
+	e := b.accept(t, testUser, pdf)
+	b.reader.Err = fmt.Errorf("Gemini 503: %w", llm.ErrUnavailable)
+	b.worker.next(context.Background())
+	b.clock.Advance(2 * time.Minute)
+	b.worker.next(context.Background())
+	if q := b.entry(t, e.ID); q.e.Status != core.EntryFailed {
+		t.Fatalf("status %q, want failed", q.e.Status)
+	}
+	if _, err := b.uploader.Retry(context.Background(), testUser, e.ID); err != nil {
+		t.Fatal(err)
+	}
+	if q := b.entry(t, e.ID); q.e.Status != core.EntryProcessing || q.e.ModelWaits != 0 {
+		t.Errorf("status %q, waits %d; want processing with 0 waits", q.e.Status, q.e.ModelWaits)
+	}
 }

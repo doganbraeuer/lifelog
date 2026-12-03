@@ -28,7 +28,16 @@ type WorkerStore interface {
 	DeleteOCR(ctx context.Context, userID, entryID string) error
 	CompleteEntry(ctx context.Context, userID string, e core.Entry) (found bool, err error)
 	FailEntry(ctx context.Context, userID, id string, e core.EntryError) (found bool, err error)
+	PostponeEntry(ctx context.Context, userID, id string, until time.Time) (found bool, err error)
 }
+
+// ModelWaitDelays: if the model is unavailable (MODEL_UNAVAILABLE, e.g.
+// Gemini overloaded), the worker does not mark the entry failed at once but
+// reads it again after these pauses; only after the last one it becomes
+// failed. Gemini overloads usually last minutes, and a user who uploaded
+// 30 files should not have to tap „Erneut versuchen“ for each (Dylan,
+// 2026-12-03). Meanwhile the entry stays processing (spinner in the app).
+var ModelWaitDelays = []time.Duration{2 * time.Minute, 10 * time.Minute, 30 * time.Minute}
 
 const (
 	// MaxAttempts: an entry is started at most this often. One that is
@@ -61,12 +70,13 @@ type UploadWorker struct {
 	now      func() time.Time
 	poll     time.Duration
 	timeout  time.Duration
+	waits    []time.Duration // ModelWaitDelays; shorter in tests
 }
 
 // NewUploadWorker creates the worker for the entries u accepts. It wakes up
 // when u accepts or retries an entry.
 func NewUploadWorker(s WorkerStore, u *Uploader) *UploadWorker {
-	return &UploadWorker{store: s, uploader: u, now: time.Now, poll: WorkerPoll, timeout: entryTimeout}
+	return &UploadWorker{store: s, uploader: u, now: time.Now, poll: WorkerPoll, timeout: entryTimeout, waits: ModelWaitDelays}
 }
 
 // Run works until ctx ends: it reads every entry that is waiting, then
@@ -125,7 +135,9 @@ func (w *UploadWorker) process(ctx context.Context, e core.Entry) bool {
 	if err != nil {
 		return w.fail(ctx, e, "load", err, start)
 	}
-	r, err := w.uploader.read(ectx, w.uploader.inputOf(e, data), e, w.now().UTC().Truncate(time.Millisecond))
+	in := w.uploader.inputOf(e, data)
+	in.noRefund = e.ModelWaits > 0 // given back at the first unavailable attempt already
+	r, err := w.uploader.read(ectx, in, e, w.now().UTC().Truncate(time.Millisecond))
 	if err != nil {
 		return w.fail(ctx, e, "read", err, start)
 	}
@@ -192,6 +204,9 @@ func (w *UploadWorker) fail(ctx context.Context, e core.Entry, step string, err 
 		slog.Error("upload worker: parts not removed", "entry", e.ID, "step", step,
 			"code", core.EntryErrorInternal.Code, "error", rerr)
 	}
+	if ee.Code == core.EntryErrorModelUnavailable.Code && e.ModelWaits < len(w.waits) {
+		return w.postpone(cctx, e, step, start)
+	}
 	if ee.Code == core.EntryErrorInternal.Code {
 		// Only for an internal error the cause is logged, as for a
 		// synchronous upload: store and driver messages, never content.
@@ -206,6 +221,21 @@ func (w *UploadWorker) fail(ctx context.Context, e core.Entry, step string, err 
 		return false
 	}
 	// found false: deleted in the meantime, nothing left to mark.
+	return true
+}
+
+// postpone puts reading off after an unavailable model (ModelWaitDelays):
+// the entry stays processing and is claimed again after the pause.
+func (w *UploadWorker) postpone(ctx context.Context, e core.Entry, step string, start time.Time) bool {
+	pause := w.waits[e.ModelWaits]
+	if _, err := w.store.PostponeEntry(ctx, e.UserID, e.ID, w.now().Add(pause)); err != nil {
+		slog.Error("upload worker", "entry", e.ID, "step", "postpone", "code", core.EntryErrorInternal.Code, "error", err)
+		return false
+	}
+	// found false: deleted in the meantime, nothing to put off.
+	slog.Warn("upload worker: model unavailable, reading again later", "entry", e.ID, "step", step,
+		"code", core.EntryErrorModelUnavailable.Code, "wait", e.ModelWaits+1, "of", len(w.waits),
+		"pause", pause, "duration", time.Since(start))
 	return true
 }
 

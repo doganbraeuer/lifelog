@@ -389,3 +389,41 @@ func TestIntegrationBackground_MarkReviewed(t *testing.T) {
 		t.Errorf("old entry: found %v, %v", found, err)
 	}
 }
+
+// PostponeEntry (model waits): the entry stays processing, nobody claims
+// it before the pause is over, attempts go back to 0 and modelWaits up by
+// one; another user cannot postpone it, and a retry clears modelWaits.
+func TestIntegrationBackground_PostponeEntry(t *testing.T) {
+	s, ctx := testStore(t)
+	p := saveWithStatus(t, s, ctx, userA, "h-w", core.EntryProcessing, 1)
+	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	if _, _, found, err := s.ClaimNextEntry(ctx, now, now.Add(5*time.Minute)); err != nil || !found {
+		t.Fatalf("claim: %v, %v", found, err)
+	}
+	if found, err := s.PostponeEntry(ctx, userB, p.ID, now.Add(2*time.Minute)); err != nil || found {
+		t.Errorf("postpone as another user: found %v, %v", found, err)
+	}
+	if found, err := s.PostponeEntry(ctx, userA, p.ID, now.Add(2*time.Minute)); err != nil || !found {
+		t.Fatalf("PostponeEntry: found %v, %v", found, err)
+	}
+	got, _, _ := s.GetEntry(ctx, userA, p.ID)
+	if got.Status != core.EntryProcessing || got.Error != nil || got.ModelWaits != 1 {
+		t.Errorf("after PostponeEntry: status %q, error %+v, waits %d", got.Status, got.Error, got.ModelWaits)
+	}
+	if _, _, found, err := s.ClaimNextEntry(ctx, now.Add(time.Minute), now.Add(6*time.Minute)); err != nil || found {
+		t.Errorf("claimed before the pause was over: %v, %v", found, err)
+	}
+	e, attempts, found, err := s.ClaimNextEntry(ctx, now.Add(3*time.Minute), now.Add(8*time.Minute))
+	if err != nil || !found || e.ID != p.ID || attempts != 1 || e.ModelWaits != 1 {
+		t.Fatalf("claim after the pause = %s, attempts %d, waits %d, %v, %v", e.ID, attempts, e.ModelWaits, found, err)
+	}
+	if found, err := s.FailEntry(ctx, userA, p.ID, core.EntryErrorModelUnavailable); err != nil || !found {
+		t.Fatalf("FailEntry: %v, %v", found, err)
+	}
+	if found, err := s.RetryEntry(ctx, userA, p.ID, now.Add(time.Hour)); err != nil || !found {
+		t.Fatalf("RetryEntry: %v, %v", found, err)
+	}
+	if got, _, _ := s.GetEntry(ctx, userA, p.ID); got.ModelWaits != 0 {
+		t.Errorf("after RetryEntry: waits %d, want 0", got.ModelWaits)
+	}
+}
