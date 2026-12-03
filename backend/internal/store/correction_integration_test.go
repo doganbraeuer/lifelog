@@ -18,6 +18,7 @@ func TestIntegration_SaveCorrection(t *testing.T) {
 	if err := s.SaveEntry(ctx, testOwner, e); err != nil {
 		t.Fatal(err)
 	}
+	e.UserID = testOwner // GetEntry returns the owner
 
 	// All kinds of correction at once, including null values: date and unit
 	// removed, unit added, type and value changed.
