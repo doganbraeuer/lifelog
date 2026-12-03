@@ -105,7 +105,7 @@ func run(threshold float64, username string) error {
 	// Read only: resolve targets (seed ID or file name) to IDs before the
 	// first embedding costs quota. The short form has no file name, so each
 	// entry is read once.
-	list, err := db.ListSummaries(ctx, user.ID, "health")
+	list, err := db.ListSummaries(ctx, user.ID, "health", core.ListReady)
 	if err != nil {
 		return err
 	}

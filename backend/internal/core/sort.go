@@ -52,6 +52,11 @@ func ParseSortOrder(value string) (SortOrder, error) {
 
 // SortEntries orders the entries by the rules in docs/API.md, 3.2:
 //
+//  0. Entries that are not ready (processing, failed; only in the list with
+//     status=all) come first, regardless of field and order: they have no
+//     date yet, and a failed entry needs the user. Among themselves by
+//     import time descending, then id descending. A list of ready entries
+//     only is sorted exactly as before.
 //  1. By the chosen field in the chosen order.
 //  2. When sorting by document date, entries without a date are always at
 //     the end, regardless of the order. Among themselves by import time
@@ -67,6 +72,16 @@ func SortEntries(entries []EntrySummary, s Sort, o SortOrder) {
 
 // compare returns <0 if a should come before b, >0 if after.
 func compare(a, b EntrySummary, s Sort, o SortOrder) int {
+	aReady := StatusOrReady(a.Status) == EntryReady
+	bReady := StatusOrReady(b.Status) == EntryReady
+	switch {
+	case !aReady && !bReady:
+		return -compareImportAndID(a, b) // rule 0: newest first
+	case !aReady:
+		return -1
+	case !bReady:
+		return 1
+	}
 	if s == ByDocumentDate {
 		switch {
 		case a.DocumentDate == nil && b.DocumentDate == nil:

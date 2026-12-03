@@ -150,8 +150,8 @@ func TestTextImport_ServiceErrors(t *testing.T) {
 		details string
 	}{
 		{core.ErrFileEmpty, 400, CodeFileMissing, "Bitte einen Text eingeben.", "map[]"},
-		{&service.DuplicateError{EntryID: "6727a1f3c2b4e5d6f7a8b9c0"}, 409, CodeDuplicate,
-			"Diesen Text hast du schon importiert.", "map[entryId:6727a1f3c2b4e5d6f7a8b9c0]"},
+		{&service.DuplicateError{EntryID: "6727a1f3c2b4e5d6f7a8b9c0", Status: core.EntryFailed}, 409, CodeDuplicate,
+			"Diesen Text hast du schon importiert.", "map[entryId:6727a1f3c2b4e5d6f7a8b9c0 status:failed]"},
 		{&core.ExtractionError{Field: "type", Reason: "x"}, 502, CodeExtractionFailed, "", "map[]"},
 		{fmt.Errorf("broken JSON: %w", llm.ErrInvalidResponse), 502, CodeExtractionFailed, "", "map[]"},
 		{fmt.Errorf("Gemini 503: %w", llm.ErrUnavailable), 503, CodeModelUnavailable, "", "map[]"},

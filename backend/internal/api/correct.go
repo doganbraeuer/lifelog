@@ -69,7 +69,11 @@ func correctHandler(c Corrector) http.HandlerFunc {
 
 func writeCorrectionError(w http.ResponseWriter, r *http.Request, err error) {
 	var ce *core.CorrectionError
+	var notReady *core.EntryNotReadyError
 	switch {
+	case errors.As(err, &notReady):
+		// Processing or failed: nothing to correct yet, nothing changed.
+		writeEntryNotReady(w, notReady.Status)
 	case errors.As(err, &ce):
 		status, code := http.StatusBadRequest, CodeInvalidRequest
 		switch {

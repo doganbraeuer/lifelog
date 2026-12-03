@@ -47,8 +47,9 @@ func NewAsker(s QuestionStore, e llm.Embedder, a llm.Answerer, usage UsageCounte
 //  4. Embed the question, find the most similar chunks of the user's own
 //     entries in the module (the vector search filters by both).
 //  5. First layer: drop hits below core.MinScore, as well as chunks whose
-//     entry no longer exists or is not the user's (SummariesByIDs filters
-//     by the user again: a second, independent filter).
+//     entry no longer exists, is not the user's (SummariesByIDs filters
+//     by the user again: a second, independent filter) or is not ready
+//     (processing, failed: only ready entries are sources, API.md 3.6).
 //  6. If nothing remains: fixed sentence, WITHOUT calling the language
 //     model.
 //  7. Otherwise: language model with the question and numbered sources.
@@ -136,6 +137,12 @@ func (a *Asker) sources(ctx context.Context, userID string, hits []core.Hit, mod
 		e, ok := entries[h.EntryID]
 		if !ok {
 			continue // orphaned chunk, or not the user's
+		}
+		if core.StatusOrReady(e.Status) != core.EntryReady {
+			// Chunks of an entry that is not read yet (the worker stores them
+			// just before it sets ready, or a crash left them). The store
+			// already filters these; this is the second check.
+			continue
 		}
 		sources = append(sources, core.Source{
 			Number:       len(sources) + 1,

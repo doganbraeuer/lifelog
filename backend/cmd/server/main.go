@@ -100,17 +100,31 @@ func run() error {
 		Questions:      c.LimitQuestionsPerDay,
 		Transcriptions: c.LimitTranscriptionsPerDay,
 	})
+	// 0 = off (docs/API.md, daily limits).
 	slog.Info("daily limits per user", "uploads", c.LimitUploadsPerDay, "questions", c.LimitQuestionsPerDay,
 		"transcriptions", c.LimitTranscriptionsPerDay)
 
+	uploader := service.NewUploader(db, g, g, recognizer, usage, store.NewID)
+
+	// One worker reads the entries accepted with mode=background, one after
+	// another (docs/API.md 3.1). It has a context of its own, never a
+	// request's, and stops at shutdown after the HTTP server (deferred,
+	// before db.Disconnect). An entry it is reading then stays processing
+	// and is read again after the restart, at the latest when its lock ends.
+	stopWorker := startWorker(service.NewUploadWorker(db, uploader))
+	defer stopWorker()
+
+	corrector := service.NewCorrector(db)
 	server := &http.Server{
 		Addr: c.ListenAddress(),
 		Handler: api.NewRouter(api.Dependencies{
 			DB:        db,
 			Entries:   db,
-			Uploader:  service.NewUploader(db, g, g, recognizer, usage, store.NewID),
+			Uploader:  uploader,
+			Retrier:   uploader,
 			Asker:     service.NewAsker(db, g, g, usage, searchReady.Load),
-			Corrector: service.NewCorrector(db),
+			Corrector: corrector,
+			Reviewer:  corrector,
 			Deleter:   service.NewDeleter(db),
 
 			Transcriber: transcriber,
@@ -149,6 +163,29 @@ func run() error {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return server.Shutdown(shutdownCtx)
+}
+
+// workerStopTimeout: how long shutdown waits for the worker to stop. Its
+// running model call ends at once with the canceled context.
+const workerStopTimeout = 10 * time.Second
+
+// startWorker runs w in its own goroutine with its own context and returns
+// the function that stops it and waits for it (at most workerStopTimeout).
+func startWorker(w *service.UploadWorker) (stop func()) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		w.Run(ctx)
+	}()
+	return func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(workerStopTimeout):
+			slog.Warn("upload worker did not stop in time")
+		}
+	}
 }
 
 // vectorIndexPoll: how often the server asks Atlas whether a new or updated

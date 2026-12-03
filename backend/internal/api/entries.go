@@ -16,7 +16,7 @@ const (
 // EntryStore is what the entry handlers need from the database. Implemented
 // by store.Store, in tests by a fake. Every method filters by the user.
 type EntryStore interface {
-	ListSummaries(ctx context.Context, userID, module string) ([]core.EntrySummary, error)
+	ListSummaries(ctx context.Context, userID, module string, status core.ListStatus) ([]core.EntrySummary, error)
 	GetEntry(ctx context.Context, userID, id string) (e core.Entry, found bool, err error)
 	OpenFile(ctx context.Context, userID, fileID string) (content io.ReadCloser, length int64, err error)
 }
@@ -49,12 +49,21 @@ func listEntriesHandler(s EntryStore) http.HandlerFunc {
 				"Unbekannte Richtung. Erlaubt sind desc und asc.")
 			return
 		}
+		// Without status (or with ready) only read entries, as before: an
+		// older app never sees an entry without a type.
+		status, err := core.ParseListStatus(q.Get("status"))
+		if err != nil {
+			writeInvalidParameter(w, "status", q.Get("status"),
+				"Unbekannter Status. Erlaubt sind ready und all.")
+			return
+		}
 
-		list, err := s.ListSummaries(r.Context(), user.ID, module)
+		list, err := s.ListSummaries(r.Context(), user.ID, module, status)
 		if err != nil {
 			writeInternalError(w, r, err)
 			return
 		}
+		// Entries that are not ready come first (core.SortEntries, rule 0).
 		core.SortEntries(list, sort, order)
 
 		writeJSON(w, http.StatusOK, entryListToJSON(list))

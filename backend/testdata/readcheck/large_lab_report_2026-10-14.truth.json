@@ -1,0 +1,318 @@
+{
+ "documentDate": "2026-10-14",
+ "issuer": "Labor Muster GmbH",
+ "facts": [
+  {
+   "name": "Leukozyten",
+   "value": "11,2",
+   "unit": "G/l",
+   "flag": "H"
+  },
+  {
+   "name": "Erythrozyten",
+   "value": "4,8",
+   "unit": "T/l",
+   "flag": ""
+  },
+  {
+   "name": "Hämoglobin",
+   "value": "17,2",
+   "unit": "g/dl",
+   "flag": "H"
+  },
+  {
+   "name": "Hämatokrit",
+   "value": "42",
+   "unit": "%",
+   "flag": ""
+  },
+  {
+   "name": "MCV",
+   "value": "88",
+   "unit": "fl",
+   "flag": ""
+  },
+  {
+   "name": "MCH",
+   "value": "29,5",
+   "unit": "pg",
+   "flag": ""
+  },
+  {
+   "name": "MCHC",
+   "value": "33,6",
+   "unit": "g/dl",
+   "flag": ""
+  },
+  {
+   "name": "RDW",
+   "value": "13,1",
+   "unit": "%",
+   "flag": ""
+  },
+  {
+   "name": "Thrombozyten",
+   "value": "245",
+   "unit": "G/l",
+   "flag": ""
+  },
+  {
+   "name": "MPV",
+   "value": "10,4",
+   "unit": "fl",
+   "flag": ""
+  },
+  {
+   "name": "Neutrophile",
+   "value": "68",
+   "unit": "%",
+   "flag": ""
+  },
+  {
+   "name": "Lymphozyten",
+   "value": "22",
+   "unit": "%",
+   "flag": ""
+  },
+  {
+   "name": "Monozyten",
+   "value": "7",
+   "unit": "%",
+   "flag": ""
+  },
+  {
+   "name": "Eosinophile",
+   "value": "2",
+   "unit": "%",
+   "flag": ""
+  },
+  {
+   "name": "Basophile",
+   "value": "1",
+   "unit": "%",
+   "flag": ""
+  },
+  {
+   "name": "Natrium",
+   "value": "139",
+   "unit": "mmol/l",
+   "flag": ""
+  },
+  {
+   "name": "Kalium",
+   "value": "5,4",
+   "unit": "mmol/l",
+   "flag": "H"
+  },
+  {
+   "name": "Chlorid",
+   "value": "101",
+   "unit": "mmol/l",
+   "flag": ""
+  },
+  {
+   "name": "Calcium",
+   "value": "2,31",
+   "unit": "mmol/l",
+   "flag": ""
+  },
+  {
+   "name": "Magnesium",
+   "value": "0,71",
+   "unit": "mmol/l",
+   "flag": "L"
+  },
+  {
+   "name": "Phosphat",
+   "value": "1,12",
+   "unit": "mmol/l",
+   "flag": ""
+  },
+  {
+   "name": "Kreatinin",
+   "value": "0,92",
+   "unit": "mg/dl",
+   "flag": "H"
+  },
+  {
+   "name": "Harnstoff",
+   "value": "31",
+   "unit": "mg/dl",
+   "flag": ""
+  },
+  {
+   "name": "Harnsäure",
+   "value": "6,1",
+   "unit": "mg/dl",
+   "flag": "H"
+  },
+  {
+   "name": "Cystatin C",
+   "value": "0,84",
+   "unit": "mg/l",
+   "flag": ""
+  },
+  {
+   "name": "GOT",
+   "value": "24",
+   "unit": "U/l",
+   "flag": ""
+  },
+  {
+   "name": "GPT",
+   "value": "41",
+   "unit": "U/l",
+   "flag": "H"
+  },
+  {
+   "name": "Gamma-GT",
+   "value": "18",
+   "unit": "U/l",
+   "flag": ""
+  },
+  {
+   "name": "Alkalische Phosphatase",
+   "value": "72",
+   "unit": "U/l",
+   "flag": ""
+  },
+  {
+   "name": "Bilirubin gesamt",
+   "value": "0,8",
+   "unit": "mg/dl",
+   "flag": ""
+  },
+  {
+   "name": "LDH",
+   "value": "182",
+   "unit": "U/l",
+   "flag": ""
+  },
+  {
+   "name": "Lipase",
+   "value": "38",
+   "unit": "U/l",
+   "flag": ""
+  },
+  {
+   "name": "Albumin",
+   "value": "4,4",
+   "unit": "g/dl",
+   "flag": ""
+  },
+  {
+   "name": "Gesamteiweiß",
+   "value": "7,1",
+   "unit": "g/dl",
+   "flag": ""
+  },
+  {
+   "name": "Cholesterin",
+   "value": "212",
+   "unit": "mg/dl",
+   "flag": "H"
+  },
+  {
+   "name": "HDL-Cholesterin",
+   "value": "58",
+   "unit": "mg/dl",
+   "flag": ""
+  },
+  {
+   "name": "LDL-Cholesterin",
+   "value": "131",
+   "unit": "mg/dl",
+   "flag": "H"
+  },
+  {
+   "name": "Triglyzeride",
+   "value": "98",
+   "unit": "mg/dl",
+   "flag": ""
+  },
+  {
+   "name": "Glukose",
+   "value": "94",
+   "unit": "mg/dl",
+   "flag": ""
+  },
+  {
+   "name": "HbA1c",
+   "value": "5,4",
+   "unit": "%",
+   "flag": ""
+  },
+  {
+   "name": "Eisen",
+   "value": "52",
+   "unit": "µg/dl",
+   "flag": "L"
+  },
+  {
+   "name": "Ferritin",
+   "value": "12",
+   "unit": "ng/ml",
+   "flag": "L"
+  },
+  {
+   "name": "Transferrin",
+   "value": "3,41",
+   "unit": "g/l",
+   "flag": ""
+  },
+  {
+   "name": "Transferrinsättigung",
+   "value": "11",
+   "unit": "%",
+   "flag": "L"
+  },
+  {
+   "name": "Vitamin B12",
+   "value": "312",
+   "unit": "pg/ml",
+   "flag": ""
+  },
+  {
+   "name": "Folsäure",
+   "value": "6,2",
+   "unit": "ng/ml",
+   "flag": ""
+  },
+  {
+   "name": "Vitamin D (25-OH)",
+   "value": "18",
+   "unit": "ng/ml",
+   "flag": "L"
+  },
+  {
+   "name": "Zink",
+   "value": "62",
+   "unit": "µg/dl",
+   "flag": "L"
+  },
+  {
+   "name": "TSH",
+   "value": "2,1",
+   "unit": "mU/l",
+   "flag": ""
+  },
+  {
+   "name": "fT4",
+   "value": "1,24",
+   "unit": "ng/dl",
+   "flag": ""
+  },
+  {
+   "name": "fT3",
+   "value": "3,1",
+   "unit": "pg/ml",
+   "flag": ""
+  },
+  {
+   "name": "CRP",
+   "value": "<0,5",
+   "unit": "mg/dl",
+   "flag": ""
+  }
+ ]
+}

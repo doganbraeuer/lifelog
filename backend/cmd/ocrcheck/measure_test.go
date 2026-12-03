@@ -147,7 +147,7 @@ func TestMarkdown(t *testing.T) {
 // rule for short values applies. "Value only" must still count it.
 func TestMeasureRow_ValueOnlyNeverBelowStrict(t *testing.T) {
 	e := core.Entry{Facts: []core.Fact{{ID: "f1", Name: "Packungsgröße", Value: "20", Unit: ptr("Stück")}}}
-	r := words("Packungsgröße:", "20 Stück")
+	r := words("Packungsgröße: 20 Stück") // since NameRowRule: value in the row of its name
 	now := time.Now()
 	got := measureRow("04", "pdf", kindPDFText, e, core.Verify(e, r, now), core.Verify(withoutUnits(e), r, now), r, 0)
 	if got.Facts != 1 || got.Values != 1 {

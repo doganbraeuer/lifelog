@@ -64,6 +64,13 @@ func (s *fakeCorrectionStore) SaveCorrection(_ context.Context, userID string, e
 	return true, nil
 }
 
+// MarkReviewed is not used by the correction tests (Review has its tests in
+// review_test.go, against queueStore).
+func (s *fakeCorrectionStore) MarkReviewed(_ context.Context, userID, _ string, _ time.Time) (bool, error) {
+	s.users = append(s.users, userID)
+	return false, nil
+}
+
 func correctionData() *fakeCorrectionStore {
 	return &fakeCorrectionStore{entry: &core.Entry{
 		ID: idLab, Module: "health", Type: "lab_report",

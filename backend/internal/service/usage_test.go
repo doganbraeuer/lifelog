@@ -16,9 +16,11 @@ type memUsageStore struct {
 	expiresAt time.Time
 	err       error
 	refundCtx error // ctx.Err() seen by the last DecrementUsage
+	calls     int   // IncrementUsage and DecrementUsage together
 }
 
 func (m *memUsageStore) IncrementUsage(_ context.Context, userID, day string, kind core.LimitKind, max int, expiresAt time.Time) (bool, error) {
+	m.calls++
 	if m.err != nil {
 		return false, m.err
 	}
@@ -32,6 +34,7 @@ func (m *memUsageStore) IncrementUsage(_ context.Context, userID, day string, ki
 }
 
 func (m *memUsageStore) DecrementUsage(ctx context.Context, userID, day string, kind core.LimitKind) error {
+	m.calls++
 	m.refundCtx = ctx.Err()
 	if m.err != nil {
 		return m.err
@@ -167,4 +170,39 @@ func TestUsage_RefundDatabaseErrorIsHarmless(t *testing.T) {
 	store.err = errors.New("connection lost")
 	u.Refund(context.Background(), testUser, core.LimitUploads) // must not panic
 	u.Refund(context.Background(), "", core.LimitUploads)       // no user: nothing to do
+}
+
+// 0 switches a limit off (docs/API.md, daily limits): every request is
+// allowed, nothing is counted and nothing given back, and the database is
+// never asked. The other limits keep counting.
+func TestUsage_ZeroSwitchesTheLimitOff(t *testing.T) {
+	u, store, _ := newTestUsage(Limits{Uploads: 0, Questions: 1, Transcriptions: 30})
+	ctx := context.Background()
+	for i := 0; i < 100; i++ {
+		if err := u.Use(ctx, testUser, core.LimitUploads); err != nil {
+			t.Fatalf("upload %d: %v, want allowed (limit off)", i+1, err)
+		}
+	}
+	u.Refund(ctx, testUser, core.LimitUploads)
+	if store.calls != 0 {
+		t.Errorf("database asked %d times for a limit that is off", store.calls)
+	}
+	if len(store.counts) != 0 {
+		t.Errorf("counters = %v, want none", store.counts)
+	}
+
+	// The database being down does not matter for a limit that is off.
+	store.err = errDB
+	if err := u.Use(ctx, testUser, core.LimitUploads); err != nil {
+		t.Errorf("limit off with the database down: %v", err)
+	}
+	store.err = nil
+
+	if err := u.Use(ctx, testUser, core.LimitQuestions); err != nil {
+		t.Fatal(err)
+	}
+	var le *core.LimitReachedError
+	if err := u.Use(ctx, testUser, core.LimitQuestions); !errors.As(err, &le) || le.Limit != core.LimitQuestions {
+		t.Errorf("questions: err = %v, want LIMIT_REACHED for questions", err)
+	}
 }

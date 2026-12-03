@@ -23,9 +23,10 @@ import (
 // UploadStore is what the upload needs from the database. Implemented by
 // store.Store. Every method takes the user: everything an upload stores
 // carries the owner, and the duplicate check only looks at the user's own
-// entries.
+// entries. GetEntry and RetryEntry are for reading a failed entry again
+// (Retry).
 type UploadStore interface {
-	EntryByHash(ctx context.Context, userID, sha256 string) (id string, found bool, err error)
+	EntryByHash(ctx context.Context, userID, sha256 string) (id string, status core.EntryStatus, found bool, err error)
 	SaveFile(ctx context.Context, userID, id, fileName, mimeType string, data []byte) error
 	DeleteFile(ctx context.Context, userID, id string) error
 	SaveChunks(ctx context.Context, userID string, chunks []core.Chunk) error
@@ -33,6 +34,8 @@ type UploadStore interface {
 	SaveOCR(ctx context.Context, userID, entryID string, r core.OCRResult) error
 	DeleteOCR(ctx context.Context, userID, entryID string) error
 	SaveEntry(ctx context.Context, userID string, e core.Entry) error
+	GetEntry(ctx context.Context, userID, id string) (e core.Entry, found bool, err error)
+	RetryEntry(ctx context.Context, userID, id string, now time.Time) (found bool, err error)
 }
 
 // Upload is an uploaded file.
@@ -40,12 +43,16 @@ type Upload struct {
 	Data     []byte
 	FileName string
 	Module   string // empty = default module
+	// Background: mode=background (API.md 3.1, in the background). Accept
+	// the file, store it with status processing and let the worker read it.
+	Background bool
 }
 
 // TextUpload is an entered text (text import, API.md 3.1).
 type TextUpload struct {
-	Text   string // exactly as entered, not trimmed
-	Module string // empty = default module
+	Text       string // exactly as entered, not trimmed
+	Module     string // empty = default module
+	Background bool   // mode=background, as for Upload
 }
 
 // input is what file and text upload have in common after the input
@@ -62,15 +69,21 @@ type input struct {
 }
 
 // DuplicateError: exactly this file already exists. EntryID names the
-// existing entry, so the app can jump straight to it.
-type DuplicateError struct{ EntryID string }
+// existing entry, so the app can jump straight to it; Status is its status
+// (details.status): a processing or failed entry counts as uploaded too.
+type DuplicateError struct {
+	EntryID string
+	Status  core.EntryStatus
+}
 
 func (d *DuplicateError) Error() string { return "duplicate of entry " + d.EntryID }
 
 // Is: errors.Is(err, core.ErrDuplicate) is also true for DuplicateError.
 func (d *DuplicateError) Is(target error) bool { return target == core.ErrDuplicate }
 
-// Uploader runs the upload (docs/API.md 3.1).
+// Uploader runs the upload (docs/API.md 3.1), synchronously or in the
+// background. The steps that read a document (read) are the same for both;
+// the UploadWorker calls them for the accepted entries.
 type Uploader struct {
 	store      UploadStore
 	reader     llm.Reader
@@ -80,18 +93,22 @@ type Uploader struct {
 	newID      func() string
 	now        func() time.Time
 	ocrTimeout time.Duration
+	// wake tells the worker that an entry was accepted or retried. Buffer
+	// 1: one signal is enough however many arrive while it works; without
+	// a worker (tests) the signal simply waits.
+	wake chan struct{}
 }
 
 // NewUploader creates the service. newID assigns ObjectIds (store.NewID).
 // rec reads the original for the verification; nil switches it off. usage
 // counts the daily limit and is required: there is no upload without a
-// limit.
+// limit (a limit of 0 is off, which Usage decides).
 func NewUploader(s UploadStore, r llm.Reader, e llm.Embedder, rec ocr.Recognizer, usage UsageCounter, newID func() string) *Uploader {
 	if usage == nil {
 		panic("service: NewUploader needs a UsageCounter")
 	}
 	return &Uploader{store: s, reader: r, embedder: e, recognizer: rec, usage: usage, newID: newID, now: time.Now,
-		ocrTimeout: OCRTimeout}
+		ocrTimeout: OCRTimeout, wake: make(chan struct{}, 1)}
 }
 
 // OCRTimeout: reading the original (text layer or OCR) may take this long.
@@ -121,6 +138,10 @@ const cleanupTimeout = 10 * time.Second
 //     comes last; if a step fails, the parts already stored are removed
 //     again. This way no half entry is left behind.
 //
+// With up.Background, steps 4 to 7 do not run in the request: after step 3
+// the file and an entry with status processing are stored (accept), and the
+// UploadWorker reads it later with the same steps.
+//
 // Errors: core.ErrNoUser, core.ErrUnknownModule, core.ErrFileEmpty,
 // core.ErrFileTooLarge, core.ErrUnsupportedFileType, *DuplicateError,
 // *core.LimitReachedError, core.ErrUnreadable, core.ErrInvalidExtraction,
@@ -138,17 +159,7 @@ func (u *Uploader) Upload(ctx context.Context, userID string, up Upload) (core.E
 	if err != nil {
 		return core.Entry{}, err
 	}
-
-	return u.process(ctx, input{
-		userID:   userID,
-		module:   module,
-		data:     up.Data,
-		fileName: safeFileName(up.FileName),
-		mimeType: mimeType,
-		read: func(ctx context.Context) (core.Extraction, error) {
-			return u.reader.ReadDocument(ctx, up.Data, mimeType, core.AllowedTypes(module))
-		},
-	})
+	return u.process(ctx, u.fileInput(userID, module, up.Data, safeFileName(up.FileName), mimeType), up.Background)
 }
 
 // UploadText imports an entered text. The procedure is as in Upload, with
@@ -179,58 +190,182 @@ func (u *Uploader) UploadText(ctx context.Context, userID string, up TextUpload)
 	if err := core.CheckText(up.Text); err != nil {
 		return core.Entry{}, err
 	}
-	return u.process(ctx, input{
+	// The model gets today's date, so "gestern" in a note can be resolved
+	// (API.md 3.1).
+	return u.process(ctx, u.textInput(userID, module, up.Text, u.now()), up.Background)
+}
+
+// fileInput is the input of a file: the vision LLM reads it.
+func (u *Uploader) fileInput(userID, module string, data []byte, fileName, mimeType string) input {
+	return input{
 		userID:   userID,
 		module:   module,
-		data:     []byte(up.Text), // Go strings are UTF-8: exactly these bytes
+		data:     data,
+		fileName: fileName,
+		mimeType: mimeType,
+		read: func(ctx context.Context) (core.Extraction, error) {
+			return u.reader.ReadDocument(ctx, data, mimeType, core.AllowedTypes(module))
+		},
+	}
+}
+
+// textInput is the input of a text import. now is the date the model
+// resolves relative dates against: the time of the upload (the worker
+// passes the import time of the accepted entry).
+func (u *Uploader) textInput(userID, module, text string, now time.Time) input {
+	return input{
+		userID:   userID,
+		module:   module,
+		data:     []byte(text), // Go strings are UTF-8: exactly these bytes
 		fileName: core.TextFileName,
 		mimeType: core.MimeText,
 		text:     true,
 		read: func(ctx context.Context) (core.Extraction, error) {
-			// The model gets today's date, so "gestern" in a note can be
-			// resolved (API.md 3.1).
-			x, err := u.reader.ReadText(ctx, up.Text, core.AllowedTypes(module), u.now())
+			x, err := u.reader.ReadText(ctx, text, core.AllowedTypes(module), now)
 			if err != nil {
 				return core.Extraction{}, err
 			}
 			x.Readable = true
-			x.FullText = up.Text
+			x.FullText = text
 			return x, nil
 		},
-	})
+	}
 }
 
-// process runs steps 2–7, the same for file and text.
-func (u *Uploader) process(ctx context.Context, in input) (core.Entry, error) {
-	module := in.module
+// inputOf rebuilds the input of an accepted entry from its stored original
+// (the worker): a text import from text/plain, everything else as a file.
+func (u *Uploader) inputOf(e core.Entry, data []byte) input {
+	if e.File.MimeType == core.MimeText {
+		return u.textInput(e.UserID, e.Module, string(data), e.ImportedAt)
+	}
+	return u.fileInput(e.UserID, e.Module, data, e.File.FileName, e.File.MimeType)
+}
 
+// process runs steps 2–7, the same for file and text; with background only
+// steps 2 and 3, then accept.
+func (u *Uploader) process(ctx context.Context, in input, background bool) (core.Entry, error) {
+	hash, err := u.admit(ctx, in)
+	if err != nil {
+		return core.Entry{}, err
+	}
+	base := u.newEntry(in, hash)
+	if background {
+		return u.accept(ctx, base, in.data)
+	}
+	r, err := u.read(ctx, in, base, base.ImportedAt)
+	if err != nil {
+		return core.Entry{}, err
+	}
+	// 7. Store, entry last.
+	if err := u.save(ctx, r.entry, r.chunks, r.words, in.data); err != nil {
+		return core.Entry{}, err
+	}
+	return r.entry, nil
+}
+
+// admit runs steps 2 and 3 and returns the hash of the data.
+func (u *Uploader) admit(ctx context.Context, in input) (hash string, err error) {
 	// 2. Check for a duplicate before a model call costs anything. Only the
 	// user's own entries count: another user's file is never a duplicate.
 	sum := sha256.Sum256(in.data)
-	hash := hex.EncodeToString(sum[:])
-	if id, found, err := u.store.EntryByHash(ctx, in.userID, hash); err != nil {
-		return core.Entry{}, err
+	hash = hex.EncodeToString(sum[:])
+	if id, status, found, err := u.store.EntryByHash(ctx, in.userID, hash); err != nil {
+		return "", err
 	} else if found {
-		return core.Entry{}, &DuplicateError{EntryID: id}
+		return "", &DuplicateError{EntryID: id, Status: status}
 	}
 
 	// 3. Daily limit: the request is accepted, from here on it costs model
 	// calls. Counted whether the upload succeeds or not, except when the
-	// model is unavailable (refundIfUnavailable below).
+	// model is unavailable (refundIfUnavailable in read).
 	if err := u.usage.Use(ctx, in.userID, core.LimitUploads); err != nil {
+		return "", err
+	}
+	return hash, nil
+}
+
+// newEntry assigns the IDs (entry first, then file) and the metadata of a
+// new entry: owner, module, import time and file. Milliseconds, because
+// MongoDB stores times with that precision: the response and a later query
+// then show the same.
+func (u *Uploader) newEntry(in input, hash string) core.Entry {
+	id := u.newID()
+	fileID := u.newID()
+	return core.Entry{
+		ID:                 id,
+		UserID:             in.userID,
+		Module:             in.module,
+		DocumentDateSource: core.DateSourceDocument,
+		ImportedAt:         u.now().UTC().Truncate(time.Millisecond),
+		Facts:              []core.Fact{},
+		Corrections:        []core.Correction{},
+		File: core.File{
+			ID:       fileID,
+			FileName: in.fileName,
+			MimeType: in.mimeType,
+			Size:     int64(len(in.data)),
+			Sha256:   hash,
+		},
+	}
+}
+
+// accept stores the original and the entry with status processing, the
+// fields as in docs/API.md, section 2: nothing read yet (type, date and
+// issuer null, empty full text, no facts, unchecked/not_run). Then it wakes
+// the worker. The entry comes after the file, so the worker always finds
+// the original. If the unique index reports a duplicate (the same file at
+// the same time), the file is removed again and the existing entry named.
+func (u *Uploader) accept(ctx context.Context, e core.Entry, data []byte) (core.Entry, error) {
+	e.Status = core.EntryProcessing
+	e.Verification = core.Unchecked(core.ReasonNotRun)
+	if err := u.store.SaveFile(ctx, e.UserID, e.File.ID, e.File.FileName, e.File.MimeType, data); err != nil {
+		u.cleanup(ctx, e, false)
 		return core.Entry{}, err
 	}
+	if err := u.store.SaveEntry(ctx, e.UserID, e); err != nil {
+		u.cleanup(ctx, e, false)
+		return core.Entry{}, u.duplicateOr(ctx, e, err)
+	}
+	// Only IDs, never the file name or content.
+	slog.Info("upload accepted", "entry", e.ID, "user", e.UserID)
+	u.wakeWorker()
+	return e, nil
+}
+
+// wakeWorker signals the worker without ever blocking.
+func (u *Uploader) wakeWorker() {
+	select {
+	case u.wake <- struct{}{}:
+	default: // a signal is already waiting
+	}
+}
+
+// readResult is what steps 4–6 produce: the read entry, its chunks with
+// embeddings, and the words to store for later checks (nil if none).
+type readResult struct {
+	entry  core.Entry
+	chunks []core.Chunk
+	words  *core.OCRResult
+}
+
+// read runs steps 4–6 for in and gives the result the ID, owner, import
+// time and file of base. checkedAt is the time of the verification. The
+// synchronous upload and the worker use exactly this function, with the
+// same time limits. If the model is unavailable, the upload is given back to
+// the daily limit (refundIfUnavailable). Nothing is stored here.
+func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedAt time.Time) (readResult, error) {
+	module := in.module
 
 	// 4. Read. The second reader starts first and runs at the same time as
-	// the vision LLM, so the upload does not take longer. If the upload
-	// fails before its result is needed, the deferred cancel stops it.
+	// the vision LLM, so the upload does not take longer. If reading fails
+	// before its result is needed, the deferred cancel stops it.
 	ocrCtx, cancelOCR := context.WithTimeout(ctx, u.ocrTimeout)
 	defer cancelOCR()
 	ocrDone := u.startOCR(ocrCtx, in)
 
 	extraction, err := in.read(ctx)
 	if err != nil {
-		return core.Entry{}, refundIfUnavailable(ctx, u.usage, in.userID, core.LimitUploads, err)
+		return readResult{}, refundIfUnavailable(ctx, u.usage, in.userID, core.LimitUploads, err)
 	}
 
 	// 5. Check. Only field names go into the log, never values (health data).
@@ -243,26 +378,25 @@ func (u *Uploader) process(ctx context.Context, in input) (core.Entry, error) {
 		if errors.As(err, &xe) {
 			slog.Warn("invalid extraction", "field", xe.Field, "reason", xe.Reason)
 		}
-		return core.Entry{}, err
+		return readResult{}, err
 	}
 
 	// 6. Chunks and embeddings.
 	texts := core.SplitIntoChunks(entry.FullText, core.ChunkMaxChars)
 	vectors, err := u.embedder.EmbedChunks(ctx, texts)
 	if err != nil {
-		return core.Entry{}, refundIfUnavailable(ctx, u.usage, in.userID, core.LimitUploads, err)
+		return readResult{}, refundIfUnavailable(ctx, u.usage, in.userID, core.LimitUploads, err)
 	}
 	if len(vectors) != len(texts) {
-		return core.Entry{}, fmt.Errorf("%d embeddings for %d chunks: %w",
+		return readResult{}, fmt.Errorf("%d embeddings for %d chunks: %w",
 			len(vectors), len(texts), llm.ErrInvalidResponse)
 	}
 
-	// Assign IDs and metadata. Milliseconds, because MongoDB stores times
-	// with that precision: the response and a later query then show the
-	// same.
-	entry.ID = u.newID()
-	entry.UserID = in.userID
-	entry.ImportedAt = u.now().UTC().Truncate(time.Millisecond)
+	entry.ID = base.ID
+	entry.UserID = base.UserID
+	entry.Status = core.EntryReady // read completely
+	entry.ImportedAt = base.ImportedAt
+	entry.File = base.File
 	if in.text {
 		// A text without a date (e.g. a voice note "Blutdruck 130 zu 85")
 		// gets the day of its import, marked as such; a file keeps null
@@ -273,31 +407,19 @@ func (u *Uploader) process(ctx context.Context, in input) (core.Entry, error) {
 	// Check the values. Only now wait for the second reader: it has had
 	// all the time of the model calls.
 	var words *core.OCRResult
-	entry.Verification, words = u.verify(entry, in, ocrDone)
+	entry.Verification, words = u.verify(entry, in, ocrDone, checkedAt)
 	// Only IDs and counts, never values or the file name.
 	slog.Info("verification", "entry", entry.ID, "user", in.userID,
 		"status", entry.Verification.Status, "reason", entry.Verification.Reason,
 		"source", entry.Verification.Source, "confirmed", entry.Verification.Confirmed,
 		"total", entry.Verification.Total)
-	entry.File = core.File{
-		ID:       u.newID(),
-		FileName: in.fileName,
-		MimeType: in.mimeType,
-		Size:     int64(len(in.data)),
-		Sha256:   hash,
-	}
 	chunks := make([]core.Chunk, len(texts))
 	for i, t := range texts {
 		chunks[i] = core.Chunk{
 			EntryID: entry.ID, Module: module, Position: i + 1, Text: t, Embedding: vectors[i],
 		}
 	}
-
-	// 7. Store, entry last.
-	if err := u.save(ctx, entry, chunks, words, in.data); err != nil {
-		return core.Entry{}, err
-	}
-	return entry, nil
+	return readResult{entry: entry, chunks: chunks, words: words}, nil
 }
 
 // ocrOutcome is the result of the second reader.
@@ -326,9 +448,8 @@ func (u *Uploader) startOCR(ctx context.Context, in input) <-chan ocrOutcome {
 // waits for the second reader; the time limit of its context ends the
 // wait. If reading failed, the entry is unchecked with the matching reason;
 // the upload goes on. words is what to store for later checks (PATCH), nil
-// if there is nothing to store.
-func (u *Uploader) verify(e core.Entry, in input, ocrDone <-chan ocrOutcome) (core.Verification, *core.OCRResult) {
-	now := e.ImportedAt
+// if there is nothing to store. now is the time of the check.
+func (u *Uploader) verify(e core.Entry, in input, ocrDone <-chan ocrOutcome, now time.Time) (core.Verification, *core.OCRResult) {
 	if in.text {
 		return core.VerifyText(e, now), nil
 	}
@@ -378,12 +499,16 @@ func (u *Uploader) save(ctx context.Context, e core.Entry, chunks []core.Chunk, 
 		return nil
 	}
 	u.cleanup(ctx, e, true)
+	return u.duplicateOr(ctx, e, err)
+}
 
+// duplicateOr turns the store's core.ErrDuplicate into a *DuplicateError
+// that names the existing entry, as in step 2: the same user uploaded the
+// same file at the same time and was faster. Other errors stay as they are.
+func (u *Uploader) duplicateOr(ctx context.Context, e core.Entry, err error) error {
 	if errors.Is(err, core.ErrDuplicate) {
-		// The same user uploaded the same file at the same time and was
-		// faster. Name the existing entry as in step 2.
-		if id, found, ferr := u.store.EntryByHash(ctx, e.UserID, e.File.Sha256); ferr == nil && found {
-			return &DuplicateError{EntryID: id}
+		if id, status, found, ferr := u.store.EntryByHash(ctx, e.UserID, e.File.Sha256); ferr == nil && found {
+			return &DuplicateError{EntryID: id, Status: status}
 		}
 	}
 	return err

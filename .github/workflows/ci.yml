@@ -56,6 +56,11 @@ jobs:
         run: go vet ./...
       - name: go test
         run: go test ./...
+      # The upload worker runs in a goroutine of its own, and its tests run
+      # it next to requests. The race detector needs cgo (gcc), which the
+      # runner has and Dylan's Windows PC does not.
+      - name: go test -race (services)
+        run: go test -race ./internal/service/...
 
   app:
     name: App (Flutter)

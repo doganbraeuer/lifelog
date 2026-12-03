@@ -90,7 +90,10 @@ func TestCorrect_SuccessExactlyAsAPIExample(t *testing.T) {
 		`"checkedAt":"2026-11-03T19:05:31Z","confirmed":1,"corrected":2,"total":2,"matchPercent":50,"fields":[` +
 		`{"field":"documentDate","status":"corrected_unconfirmed","source":null,"confidence":null,"locations":[]},` +
 		`{"field":"facts.f2","status":"corrected_confirmed","source":"pdf_text","confidence":null,` +
-		`"locations":[{"page":1,"x":0.3018,"y":0.3157,"width":0.0988,"height":0.0143}]}]}}`
+		`"locations":[{"page":1,"x":0.3018,"y":0.3157,"width":0.0988,"height":0.0143}]}]},` +
+		// Processing status and review (API.md, section 2): documentDate is
+		// corrected_unconfirmed, so the entry needs a review (rule 2).
+		`"status":"ready","error":null,"needsReview":true,"reviewedAt":null}`
 	if got := strings.TrimSpace(rec.Body.String()); got != wantBody {
 		t.Errorf("body =\n%s\nwant\n%s", got, wantBody)
 	}

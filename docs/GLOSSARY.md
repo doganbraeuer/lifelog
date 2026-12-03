@@ -9,6 +9,10 @@ Names marked "proposed" (routine suggestions, stage 2, 2026-11-23) are a
 proposal that is not built yet; the routine names of stage 1 are binding
 since 2026-11-23. See [Routines](#routines-2026-11-23).
 
+Names marked "proposed, background uploads" (2026-12-02) belong to the
+proposal for uploads in the background and the review by the user, not
+built yet. See [Background uploads](#background-uploads-proposed-2026-12-02).
+
 ## Conventions
 
 - JSON keys, BSON fields, query parameters: camelCase (`documentDate`).
@@ -84,6 +88,7 @@ Base path stays `/api/v1`.
 | – | `GET /routines/occurrences` (since 2026-11-23) |
 | – | `GET /routines/{id}/logs`, `POST /routines/{id}/logs`, `DELETE /routines/{id}/logs/{logId}` (since 2026-11-23) |
 | – | `POST /entries/{id}/routine-suggestions/{suggestionId}/confirm`, `DELETE /entries/{id}/routine-suggestions/{suggestionId}` (proposed, stage 2) |
+| – | `POST /entries/{id}/retry`, `PUT /entries/{id}/review` (proposed, background uploads) |
 
 ### Upload (multipart form fields)
 
@@ -92,6 +97,7 @@ Base path stays `/api/v1`.
 | `datei` | `file` |
 | `text` | `text` (unchanged) |
 | `modul` | `module` |
+| – | `mode`: `wait`, `background` (proposed, background uploads) |
 
 The stored file name for a text import stays `text.txt`.
 
@@ -102,6 +108,7 @@ The stored file name for a text import stays `text.txt`.
 | `modul` | `module` |
 | `sortierung=dokumentdatum` / `importdatum` | `sort=documentDate` / `importedAt` |
 | `richtung=absteigend` / `aufsteigend` | `order=desc` / `asc` |
+| – | `status=ready` / `all` (proposed, background uploads) |
 
 ### Entry JSON
 
@@ -123,6 +130,8 @@ The stored file name for a text import stays `text.txt`.
 | `korrekturen[].feld` / `erkannt` / `korrigiert` / `zeitpunkt` | `corrections[].field` / `recognized` / `corrected` / `correctedAt` |
 | – | `documentDateSource`: `document`, `import` (since 2026-11-23; full entry and short form; BSON field of the same name, missing in older entries = `document`) |
 | – | `routineSuggestions` (proposed, stage 2, 2026-11-23, see "Routines") |
+| – | `status`: `processing`, `ready`, `failed`; `error` (`code`, `message`); `needsReview`; `reviewedAt` (proposed, background uploads; full entry and short form) |
+| – | `fileName` in the short form (proposed, background uploads; same value as `file.fileName`) |
 
 List response: `eintraege` → `entries`, `anzahl` → `count`.
 
@@ -176,6 +185,7 @@ The PATCH body uses the same keys as the entry JSON (`type`,
 | – | `details.routineId` (since 2026-11-23, for `ROUTINE_NAME_TAKEN`) |
 | – | `details.logId` (since 2026-11-23, for `ROUTINE_LOG_EXISTS`) |
 | – | `details.suggestionId` (proposed, stage 2, for `ROUTINE_SUGGESTION_NOT_FOUND`) |
+| – | `details.status` (proposed, background uploads; for `ENTRY_NOT_READY`, `ENTRY_NOT_FAILED` and `DUPLICATE`: the status of the entry) |
 
 ### Error codes
 
@@ -212,6 +222,8 @@ The PATCH body uses the same keys as the entry JSON (`type`,
 | 409 | – | `ROUTINE_LOG_EXISTS` (since 2026-11-23) |
 | 409 | – | `ROUTINE_NAME_TAKEN` (since 2026-11-23) |
 | 409 | – | `ROUTINE_LIMIT_REACHED` (since 2026-11-23) |
+| 409 | – | `ENTRY_NOT_READY` (proposed, background uploads) |
+| 409 | – | `ENTRY_NOT_FAILED` (proposed, background uploads) |
 
 ### App-only error codes
 
@@ -304,6 +316,7 @@ Every place where the app talks to the backend:
 | – | `routines`: index `user_module` on `(userId, module)`; unique index `user_module_name_unique` on `(userId, module, nameKey)` (`nameKey`: the name in lower case, for the uniqueness check) (since 2026-11-23) |
 | – | `routineLogs`: unique index `routine_due_unique` on `(userId, routineId, dueLocal)`, partial `{dueLocal: {$type: "string"}}` (only logs with an occurrence; a log without one has no `dueLocal` at all; `dueLocal`: local date and time of the occurrence in the log's `timeZone`, e.g. `2026-11-23T08:00`); index `user_routine_taken` on `(userId, routineId, takenAt)` (since 2026-11-23); index `user_entry` on `(userId, entryId)` (deleting an entry; proposed, comes with stage 2) |
 | – | field `timeZone` on `users` (since 2026-11-23; missing = `Europe/Vienna`) |
+| – | fields `status`, `error`, `reviewedAt` on `entries` (proposed, background uploads; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 5 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
 
 ## Environment variables
 
@@ -321,7 +334,7 @@ Every place where the app talks to the backend:
 | – | `SPEECH_ENGINE`, `WHISPER_URL` (since 2026-11-12, see "Speech"; value `gemini` since 2026-11-20) |
 | – | `TRUSTED_PROXIES` (since 2026-11-18, see "Accounts and login") |
 | – | `LIFELOG_TOKEN` (since 2026-11-18, `demo/upload.sh` only: the token it sends) |
-| – | `LIMIT_UPLOADS_PER_DAY`, `LIMIT_QUESTIONS_PER_DAY`, `LIMIT_TRANSCRIPTIONS_PER_DAY` (since 2026-11-18, daily limits, defaults 30, 60, 30) |
+| – | `LIMIT_UPLOADS_PER_DAY`, `LIMIT_QUESTIONS_PER_DAY`, `LIMIT_TRANSCRIPTIONS_PER_DAY` (since 2026-11-18, daily limits, defaults 30, 60, 30; proposed, background uploads: `0` = off, default of uploads `0`) |
 
 ## Commands (backend/cmd)
 
@@ -473,6 +486,7 @@ the text layer of a PDF, or OCR for photos and scans.
 |---|---|
 | collection mit den gelesenen Wörtern (Textebene oder OCR) | `ocr` (`_id` = entry ID; `engine`, `pages`, `words`) |
 | entry field in MongoDB | `verification` (missing in old entries → `unchecked`/`not_run`) |
+| Prüfung suchte jeden Wert nur in der Zeile seines Namens (proposed, background uploads) | `verification.nameRowRule` (BSON only, see [Background uploads](#background-uploads-proposed-2026-12-02)) |
 | Messung der OCR-Qualität, Prüfung nachtragen | `cmd/ocrcheck` (`-write`, `-values`, `-out`, `-demo`, `-upscale`, `-downscale`, `-extra`) |
 | alle Einträge neu prüfen | recheck | `cmd/ocrcheck -recheck` (stores only with `-write`) |
 | Prüfung nachtragen (Service) | verifier | `service.Verifier`, `Check`, `Save`, `NeedsCheck` |
@@ -601,7 +615,7 @@ through the API.
 | `auditLog` fields | `_id`, `time`, `action`, `targetUsername`, `operator` (never passwords or tokens) |
 | `auditLog.action` values | `add`, `reset_password`, `disable`, `enable`, `revoke_sessions`, `revoke_all_sessions`, `list`, `delete`, `assign_orphans` |
 | `usage` fields | `_id`, `userId`, `day`, `kind`, `count`, `expiresAt` |
-| env | `TRUSTED_PROXIES` (default empty: the client IP is the address of the connection; behind Caddy on the same machine `127.0.0.1,::1`); `LIMIT_UPLOADS_PER_DAY` (30), `LIMIT_QUESTIONS_PER_DAY` (60), `LIMIT_TRANSCRIPTIONS_PER_DAY` (30) |
+| env | `TRUSTED_PROXIES` (default empty: the client IP is the address of the connection; behind Caddy on the same machine `127.0.0.1,::1`); `LIMIT_UPLOADS_PER_DAY` (30; proposed, background uploads: `0` = off, default `0`), `LIMIT_QUESTIONS_PER_DAY` (60), `LIMIT_TRANSCRIPTIONS_PER_DAY` (30) |
 
 ### Commands (cmd/users)
 
@@ -755,3 +769,30 @@ app-internal. Display texts are German and quoted as they appear.
 | Hinweis ohne Erlaubnis | reminders off notice | „Erinnerungen sind ausgeschaltet. Du kannst Routinen trotzdem eintragen.“, „Einschalten“ |
 | Frage nach der Erlaubnis | permission question | „Erinnerungen“, „Damit Lifelog dich an deine Routinen erinnern kann, braucht es die Erlaubnis für Mitteilungen.“, „Später“, „Weiter“ |
 | Routinen im Mock | mock routines | `MockRoutines`, `expandSchedule`, `addSamples` („Vitamin D“, „Blutdruck messen“, „Wasser“); `api/mock/mock_routines.dart`; `ensureTimeZones`, `isAcceptedTimeZone`, `locationOrNull`; `api/mock/mock_time_zones.dart` |
+
+## Background uploads (proposed, 2026-12-02)
+
+docs/API.md section 2 "Processing status and review", 3.1 "In the
+background", 3.2, 3.30, 3.31. Plan item E (meeting of 2026-11-30). The
+backend is built (2026-12-03, Dylan; Dogan reviews): the Go names below are
+those in the code. The contract stays a proposal until Dogan has accepted
+it; the Dart names are proposals for the app.
+
+| German | English | Go / Dart type, field | Display text in the app |
+|---|---|---|---|
+| Hochladen im Hintergrund | background upload | form field `mode=background` (default `wait`); Go `service.Upload.Background`, `service.TextUpload.Background`; `202 Accepted` | |
+| Eintrag annehmen (Datei und Eintrag `processing` speichern) | accept | Go `Uploader.accept` (internal) | |
+| Verarbeitungsstatus eines Eintrags (never just „Status“ in code: `verification.status` exists) | entry status: `processing`, `ready`, `failed` | Go `core.EntryStatus` (`EntryProcessing`, `EntryReady`, `EntryFailed`); Dart `EntryStatus` (`.processing`, `.ready`, `.failed`); `status` | „Wird verarbeitet“, –, „Fehlgeschlagen“ |
+| Fehler beim Lesen (am Eintrag) | entry error | `error` (`code`, `message`); Go `core.EntryError` (`EntryErrorUnreadable`, `EntryErrorExtractionFailed`, `EntryErrorModelUnavailable`, `EntryErrorInternal`, the same texts as a synchronous upload); Dart `EntryError` | the German `message` |
+| fehlender Status = gelesen (Einträge vor 2026-12-02) | status or ready | Go `core.StatusOrReady` | |
+| welche Einträge die Zeitleiste zeigt | list status | query `status=ready` / `all`; Go `core.ListStatus` (`ListReady`, `ListAll`), `core.ParseListStatus` | |
+| Eintrag noch nicht gelesen bzw. nicht fehlgeschlagen (409) | entry not ready / not failed | Go `core.EntryNotReadyError`, `core.EntryNotFailedError` (field `Status` → `details.status`) | |
+| Wert nur in der Zeile seines Namens gesucht (Prüfregel, Plan-Punkt F) | name row rule | Go `core.Verification.NameRowRule`; BSON `verification.nameRowRule` (omitempty, missing = `false`; not in the API response) | |
+| Warteschlange, Verarbeitung im Backend | queue, worker | `service.UploadWorker` (`NewUploadWorker`, `Run`), `service.MaxAttempts` (3), `service.WorkerPoll` (30 s); store `ClaimNextEntry` (the only store function across users), `CompleteEntry`, `FailEntry` (`store/queue.go`); BSON `queuedAt`, `attempts`, `lockedUntil` | |
+| erneut verarbeiten | retry | `POST /entries/{id}/retry`; Go `Uploader.Retry`, store `RetryEntry`, api `Retrier` | „Erneut versuchen“ |
+| Eintrag noch nicht gelesen / nicht fehlgeschlagen (Fehlercodes) | entry not ready / not failed | `409 ENTRY_NOT_READY`, `409 ENTRY_NOT_FAILED`; Go `api.CodeEntryNotReady`, `api.CodeEntryNotFailed` | „Dieser Eintrag wird noch verarbeitet.“, „Dieser Eintrag konnte nicht verarbeitet werden.“, „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
+| Prüfung nötig | needs review | `needsReview`; Go `core.NeedsReview` (computed on every read; `core.EntrySummary.NeedsReview` for the short form) | „Bitte prüfen“ |
+| als geprüft markieren, Zeitpunkt der Prüfung | review, reviewed at | `PUT /entries/{id}/review`; `reviewedAt`; Go `Corrector.Review`, store `MarkReviewed`, api `Reviewer` | „Geprüft“ |
+| Status-Symbol in der Zeitleiste | status icon | `statusIconSize` (24, since 2026-12-02); grün (Haken), orange (!), rot (X), Ladekreis | screen reader texts „In Ordnung“, „Bitte prüfen“, „Fehlgeschlagen“, „Wird verarbeitet“ |
+| alle offenen Prüfungen nacheinander | review all | | „Alle prüfen (n)“ |
+| Fortschritt mehrerer Uploads | upload progress | | „3 von 12 verarbeitet“ |

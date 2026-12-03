@@ -145,17 +145,17 @@ func TestIntegration_SaveFindDelete(t *testing.T) {
 	checkChunkCount(t, s, ctx, entryID, 2)
 
 	// 3. Entry last, then findable via the hash and in the list.
-	if _, found, err := s.EntryByHash(ctx, testOwner, hash); err != nil || found {
+	if _, _, found, err := s.EntryByHash(ctx, testOwner, hash); err != nil || found {
 		t.Fatalf("before saving: found=%v, err=%v", found, err)
 	}
 	if err := s.SaveEntry(ctx, testOwner, testEntry(entryID, fileID, hash)); err != nil {
 		t.Fatal(err)
 	}
-	id, found, err := s.EntryByHash(ctx, testOwner, hash)
-	if err != nil || !found || id != entryID {
-		t.Fatalf("EntryByHash = %q, %v, %v", id, found, err)
+	id, status, found, err := s.EntryByHash(ctx, testOwner, hash)
+	if err != nil || !found || id != entryID || status != core.EntryReady {
+		t.Fatalf("EntryByHash = %q, %q, %v, %v", id, status, found, err)
 	}
-	list, err := s.ListSummaries(ctx, testOwner, "health")
+	list, err := s.ListSummaries(ctx, testOwner, "health", core.ListReady)
 	if err != nil || len(list) != 1 || list[0].ID != entryID {
 		t.Fatalf("ListSummaries = %+v, %v", list, err)
 	}
@@ -195,7 +195,7 @@ func TestIntegration_SaveFindDelete(t *testing.T) {
 	if _, _, err := s.OpenFile(ctx, testOwner, fileID); !errors.Is(err, core.ErrOriginalMissing) {
 		t.Errorf("after deleting: want ErrOriginalMissing, got %v", err)
 	}
-	if _, found, _ := s.EntryByHash(ctx, testOwner, hash); found {
+	if _, _, found, _ := s.EntryByHash(ctx, testOwner, hash); found {
 		t.Error("hash still present after deleting: the same file could not be uploaded again")
 	}
 }

@@ -62,14 +62,14 @@ func TestIntegrationSeparation_ReadingOnlyOwnEntries(t *testing.T) {
 		t.Errorf("B reads A's entry: found = %v, %v", found, err)
 	}
 	// ListSummaries
-	if list, err := s.ListSummaries(ctx, userB, "health"); err != nil || len(list) != 0 {
+	if list, err := s.ListSummaries(ctx, userB, "health", core.ListAll); err != nil || len(list) != 0 {
 		t.Errorf("B's timeline = %v, %v; want empty", list, err)
 	}
-	if list, err := s.ListSummaries(ctx, userA, "health"); err != nil || len(list) != 1 {
+	if list, err := s.ListSummaries(ctx, userA, "health", core.ListAll); err != nil || len(list) != 1 {
 		t.Errorf("A's timeline = %d entries, %v; want 1", len(list), err)
 	}
 	// EntryByHash
-	if _, found, err := s.EntryByHash(ctx, userB, a.File.Sha256); err != nil || found {
+	if _, _, found, err := s.EntryByHash(ctx, userB, a.File.Sha256); err != nil || found {
 		t.Errorf("B finds A's hash: %v, %v", found, err)
 	}
 	// OpenFile: neither via B nor via the file ID alone.

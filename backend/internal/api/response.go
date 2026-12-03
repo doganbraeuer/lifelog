@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+
+	"lifelog/backend/internal/core"
 )
 
 // Error codes from docs/API.md, section 1. More come with the endpoints.
@@ -63,6 +65,6 @@ func writeError(w http.ResponseWriter, status int, code, message string, details
 // goes into the log, never into the response.
 func writeInternalError(w http.ResponseWriter, r *http.Request, err error) {
 	slog.Error("internal error", "method", r.Method, "path", r.URL.Path, "error", err)
-	writeError(w, http.StatusInternalServerError, CodeInternalError,
-		"Da ist im Backend etwas schiefgegangen. Bitte versuche es später noch einmal.", nil)
+	// The same text a failed entry carries (core.EntryErrorInternal).
+	writeError(w, http.StatusInternalServerError, CodeInternalError, core.EntryErrorInternal.Message, nil)
 }
