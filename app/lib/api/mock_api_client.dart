@@ -455,21 +455,28 @@ class MockApiClient implements ApiClient {
     );
   }
 
-  /// What the mock "reads" from a file instead of a vision LLM.
-  _Reading _readFile(String moduleId, String fileName) => _Reading(
-    type: _typeFor(moduleId, 'doctor_letter'),
-    documentDate: PlainDate.fromDateTime(_clock().toLocal()),
-    issuer: 'Mock-Praxis Beispiel',
-    fullText:
-        'Mock-Praxis Beispiel\n'
-        'Dieser Eintrag stammt aus dem Mock, nicht aus einer echten '
-        'Auswertung.\n'
-        'Dateiname: $fileName\n'
-        'Blutdruck 120/80 mmHg',
-    facts: const [
-      {'id': 'f1', 'name': 'Blutdruck', 'value': '120/80', 'unit': 'mmHg'},
-    ],
-  );
+  /// What the mock "reads" from a file instead of a vision LLM. Every value
+  /// is in the text and every fact in the row of its name, so a PDF needs
+  /// no review (text layer, row rule) and a photo does (OCR, rule 3).
+  _Reading _readFile(String moduleId, String fileName) {
+    final date = PlainDate.fromDateTime(_clock().toLocal());
+    String two(int n) => n.toString().padLeft(2, '0');
+    return _Reading(
+      type: _typeFor(moduleId, 'doctor_letter'),
+      documentDate: date,
+      issuer: 'Mock-Praxis Beispiel',
+      fullText:
+          'Mock-Praxis Beispiel\n'
+          'Dieser Eintrag stammt aus dem Mock, nicht aus einer echten '
+          'Auswertung.\n'
+          'Befund vom ${two(date.day)}.${two(date.month)}.${date.year}\n'
+          'Dateiname: $fileName\n'
+          'Blutdruck 120/80 mmHg',
+      facts: const [
+        {'id': 'f1', 'name': 'Blutdruck', 'value': '120/80', 'unit': 'mmHg'},
+      ],
+    );
+  }
 
   /// Date `DD.MM.YYYY` in the text (e.g. „vom 21.10.2026“).
   static final _dateInText = RegExp(r'\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b');

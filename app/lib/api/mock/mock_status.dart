@@ -15,9 +15,12 @@ String storedStatus(Map<String, dynamic> json) =>
 /// of these is enough:
 /// 1. `verification.status` is `unchecked` (also no verification at all).
 /// 2. A field is `unconfirmed` or `corrected_unconfirmed`.
-/// 3. `verification.source` is `ocr`, `mixed` or `pdf_text`: until plan
-///    item F every file needs a review. (The backend lets a `pdf_text` entry
-///    pass once its check uses the row rule; the mock never does.)
+/// 3. `verification.source` is `ocr` or `mixed`: a photo or a scanned page.
+///    A digital PDF (`pdf_text`) passes in the backend only if its check
+///    used the row rule (`nameRowRule`, stored but not in the response).
+///    The mock checks every file by the row rule (mock_verification.dart),
+///    like `core.Verify` since 2026-12-03, so `pdf_text` always passes
+///    here; the mock has no entries checked before that.
 /// 4. It is a file and `verification.total` is 0. A text import with total
 ///    0 needs no review: the user wrote the text.
 bool needsReviewFor(Map<String, dynamic> json) {
@@ -36,7 +39,7 @@ bool needsReviewFor(Map<String, dynamic> json) {
     }
   }
   switch (verification['source']) {
-    case 'ocr' || 'mixed' || 'pdf_text':
+    case 'ocr' || 'mixed':
       return true; // rule 3
   }
   final file = json['file'] as Map?;

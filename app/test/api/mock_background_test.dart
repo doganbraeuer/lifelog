@@ -82,9 +82,12 @@ void main() {
       expect(read.issuer, 'Mock-Praxis Beispiel');
       expect(read.facts.single.name, 'Blutdruck');
       expect(read.verification.status, VerificationStatus.checked);
-      // A file: rule 3, every file needs a review until plan item F.
-      expect(read.needsReview, isTrue);
-      expect(read.needsOpenReview, isTrue);
+      // A digital PDF whose values are all in the rows of their names
+      // (row rule, nameRowRule): no review needed.
+      expect(read.verification.source, VerificationSource.pdfText);
+      expect(read.verification.confirmed, read.verification.total);
+      expect(read.needsReview, isFalse);
+      expect(read.needsOpenReview, isFalse);
       // id and importedAt stay those of the upload.
       expect(read.id, entry.id);
       expect(read.importedAt, entry.importedAt);
@@ -436,6 +439,34 @@ void main() {
         'fields': <dynamic>[],
       },
     };
+
+    test(
+      'rule 3: ocr and mixed need a review, pdf_text by the row rule not',
+      () {
+        Map<String, dynamic> from(String source) =>
+            checked('application/pdf', total: 2)
+              ..['verification']['source'] = source;
+        expect(needsReviewFor(from('ocr')), isTrue);
+        expect(needsReviewFor(from('mixed')), isTrue);
+        expect(needsReviewFor(from('pdf_text')), isFalse);
+      },
+    );
+
+    test('a PDF upload is green, a photo upload orange', () async {
+      final digital = await mock.upload(
+        pdf('befund'),
+        'befund.pdf',
+        module: 'health',
+      );
+      expect(digital.verification.source, VerificationSource.pdfText);
+      expect(digital.needsReview, isFalse);
+      final photo = await mock.upload(
+        jpeg('foto'),
+        'foto.jpg',
+        module: 'health',
+      );
+      expect(photo.needsReview, isTrue);
+    });
 
     test('rule 4: total 0 — a file needs a review, a text import not', () {
       expect(needsReviewFor(checked('text/plain; charset=utf-8')), isFalse);

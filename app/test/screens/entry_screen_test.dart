@@ -101,8 +101,12 @@ void main() {
       await tapAndSettle(tester, saveButton());
 
       expect(find.text('<0,5'), findsOneWidget);
+      // The row says „CRP unter 0,5 mg/dl (Ref. <0,5)“: by the row rule the
+      // reference bound „<0,5“ does not confirm the value.
       expect(
-        find.text('Einheit korrigiert, erkannt: mg/dl · im Original gefunden'),
+        find.text(
+          'Einheit korrigiert, erkannt: mg/dl · nicht im Original gefunden',
+        ),
         findsOneWidget,
       );
     });
