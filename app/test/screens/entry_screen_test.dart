@@ -46,7 +46,7 @@ void main() {
       find.text('Wert korrigiert, erkannt: 6,3 · im Original gefunden'),
       findsOneWidget,
     );
-    expect(find.text('befund_oktober.pdf'), findsOneWidget);
+    expect(findFileName('befund_oktober.pdf'), findsOneWidget);
     expect(find.text('180 KB · PDF'), findsOneWidget);
     expect(find.textContaining('nicht korrigiert werden'), findsOneWidget);
     // The import date has no pencil button.
@@ -319,7 +319,7 @@ void main() {
       await confirmDelete(tester);
 
       expect(find.text('Eintrag gelöscht.'), findsOneWidget);
-      expect(find.text('weg.pdf'), findsNothing);
+      expect(findFileName('weg.pdf'), findsNothing);
       final all = await mock.listEntries(
         module: 'health',
         status: ListStatus.all,
@@ -362,7 +362,7 @@ void main() {
       await confirmDelete(tester);
 
       expect(find.text('Eintrag gelöscht.'), findsOneWidget);
-      expect(find.text('unreadable.pdf'), findsNothing);
+      expect(findFileName('unreadable.pdf'), findsNothing);
     });
 
     testWidgets('ready and asks for a review: „Geprüft“ marks it', (
@@ -388,7 +388,7 @@ void main() {
 }
 
 /// Opens the timeline of [mock] (spinners as still icons) and taps the row
-/// with [text].
+/// with the file name [text].
 Future<void> openFromTimeline(
   WidgetTester tester,
   MockApiClient mock,
@@ -399,7 +399,7 @@ Future<void> openFromTimeline(
   await tester.pumpWidget(testApp(mock));
   await tester.pumpAndSettle();
   await openHealth(tester);
-  await tester.tap(find.text(text));
+  await tester.tap(findFileName(text));
   await tester.pumpAndSettle();
 }
 

@@ -91,15 +91,15 @@ void main() {
 
       await tester.tap(find.text('PDFs auswählen'));
       await tester.pumpAndSettle();
-      expect(find.text('a.pdf'), findsOneWidget);
-      expect(find.text('b.pdf'), findsOneWidget);
-      expect(find.text('c.pdf'), findsOneWidget);
+      expect(findFileName('a.pdf'), findsOneWidget);
+      expect(findFileName('b.pdf'), findsOneWidget);
+      expect(findFileName('c.pdf'), findsOneWidget);
       expect(find.byTooltip('Datei entfernen'), findsNWidgets(3));
       expect(uploadSelectionButton(3), findsOneWidget);
 
       await tester.tap(find.byTooltip('Datei entfernen').at(1));
       await tester.pumpAndSettle();
-      expect(find.text('b.pdf'), findsNothing);
+      expect(findFileName('b.pdf'), findsNothing);
       expect(uploadSelectionButton(2), findsOneWidget);
 
       await tester.tap(find.byTooltip('Datei entfernen').first);
@@ -120,8 +120,8 @@ void main() {
       chooser.photo = testWebp('foto2.webp');
       await tapVisible(tester, find.text('Weiteres Foto'));
 
-      expect(find.text('foto1.webp'), findsOneWidget);
-      expect(find.text('foto2.webp'), findsOneWidget);
+      expect(findFileName('foto1.webp'), findsOneWidget);
+      expect(findFileName('foto2.webp'), findsOneWidget);
       expect(uploadSelectionButton(2), findsOneWidget);
     });
 
@@ -139,7 +139,7 @@ void main() {
 
       final names = ['foto.webp', 'bild1.webp', 'bild2.webp', 'brief.pdf'];
       final tops = [
-        for (final name in names) tester.getTopLeft(find.text(name)).dy,
+        for (final name in names) tester.getTopLeft(findFileName(name)).dy,
       ];
       expect(tops, orderedEquals([...tops]..sort()));
       expect(uploadSelectionButton(4), findsOneWidget);
@@ -175,8 +175,8 @@ void main() {
       chooser.gallery.complete([testWebp('bild.webp')]);
       await tester.pumpAndSettle();
       expect(find.text('Bilder werden vorbereitet …'), findsNothing);
-      expect(find.text('brief.pdf'), findsOneWidget);
-      expect(find.text('bild.webp'), findsOneWidget);
+      expect(findFileName('brief.pdf'), findsOneWidget);
+      expect(findFileName('bild.webp'), findsOneWidget);
       expect(_button(tester, 'Hochladen (2)').onPressed, isNotNull);
     });
 
@@ -193,7 +193,7 @@ void main() {
       await tapVisible(tester, find.text('Auswahl verwerfen'));
 
       expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text('a.pdf'), findsNothing);
+      expect(findFileName('a.pdf'), findsNothing);
       expect(find.textContaining('Hochladen ('), findsNothing);
       // The message about the list goes with it.
       expect(find.textContaining('riesig.pdf ist größer'), findsNothing);
@@ -243,7 +243,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('ok.pdf'), findsOneWidget);
+      expect(findFileName('ok.pdf'), findsOneWidget);
       expect(uploadSelectionButton(1), findsOneWidget);
     });
 
@@ -303,7 +303,7 @@ void main() {
       final chooser = FakeFileChooser()..lost = testPdf('verloren.pdf');
       await goToUpload(tester, fastMock(), chooser);
 
-      expect(find.text('verloren.pdf'), findsOneWidget);
+      expect(findFileName('verloren.pdf'), findsOneWidget);
       expect(uploadSelectionButton(1), findsOneWidget);
     });
   });
@@ -333,7 +333,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('1 von 3 gesendet'), findsOneWidget);
       // The selection is gone, the choice buttons are back.
-      expect(find.text('a.pdf'), findsNothing);
+      expect(findFileName('a.pdf'), findsNothing);
       expect(find.text('PDFs auswählen'), findsOneWidget);
       final bar = tester.widget<LinearProgressIndicator>(
         find.byType(LinearProgressIndicator),

@@ -21,6 +21,7 @@ import 'package:lifelog/platform/voice_recorder.dart';
 import 'package:lifelog/session/local_data.dart';
 import 'package:lifelog/session/session_store.dart';
 import 'package:lifelog/uploads/queue_storage.dart';
+import 'package:lifelog/widgets/file_name_text.dart';
 
 /// Tall test screen, so that long lists are built completely
 /// (a ListView only builds what is visible).
@@ -551,3 +552,7 @@ void turnOffAnimations(WidgetTester tester) {
       const FakeAccessibilityFeatures(disableAnimations: true);
   addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 }
+
+/// A file name as the app shows it: with the invisible break points after
+/// „_“, „-“ and „.“ ([breakableFileName]).
+Finder findFileName(String name) => find.text(breakableFileName(name));

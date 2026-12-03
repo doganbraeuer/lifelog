@@ -12,6 +12,7 @@ import '../model/verification.dart';
 import '../module/module_catalog.dart';
 import '../platform/pdf_viewer.dart';
 import '../widgets/error_view.dart';
+import '../widgets/file_name_text.dart';
 import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/motion.dart';
@@ -447,19 +448,20 @@ class _EntryScreenState extends State<EntryScreen> {
   @override
   Widget build(BuildContext context) {
     final entry = _entry;
-    final title = entry == null
-        ? 'Eintrag'
-        : entryTitle(ModuleCatalog.of(context), entry);
+    // Not read yet: the file name, which wraps after „_“, „-“ and „.“.
+    Widget title({int? maxLines, TextOverflow? overflow}) => entry == null
+        ? const Text('Eintrag')
+        : EntryTitleText(entry, maxLines: maxLines, overflow: overflow);
     final series = widget.series;
     return Scaffold(
       appBar: AppBar(
         title: series == null
-            ? Text(title)
+            ? title()
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  title(maxLines: 1, overflow: TextOverflow.ellipsis),
                   Text(
                     '${series.$1} von ${series.$2}',
                     style: Theme.of(context).textTheme.bodySmall,
@@ -1145,7 +1147,7 @@ class _OriginalFileCard extends StatelessWidget {
             ),
           ListTile(
             leading: Icon(icon),
-            title: Text(file.fileName),
+            title: FileNameText(file.fileName),
             subtitle: Text('${formatSize(file.size)} · $kind'),
           ),
           Padding(

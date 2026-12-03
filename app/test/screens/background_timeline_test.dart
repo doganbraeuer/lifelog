@@ -83,7 +83,7 @@ void main() {
       await uploadInBackground(mock, 'neu.pdf');
       await startOnTimeline(tester, mock);
       expect(find.text(notReadyTitleText), findsOneWidget);
-      expect(find.text('neu.pdf'), findsOneWidget);
+      expect(findFileName('neu.pdf'), findsOneWidget);
       final start = mock.lists;
 
       await tester.pump(const Duration(seconds: 4));
@@ -152,7 +152,7 @@ void main() {
       await tester.pump();
       expect(mock.lists, start + 1);
       expect(find.byType(ErrorView), findsNothing);
-      expect(find.text('neu.pdf'), findsOneWidget);
+      expect(findFileName('neu.pdf'), findsOneWidget);
 
       // 10 s instead of 5 s now.
       await tester.pump(const Duration(seconds: 5));
@@ -183,7 +183,7 @@ void main() {
       await startOnTimeline(tester, mock);
 
       final row = find.byKey(ValueKey('entry-${entry.id}'));
-      final title = find.descendant(of: row, matching: find.text('neu.pdf'));
+      final title = find.descendant(of: row, matching: findFileName('neu.pdf'));
       expect(title, findsOneWidget);
       expect(
         find.descendant(of: row, matching: find.text('Wird verarbeitet')),

@@ -139,7 +139,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // File card: „Text“ instead of „Bild“.
-    expect(find.text('text.txt'), findsOneWidget);
+    expect(findFileName('text.txt'), findsOneWidget);
     expect(find.textContaining('· Text'), findsOneWidget);
     expect(find.byIcon(Icons.article_outlined), findsOneWidget);
 

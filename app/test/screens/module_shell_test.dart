@@ -187,7 +187,7 @@ void main() {
       await swipe(tester, toLeft: false); // to the routines
       await swipe(tester, toLeft: true); // back
 
-      expect(find.text('befund.pdf'), findsOneWidget);
+      expect(findFileName('befund.pdf'), findsOneWidget);
       expect(uploadSelectionButton(1), findsOneWidget);
     });
 

@@ -224,7 +224,7 @@ void main() {
       await tester.tap(find.text('PDFs auswählen'));
       await tester.pumpAndSettle();
       expect(find.textContaining('größer als 10 MB'), findsNothing);
-      expect(find.text('klein.pdf'), findsOneWidget);
+      expect(findFileName('klein.pdf'), findsOneWidget);
     });
   });
 

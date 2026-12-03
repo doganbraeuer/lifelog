@@ -10,6 +10,7 @@ import '../module/module_catalog.dart';
 import '../uploads/upload_queue.dart';
 import '../widgets/motion.dart';
 import '../widgets/error_view.dart';
+import '../widgets/file_name_text.dart';
 import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
@@ -750,7 +751,6 @@ class _TitleLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final catalog = ModuleCatalog.of(context);
     final date = entry.documentDate;
     final dateStyle = theme.textTheme.titleMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -783,10 +783,7 @@ class _TitleLine extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Flexible(
-          child: Text(
-            entryTitle(catalog, entry),
-            style: theme.textTheme.bodyLarge,
-          ),
+          child: EntryTitleText(entry, style: theme.textTheme.bodyLarge),
         ),
         const SizedBox(width: 12),
         Flexible(child: dateText),

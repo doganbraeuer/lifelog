@@ -12,6 +12,7 @@ import '../platform/file_chooser.dart';
 import '../platform/voice_recorder.dart';
 import '../uploads/upload_queue.dart';
 import '../widgets/motion.dart';
+import '../widgets/file_name_text.dart';
 import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
@@ -698,7 +699,7 @@ class _UploadScreenState extends State<UploadScreen> {
                 ListTile(
                   key: ObjectKey(selected),
                   leading: _Thumbnail(selected.file),
-                  title: Text(
+                  title: FileNameText(
                     selected.file.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
