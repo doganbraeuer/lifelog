@@ -15,6 +15,8 @@ Future<FakeSessionStore> openSettings(
   FakeLocalData? localData,
   MemoryQueueStorage? queueStorage,
 }) async {
+  // Tall enough for every entry, also „Symbolgröße“ and „Abmelden“.
+  useLargeScreen(tester);
   final store = signedInStore(mock);
   await tester.pumpWidget(
     testApp(
@@ -53,6 +55,7 @@ void main() {
       'Anzeigename ändern',
       'Passwort ändern',
       'Hinweis zum Datenschutz',
+      'Symbolgröße',
       'Abmelden',
     ]) {
       expect(find.text(title), findsOneWidget, reason: title);

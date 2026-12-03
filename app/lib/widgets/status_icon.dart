@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../model/entry.dart';
+import '../settings/display_settings.dart';
 import 'motion.dart';
 
 /// Red of „Fehlgeschlagen“. Red and orange keep a contrast of at least 3:1
@@ -56,18 +57,35 @@ enum EntryStatusKind {
 /// only a small muted check (two thirds of the size), centered in the same
 /// space. Each one has a text for screen readers. Empty for an entry
 /// without a known status.
+///
+/// The size is the „Symbolgröße“ of the settings (24, 32 or 40 dp) unless
+/// [size] is given.
 class EntryStatusIcon extends StatelessWidget {
-  const EntryStatusIcon({super.key, required this.entry, this.size = 24});
+  const EntryStatusIcon({
+    super.key,
+    required this.entry,
+    this.size,
+    this.still = false,
+  });
 
   final EntrySummary entry;
-  final double size;
+  final double? size;
+
+  /// A still ring instead of the spinner (preview in the settings, which
+  /// should not move).
+  final bool still;
 
   @override
   Widget build(BuildContext context) {
+    final size = this.size ?? DisplaySettingsScope.iconSizeOf(context).status;
     final kind = EntryStatusKind.of(entry);
     if (kind == null) return SizedBox.square(dimension: size);
     final primary = Theme.of(context).colorScheme.primary;
     final Widget icon = switch (kind) {
+      EntryStatusKind.processing when still => Padding(
+        padding: EdgeInsets.all(size / 12),
+        child: CircularProgressIndicator(value: 0.7, strokeWidth: size / 10),
+      ),
       EntryStatusKind.processing when motionDisabled(context) => Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -77,7 +95,7 @@ class EntryStatusIcon extends StatelessWidget {
       ),
       EntryStatusKind.processing => Padding(
         padding: EdgeInsets.all(size / 12),
-        child: const CircularProgressIndicator(strokeWidth: 2.5),
+        child: CircularProgressIndicator(strokeWidth: size / 10),
       ),
       EntryStatusKind.failed => _Badge(statusFailedColor, Icons.close, size),
       EntryStatusKind.review => _Badge(

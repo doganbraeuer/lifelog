@@ -15,8 +15,8 @@ import '../widgets/error_view.dart';
 import '../widgets/file_name_text.dart';
 import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
-import '../widgets/motion.dart';
 import '../widgets/navigation.dart';
+import '../widgets/status_icon.dart';
 import 'correction_dialogs.dart';
 import 'original_file_screen.dart';
 import 'original_location_screen.dart';
@@ -469,6 +469,18 @@ class _EntryScreenState extends State<EntryScreen> {
                 ],
               ),
         actions: [
+          // Read: its status as in the timeline (orange ! or the check), as
+          // large as set („Symbolgröße“). Processing and failed have it in
+          // their card.
+          if (entry != null &&
+              entry.statusKnown &&
+              !entry.isProcessing &&
+              !entry.isFailed)
+            Padding(
+              key: const Key('entryStatus'),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Center(child: EntryStatusIcon(entry: entry)),
+            ),
           MockBanner(visible: widget.api.isMock),
           // In the review, „Verwerfen“ below does the deleting; in a series
           // deleting would end it.
@@ -618,7 +630,10 @@ class _EntryScreenState extends State<EntryScreen> {
     if (entry.isProcessing) {
       return ListView(
         padding: const EdgeInsets.only(bottom: 24),
-        children: [const _ProcessingCard(), original],
+        children: [
+          _ProcessingCard(entry: entry),
+          original,
+        ],
       );
     }
     if (entry.isFailed) {
@@ -626,6 +641,7 @@ class _EntryScreenState extends State<EntryScreen> {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           _FailedCard(
+            entry: entry,
             message:
                 entry.error?.message ??
                 'Das Dokument konnte nicht gelesen werden.',
@@ -796,7 +812,9 @@ class _ReviewNotice extends StatelessWidget {
 
 /// An entry that is still being read: no values yet.
 class _ProcessingCard extends StatelessWidget {
-  const _ProcessingCard();
+  const _ProcessingCard({required this.entry});
+
+  final EntrySummary entry;
 
   @override
   Widget build(BuildContext context) {
@@ -813,16 +831,10 @@ class _ProcessingCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                SizedBox.square(
-                  dimension: 24,
-                  // With „Animationen entfernen“ a still hourglass.
-                  child: motionDisabled(context)
-                      ? Icon(
-                          Icons.hourglass_empty,
-                          color: colors.onSecondaryContainer,
-                        )
-                      : const CircularProgressIndicator(strokeWidth: 3),
-                ),
+                // The spinner of the timeline, as large as set („Symbolgröße“);
+                // with „Animationen entfernen“ a still hourglass. The text
+                // next to it says the same.
+                ExcludeSemantics(child: EntryStatusIcon(entry: entry)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -850,11 +862,13 @@ class _ProcessingCard extends StatelessWidget {
 /// Reading failed: the reason, „Erneut versuchen“ and „Löschen“.
 class _FailedCard extends StatelessWidget {
   const _FailedCard({
+    required this.entry,
     required this.message,
     required this.onRetry,
     required this.onDelete,
   });
 
+  final EntrySummary entry;
   final String message;
   final VoidCallback? onRetry;
   final VoidCallback? onDelete;
@@ -874,7 +888,8 @@ class _FailedCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.error_outline, color: colors.onErrorContainer),
+                // The red X of the timeline, as large as set.
+                EntryStatusIcon(entry: entry),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(

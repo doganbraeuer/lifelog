@@ -467,9 +467,6 @@ class TimelineScreenState extends State<TimelineScreen> {
 /// Width of the left column with line and dots.
 const _axisWidth = 64.0;
 
-/// Size of the status icon below the date in a timeline row.
-const statusIconSize = 24.0;
-
 /// Height of the title line of a row at least; the dot (36 dp) fits.
 const _titleLineMinHeight = 40.0;
 
@@ -721,13 +718,10 @@ class _EntryRow extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      SizedBox.square(
+                      // As large as the „Symbolgröße“ in the settings.
+                      KeyedSubtree(
                         key: ValueKey('status-${entry.id}'),
-                        dimension: statusIconSize,
-                        child: EntryStatusIcon(
-                          entry: entry,
-                          size: statusIconSize,
-                        ),
+                        child: EntryStatusIcon(entry: entry),
                       ),
                     ],
                   ),

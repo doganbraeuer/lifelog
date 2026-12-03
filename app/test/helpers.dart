@@ -20,6 +20,7 @@ import 'package:lifelog/reminders/reminder_plan.dart';
 import 'package:lifelog/platform/voice_recorder.dart';
 import 'package:lifelog/session/local_data.dart';
 import 'package:lifelog/session/session_store.dart';
+import 'package:lifelog/settings/display_settings.dart';
 import 'package:lifelog/uploads/queue_storage.dart';
 import 'package:lifelog/widgets/file_name_text.dart';
 
@@ -60,6 +61,7 @@ LifelogApp testApp(
   DeviceTimeZone? deviceTimeZone,
   Reminders? reminders,
   QueueStorage? queueStorage,
+  DisplaySettingsStore? displaySettingsStore,
   DateTime Function()? clock,
 }) => LifelogApp(
   clock: clock ?? () => mockNow,
@@ -72,7 +74,22 @@ LifelogApp testApp(
   deviceTimeZone: deviceTimeZone ?? FakeDeviceTimeZone(),
   reminders: reminders ?? FakeReminders(),
   queueStorage: queueStorage ?? MemoryQueueStorage(),
+  displaySettingsStore: displaySettingsStore ?? MemoryDisplaySettingsStore(),
 );
+
+/// The display settings (`display_settings.json`) in memory; [json] can be
+/// set before the app starts, as if stored by an earlier start.
+class MemoryDisplaySettingsStore implements DisplaySettingsStore {
+  MemoryDisplaySettingsStore([this.json]);
+
+  String? json;
+
+  @override
+  Future<String?> read() async => json;
+
+  @override
+  Future<void> write(String json) async => this.json = json;
+}
 
 /// Remembers what the app planned instead of using the phone's
 /// notifications. [permission] is what the phone would answer.

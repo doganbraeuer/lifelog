@@ -20,6 +20,7 @@ import 'screens/modules_screen.dart';
 import 'session/local_data.dart';
 import 'session/session_controller.dart';
 import 'session/session_store.dart';
+import 'settings/display_settings.dart';
 import 'uploads/queue_storage.dart';
 import 'uploads/upload_queue.dart';
 import 'widgets/error_view.dart';
@@ -41,6 +42,7 @@ void main() {
         backgroundButtons: api.isMock ? null : reminderButtonInBackground,
       ),
       queueStorage: FileQueueStorage(),
+      displaySettingsStore: FileDisplaySettingsStore(),
     ),
   );
 }
@@ -57,6 +59,7 @@ class LifelogApp extends StatefulWidget {
     required this.deviceTimeZone,
     required this.reminders,
     required this.queueStorage,
+    required this.displaySettingsStore,
     this.clock,
   });
 
@@ -88,6 +91,10 @@ class LifelogApp extends StatefulWidget {
   /// Copies and list of the upload queue. In memory in tests.
   final QueueStorage queueStorage;
 
+  /// Where the „Symbolgröße“ is kept on this device (also after logout).
+  /// In memory in tests.
+  final DisplaySettingsStore displaySettingsStore;
+
   /// "Now" for planning reminders; the phone's clock if `null`. Tests pass
   /// the mock's clock.
   final DateTime Function()? clock;
@@ -113,6 +120,9 @@ class _LifelogAppState extends State<LifelogApp> {
 
   /// The files chosen for uploading, sent one after another while the
   /// session is ready.
+  /// Display preferences of this device; they stay after logout.
+  late final _display = DisplaySettings(widget.displaySettingsStore);
+
   late final _queue = UploadQueue(
     storage: widget.queueStorage,
     api: _session.api,
@@ -129,6 +139,7 @@ class _LifelogAppState extends State<LifelogApp> {
     super.initState();
     _session.addListener(_sessionChanged);
     _lifecycle; // create it
+    _display.load();
     _initReminders();
     _session.start();
   }
@@ -163,6 +174,7 @@ class _LifelogAppState extends State<LifelogApp> {
     _session.dispose();
     _sync.dispose();
     _queue.dispose();
+    _display.dispose();
     super.dispose();
   }
 
@@ -224,32 +236,37 @@ class _LifelogAppState extends State<LifelogApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Catalog, session and routine sync sit above the MaterialApp, so that
-    // every page and every dialog finds them with ModuleCatalog.of,
-    // SessionScope.of and RoutineSyncScope.maybeOf.
+    // Catalog, display settings, session and routine sync sit above the
+    // MaterialApp, so that every page and every dialog finds them with
+    // ModuleCatalog.of, DisplaySettingsScope.maybeOf, SessionScope.of and
+    // RoutineSyncScope.maybeOf. The display settings stay when the
+    // session ends.
     return ModuleCatalogScope(
       catalog: widget.catalog,
-      child: SessionScope(
-        controller: _session,
-        child: RoutineSyncScope(
-          sync: _sync,
-          child: ListenableBuilder(
-            listenable: _session,
-            builder: (context, _) => MaterialApp(
-              // A new key after logout or an ended session: the navigator is
-              // rebuilt, every open page closes and no data of the previous
-              // session stays in memory.
-              key: ValueKey(_session.generation),
-              title: 'Lifelog',
-              // Neutral base scheme for the „Bereiche“ screen. Every module
-              // gets its own scheme from its color when it is opened.
-              theme: ThemeData(colorSchemeSeed: Colors.blueGrey),
-              // The app is German. This makes built-in texts such as in the
-              // date picker („Abbrechen“, month names) German too.
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              supportedLocales: const [Locale('de')],
-              locale: const Locale('de'),
-              home: _home(),
+      child: DisplaySettingsScope(
+        settings: _display,
+        child: SessionScope(
+          controller: _session,
+          child: RoutineSyncScope(
+            sync: _sync,
+            child: ListenableBuilder(
+              listenable: _session,
+              builder: (context, _) => MaterialApp(
+                // A new key after logout or an ended session: the navigator is
+                // rebuilt, every open page closes and no data of the previous
+                // session stays in memory.
+                key: ValueKey(_session.generation),
+                title: 'Lifelog',
+                // Neutral base scheme for the „Bereiche“ screen. Every module
+                // gets its own scheme from its color when it is opened.
+                theme: ThemeData(colorSchemeSeed: Colors.blueGrey),
+                // The app is German. This makes built-in texts such as in the
+                // date picker („Abbrechen“, month names) German too.
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                supportedLocales: const [Locale('de')],
+                locale: const Locale('de'),
+                home: _home(),
+              ),
             ),
           ),
         ),
