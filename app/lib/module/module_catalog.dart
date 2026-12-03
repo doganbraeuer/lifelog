@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../model/entry.dart';
 import 'module_definition.dart';
 
 /// The modules of Lifelog. A new module is a new item here.
@@ -122,15 +123,28 @@ class ModuleCatalog {
   String typeName(String moduleId, String typeId) =>
       byId(moduleId)?.typeById(typeId)?.name ?? typeId;
 
-  IconData typeIcon(String moduleId, String typeId) =>
-      byId(moduleId)?.typeById(typeId)?.icon ?? unknownIcon;
+  /// Icon of a type; [unknownIcon] for an unknown type or none (an entry
+  /// that is not read yet).
+  IconData typeIcon(String moduleId, String? typeId) =>
+      (typeId == null ? null : byId(moduleId)?.typeById(typeId)?.icon) ??
+      unknownIcon;
 
-  /// Color of a type: its own type color, otherwise the module color,
-  /// otherwise neutral.
-  Color typeColor(String moduleId, String typeId) {
+  /// Color of a type: its own type color, otherwise the module color (also
+  /// without a type), otherwise neutral.
+  Color typeColor(String moduleId, String? typeId) {
     final module = byId(moduleId);
-    return module?.typeById(typeId)?.color ?? module?.color ?? Colors.blueGrey;
+    final type = typeId == null ? null : module?.typeById(typeId);
+    return type?.color ?? module?.color ?? Colors.blueGrey;
   }
+}
+
+/// How the app names an entry: the name of its type; without a type (not
+/// read yet, docs/API.md section 2) the name of the original file, and
+/// without that „Dokument“.
+String entryTitle(ModuleCatalog catalog, EntrySummary entry) {
+  if (entry.type case final type?) return catalog.typeName(entry.module, type);
+  final fileName = entry.fileName?.trim() ?? '';
+  return fileName.isEmpty ? 'Dokument' : fileName;
 }
 
 /// Provides the [ModuleCatalog] to all pages and dialogs.

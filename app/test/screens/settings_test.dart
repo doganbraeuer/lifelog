@@ -1,4 +1,6 @@
 // Settings with the large icon on the „Bereiche“ screen.
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
@@ -11,9 +13,19 @@ Future<FakeSessionStore> openSettings(
   WidgetTester tester,
   MockApiClient mock, {
   FakeLocalData? localData,
+  MemoryQueueStorage? queueStorage,
 }) async {
+  // Tall enough for every entry, also „Symbolgröße“ and „Abmelden“.
+  useLargeScreen(tester);
   final store = signedInStore(mock);
-  await tester.pumpWidget(testApp(mock, store: store, localData: localData));
+  await tester.pumpWidget(
+    testApp(
+      mock,
+      store: store,
+      localData: localData,
+      queueStorage: queueStorage,
+    ),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('Einstellungen'));
   await tester.pumpAndSettle();
@@ -43,6 +55,7 @@ void main() {
       'Anzeigename ändern',
       'Passwort ändern',
       'Hinweis zum Datenschutz',
+      'Symbolgröße',
       'Abmelden',
     ]) {
       expect(find.text(title), findsOneWidget, reason: title);
@@ -147,6 +160,23 @@ void main() {
     // Every page is closed, no way back.
     expect(find.byType(SettingsScreen), findsNothing);
     expect(find.byTooltip('Zurück'), findsNothing);
+  });
+
+  testWidgets('logout: the upload queue and its copies are deleted', (
+    tester,
+  ) async {
+    final queueStorage = MemoryQueueStorage()
+      ..files['waiting'] = Uint8List.fromList([1, 2, 3]);
+    await openSettings(tester, fastMock(), queueStorage: queueStorage);
+    expect(queueStorage.clears, 0);
+
+    await tester.tap(find.text('Abmelden'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Abmelden'));
+    await tester.pumpAndSettle();
+
+    expect(queueStorage.clears, 1);
+    expect(queueStorage.files, isEmpty);
   });
 
   testWidgets('logout can be cancelled', (tester) async {

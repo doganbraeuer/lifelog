@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:lifelog/api/api_client.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/http_api_client.dart';
+import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/server_status.dart';
@@ -66,7 +67,7 @@ void main() {
       expect(
         captured.url.toString(),
         '$testBase/api/v1/entries'
-        '?module=health&sort=importedAt&order=asc',
+        '?module=health&sort=importedAt&order=asc&status=ready',
       );
       expect(list, hasLength(2));
       expect(list.first.documentDate, PlainDate(2026, 10, 14));
@@ -563,6 +564,200 @@ void main() {
       await expectLater(
         api.getStatus(),
         throwsApiException(ErrorCode.unexpectedResponse, status: 500),
+      );
+    });
+  });
+
+  group('background uploads (3.1, 3.2, 3.30, 3.31)', () {
+    /// The 202 body from docs/API.md 3.1 "In the background".
+    Map<String, dynamic> processingJson() => {
+      'id': '6750a1b2c3d4e5f6a7b8c9d0',
+      'module': 'health',
+      'type': null,
+      'documentDate': null,
+      'documentDateSource': 'document',
+      'importedAt': '2026-12-03T09:12:44Z',
+      'issuer': null,
+      'fullText': '',
+      'facts': <dynamic>[],
+      'file': {
+        'id': '6750a1b2c3d4e5f6a7b8c9d1',
+        'fileName': 'befund_2024_03.pdf',
+        'mimeType': 'application/pdf',
+        'size': 211456,
+        'sha256': 'ab' * 32,
+      },
+      'corrections': <dynamic>[],
+      'verification': {
+        'status': 'unchecked',
+        'reason': 'not_run',
+        'source': null,
+        'engine': null,
+        'checkedAt': null,
+        'confirmed': 0,
+        'corrected': 0,
+        'total': 0,
+        'matchPercent': null,
+        'fields': <dynamic>[],
+      },
+      'status': 'processing',
+      'error': null,
+      'needsReview': false,
+      'reviewedAt': null,
+    };
+
+    final pdf = Uint8List.fromList(utf8.encode('%PDF-1.4 Inhalt'));
+
+    test('background: mode=background goes along; 202 is read', () async {
+      late http.Request captured;
+      final api = client((request) async {
+        captured = request;
+        return jsonResponse(processingJson(), 202);
+      });
+      final entry = await api.upload(
+        pdf,
+        'befund_2024_03.pdf',
+        module: 'health',
+        background: true,
+      );
+
+      final body = latin1.decode(captured.bodyBytes);
+      expect(body, contains('name="mode"\r\n\r\nbackground'));
+      expect(body, contains('name="module"\r\n\r\nhealth'));
+      expect(entry.statusKnown, isTrue);
+      expect(entry.status, EntryStatus.processing);
+      expect(entry.isProcessing, isTrue);
+      expect(entry.type, isNull);
+      expect(entry.fileName, 'befund_2024_03.pdf');
+    });
+
+    test('without background no mode field', () async {
+      late http.Request captured;
+      final api = client((request) async {
+        captured = request;
+        return jsonResponse(jsonDecode(sampleJson) as Object, 201);
+      });
+      await api.upload(pdf, 'befund.pdf', module: 'health');
+      expect(latin1.decode(captured.bodyBytes), isNot(contains('name="mode"')));
+    });
+
+    test(
+      'older backend: 201 without status is read, statusKnown false',
+      () async {
+        final api = client(
+          (_) async => jsonResponse(jsonDecode(sampleJson) as Object, 201),
+        );
+        final entry = await api.upload(
+          pdf,
+          'befund.pdf',
+          module: 'health',
+          background: true,
+        );
+        expect(entry.statusKnown, isFalse);
+        expect(entry.status, EntryStatus.ready);
+        expect(entry.type, 'lab_report');
+      },
+    );
+
+    test('status=all is in the URL', () async {
+      late Uri url;
+      final api = client((request) async {
+        url = request.url;
+        return jsonResponse({
+          'entries': [
+            {...processingJson()..remove('fullText'), 'fileName': 'a.pdf'},
+          ],
+          'count': 1,
+        });
+      });
+      final list = await api.listEntries(
+        module: 'health',
+        status: ListStatus.all,
+      );
+      expect(url.queryParameters['status'], 'all');
+      expect(list.single.isProcessing, isTrue);
+      expect(list.single.fileName, 'a.pdf');
+    });
+
+    test('retryEntry sends POST …/retry and reads 202', () async {
+      late http.Request captured;
+      final api = client((request) async {
+        captured = request;
+        return jsonResponse(processingJson(), 202);
+      });
+      final entry = await api.retryEntry('6750a1b2c3d4e5f6a7b8c9d0');
+      expect(captured.method, 'POST');
+      expect(
+        captured.url.path,
+        '/api/v1/entries/6750a1b2c3d4e5f6a7b8c9d0/retry',
+      );
+      expect(captured.body, isEmpty);
+      expect(entry.isProcessing, isTrue);
+    });
+
+    test('reviewEntry sends PUT …/review without a body', () async {
+      late http.Request captured;
+      final api = client((request) async {
+        captured = request;
+        return jsonResponse({
+          ...jsonDecode(sampleJson) as Map<String, dynamic>,
+          'status': 'ready',
+          'error': null,
+          'needsReview': false,
+          'reviewedAt': '2026-12-03T10:00:00Z',
+        });
+      });
+      final entry = await api.reviewEntry(labReportId);
+      expect(captured.method, 'PUT');
+      expect(captured.url.path, '/api/v1/entries/$labReportId/review');
+      expect(captured.body, isEmpty);
+      expect(entry.reviewedAt, DateTime.utc(2026, 12, 3, 10));
+      expect(entry.needsOpenReview, isFalse);
+    });
+
+    for (final (code, status) in [
+      (ErrorCode.entryNotReady, 'processing'),
+      (ErrorCode.entryNotReady, 'failed'),
+      (ErrorCode.entryNotFailed, 'ready'),
+      (ErrorCode.duplicate, 'failed'),
+    ]) {
+      test('409 $code with details.status $status: entryStatus', () async {
+        final api = client(
+          (_) async => jsonResponse({
+            'error': {
+              'code': code,
+              'message': 'Text',
+              'details': {'status': status, 'entryId': labReportId},
+            },
+          }, 409),
+        );
+        final error = await api
+            .reviewEntry(labReportId)
+            .then<ApiException?>(
+              (_) => null,
+              onError: (Object e) => e as ApiException,
+            );
+        expect(error!.code, code);
+        expect(error.entryStatus, EntryStatus.fromJson(status));
+      });
+    }
+
+    test('DUPLICATE without details.status (older backend): null', () {
+      const error = ApiException(
+        httpStatus: 409,
+        code: ErrorCode.duplicate,
+        message: 'Diese Datei hast du schon hochgeladen.',
+        details: {'entryId': labReportId},
+      );
+      expect(error.entryStatus, isNull);
+      // Other codes never have one.
+      expect(
+        const ApiException(
+          code: ErrorCode.invalidRequest,
+          message: 'x',
+          details: {'status': 'ready'},
+        ).entryStatus,
+        isNull,
       );
     });
   });

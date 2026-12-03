@@ -1,5 +1,5 @@
 // Daily limit (429 LIMIT_REACHED) and an overloaded model (503): the
-// existing error displays show the server's message (docs/API.md section 1
+// error displays show the server's message (docs/API.md section 1
 // "Daily limits").
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,39 +27,38 @@ Future<void> goTo(
 }
 
 void main() {
-  testWidgets('upload: the limit message, no „Erneut versuchen“', (
+  testWidgets('upload: the limit pauses the queue with „Erneut versuchen“', (
     tester,
   ) async {
-    final chooser = FakeFileChooser()..pdf = testPdf('limitreached.pdf');
+    final chooser = FakeFileChooser()
+      ..pdfs = [testPdf('limitreached.pdf'), testPdf('b.pdf')];
     await goTo(tester, 'Hochladen', chooser: chooser);
-    await tester.tap(find.text('PDF auswählen'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Hochladen'));
-    await tester.pumpAndSettle();
+    await uploadPdfs(tester, 2);
 
-    expect(find.text(limitMessage), findsOneWidget);
-    // Trying again the same day does not help.
-    expect(find.text('Erneut versuchen'), findsNothing);
-  });
-
-  testWidgets('upload: 503 shows its message with „Erneut versuchen“', (
-    tester,
-  ) async {
-    final chooser = FakeFileChooser()..pdf = testPdf('modelerror.pdf');
-    await goTo(tester, 'Hochladen', chooser: chooser);
-    await tester.tap(find.text('PDF auswählen'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Hochladen'));
-    await tester.pumpAndSettle();
-
+    final card = find.byKey(const Key('queueCard'));
     expect(
-      find.text(
-        'Der Auswertungsdienst ist gerade nicht erreichbar. '
-        'Bitte später noch einmal versuchen.',
-      ),
+      find.descendant(of: card, matching: find.text(limitMessage)),
       findsOneWidget,
     );
-    expect(find.text('Erneut versuchen'), findsOneWidget);
+    // The rest waits; „Erneut versuchen“ sends it once the limit is over.
+    expect(find.text('0 von 2 gesendet'), findsOneWidget);
+    expect(
+      find.descendant(of: card, matching: find.text('Erneut versuchen')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('upload: a 503 of the model comes later, on the entry', (
+    tester,
+  ) async {
+    // In the background the server accepts the file; reading it fails
+    // later and shows up in the timeline (failed), not here.
+    final chooser = FakeFileChooser()..pdfs = [testPdf('modelerror.pdf')];
+    await goTo(tester, 'Hochladen', chooser: chooser);
+    await uploadPdfs(tester, 1);
+
+    expect(find.textContaining('1 Datei gesendet.'), findsOneWidget);
+    expect(find.text('Erneut versuchen'), findsNothing);
   });
 
   testWidgets('question: the limit message', (tester) async {

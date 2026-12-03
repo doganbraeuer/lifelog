@@ -73,12 +73,15 @@ class HttpApiClient implements ApiClient {
     required String module,
     Sort sort = Sort.documentDate,
     SortOrder order = SortOrder.desc,
+    ListStatus status = ListStatus.ready,
   }) async {
     final uri = _uri('/entries').replace(
       queryParameters: {
         'module': module,
         'sort': sort.name,
         'order': order.name,
+        // Always sent: a backend without background uploads ignores it.
+        'status': status.name,
       },
     );
     final response = await _send(
@@ -118,21 +121,25 @@ class HttpApiClient implements ApiClient {
     Uint8List bytes,
     String fileName, {
     required String module,
+    bool background = false,
   }) async {
     final request = http.MultipartRequest('POST', _uri('/entries'))
       ..headers['Accept'] = 'application/json'
       ..headers.addAll(_authHeader)
-      ..fields['module'] = module
-      ..files.add(
-        http.MultipartFile.fromBytes(
-          'file',
-          bytes,
-          filename: fileName,
-          contentType: MediaType.parse(
-            detectMimeType(bytes) ?? 'application/octet-stream',
-          ),
+      ..fields['module'] = module;
+    // A backend without background uploads ignores the field and answers
+    // synchronously, so the timeout stays the one of a normal upload.
+    if (background) request.fields['mode'] = 'background';
+    request.files.add(
+      http.MultipartFile.fromBytes(
+        'file',
+        bytes,
+        filename: fileName,
+        contentType: MediaType.parse(
+          detectMimeType(bytes) ?? 'application/octet-stream',
         ),
-      );
+      ),
+    );
     return _sendForm(request);
   }
 
@@ -177,6 +184,32 @@ class HttpApiClient implements ApiClient {
       () => _client.delete(_uri(_entryPath(id)), headers: _authJsonHeaders),
       defaultTimeout,
     );
+  }
+
+  @override
+  Future<Entry> retryEntry(String id) async {
+    // No body; 202 with the entry in its processing form (3.30).
+    final response = await _send(
+      () => _client.post(
+        _uri('${_entryPath(id)}/retry'),
+        headers: _authJsonHeaders,
+      ),
+      defaultTimeout,
+    );
+    return _read(response, Entry.fromJson);
+  }
+
+  @override
+  Future<Entry> reviewEntry(String id) async {
+    // No body; the backend also accepts an empty one (3.31).
+    final response = await _send(
+      () => _client.put(
+        _uri('${_entryPath(id)}/review'),
+        headers: _authJsonHeaders,
+      ),
+      defaultTimeout,
+    );
+    return _read(response, Entry.fromJson);
   }
 
   @override

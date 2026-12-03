@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show FileSystemException;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock/mock_files.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/main.dart';
+import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/module/module_catalog.dart';
 import 'package:lifelog/platform/device_time_zone.dart';
 import 'package:lifelog/platform/file_chooser.dart';
@@ -18,6 +20,9 @@ import 'package:lifelog/reminders/reminder_plan.dart';
 import 'package:lifelog/platform/voice_recorder.dart';
 import 'package:lifelog/session/local_data.dart';
 import 'package:lifelog/session/session_store.dart';
+import 'package:lifelog/settings/display_settings.dart';
+import 'package:lifelog/uploads/queue_storage.dart';
+import 'package:lifelog/widgets/file_name_text.dart';
 
 /// Tall test screen, so that long lists are built completely
 /// (a ListView only builds what is visible).
@@ -55,6 +60,8 @@ LifelogApp testApp(
   LocalData? localData,
   DeviceTimeZone? deviceTimeZone,
   Reminders? reminders,
+  QueueStorage? queueStorage,
+  DisplaySettingsStore? displaySettingsStore,
   DateTime Function()? clock,
 }) => LifelogApp(
   clock: clock ?? () => mockNow,
@@ -66,7 +73,23 @@ LifelogApp testApp(
   localData: localData ?? FakeLocalData(),
   deviceTimeZone: deviceTimeZone ?? FakeDeviceTimeZone(),
   reminders: reminders ?? FakeReminders(),
+  queueStorage: queueStorage ?? MemoryQueueStorage(),
+  displaySettingsStore: displaySettingsStore ?? MemoryDisplaySettingsStore(),
 );
+
+/// The display settings (`display_settings.json`) in memory; [json] can be
+/// set before the app starts, as if stored by an earlier start.
+class MemoryDisplaySettingsStore implements DisplaySettingsStore {
+  MemoryDisplaySettingsStore([this.json]);
+
+  String? json;
+
+  @override
+  Future<String?> read() async => json;
+
+  @override
+  Future<void> write(String json) async => this.json = json;
+}
 
 /// Remembers what the app planned instead of using the phone's
 /// notifications. [permission] is what the phone would answer.
@@ -294,21 +317,56 @@ class FakeVoiceRecorder implements VoiceRecorder {
 /// `null` stands for "the user cancels".
 class FakeFileChooser implements FileChooser {
   ChosenFile? photo;
-  ChosenFile? image;
-  ChosenFile? pdf;
+
+  /// What „Bilder auswählen“ returns; empty: cancelled.
+  List<PickedFile> images = [];
+
+  /// What „PDFs auswählen“ returns; empty: cancelled.
+  List<PickedFile> pdfs = [];
   ChosenFile? lost;
 
   @override
   Future<ChosenFile?> takePhoto() async => photo;
 
   @override
-  Future<ChosenFile?> pickImage() async => image;
+  Future<List<PickedFile>> pickImages() async => images;
 
   @override
-  Future<ChosenFile?> pickPdf() async => pdf;
+  Future<List<PickedFile>> pickPdfs() async => pdfs;
 
   @override
   Future<ChosenFile?> retrieveLostFile() async => lost;
+}
+
+/// The upload queue's copies and `queue.json` in memory. [files] can be
+/// changed by a test, e.g. to delete a copy before it is sent.
+class MemoryQueueStorage implements QueueStorage {
+  String? index;
+  final files = <String, Uint8List>{};
+  var clears = 0;
+
+  @override
+  Future<String?> readIndex() async => index;
+
+  @override
+  Future<void> writeIndex(String json) async => index = json;
+
+  @override
+  Future<void> writeFile(String name, Uint8List bytes) async =>
+      files[name] = bytes;
+
+  @override
+  Future<Uint8List?> readFile(String name) async => files[name];
+
+  @override
+  Future<void> deleteFile(String name) async => files.remove(name);
+
+  @override
+  Future<void> clear() async {
+    clears++;
+    index = null;
+    files.clear();
+  }
 }
 
 /// Instead of pdfx (which needs Android or iOS): the view only shows how
@@ -383,12 +441,14 @@ MockApiClient fastMock({
   DateTime Function()? clock,
   ModuleCatalog? catalog,
   bool signedIn = true,
+  Duration backgroundDelay = Duration.zero,
 }) {
   final mock = MockApiClient(
     withSampleData: withSampleData,
     delay: Duration.zero,
     uploadDelay: Duration.zero,
     transcriptionDelay: Duration.zero,
+    backgroundDelay: backgroundDelay,
     clock: clock ?? () => mockNow,
     catalog: catalog,
   );
@@ -405,3 +465,111 @@ const noteId = '6727a301c2b4e5d6f7a8b9f1';
 const prescriptionId = '6727a2f0c2b4e5d6f7a8b9f4';
 const xRayId = '6727a2c4c2b4e5d6f7a8b9f6';
 const oldLabId = '6727a18ec2b4e5d6f7a8b9f8';
+
+/// „Hochladen (n)“ under the selection list.
+Finder uploadSelectionButton(int count) =>
+    find.widgetWithText(FilledButton, 'Hochladen ($count)');
+
+/// Taps „PDFs auswählen“ (the fake returns its [FakeFileChooser.pdfs]) and
+/// then „Hochladen (n)“, so the queue sends them.
+Future<void> uploadPdfs(WidgetTester tester, int count) async {
+  await tester.tap(find.text('PDFs auswählen'));
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(uploadSelectionButton(count));
+  await tester.pumpAndSettle();
+  await tester.tap(uploadSelectionButton(count));
+  await tester.pumpAndSettle();
+}
+
+/// A picked file of [size] bytes that reads its content only on demand,
+/// like a file from the gallery; [gone] makes reading fail as if the file
+/// had been deleted meanwhile.
+class SizedFile implements PickedFile {
+  SizedFile(this.name, this.size, {this.gone = false});
+
+  @override
+  final String name;
+  final int size;
+  bool gone;
+
+  @override
+  String? get path => null;
+
+  @override
+  Future<int> length() async => size;
+
+  @override
+  Future<Uint8List> readAsBytes() async {
+    if (gone) throw const FileSystemException('deleted');
+    return Uint8List(size);
+  }
+}
+
+/// The backend before background uploads (until 07.12.): it ignores
+/// `mode=background`, reads the file at once (201) and knows no `status`,
+/// `needsReview` or `reviewedAt` (fallback A).
+class LegacyMock extends MockApiClient {
+  LegacyMock({super.delay = Duration.zero, super.uploadDelay = Duration.zero});
+
+  @override
+  Future<Entry> upload(
+    Uint8List bytes,
+    String fileName, {
+    required String module,
+    bool background = false,
+  }) async =>
+      withoutStatus(await super.upload(bytes, fileName, module: module));
+
+  @override
+  Future<Entry> getEntry(String id) async =>
+      withoutStatus(await super.getEntry(id));
+
+  @override
+  Future<List<EntrySummary>> listEntriesWithParameters(
+    Map<String, String> parameter,
+  ) async => [
+    for (final e in await super.listEntriesWithParameters({
+      ...parameter,
+      // It does not know `status` and lists only what it has read.
+      'status': 'ready',
+    }))
+      EntrySummary(
+        id: e.id,
+        module: e.module,
+        type: e.type,
+        documentDate: e.documentDate,
+        documentDateSource: e.documentDateSource,
+        importedAt: e.importedAt,
+        issuer: e.issuer,
+        fileName: e.fileName,
+      ),
+  ];
+
+  static Entry withoutStatus(Entry entry) => Entry(
+    id: entry.id,
+    module: entry.module,
+    type: entry.type,
+    documentDate: entry.documentDate,
+    documentDateSource: entry.documentDateSource,
+    importedAt: entry.importedAt,
+    issuer: entry.issuer,
+    fileName: entry.fileName,
+    fullText: entry.fullText,
+    facts: entry.facts,
+    file: entry.file,
+    corrections: entry.corrections,
+    verification: entry.verification,
+  );
+}
+
+/// „Animationen entfernen“ on the device: spinners become still icons, so
+/// `pumpAndSettle` can settle even while an entry is being read.
+void turnOffAnimations(WidgetTester tester) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
+
+/// A file name as the app shows it: with the invisible break points after
+/// „_“, „-“ and „.“ ([breakableFileName]).
+Finder findFileName(String name) => find.text(breakableFileName(name));

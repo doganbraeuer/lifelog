@@ -1,3 +1,5 @@
+import '../model/entry.dart';
+
 /// Error codes from docs/API.md (section 1) plus local codes of the app.
 abstract final class ErrorCode {
   static const invalidRequest = 'INVALID_REQUEST';
@@ -16,6 +18,15 @@ abstract final class ErrorCode {
   static const internalError = 'INTERNAL_ERROR';
   static const extractionFailed = 'EXTRACTION_FAILED';
   static const modelUnavailable = 'MODEL_UNAVAILABLE';
+
+  // Background uploads (section 2 "Processing status and review"):
+  /// The entry is still being read or reading it failed, so it cannot be
+  /// corrected or marked as reviewed; see [ApiException.entryStatus].
+  static const entryNotReady = 'ENTRY_NOT_READY';
+
+  /// Retry of an entry whose reading did not fail; see
+  /// [ApiException.entryStatus].
+  static const entryNotFailed = 'ENTRY_NOT_FAILED';
 
   /// Transcription (3.9): the recording is longer than 5 minutes.
   static const audioTooLong = 'AUDIO_TOO_LONG';
@@ -100,6 +111,17 @@ class ApiException implements Exception {
   /// otherwise `null`.
   int? get retryAfterSeconds => switch (details['retryAfterSeconds']) {
     final num seconds => seconds.ceil(),
+    _ => null,
+  };
+
+  /// The status of the entry concerned (`details.status`) for
+  /// `409 ENTRY_NOT_READY`, `409 ENTRY_NOT_FAILED` and `409 DUPLICATE`,
+  /// otherwise `null`. Also `null` if it is missing (an older backend sends
+  /// none with `DUPLICATE`) or unknown.
+  EntryStatus? get entryStatus => switch (code) {
+    ErrorCode.entryNotReady ||
+    ErrorCode.entryNotFailed ||
+    ErrorCode.duplicate => EntryStatus.fromJson(details['status']),
     _ => null,
   };
 

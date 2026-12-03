@@ -16,6 +16,11 @@ enum Sort { documentDate, importedAt }
 /// Sort order. The names are the values of `order`.
 enum SortOrder { desc, asc }
 
+/// Which entries the timeline lists: the values of the query parameter
+/// `status` (docs/API.md 3.2). [ready] only read entries, [all] also those
+/// being read or failed (they come first).
+enum ListStatus { ready, all }
+
 /// Maximum upload size according to docs/API.md: 10 MB.
 const maxFileSize = 10 * 1024 * 1024;
 
@@ -43,11 +48,13 @@ abstract interface class ApiClient {
   bool get isMock;
 
   /// `GET /entries`: all entries of a module in the short form, sorted by
-  /// the backend.
+  /// the backend. [status] is always sent; a backend without background
+  /// uploads ignores it and lists every entry.
   Future<List<EntrySummary>> listEntries({
     required String module,
     Sort sort = Sort.documentDate,
     SortOrder order = SortOrder.desc,
+    ListStatus status = ListStatus.ready,
   });
 
   /// `GET /entries/{id}`: one full entry.
@@ -58,11 +65,26 @@ abstract interface class ApiClient {
 
   /// `POST /entries` with the field `file`: upload a file and have it
   /// extracted.
+  ///
+  /// With [background] the form field `mode=background` goes along: the
+  /// backend stores the entry as `processing`, answers `202` and reads it
+  /// later. A backend without background uploads ignores the field and
+  /// answers `201` with the read entry, without `status`. Which one it was
+  /// shows in [Entry.status] and [Entry.statusKnown].
   Future<Entry> upload(
     Uint8List bytes,
     String fileName, {
     required String module,
+    bool background = false,
   });
+
+  /// `POST /entries/{id}/retry` (3.30): read a failed entry again. Answers
+  /// `202` with the entry in its `processing` form.
+  Future<Entry> retryEntry(String id);
+
+  /// `PUT /entries/{id}/review` (3.31): the user checked the recognized
+  /// values against the original. Answers `200` with `reviewedAt` set.
+  Future<Entry> reviewEntry(String id);
 
   /// `POST /entries` with the field `text`: import document content as
   /// text. The backend stores it as the original file `text.txt`.

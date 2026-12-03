@@ -2,8 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_exception.dart';
+import '../model/entry.dart';
 import '../reminders/routine_sync.dart';
 import '../session/session_controller.dart';
+import '../settings/display_settings.dart';
+import '../widgets/status_icon.dart';
 import 'change_password_screen.dart';
 import 'consent_screen.dart';
 
@@ -98,6 +101,10 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (DisplaySettingsScope.maybeOf(context) case final display?) ...[
+            const Divider(),
+            _IconSizeSetting(display: display),
+          ],
           // Debug builds only: a reminder at once instead of waiting for
           // the approximate one (for trying it out and the demonstration).
           if (kDebugMode && RoutineSyncScope.maybeOf(context) != null)
@@ -128,6 +135,95 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// „Symbolgröße“: Normal, Groß or Sehr groß for the status icons, with a
+/// still preview of the four icons. Applies at once and stays on this
+/// device, also after logout.
+class _IconSizeSetting extends StatelessWidget {
+  const _IconSizeSetting({required this.display});
+
+  final DisplaySettings display;
+
+  /// An entry in each of the four states, only for the preview.
+  static final _samples = [
+    _sample(EntryStatus.processing),
+    _sample(EntryStatus.failed),
+    _sample(EntryStatus.ready, needsReview: true),
+    _sample(EntryStatus.ready),
+  ];
+
+  static EntrySummary _sample(EntryStatus status, {bool needsReview = false}) =>
+      EntrySummary(
+        id: 'preview-${status.name}-$needsReview',
+        module: 'health',
+        type: null,
+        documentDate: null,
+        importedAt: DateTime.utc(2026),
+        issuer: null,
+        status: status,
+        statusKnown: true,
+        needsReview: needsReview,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          leading: const Icon(Icons.format_size),
+          title: const Text('Symbolgröße'),
+          subtitle: const Text(
+            'Für die Status-Symbole in der Zeitleiste und bei den Einträgen.',
+          ),
+        ),
+        Padding(
+          key: const Key('iconSizePreview'),
+          padding: const EdgeInsets.fromLTRB(72, 4, 16, 8),
+          child: Wrap(
+            spacing: 20,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final entry in _samples)
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // The text below says the same.
+                    ExcludeSemantics(
+                      child: EntryStatusIcon(entry: entry, still: true),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      EntryStatusKind.of(entry)!.label,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        RadioGroup<IconSize>(
+          groupValue: display.iconSize,
+          onChanged: (size) {
+            if (size != null) display.setIconSize(size);
+          },
+          child: Column(
+            children: [
+              for (final size in IconSize.values)
+                RadioListTile<IconSize>(
+                  key: ValueKey('iconSize-${size.name}'),
+                  value: size,
+                  title: Text(size.label),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

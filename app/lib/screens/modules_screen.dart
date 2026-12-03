@@ -9,6 +9,7 @@ import '../reminders/routine_sync.dart';
 import '../widgets/motion.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
+import '../uploads/upload_queue.dart';
 import 'module_shell.dart';
 import 'settings_screen.dart';
 
@@ -23,11 +24,15 @@ class ModulesScreen extends StatefulWidget {
     required this.api,
     required this.fileChooser,
     required this.voiceRecorder,
+    required this.queue,
   });
 
   final ApiClient api;
   final FileChooser fileChooser;
   final VoiceRecorder voiceRecorder;
+
+  /// The upload queue of the session, for „Hochladen“.
+  final UploadQueue queue;
 
   @override
   State<ModulesScreen> createState() => _ModulesScreenState();
@@ -98,6 +103,7 @@ class _ModulesScreenState extends State<ModulesScreen>
             api: widget.api,
             fileChooser: widget.fileChooser,
             voiceRecorder: widget.voiceRecorder,
+            queue: widget.queue,
             initialPage: ModulePage.routines,
           ),
         ),
@@ -120,6 +126,7 @@ class _ModulesScreenState extends State<ModulesScreen>
             api: widget.api,
             fileChooser: widget.fileChooser,
             voiceRecorder: widget.voiceRecorder,
+            queue: widget.queue,
           ),
         ),
       ),
@@ -154,14 +161,16 @@ class _ModulesScreenState extends State<ModulesScreen>
       ),
       body: GridView.builder(
         padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          // Two columns on a phone, more on wide devices. A fixed height instead
-          // of an aspect ratio: on narrow screens the tiles would otherwise be
-          // too low for their content.
-          maxCrossAxisExtent: 240,
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          // Two columns on a phone, more on wide devices. A height instead of
+          // an aspect ratio: on narrow screens the tiles would otherwise be
+          // too low for their content. Width and height grow with the system
+          // font size, so that the texts fit at 1.5 and 2.0 too (at 2.0 one
+          // column on a phone, so that „Gesundheit“ is not cut off).
+          maxCrossAxisExtent: tileMaxWidth(MediaQuery.textScalerOf(context)),
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          mainAxisExtent: 200,
+          mainAxisExtent: tileHeight(MediaQuery.textScalerOf(context)),
         ),
         itemCount: modules.length,
         itemBuilder: (context, i) {
@@ -191,6 +200,16 @@ class _ModulesScreenState extends State<ModulesScreen>
     );
   }
 }
+
+/// Height of a tile on the „Bereiche“ screen: 120 dp that do not grow
+/// (padding, icon, gaps) and about 80 dp of text (name, two lines of
+/// description, „Bald verfügbar“) that grow with the font size. 200 dp at
+/// the normal size.
+double tileHeight(TextScaler scaler) => 120 + 80 * (scaler.scale(14) / 14);
+
+/// Widest a tile may get before another column starts: 240 dp at the normal
+/// font size, wider with larger text.
+double tileMaxWidth(TextScaler scaler) => 240 * (scaler.scale(14) / 14);
 
 class _ModuleTile extends StatefulWidget {
   const _ModuleTile({required this.module, required this.onOpen});

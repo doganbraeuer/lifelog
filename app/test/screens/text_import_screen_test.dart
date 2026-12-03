@@ -164,7 +164,7 @@ void main() {
     await tester.tap(find.text('Vorhandenen Eintrag öffnen'));
     await tester.pumpAndSettle();
     expect(find.byType(EntryScreen), findsOneWidget);
-    expect(find.textContaining(preloaded.file.fileName), findsWidgets);
+    expect(findFileName(preloaded.file.fileName), findsWidgets);
   });
 
   testWidgets('phone size, keyboard open, long text: buttons reachable', (

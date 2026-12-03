@@ -10,8 +10,9 @@ proposal that is not built yet; the routine names of stage 1 are binding
 since 2026-11-23. See [Routines](#routines-2026-11-23).
 
 Names marked "proposed, background uploads" (2026-12-02) belong to the
-proposal for uploads in the background and the review by the user, not
-built yet. See [Background uploads](#background-uploads-proposed-2026-12-02).
+proposal for uploads in the background and the review by the user, built
+on branches but not merged yet. See
+[Background uploads](#background-uploads-proposed-2026-12-02).
 
 ## Conventions
 
@@ -743,7 +744,7 @@ app-internal. Display texts are German and quoted as they appear.
 |---|---|---|
 | Reiter einer Modul-Shell | module page | `ModulePage` (`timeline`, `routines`, `upload`, `questions`); `screens/module_shell.dart` |
 | Knopf „Übersicht“ (zurück zu den Bereichen) und Titelleiste der Modul-Seiten | modules button, module app bar | `ModulesButton`, `moduleAppBar`; „Übersicht“; `largeButtonIconSize` (36, also „Einstellungen“), `largeButtonHeight` (52), `largeButtonToolbarHeight` (72); `widgets/navigation.dart` |
-| Platz für das Status-Symbol einer Zeile der Zeitleiste | status icon | `statusIconSize` (24), key `status-<entryId>`; empty until the multi-upload; `screens/timeline_screen.dart` |
+| Platz für das Status-Symbol einer Zeile der Zeitleiste | status icon | as large as the „Symbolgröße“ (24, 32 or 40; until 2026-12-03 the constant `statusIconSize` = 24), key `status-<entryId>`; empty until the multi-upload; `screens/timeline_screen.dart` |
 | Reiter „Routinen“ | routines screen | `RoutinesScreen`; „Routinen“, „Heute“, „Weitere Routinen“, „Neue Routine“, „Noch keine Routinen“ |
 | Formular einer Routine | routine form screen | `RoutineFormScreen`; „Neue Routine“, „Routine bearbeiten“, „Speichern“ |
 | Dialog „Uhrzeit“ (Stunde und Minute eintippen) | time input dialog | `TimeInputDialog`, `showTimeInput` (returns `"HH:MM"` or `null`); „Uhrzeit“, „Stunde“, „Minute“, „00 bis 23“, „00 bis 59“, „fehlt“, „Abbrechen“, „OK“; two digits of a valid hour, or a single 3 to 9, move on to the minutes; `widgets/time_input_dialog.dart` |
@@ -754,7 +755,7 @@ app-internal. Display texts are German and quoted as they appear.
 | Vorschläge für die Einheit | unit suggestions | `unitSuggestions` („Stück“, „ml“, „g“, „mg“, „Tropfen“); `screens/routine_form_screen.dart` |
 | größtes Intervall pro Häufigkeit | max intervals | `maxIntervals` |
 | Texte zu Routinen | routine texts | `model/routine_texts.dart`: `describeSchedule` („täglich um 08:00“), `describeRoutinePlan`, `intervalLabel` („jede Stunde“, „jeden 3. Tag“), `formatAmount` and `parseAmount` (German numbers: „1.250“, „0,5“), `amountWithUnit` („2 Stück“), `amountText` and `countText` („heute 1 von 2“), `periodDayText` („Tag 6 von 14“), `occurrenceWhen`, `weekdayDate` („Fr, 27.11.“), `weekdayLabels`, `routineStatusLabel`, `occurrenceStatusLabel` |
-| Zeitzone des Handys | device time zone | `DeviceTimeZone`, `PluginDeviceTimeZone` (flutter_timezone); `platform/device_time_zone.dart`; `SessionController.updateTimeZone` |
+| Zeitzone des Handys | device time zone | `DeviceTimeZone`, `PluginDeviceTimeZone` (flutter_timezone; other names for UTC such as `GMT`, which the backend refuses, become `UTC` via `normalizeUtcAlias`); `platform/device_time_zone.dart`; `SessionController.updateTimeZone` |
 | Abgleich von Zeitzone und Erinnerungen | routine sync | `RoutineSync`, `RoutineSyncScope`; `reminders/routine_sync.dart`; `refresh`, `clear`, `pendingTap` (a tap on a reminder not yet handled), `dataChanged` (the tab reloads) |
 | Erinnerungen (Schnittstelle zum Paket) | reminders | `Reminders`, `PluginReminders`, `ReminderPermission` (`granted`, `denied`); `platform/reminders.dart` |
 | Erinnerungsplan | reminder plan | `planReminders`, `PlannedReminder`, `maxPlannedReminders` (60); `reminders/reminder_plan.dart` |
@@ -776,7 +777,8 @@ docs/API.md section 2 "Processing status and review", 3.1 "In the
 background", 3.2, 3.30, 3.31. Plan item E (meeting of 2026-11-30). The
 backend is built (2026-12-03, Dylan; Dogan reviews): the Go names below are
 those in the code. The contract stays a proposal until Dogan has accepted
-it; the Dart names are proposals for the app.
+it. The app is built too (2026-12-03, branch `background-uploads-app`):
+the Dart names below are those in the code.
 
 | German | English | Go / Dart type, field | Display text in the app |
 |---|---|---|---|
@@ -793,6 +795,17 @@ it; the Dart names are proposals for the app.
 | Eintrag noch nicht gelesen / nicht fehlgeschlagen (Fehlercodes) | entry not ready / not failed | `409 ENTRY_NOT_READY`, `409 ENTRY_NOT_FAILED`; Go `api.CodeEntryNotReady`, `api.CodeEntryNotFailed` | „Dieser Eintrag wird noch verarbeitet.“, „Dieser Eintrag konnte nicht verarbeitet werden.“, „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
 | Prüfung nötig | needs review | `needsReview`; Go `core.NeedsReview` (computed on every read; `core.EntrySummary.NeedsReview` for the short form) | „Bitte prüfen“ |
 | als geprüft markieren, Zeitpunkt der Prüfung | review, reviewed at | `PUT /entries/{id}/review`; `reviewedAt`; Go `Corrector.Review`, store `MarkReviewed`, api `Reviewer` | „Geprüft“ |
-| Status-Symbol in der Zeitleiste | status icon | `statusIconSize` (24, since 2026-12-02); grün (Haken), orange (!), rot (X), Ladekreis | screen reader texts „In Ordnung“, „Bitte prüfen“, „Fehlgeschlagen“, „Wird verarbeitet“ |
-| alle offenen Prüfungen nacheinander | review all | | „Alle prüfen (n)“ |
-| Fortschritt mehrerer Uploads | upload progress | | „3 von 12 verarbeitet“ |
+| Status-Symbol in der Zeitleiste | status icon | size from the „Symbolgröße“ (24, 32 or 40 dp; also in the entry screen and the review series since 2026-12-03); Dart `EntryStatusIcon`, `EntryStatusKind` (`.processing`, `.failed`, `.review`, `.ok`), `statusFailedColor`, `statusReviewColor`, `statusOkColor` (`widgets/status_icon.dart`); orange (!) and red (X) in a filled circle (something to do), „In Ordnung“ only a small muted green check without a circle (`okCheckRatio` 2/3 of the space, contrast at least 3:1 to every surface; since 2026-12-03), Ladekreis (with „Animationen entfernen“ a still hourglass) | screen reader texts „In Ordnung“, „Bitte prüfen“, „Fehlgeschlagen“, „Wird verarbeitet“ |
+| Symbolgröße (Einstellung) | icon size | Dart `IconSize` (`.normal` 24, `.large` 32, `.extraLarge` 40; the check of „In Ordnung“ two thirds), `DisplaySettings`, `DisplaySettingsScope` (above the MaterialApp, a change applies at once), `DisplaySettingsStore`, `FileDisplaySettingsStore` (`display_settings.json` in the application support folder, per device, kept after logout); `settings/display_settings.dart`; in the entry screen key `entryStatus` (app bar, read entries) | „Symbolgröße“, „Normal“, „Groß“, „Sehr groß“ |
+| alle offenen Prüfungen nacheinander | review all, review series | Dart `ReviewSeriesScreen`, `ReviewSeriesResult` (`screens/review_series_screen.dart`); `EntryScreen.series` | „Alle prüfen (n)“, „2 von 5“, „Überspringen“, „Geprüft“, „3 geprüft, 2 übersprungen.“ |
+| Fortschritt mehrerer Uploads | upload progress | `UploadQueue.total`, `.finished`, `.sent` | „3 von 12 gesendet“ (since 2026-12-03, Dylan; was „verarbeitet“: the queue only sends, the server reads later) |
+| Gruppe der nicht fertigen Einträge | not ready group | Dart `notReadyTitle` (`model/timeline_groups.dart`; entries with `statusKnown` and a status other than `ready`, at the top for both sorts) | „Noch nicht fertig“ |
+| Status bekannt (das alte Backend sendet keinen) | status known | Dart `EntrySummary.statusKnown` (`false` if `status` is missing or unknown; then no icon); `isProcessing`, `isFailed`, `needsOpenReview` (= status known, `ready`, `needsReview` and no `reviewedAt`) | |
+| Titel eines Eintrags | entry title | Dart `entryTitle(catalog, entry)`: type name, without a type `fileName`, otherwise „Dokument“; shown by `EntryTitleText`, a file name by `FileNameText` (`breakableFileName`: a zero-width space after „_“, „-“ and „.“, the semantics label without it) | |
+| App: Liste, erneut verarbeiten, prüfen | app client | Dart `ListStatus` (`.ready`, `.all`), `ApiClient.listEntries(status:)`, `upload(background:)`, `retryEntry`, `reviewEntry`; `ErrorCode.entryNotReady`, `ErrorCode.entryNotFailed`; `ApiException.entryStatus` (reads `details.status`) | |
+| alle fehlgeschlagenen erneut verarbeiten | retry all | (timeline, from 2 failed entries; the daily limit stops it, `ENTRY_NOT_FAILED` is skipped) | „Alle erneut versuchen (n)“, „2 Einträge werden erneut verarbeitet.“ |
+| Abfragen, solange etwas gelesen wird | polling | Dart `pollPauses` (5, 10, 20, 30 s; only in the foreground); the entry view asks every 5 s | „Wird verarbeitet“, „Das Lesen dauert etwa 20 bis 60 Sekunden. Du kannst die App schließen.“, „Wird erneut verarbeitet.“, „Als geprüft markiert.“ |
+| gewählte Datei (Bild oder PDF) | picked file | Dart `PickedFile` (`name`, `path`, `length()`, `readAsBytes()`; read late), `ChosenFile`; `FileChooser.pickImages`, `FileChooser.pickPdfs` (several at once) | „Bilder auswählen“, „PDFs auswählen“, „Bilder werden vorbereitet …“ |
+| Auswahlliste vor dem Hochladen | selection list | (`screens/upload_screen.dart`; from `longBatch` = 50 files a hint how long it takes) | „Hochladen (n)“, „Weiteres Foto“, „Bilder hinzufügen“, „PDFs hinzufügen“, „Datei entfernen“, „Auswahl verwerfen“ |
+| Warteschlange auf dem Handy | upload queue | Dart `UploadQueue` (`uploads/upload_queue.dart`; one file per POST with `mode=background`), `QueueItem`, `QueueNotice` (`QueueNoticeKind.duplicate`, `.notPossible`), `QueuePause` (`QueuePauseReason.limit`, `.connection`), `UploadQueue.onLegacySingleUpload` (an older backend answered `201` without `status` for a single file: it opens for review as before) | „schon vorhanden“, „nicht möglich“, „Datei nicht mehr vorhanden“, „schon hochgeladen“, „schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen“, „schon hochgeladen, wird noch verarbeitet“, „Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es erneut versuchst.“, „Bitte prüfe die neuen Einträge in der Zeitleiste.“, „Zur Zeitleiste“ |
+| Ablage der Warteschlange | queue storage | Dart `QueueStorage`, `FileQueueStorage` (folder `upload_queue/` with `queue.json`), `QueueBase` (`.applicationSupport`, `.applicationCache`), `queueBaseDirectory` (iOS: cache, not in the iCloud backup; Android: application support) | |

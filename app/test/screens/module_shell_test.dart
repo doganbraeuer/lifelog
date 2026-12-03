@@ -177,18 +177,18 @@ void main() {
     });
 
     testWidgets('chosen file on „Hochladen“', (tester) async {
-      final chooser = FakeFileChooser()..pdf = testPdf('befund.pdf');
+      final chooser = FakeFileChooser()..pdfs = [testPdf('befund.pdf')];
       await startApp(tester, fastMock(), chooser: chooser);
       await tester.tap(navItem('Hochladen'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('PDF auswählen'));
+      await tester.tap(find.text('PDFs auswählen'));
       await tester.pumpAndSettle();
 
       await swipe(tester, toLeft: false); // to the routines
       await swipe(tester, toLeft: true); // back
 
-      expect(find.text('befund.pdf'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Hochladen'), findsOneWidget);
+      expect(findFileName('befund.pdf'), findsOneWidget);
+      expect(uploadSelectionButton(1), findsOneWidget);
     });
 
     testWidgets('last answer on „Fragen“', (tester) async {
@@ -213,47 +213,59 @@ void main() {
     });
   });
 
-  testWidgets('a running upload survives the switch; then timeline '
-      'and new entry', (tester) async {
+  testWidgets('the queue keeps sending across the switch; then timeline '
+      'with the new entries', (tester) async {
+    // Each POST takes 500 ms; reading in the background takes no time.
     final mock = MockApiClient(
-      delay: Duration.zero,
-      uploadDelay: const Duration(seconds: 2),
+      delay: const Duration(milliseconds: 500),
+      backgroundDelay: Duration.zero,
     );
-    final chooser = FakeFileChooser()..pdf = testPdf('neu.pdf');
-    useLargeScreen(tester); // the entry view is longer than 600 px
+    final chooser = FakeFileChooser()
+      ..pdfs = [testPdf('neu1.pdf'), testPdf('neu2.pdf'), testPdf('neu3.pdf')];
     await startApp(tester, mock, chooser: chooser);
     await tester.tap(navItem('Hochladen'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('PDF auswählen'));
+    await tester.tap(find.text('PDFs auswählen'));
     await tester.pumpAndSettle();
 
-    // Start the upload. While it runs, the progress indicator spins endlessly;
-    // that is why pump(duration) is used here instead of pumpAndSettle().
-    await tester.tap(find.widgetWithText(FilledButton, 'Hochladen'));
+    // The bar is determinate, but pumpAndSettle() would wait for the
+    // whole queue; pump(duration) shows the state in between.
+    await tester.ensureVisible(uploadSelectionButton(3));
+    await tester.pumpAndSettle();
+    await tester.tap(uploadSelectionButton(3));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.textContaining('bis zu einer Minute'), findsOneWidget);
+    expect(find.text('0 von 3 gesendet'), findsOneWidget);
 
-    // To „Fragen“ and back: the upload keeps running.
+    // To „Fragen“ and back: the queue keeps sending.
     await tester.tap(navItem('Fragen'));
     await waitForAnimation(tester);
     expect(visiblePage(tester), 3);
     await tester.tap(navItem('Hochladen'));
     await waitForAnimation(tester);
-    expect(find.textContaining('bis zu einer Minute'), findsOneWidget);
+    // Still sending (the card may be scrolled out of view).
+    expect(
+      find.textContaining(
+        RegExp(r'^[12] von 3 gesendet$'),
+        skipOffstage: false,
+      ),
+      findsOneWidget,
+    );
 
     // To „Fragen“ again and let it finish there.
     await tester.tap(navItem('Fragen'));
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
+    await tester.tap(navItem('Hochladen'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 Dateien gesendet.'), findsOneWidget);
 
-    // The shell opened the entry via _timeline.currentState ...
-    expect(find.byType(EntryScreen), findsOneWidget);
-    expect(find.text('Blutdruck'), findsOneWidget);
-
-    // ... and switched to the timeline, which has been reloaded.
-    await tapBack(tester);
+    // No review view opens for files; „Zur Zeitleiste“ shows the new
+    // entries, which the shell has loaded again.
+    expect(find.byType(EntryScreen), findsNothing);
+    await tester.tap(find.text('Zur Zeitleiste'));
+    await tester.pumpAndSettle();
     expect((visiblePage(tester), selectedTab(tester)), (0, 0));
-    expect(find.text('Mock-Praxis Beispiel'), findsOneWidget);
+    expect(find.text('Mock-Praxis Beispiel'), findsWidgets);
   });
 
   testWidgets('duplicate: „Vorhandenen Eintrag öffnen“ switches to the '
@@ -264,15 +276,14 @@ void main() {
       'doppelt.pdf',
       module: 'health',
     );
-    final chooser = FakeFileChooser()..pdf = testPdf('doppelt.pdf');
+    final chooser = FakeFileChooser()..pdfs = [testPdf('doppelt.pdf')];
     await startApp(tester, mock, chooser: chooser);
     await tester.tap(navItem('Hochladen'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('PDF auswählen'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Hochladen'));
-    await tester.pumpAndSettle();
+    await uploadPdfs(tester, 1);
 
+    expect(find.text('1 schon vorhanden'), findsOneWidget);
+    expect(find.text('doppelt.pdf: schon hochgeladen'), findsOneWidget);
     await tester.tap(find.text('Vorhandenen Eintrag öffnen'));
     await tester.pumpAndSettle();
     expect(find.byType(EntryScreen), findsOneWidget);

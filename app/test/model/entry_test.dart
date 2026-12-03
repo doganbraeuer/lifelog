@@ -87,4 +87,106 @@ void main() {
       throwsFormatException,
     );
   });
+
+  group('processing status and review (section 2)', () {
+    test('a failed entry: status, error, type null, file name', () {
+      final json = sample()
+        ..['type'] = null
+        ..['documentDate'] = null
+        ..['issuer'] = null
+        ..['fullText'] = ''
+        ..['facts'] = <dynamic>[]
+        ..['corrections'] = <dynamic>[]
+        ..['status'] = 'failed'
+        ..['error'] = {
+          'code': 'UNREADABLE',
+          'message': 'Darauf ist kein lesbares Dokument zu erkennen.',
+        }
+        ..['needsReview'] = false
+        ..['reviewedAt'] = null;
+      final entry = Entry.fromJson(json);
+      expect(entry.statusKnown, isTrue);
+      expect(entry.status, EntryStatus.failed);
+      expect(entry.isFailed, isTrue);
+      expect(entry.isProcessing, isFalse);
+      expect(entry.type, isNull);
+      expect(entry.error?.code, 'UNREADABLE');
+      expect(entry.error?.message, startsWith('Darauf ist kein'));
+      // The full entry takes the name from file.fileName.
+      expect(entry.fileName, 'befund_oktober.pdf');
+      expect(entry.needsOpenReview, isFalse);
+    });
+
+    test('the short form reads fileName and processing', () {
+      final summary = EntrySummary.fromJson({
+        'id': '6750a1b2c3d4e5f6a7b8c9d0',
+        'module': 'health',
+        'type': null,
+        'documentDate': null,
+        'documentDateSource': 'document',
+        'importedAt': '2026-12-03T09:12:44Z',
+        'issuer': null,
+        'fileName': 'befund_2024_03.pdf',
+        'status': 'processing',
+        'error': null,
+        'needsReview': false,
+        'reviewedAt': null,
+      });
+      expect(summary.isProcessing, isTrue);
+      expect(summary.fileName, 'befund_2024_03.pdf');
+      expect(summary.error, isNull);
+    });
+
+    test('ready: needsReview and reviewedAt decide needsOpenReview', () {
+      Entry read(bool needsReview, String? reviewedAt) => Entry.fromJson(
+        sample()
+          ..['status'] = 'ready'
+          ..['error'] = null
+          ..['needsReview'] = needsReview
+          ..['reviewedAt'] = reviewedAt,
+      );
+      expect(read(true, null).needsOpenReview, isTrue);
+      expect(read(false, null).needsOpenReview, isFalse);
+      final reviewed = read(true, '2026-12-03T10:00:00Z');
+      expect(reviewed.needsOpenReview, isFalse);
+      expect(reviewed.reviewedAt, DateTime.utc(2026, 12, 3, 10));
+    });
+
+    test('missing status (older backend): ready, statusKnown false', () {
+      final entry = Entry.fromJson(sample());
+      expect(entry.statusKnown, isFalse);
+      expect(entry.status, EntryStatus.ready);
+      expect(entry.needsReview, isFalse);
+      expect(entry.reviewedAt, isNull);
+      expect(entry.error, isNull);
+      // Even with needsReview, an unknown status asks for nothing.
+      expect(
+        Entry.fromJson(sample()..['needsReview'] = true).needsOpenReview,
+        isFalse,
+      );
+    });
+
+    test('unknown status (newer backend): like a missing one', () {
+      final entry = Entry.fromJson(sample()..['status'] = 'queued');
+      expect(entry.statusKnown, isFalse);
+      expect(entry.status, EntryStatus.ready);
+      expect(entry.isProcessing, isFalse);
+      expect(entry.isFailed, isFalse);
+    });
+
+    test('wrong types still throw FormatException', () {
+      expect(
+        () => Entry.fromJson(sample()..['needsReview'] = 'ja'),
+        throwsFormatException,
+      );
+      expect(
+        () => Entry.fromJson(sample()..['error'] = 'kaputt'),
+        throwsFormatException,
+      );
+      expect(
+        () => Entry.fromJson(sample()..['reviewedAt'] = 'gestern'),
+        throwsFormatException,
+      );
+    });
+  });
 }

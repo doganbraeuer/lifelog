@@ -50,6 +50,51 @@ void main() {
       expect(find.byType(TimelineScreen), findsNothing);
     });
 
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('360 dp wide, font size $scale: the tiles grow, nothing '
+          'overflows', (tester) async {
+        // Tall: with one column every tile has to be built.
+        tester.view.physicalSize = const Size(360, 2000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(testApp(fastMock()));
+        await tester.pumpAndSettle();
+
+        // An overflow would have failed the test already; the texts are
+        // inside their tile, „Bald verfügbar“ too.
+        expect(tester.takeException(), isNull);
+        for (final name in ['Gesundheit', 'Sport']) {
+          final tile = find.ancestor(
+            of: find.text(name),
+            matching: find.byType(Card),
+          );
+          final tileRect = tester.getRect(tile);
+          final texts = find.descendant(of: tile, matching: find.byType(Text));
+          for (final text in texts.evaluate()) {
+            final rect = tester.getRect(find.byWidget(text.widget));
+            expect(
+              tileRect.contains(rect.bottomRight - const Offset(1, 1)),
+              isTrue,
+              reason: '$name: ${(text.widget as Text).data}',
+            );
+          }
+        }
+        expect(
+          tester.getSize(find.byType(Card).first).height,
+          greaterThanOrEqualTo(200 * (scale == 1.0 ? 1 : 1.1)),
+        );
+        // Wider tiles with larger text, so that names like „Gesundheit“ are
+        // not cut off: on 360 dp two columns at 1.0, one from 1.5 on.
+        final columns = {
+          for (final element in find.byType(Card).evaluate())
+            tester.getTopLeft(find.byWidget(element.widget)).dx,
+        };
+        expect(columns, hasLength(scale == 1.0 ? 2 : 1));
+      });
+    }
+
     testWidgets('inactive tile does not react', (tester) async {
       await startApp(tester);
 

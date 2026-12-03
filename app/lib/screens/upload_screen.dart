@@ -1,15 +1,18 @@
+import 'dart:io' as io;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
-import '../api/mime_type.dart';
 import '../model/entry.dart';
 import '../model/routine_texts.dart' show formatAmount;
 import '../model/server_status.dart';
 import '../platform/file_chooser.dart';
 import '../platform/voice_recorder.dart';
+import '../uploads/upload_queue.dart';
 import '../widgets/motion.dart';
+import '../widgets/file_name_text.dart';
 import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
@@ -25,23 +28,32 @@ const cloudNotice =
     'gesendet (bezahlte Version). Mehr dazu in der Einwilligung unter '
     'Einstellungen.';
 
-/// Take a photo, choose an image or PDF and upload it, or enter the
+/// From this many files the selection shows how long reading will take.
+const longBatch = 50;
+
+/// Take photos, choose images or PDFs and upload them, or enter the
 /// document content as text.
 ///
-/// Flow: choose a file → check the preview → „Hochladen“ → the entry opens
-/// for review with „Speichern“ / „Verwerfen“ (EntryScreen.review). The
-/// preview prevents the wrong file from going to the cloud by accident.
-/// For text: type, paste or dictate (microphone in the field) →
-/// „Importieren“ or „Speichern“.
+/// Files: choose (several at once, the camera as often as wanted) → check
+/// the selection list → „Hochladen (n)“ puts them into the [UploadQueue],
+/// which sends them one after another in the background. The card on top
+/// shows „3 von 12 gesendet“; the entries appear in the timeline and are
+/// read on the server. The list prevents the wrong file from going to the
+/// cloud by accident.
+///
+/// Text: type, paste or dictate (microphone in the field) → „Importieren“
+/// or „Speichern“; the entry opens for review (EntryScreen.review).
 class UploadScreen extends StatefulWidget {
   const UploadScreen({
     super.key,
     required this.api,
     required this.fileChooser,
     required this.voiceRecorder,
+    required this.queue,
     required this.moduleId,
     required this.uploaded,
     required this.openEntry,
+    required this.showTimeline,
   });
 
   final ApiClient api;
@@ -50,22 +62,48 @@ class UploadScreen extends StatefulWidget {
   /// Microphone for spoken notes.
   final VoiceRecorder voiceRecorder;
 
+  /// Sends the chosen files.
+  final UploadQueue queue;
+
   /// Module to upload into (field `module` of the upload).
   final String moduleId;
 
-  /// Called with the new entry after a successful upload.
+  /// Called with the new entry after a text import.
   final void Function(Entry entry) uploaded;
 
   /// Opens an existing entry (for a duplicate).
   final void Function(String entryId) openEntry;
 
+  /// „Zur Zeitleiste“ after a batch is sent.
+  final VoidCallback showTimeline;
+
   @override
   State<UploadScreen> createState() => _UploadScreenState();
 }
 
+/// A file in the selection list, with its size read once.
+class _Selected {
+  const _Selected(this.file, this.size);
+
+  final PickedFile file;
+  final int size;
+}
+
 class _UploadScreenState extends State<UploadScreen> {
-  ChosenFile? _file;
+  /// The chosen files, not yet in the queue.
+  final _selection = <_Selected>[];
+
+  /// A picker is open: every choice button is locked, so two pickers never
+  /// run at once.
+  var _picking = false;
+
+  /// The gallery scales the chosen images down before it returns, which
+  /// takes a while for many photos: „Bilder werden vorbereitet …“.
+  var _preparingImages = false;
+
   ApiException? _error;
+
+  /// A text import is running.
   var _uploading = false;
 
   /// `true` while the text field for the text import is open.
@@ -93,7 +131,7 @@ class _UploadScreenState extends State<UploadScreen> {
     super.dispose();
   }
 
-  /// For these errors a second attempt with the same file is worthwhile.
+  /// For these errors of a text import a second attempt is worthwhile.
   static const _retryable = {
     ErrorCode.networkError,
     ErrorCode.internalError,
@@ -130,18 +168,42 @@ class _UploadScreenState extends State<UploadScreen> {
   Future<void> _retrieveLostFile() async {
     try {
       final file = await widget.fileChooser.retrieveLostFile();
-      if (file != null && mounted) _accept(file);
+      if (file != null && mounted) await _addToSelection([file]);
     } on PlatformException {
       // Nothing to restore; no reason for a message.
     }
   }
 
-  Future<void> _choose(Future<ChosenFile?> Function() chooser) async {
+  // -------------------------------------------------------------------------
+  // Choosing files
+  // -------------------------------------------------------------------------
+
+  Future<void> _takePhoto() => _pick(() async {
+    final photo = await widget.fileChooser.takePhoto();
+    return [?photo];
+  });
+
+  Future<void> _pickImages() =>
+      _pick(widget.fileChooser.pickImages, preparing: true);
+
+  Future<void> _pickPdfs() => _pick(widget.fileChooser.pickPdfs);
+
+  /// Runs one picker and adds what it returns to the selection. An empty
+  /// list means cancelled. Afterwards (also after an error) everything is
+  /// unlocked again.
+  Future<void> _pick(
+    Future<List<PickedFile>> Function() picker, {
+    bool preparing = false,
+  }) async {
+    if (_picking) return;
+    setState(() {
+      _picking = true;
+      _preparingImages = preparing;
+      _error = null;
+    });
     try {
-      final file = await chooser();
-      if (file != null && mounted) _accept(file);
-    } on FileTooLargeException {
-      _showLocalError();
+      final files = await picker();
+      if (mounted && files.isNotEmpty) await _addToSelection(files);
     } on PlatformException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -153,72 +215,67 @@ class _UploadScreenState extends State<UploadScreen> {
               : 'Die Auswahl hat nicht geklappt. Bitte noch einmal versuchen.',
         );
       });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _picking = false;
+          _preparingImages = false;
+        });
+      }
     }
   }
 
-  void _accept(ChosenFile file) {
-    // Check the size here already, so that nothing is uploaded needlessly.
-    // The backend still checks and reports 413 if needed.
-    if (file.bytes.length > maxFileSize) {
-      _showLocalError();
-      return;
+  /// Adds [files] to the selection. Files over 10 MB do not get into it;
+  /// a message names them. The backend still checks and reports 413.
+  Future<void> _addToSelection(List<PickedFile> files) async {
+    final accepted = <_Selected>[];
+    final tooLarge = <String>[];
+    for (final file in files) {
+      final size = await file.length();
+      if (size > maxFileSize) {
+        tooLarge.add(file.name);
+      } else {
+        accepted.add(_Selected(file, size));
+      }
     }
-    setState(() {
-      _file = file;
-      _error = null;
-    });
-  }
-
-  void _showLocalError() {
     if (!mounted) return;
     setState(() {
-      _file = null;
-      _error = const ApiException(
-        code: ErrorCode.fileTooLarge,
-        message:
-            'Die Datei ist größer als 10 MB. Bitte eine kleinere Datei wählen.',
-      );
+      _selection.addAll(accepted);
+      _textMode = false;
+      _error = tooLarge.isEmpty
+          ? null
+          : ApiException(
+              code: ErrorCode.fileTooLarge,
+              message: tooLarge.length == 1
+                  ? '${tooLarge.single} ist größer als 10 MB und wurde nicht '
+                        'übernommen.'
+                  : '${tooLarge.length} Dateien sind größer als 10 MB und '
+                        'wurden nicht übernommen: ${tooLarge.join(', ')}.',
+            );
     });
   }
 
-  Future<void> _upload() async {
-    final file = _file;
-    if (file == null) return;
-    setState(() {
-      _uploading = true;
-      _error = null;
-    });
-    try {
-      final entry = await widget.api.upload(
-        file.bytes,
-        file.name,
-        module: widget.moduleId,
-      );
-      if (!mounted) return;
-      setState(() {
-        _uploading = false;
-        _file = null;
-      });
-      // No „gespeichert“ message here: the entry opens for review, where
-      // the user decides between „Speichern“ and „Verwerfen“.
-      HapticFeedback.lightImpact(); // Make success noticeable
-      widget.uploaded(entry);
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _uploading = false;
-        _error = error;
-        // Without a chance of success discard the file, so that another one can
-        // be chosen right away.
-        if (!_retryable.contains(error.code)) _file = null;
-      });
-    }
-  }
+  void _removeFromSelection(_Selected selected) =>
+      setState(() => _selection.remove(selected));
 
-  void _discard() => setState(() {
-    _file = null;
+  /// „Auswahl verwerfen“: empties the list. Nothing was copied or sent.
+  void _discardSelection() => setState(() {
+    _selection.clear();
     _error = null;
   });
+
+  /// „Hochladen (n)“: the selection goes into the queue, which copies and
+  /// sends the files one after another.
+  void _upload() {
+    final files = [for (final selected in _selection) selected.file];
+    if (files.isEmpty) return;
+    setState(() {
+      _selection.clear();
+      _error = null;
+    });
+    HapticFeedback.lightImpact(); // Make it noticeable
+    widget.queue.add(files, module: widget.moduleId);
+  }
 
   // -------------------------------------------------------------------------
   // Text import
@@ -326,6 +383,20 @@ class _UploadScreenState extends State<UploadScreen> {
               children: [
                 const _Notice(),
                 const SizedBox(height: 16),
+                // The card of the queue: progress, pause or the result.
+                ListenableBuilder(
+                  listenable: widget.queue,
+                  builder: (context, _) => widget.queue.hasBatch
+                      ? Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: _QueueCard(
+                            queue: widget.queue,
+                            openEntry: widget.openEntry,
+                            showTimeline: widget.showTimeline,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
                 // The error card appears and disappears softly; the height
                 // glides along instead of the content below jumping.
                 AnimatedSize(
@@ -346,18 +417,18 @@ class _UploadScreenState extends State<UploadScreen> {
                     },
                   ),
                 ),
-                // Soft switch between choice, preview and text screen.
+                // Soft switch between choice, selection and text screen.
                 FadeThroughSwitcher(
-                  child: switch ((_file, _textMode)) {
-                    (final file?, _) => KeyedSubtree(
-                      key: const ValueKey('preview'),
-                      child: _preview(file),
+                  child: switch ((_selection.isNotEmpty, _textMode)) {
+                    (true, _) => KeyedSubtree(
+                      key: const ValueKey('selection'),
+                      child: _selectionList(),
                     ),
-                    (null, true) => KeyedSubtree(
+                    (false, true) => KeyedSubtree(
                       key: const ValueKey('text'),
                       child: _textInput(),
                     ),
-                    (null, false) => KeyedSubtree(
+                    (false, false) => KeyedSubtree(
                       key: const ValueKey('choose'),
                       child: _chooserButtons(),
                     ),
@@ -370,7 +441,7 @@ class _UploadScreenState extends State<UploadScreen> {
           // the open keyboard (the shell shrinks the screen). That way the
           // buttons stay reachable even with long text. Hidden while
           // recording, so nothing is saved halfway.
-          if (_textMode && _file == null && !_uploading && !_voiceMode)
+          if (_textMode && _selection.isEmpty && !_uploading && !_voiceMode)
             _textActions(),
         ],
       ),
@@ -425,33 +496,38 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   Widget _chooserButtons() {
-    final chooser = widget.fileChooser;
+    // Locked while a picker is open.
+    final locked = _picking;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FilledButton.icon(
-          onPressed: () => _choose(chooser.takePhoto),
+          onPressed: locked ? null : _takePhoto,
           icon: const Icon(Icons.photo_camera_outlined),
           label: const Text('Foto aufnehmen'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: () => _choose(chooser.pickImage),
+          onPressed: locked ? null : _pickImages,
           icon: const Icon(Icons.photo_library_outlined),
-          label: const Text('Bild auswählen'),
+          label: const Text('Bilder auswählen'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: () => _choose(chooser.pickPdf),
+          onPressed: locked ? null : _pickPdfs,
           icon: const Icon(Icons.picture_as_pdf_outlined),
-          label: const Text('PDF auswählen'),
+          label: const Text('PDFs auswählen'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: _openText,
+          onPressed: locked ? null : _openText,
           icon: const Icon(Icons.notes),
           label: const Text('Text eingeben'),
         ),
+        if (_preparingImages) ...[
+          const SizedBox(height: 16),
+          const _Preparing(),
+        ],
         const SizedBox(height: 12),
         Text(
           // Only promise dictation when it works right now. The microphone
@@ -606,81 +682,335 @@ class _UploadScreenState extends State<UploadScreen> {
     );
   }
 
-  Widget _preview(ChosenFile file) {
-    final mimeType = detectMimeType(file.bytes);
-    final isImage = mimeType != null && mimeType.startsWith('image/');
-    final retry = _error != null;
+  /// The chosen files with a thumbnail, name, size and an X each; below
+  /// „Weiteres Foto“, „Bilder hinzufügen“, „PDFs hinzufügen“, „Hochladen
+  /// (n)“ and „Auswahl verwerfen“.
+  Widget _selectionList() {
+    final count = _selection.length;
+    final locked = _picking;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Card(
           clipBehavior: Clip.antiAlias,
-          // The stack puts the X icon over the preview, top right.
-          child: Stack(
+          child: Column(
             children: [
-              Column(
-                children: [
-                  if (isImage)
-                    Image.memory(
-                      file.bytes,
-                      height: 260,
-                      fit: BoxFit.contain,
-                      // Android may not be able to show HEIC; then an icon.
-                      errorBuilder: (_, _, _) => const _FileIcon(Icons.image),
-                    )
-                  else
-                    const _FileIcon(Icons.picture_as_pdf_outlined),
-                  ListTile(
-                    title: Text(file.name),
-                    subtitle: Text(formatSize(file.bytes.length)),
+              for (final selected in _selection)
+                ListTile(
+                  key: ObjectKey(selected),
+                  leading: _Thumbnail(selected.file),
+                  title: FileNameText(
+                    selected.file.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ],
-              ),
-              // Hidden during the upload: the file is already on its way then
-              // and should not disappear in the middle of the process.
-              if (!_uploading)
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: IconButton.filledTonal(
-                    onPressed: _discard,
+                  subtitle: Text(formatSize(selected.size)),
+                  trailing: IconButton(
+                    onPressed: () => _removeFromSelection(selected),
                     icon: const Icon(Icons.close),
-                    tooltip: 'Datei verwerfen',
+                    tooltip: 'Datei entfernen',
                   ),
                 ),
             ],
           ),
         ),
+        if (count >= longBatch) ...[
+          const SizedBox(height: 8),
+          _LongBatchNotice(count: count),
+        ],
         const SizedBox(height: 16),
-        FadeThroughSwitcher(
-          child: _uploading
-              ? const _Processing(key: ValueKey('loading'))
-              : Column(
-                  key: const ValueKey('buttons'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: _upload,
-                      icon: Icon(retry ? Icons.refresh : Icons.cloud_upload),
-                      label: Text(retry ? 'Erneut versuchen' : 'Hochladen'),
-                    ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: _discard,
-                      child: const Text('Andere Datei wählen'),
-                    ),
-                  ],
-                ),
+        // Each adds to the list; locked while a picker is open.
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: locked ? null : _takePhoto,
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: const Text('Weiteres Foto'),
+            ),
+            OutlinedButton.icon(
+              onPressed: locked ? null : _pickImages,
+              icon: const Icon(Icons.photo_library_outlined),
+              label: const Text('Bilder hinzufügen'),
+            ),
+            OutlinedButton.icon(
+              onPressed: locked ? null : _pickPdfs,
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('PDFs hinzufügen'),
+            ),
+          ],
+        ),
+        if (_preparingImages) ...[
+          const SizedBox(height: 16),
+          const _Preparing(),
+        ],
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: locked ? null : _upload,
+          icon: const Icon(Icons.cloud_upload),
+          label: Text('Hochladen ($count)'),
+        ),
+        const SizedBox(height: 4),
+        // Nothing was sent yet, so no question first.
+        TextButton(
+          onPressed: locked ? null : _discardSelection,
+          child: const Text('Auswahl verwerfen'),
         ),
       ],
     );
   }
 }
 
+/// Small preview of a chosen file: the image, scaled down while decoding
+/// (a 3000 px photo would otherwise take its full size in memory), or a
+/// PDF icon.
+class _Thumbnail extends StatelessWidget {
+  const _Thumbnail(this.file);
+
+  final PickedFile file;
+
+  static const size = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = SizedBox.square(
+      dimension: size,
+      child: Icon(
+        file.name.toLowerCase().endsWith('.pdf')
+            ? Icons.picture_as_pdf_outlined
+            : Icons.image_outlined,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+    if (file.name.toLowerCase().endsWith('.pdf')) return icon;
+    final path = file.path;
+    final ImageProvider? source = path != null
+        ? FileImage(io.File(path))
+        : file is ChosenFile
+        ? MemoryImage((file as ChosenFile).bytes)
+        : null;
+    if (source == null) return icon;
+    final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image(
+        image: ResizeImage(source, width: pixels, allowUpscaling: false),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        // Android may not be able to show HEIC; then the icon.
+        errorBuilder: (_, _, _) => icon,
+      ),
+    );
+  }
+}
+
+/// From [longBatch] files: how long reading will take, and that the app
+/// has to stay open for sending. No lock, no limit.
+class _LongBatchNotice extends StatelessWidget {
+  const _LongBatchNotice({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    // 20 to 60 seconds per document, one after another on the server.
+    final from = (count * 20 / 60).round();
+    final to = count;
+    return Card(
+      color: colors.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Icon(Icons.schedule, color: colors.onTertiaryContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                '$count Dateien: Das Lesen dauert etwa $from bis $to Minuten. '
+                'Zum Senden muss die App offen bleiben, das Lesen läuft auf '
+                'dem Server weiter.',
+                style: TextStyle(color: colors.onTertiaryContainer),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// While the gallery scales the chosen images down.
+class _Preparing extends StatelessWidget {
+  const _Preparing();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SizedBox.square(
+          dimension: 24,
+          // With „Animationen entfernen“ a still hourglass instead.
+          child: motionDisabled(context)
+              ? Icon(Icons.hourglass_empty, color: colors.primary)
+              : const CircularProgressIndicator(strokeWidth: 3),
+        ),
+        const SizedBox(width: 12),
+        const Flexible(child: Text('Bilder werden vorbereitet …')),
+      ],
+    );
+  }
+}
+
+/// The batch in the queue: „3 von 12 gesendet“ with a bar, a pause with
+/// „Erneut versuchen“, or what came of it, with the lines for duplicates
+/// and files that were not possible.
+class _QueueCard extends StatelessWidget {
+  const _QueueCard({
+    required this.queue,
+    required this.openEntry,
+    required this.showTimeline,
+  });
+
+  final UploadQueue queue;
+  final void Function(String entryId) openEntry;
+  final VoidCallback showTimeline;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final pause = queue.pause;
+    final total = queue.total;
+    final finished = queue.finished;
+    final notPossible = [
+      for (final notice in queue.notices)
+        if (notice.kind == QueueNoticeKind.notPossible) notice,
+    ];
+    final duplicates = [
+      for (final notice in queue.notices)
+        if (notice.kind == QueueNoticeKind.duplicate) notice,
+    ];
+    // „Erneut versuchen“ or „Zur Zeitleiste“ is the last line.
+    final endsWithButton =
+        duplicates.isEmpty &&
+        notPossible.isEmpty &&
+        (pause != null || (queue.isDone && queue.sent > 0));
+
+    return Card(
+      key: const Key('queueCard'),
+      color: pause == null
+          ? colors.surfaceContainerHigh
+          : colors.errorContainer,
+      child: Padding(
+        // A text button brings its own space (48 px to tap); 16 more below
+        // it would leave an empty strip.
+        padding: EdgeInsets.fromLTRB(16, 16, 16, endsWithButton ? 4 : 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!queue.isDone) ...[
+              Text(
+                '$finished von $total gesendet',
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(value: total == 0 ? 0 : finished / total),
+            ] else ...[
+              Text(_doneText(queue.sent), style: theme.textTheme.titleMedium),
+              // Fallback A: an older backend read the files at once; nobody
+              // would ask to check them otherwise.
+              if (queue.legacy && total > 1) ...[
+                const SizedBox(height: 8),
+                const Text('Bitte prüfe die neuen Einträge in der Zeitleiste.'),
+              ],
+              if (queue.sent > 0)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: showTimeline,
+                    child: const Text('Zur Zeitleiste'),
+                  ),
+                ),
+            ],
+            if (pause != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                pause.message,
+                style: TextStyle(color: colors.onErrorContainer),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: queue.resume,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Erneut versuchen'),
+                ),
+              ),
+            ],
+            if (duplicates.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                '${duplicates.length} schon vorhanden',
+                style: theme.textTheme.titleSmall,
+              ),
+              for (final notice in duplicates) _noticeLine(notice),
+            ],
+            if (notPossible.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                '${notPossible.length} nicht möglich',
+                style: theme.textTheme.titleSmall,
+              ),
+              for (final notice in notPossible) _noticeLine(notice),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _noticeLine(QueueNotice notice) {
+    final entryId = notice.entryId;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(notice.text),
+          if (entryId != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => openEntry(entryId),
+                child: const Text('Vorhandenen Eintrag öffnen'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static String _doneText(int sent) => switch (sent) {
+    0 => 'Keine neue Datei gesendet.',
+    1 =>
+      '1 Datei gesendet. Sie wird jetzt im Hintergrund gelesen. Den Stand '
+          'siehst du in der Zeitleiste.',
+    _ =>
+      '$sent Dateien gesendet. Sie werden jetzt im Hintergrund gelesen. Den '
+          'Stand siehst du in der Zeitleiste.',
+  };
+}
+
 /// Shown while the backend processes (up to a minute): a calm scan
 /// animation without made-up progress.
 class _Processing extends StatelessWidget {
-  const _Processing({super.key});
+  const _Processing();
 
   @override
   Widget build(BuildContext context) => const Column(
@@ -810,22 +1140,4 @@ class _ErrorCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _FileIcon extends StatelessWidget {
-  const _FileIcon(this.icon);
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 120,
-    child: Center(
-      child: Icon(
-        icon,
-        size: 64,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    ),
-  );
 }

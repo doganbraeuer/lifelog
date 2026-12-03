@@ -41,8 +41,20 @@ Verification check(
   ),
 );
 
-FieldCheckStatus factStatus(Map<String, dynamic> f, List<String> lines) =>
-    check(entry(facts: [f]), lines).checkFor('facts.f1')!.status;
+/// The status of fact f1 in a file (row rule) or, with [source] `text`, in
+/// a text import (earlier rule).
+FieldCheckStatus factStatus(
+  Map<String, dynamic> f,
+  List<String> lines, {
+  VerificationSource source = VerificationSource.pdfText,
+}) => check(
+  entry(facts: [f]),
+  lines,
+  source: source,
+).checkFor('facts.f1')!.status;
+
+FieldCheckStatus textStatus(Map<String, dynamic> f, List<String> lines) =>
+    factStatus(f, lines, source: VerificationSource.text);
 
 const found = FieldCheckStatus.confirmed;
 const notFound = FieldCheckStatus.unconfirmed;
@@ -50,38 +62,106 @@ const notFound = FieldCheckStatus.unconfirmed;
 void main() {
   group('comparison (docs/API.md, verification)', () {
     test('decimal comma = point, case and whitespace do not count', () {
-      expect(factStatus(fact('14,2', 'g/dl'), ['Hb 14.2 G/DL']), found);
-      expect(factStatus(fact('14,2', 'g/dl'), ['Hb 14,2g/dl']), found);
-      expect(factStatus(fact('64', '/min'), ['Puls 64/min']), found);
-      expect(
-        factStatus(fact('Blutbild klein'), ['Art: Blutbild  klein']),
-        found,
-      );
+      for (final status in [factStatus, textStatus]) {
+        expect(status(fact('14,2', 'g/dl', 'Hb'), ['Hb 14.2 G/DL']), found);
+        expect(status(fact('14,2', 'g/dl', 'Hb'), ['Hb 14,2g/dl']), found);
+        expect(status(fact('64', '/min', 'Puls'), ['Puls 64/min']), found);
+        expect(
+          status(fact('Blutbild klein', null, 'Art'), ['Art: Blutbild  klein']),
+          found,
+        );
+      }
     });
 
     test('only whole words: 4 is not found inside 14 or 14,2', () {
-      expect(factStatus(fact('4', 'g'), ['Wert 14 g']), notFound);
-      expect(factStatus(fact('2', 'g/dl'), ['Wert 14,2 g/dl']), notFound);
-      expect(factStatus(fact('6', '/min'), ['Puls 64/min']), notFound);
+      for (final status in [factStatus, textStatus]) {
+        expect(status(fact('4', 'g'), ['Wert 14 g']), notFound);
+        expect(status(fact('2', 'g/dl'), ['Wert 14,2 g/dl']), notFound);
+        expect(status(fact('6', '/min', 'Puls'), ['Puls 64/min']), notFound);
+      }
     });
 
     test('a fact with a unit needs value and unit in the same line', () {
-      expect(factStatus(fact('72', '/min'), ['Puls 72/mln']), notFound);
-      expect(factStatus(fact('72', '/min'), ['Puls 72', '/min']), notFound);
-      // The unit has to come after the value.
-      expect(factStatus(fact('72', '/min'), ['/min Puls 72']), notFound);
+      for (final status in [factStatus, textStatus]) {
+        expect(status(fact('72', '/min', 'Puls'), ['Puls 72/mln']), notFound);
+        expect(
+          status(fact('72', '/min', 'Puls'), ['Puls 72', '/min']),
+          notFound,
+        );
+      }
+      // In a file the unit may stand anywhere in the row of the name, in a
+      // text import it has to come after the value.
+      expect(factStatus(fact('72', '/min', 'Puls'), ['/min Puls 72']), found);
+      expect(
+        textStatus(fact('72', '/min', 'Puls'), ['/min Puls 72']),
+        notFound,
+      );
     });
 
     test('a short value without unit only in the line of the name', () {
-      expect(factStatus(fact('3', null, 'Packungen'), ['Packungen: 3']), found);
+      for (final status in [factStatus, textStatus]) {
+        expect(status(fact('3', null, 'Packungen'), ['Packungen: 3']), found);
+        expect(
+          status(fact('3', null, 'Packungen'), ['Packungen: 2', 'Seite 3']),
+          notFound,
+        );
+      }
+      // In a text import longer values count anywhere, in a file not.
       expect(
-        factStatus(fact('3', null, 'Packungen'), ['Packungen: 2', 'Seite 3']),
-        notFound,
+        textStatus(fact('1-0-1', null, 'Einnahme'), ['Abends 1-0-1']),
+        found,
       );
-      // Longer values count anywhere.
       expect(
         factStatus(fact('1-0-1', null, 'Einnahme'), ['Abends 1-0-1']),
+        notFound,
+      );
+    });
+
+    test('file: the first value after the name in its row (nameRowRule)', () {
+      // A reference bound never confirms the value.
+      expect(
+        factStatus(fact('<0,5', null, 'CRP'), ['CRP unter 0,5 (Ref. <0,5)']),
+        notFound,
+      );
+      expect(
+        textStatus(fact('<0,5', null, 'CRP'), ['CRP unter 0,5 (Ref. <0,5)']),
         found,
+      );
+      // Flags and the unit before the value are skipped.
+      expect(
+        factStatus(fact('120', 'mg/dl', 'Glukose'), ['Glukose H 120 mg/dl']),
+        found,
+      );
+      expect(
+        factStatus(fact('120', 'mg/dl', 'Glukose'), ['Glukose mg/dl 120']),
+        found,
+      );
+      // A value split by whitespace: „< 0,5“ is „<0,5“.
+      expect(
+        factStatus(fact('<0,5', 'mg/dl', 'CRP'), ['CRP < 0,5 mg/dl']),
+        found,
+      );
+      // Longer name words are a prefix, short ones a whole word.
+      expect(
+        factStatus(fact('95', 'mg/dl', 'Glukose'), [
+          'Glukose-nüchtern 95 mg/dl',
+        ]),
+        found,
+      );
+      expect(factStatus(fact('34', 'g/dl', 'MCH'), ['MCHC 34 g/dl']), notFound);
+      // A word value: only the first word after the name.
+      expect(
+        factStatus(fact('negativ', null, 'Nitrit'), ['Nitrit positiv negativ']),
+        notFound,
+      );
+      expect(
+        factStatus(fact('positiv', null, 'Nitrit'), ['Nitrit positiv negativ']),
+        found,
+      );
+      // The name in another row does not help.
+      expect(
+        factStatus(fact('14,2', 'g/dl', 'Hb'), ['Hb', '14,2 g/dl']),
+        notFound,
       );
     });
 
@@ -218,7 +298,7 @@ void main() {
             {'id': 'f3', 'name': 'C', 'value': 'drei'},
           ],
         ),
-        ['eins zwei'],
+        ['A eins', 'B zwei'],
       );
       expect(v.matchPercent, 67);
     });
@@ -293,26 +373,47 @@ void main() {
       }
       // Third line, after "Hb ": further down and right than the first.
       final first =
-          check(entry(facts: [fact('Mock', null, 'M')]), [
+          check(entry(issuer: 'Mock'), [
                 'Mock',
-              ]).checkFor('facts.f1')!.locations.single
+              ]).checkFor('issuer')!.locations.single
               as PageLocation;
       expect(r.y, greaterThan(first.y));
       expect(r.x, greaterThan(first.x));
     });
 
-    test('at most three locations, the line of the name first', () {
+    test('file: at most three locations, in document order', () {
       final v = check(entry(facts: [fact('12', 'mg', 'Dosis')]), [
+        'Dosis 12 mg',
         'A 12 mg',
-        'B 12 mg',
-        'C 12 mg',
+        'Dosis 12 mg',
+        'Dosis 12 mg',
         'Dosis 12 mg',
       ]);
       final locations = v.checkFor('facts.f1')!.locations.cast<PageLocation>();
       expect(locations, hasLength(3));
-      // Line 4 (index 3) comes first.
-      expect(locations.first.y, greaterThan(locations[1].y));
+      // Only rows of the name; line 2 (index 1) is skipped.
+      expect(locations[1].y, greaterThan(locations.first.y));
+      expect(locations[2].y, greaterThan(locations[1].y));
     });
+
+    test(
+      'text import: at most three locations, the line of the name first',
+      () {
+        final v = check(entry(facts: [fact('12', 'mg', 'Dosis')]), [
+          'A 12 mg',
+          'B 12 mg',
+          'C 12 mg',
+          'Dosis 12 mg',
+        ], source: VerificationSource.text);
+        final locations = v
+            .checkFor('facts.f1')!
+            .locations
+            .cast<TextLocation>();
+        expect(locations, hasLength(3));
+        // Line 4 (index 3) comes first.
+        expect(locations.first.start, greaterThan(locations[1].start));
+      },
+    );
   });
 
   test('unchecked has the shape of the contract', () {

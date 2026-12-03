@@ -1,19 +1,22 @@
 // Timeline row and module app bars after the meeting of 30 November: the
-// date sits larger on the line of the title, below it there is room for a
-// status icon; the app bars of a module's pages have the light module color
-// with a contrast of at least 4.5:1.
+// date sits larger on the line of the title, below it the status icon; the
+// dot on the axis is on the middle of the title line; the app bars of a
+// module's pages have the light module color with a contrast of at least
+// 4.5:1.
 
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/module/module_catalog.dart';
 import 'package:lifelog/screens/question_screen.dart';
 import 'package:lifelog/screens/routines_screen.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
 import 'package:lifelog/screens/upload_screen.dart';
 import 'package:lifelog/widgets/navigation.dart';
+import 'package:lifelog/widgets/status_icon.dart';
 
 import '../helpers.dart';
 
@@ -27,23 +30,38 @@ double contrast(Color a, Color b) {
   return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
 }
 
-/// The row (ListTile) that shows [issuer].
-Finder rowOf(String issuer) =>
-    find.ancestor(of: find.text(issuer), matching: find.byType(ListTile));
+/// Whether [widget] has a string key starting with [prefix].
+bool hasKeyPrefix(Widget widget, String prefix) =>
+    widget.key is ValueKey<String> &&
+    (widget.key! as ValueKey<String>).value.startsWith(prefix);
 
-/// The empty place for the status icon in [row].
-Finder statusSlotIn(Finder row) => find.descendant(
-  of: row,
-  matching: find.byWidgetPredicate(
-    (widget) =>
-        widget.key is ValueKey<String> &&
-        (widget.key! as ValueKey<String>).value.startsWith('status-'),
-  ),
+/// The row (key `entry-<id>`) that shows [issuer].
+Finder rowOf(String issuer) => find.ancestor(
+  of: find.text(issuer),
+  matching: find.byWidgetPredicate((w) => hasKeyPrefix(w, 'entry-')),
 );
 
-Future<void> goToTimeline(WidgetTester tester) async {
+/// The place of the status icon in [row].
+Finder statusSlotIn(Finder row) => find.descendant(
+  of: row,
+  matching: find.byWidgetPredicate((w) => hasKeyPrefix(w, 'status-')),
+);
+
+/// The dot on the axis in [row].
+Finder dotIn(Finder row) => find.descendant(
+  of: row,
+  matching: find.byWidgetPredicate((w) => hasKeyPrefix(w, 'dot-')),
+);
+
+/// The title line (title and date) in [row].
+Finder titleLineIn(Finder row) => find.descendant(
+  of: row,
+  matching: find.byWidgetPredicate((w) => hasKeyPrefix(w, 'titleLine-')),
+);
+
+Future<void> goToTimeline(WidgetTester tester, [MockApiClient? mock]) async {
   useLargeScreen(tester);
-  await tester.pumpWidget(testApp(fastMock()));
+  await tester.pumpWidget(testApp(mock ?? fastMock()));
   await tester.pumpAndSettle();
   await openHealth(tester);
 }
@@ -51,7 +69,7 @@ Future<void> goToTimeline(WidgetTester tester) async {
 void main() {
   group('timeline row, right column', () {
     testWidgets('the date is in titleMedium on the line of the title, '
-        'below it an empty place for the status icon', (tester) async {
+        'below it the status icon', (tester) async {
       await goToTimeline(tester);
       final row = rowOf(labIssuer);
       final title = find.descendant(
@@ -65,16 +83,16 @@ void main() {
           .titleMedium!
           .fontSize;
       expect(tester.widget<Text>(date).style?.fontSize, titleMedium);
-      // Same line: the date starts at the height of the title.
+      // Same line: title and date share the baseline.
       expect(
-        tester.getTopLeft(date).dy,
-        moreOrLessEquals(tester.getTopLeft(title).dy, epsilon: 1),
+        tester.getBottomLeft(date).dy,
+        moreOrLessEquals(tester.getBottomLeft(title).dy, epsilon: 2),
       );
 
       final slot = statusSlotIn(row);
       expect(slot, findsOneWidget);
       expect(tester.getSize(slot), const Size.square(24));
-      // Below the date, flush right with it, still empty.
+      // Below the date, flush right with it; the lab report was checked.
       expect(
         tester.getTopLeft(slot).dy,
         greaterThanOrEqualTo(tester.getBottomLeft(date).dy),
@@ -84,9 +102,23 @@ void main() {
         moreOrLessEquals(tester.getTopRight(date).dx, epsilon: 1),
       );
       expect(
+        find.descendant(of: slot, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an older backend without status: the place stays empty', (
+      tester,
+    ) async {
+      await goToTimeline(tester, LegacyMock());
+      final slot = statusSlotIn(rowOf(labIssuer));
+      expect(slot, findsOneWidget);
+      expect(
         find.descendant(of: slot, matching: find.byType(Icon)),
         findsNothing,
       );
+      expect(find.byType(EntryStatusIcon), findsWidgets);
+      expect(find.bySemanticsLabel('In Ordnung'), findsNothing);
     });
 
     testWidgets('„ohne Datum“ stays in italics at the place of the date', (
@@ -102,11 +134,38 @@ void main() {
 
       expect(tester.widget<Text>(noDate).style?.fontStyle, FontStyle.italic);
       expect(
-        tester.getTopLeft(noDate).dy,
-        moreOrLessEquals(tester.getTopLeft(title).dy, epsilon: 1),
+        tester.getBottomLeft(noDate).dy,
+        moreOrLessEquals(tester.getBottomLeft(title).dy, epsilon: 2),
       );
       expect(statusSlotIn(row), findsOneWidget);
     });
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('the middle of the dot is on the middle of the title line '
+          '(text × $scale)', (tester) async {
+        // From the start: the „Bereiche“ grid grows with the font size.
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await goToTimeline(tester);
+
+        for (final issuer in [labIssuer, unknown]) {
+          final row = rowOf(issuer);
+          await tester.ensureVisible(row);
+          await tester.pumpAndSettle();
+          final dot = tester.getCenter(dotIn(row)).dy;
+          final line = tester.getCenter(titleLineIn(row)).dy;
+          final date = tester.getCenter(
+            find.descendant(
+              of: row,
+              matching: find.textContaining(RegExp(r'\d\d\.\d\d\.|ohne Datum')),
+            ),
+          );
+          expect(dot, moreOrLessEquals(line, epsilon: 1), reason: issuer);
+          // The date sits on that line too, even if the title wraps.
+          expect(date.dy, moreOrLessEquals(dot, epsilon: 1), reason: issuer);
+        }
+      });
+    }
   });
 
   group('app bar of the module pages', () {

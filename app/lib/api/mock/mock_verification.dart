@@ -7,8 +7,13 @@
 // plausible results):
 // - No Unicode NFKC and no visual rows from positions: a line is a line of
 //   the mock original.
-// - The unit only has to follow the value in the same line (no limit of
-//   three words), and the issuer is not searched across line breaks.
+// - Text import: the unit only has to follow the value in the same line (no
+//   limit of three words), and the issuer is not searched across line
+//   breaks.
+// - File: facts by the row rule (`nameRowRule`, backend
+//   verification_namerow.go), but without other spellings of a unit
+//   (`µg/l` = `ng/ml`) and without the extra check for rows with several
+//   units.
 // - Rectangles are estimated from line and column in the layout of the page
 //   (`MockLayout`: the mock PDF or the mock photo), not measured.
 
@@ -134,15 +139,19 @@ Map<String, dynamic> checkEntry(
   if (issuer != null) {
     add('issuer', reader.findIssuer(issuer), corrected.contains('issuer'));
   }
+  // A file is checked by the row rule (docs/API.md, verification rule 4,
+  // `nameRowRule`), a text import by the earlier rule.
+  final rowRule = original.source != VerificationSource.text;
   for (final fact in (entry['facts'] as List).cast<Map<String, dynamic>>()) {
     final id = fact['id'] as String;
+    final name = fact['name'] as String;
+    final value = fact['value'] as String;
+    final unit = fact['unit'] as String?;
     add(
       'facts.$id',
-      reader.findFact(
-        fact['name'] as String,
-        fact['value'] as String,
-        fact['unit'] as String?,
-      ),
+      rowRule
+          ? reader.findFactNameRow(name, value, unit)
+          : reader.findFact(name, value, unit),
       corrected.any((field) => field.startsWith('facts.$id.')),
     );
   }
@@ -388,6 +397,145 @@ class _Reader {
     final inLine = hits.where(inNameLine);
     return [...inLine, ...hits.where((h) => !inNameLine(h))];
   }
+
+  /// The row rule for facts in a file (docs/API.md, verification rule 4):
+  /// the value must be the first value after the name in the name's line
+  /// (flags and the unit are skipped), and the unit must be somewhere in
+  /// that line, or written together with the value (`14,2g/dl`). Name
+  /// words of at most 3 characters must be a whole word, longer ones the
+  /// beginning of one. Hits in document order.
+  List<_Match> findFactNameRow(String name, String value, String? unit) {
+    final nameWords = [
+      for (final word in name.trim().split(RegExp(r'\s+')))
+        if (_key(word).isNotEmpty) _key(word),
+    ];
+    final valueKey = _key(value);
+    if (nameWords.isEmpty || valueKey.isEmpty) return const [];
+    final unitKey = unit == null ? null : _key(unit);
+    final numeric = valueKey.contains(RegExp('[0-9]'));
+
+    final hits = <_Match>[];
+    for (var p = 0; p < original.pages.length; p++) {
+      for (var l = 0; l < original.pages[p].lines.length; l++) {
+        final tokens = _tokens(original.pages[p].lines[l]);
+        for (var i = 0; i < tokens.length; i++) {
+          if (!_nameWordMatches(tokens[i].key, nameWords.first)) continue;
+          var end = i;
+          for (final word in nameWords.skip(1)) {
+            if (end + 1 >= tokens.length ||
+                !_nameWordMatches(tokens[end + 1].key, word)) {
+              break;
+            }
+            end++;
+          }
+          // The first value after the name.
+          var k = end + 1;
+          while (k < tokens.length) {
+            final key = tokens[k].key;
+            if (key == unitKey || _flags.contains(key)) {
+              k++;
+            } else if (!numeric || _looksLikeValue(key)) {
+              break;
+            } else {
+              k++;
+            }
+          }
+          if (k >= tokens.length) continue;
+          // The value may span several tokens („< 0,5“).
+          var last = k;
+          var joined = tokens[k].key;
+          while (joined.length < valueKey.length && last + 1 < tokens.length) {
+            joined += tokens[++last].key;
+          }
+          if (joined == valueKey) {
+            if (unitKey == null) {
+              hits.add(_Match(p, l, tokens[k].start, tokens[last].end));
+              continue;
+            }
+            final unitInLine = [
+              for (var t = 0; t < tokens.length; t++)
+                if ((t < k || t > last) && tokens[t].key == unitKey) t,
+            ];
+            if (unitInLine.isEmpty) continue;
+            // The location covers the unit if it follows the value
+            // directly (flags in between allowed).
+            var t = last + 1;
+            while (t < tokens.length && _flags.contains(tokens[t].key)) {
+              t++;
+            }
+            final stop = unitInLine.contains(t)
+                ? tokens[t].end
+                : tokens[last].end;
+            hits.add(_Match(p, l, tokens[k].start, stop));
+          } else if (unitKey != null && tokens[k].key == valueKey + unitKey) {
+            hits.add(
+              _Match(p, l, tokens[k].start, tokens[k].end),
+            ); // „14,2g/dl“
+          }
+        }
+      }
+    }
+    return hits;
+  }
+
+  /// A word as the row rule compares it: normalized, without punctuation at
+  /// its edges (`<`, `>`, `%`, `/`, `+` and `-` stay).
+  static String _key(String word) => _normalize(word).replaceAll(
+    RegExp(r'^[^\p{L}\p{N}<>%/+\-]+|[^\p{L}\p{N}<>%/+\-]+$', unicode: true),
+    '',
+  );
+
+  /// The words of a line with their range in code points (punctuation at
+  /// the edges not included). Words that are only punctuation are left out.
+  static List<({String key, int start, int end})> _tokens(String line) {
+    final runes = line.runes.toList();
+    final tokens = <({String key, int start, int end})>[];
+    var i = 0;
+    while (i < runes.length) {
+      if (String.fromCharCode(runes[i]).trim().isEmpty) {
+        i++;
+        continue;
+      }
+      var j = i;
+      while (j < runes.length &&
+          String.fromCharCode(runes[j]).trim().isNotEmpty) {
+        j++;
+      }
+      final word = String.fromCharCodes(runes.sublist(i, j));
+      final key = _key(word);
+      if (key.isNotEmpty) {
+        // Where the key starts and ends inside the word.
+        final keep = RegExp(r'[\p{L}\p{N}<>%/+\-]', unicode: true);
+        var start = i, end = j;
+        while (!keep.hasMatch(String.fromCharCode(runes[start]))) {
+          start++;
+        }
+        while (!keep.hasMatch(String.fromCharCode(runes[end - 1]))) {
+          end--;
+        }
+        tokens.add((key: key, start: start, end: end));
+      }
+      i = j;
+    }
+    return tokens;
+  }
+
+  /// A short name word (at most 3 characters) must be the whole word
+  /// (`MCH` is not `MCHC`), a longer one its beginning.
+  static bool _nameWordMatches(String token, String word) =>
+      word.runes.length <= 3 ? token == word : token.startsWith(word);
+
+  /// A lab's mark next to a result (`H`, `*`, `↑` …), skipped by the rule.
+  static const _flags = {
+    'h', 'l', 'hh', 'll', '*', '**', '+', '++', '-', '--', '!', //
+    '↑', '↓', '↑↑', '↓↓', 'pathologisch',
+  };
+
+  /// The start of a measured value: it has a digit, or it is a lone
+  /// comparison sign (`<` in `< 0,5`).
+  static bool _looksLikeValue(String key) =>
+      const {'<', '>', '≤', '≥', '<=', '>='}.contains(key) ||
+      key.contains(RegExp('[0-9]'));
 
   VerificationSource pageSource(_Match m) => original.pages[m.page].source;
 

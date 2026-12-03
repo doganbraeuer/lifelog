@@ -16,6 +16,9 @@ List<EntrySummary> sortTimeline(
 }
 
 /// Compares two entries:
+/// 0. Entries that are not ready (`processing`, `failed`; only listed with
+///    `status=all`) come first, regardless of field and order: newest first
+///    by `importedAt`, on a tie the larger `id` first.
 /// 1. By the chosen field in the chosen order.
 /// 2. With `sort=documentDate`, entries without a date are always at the
 ///    end, among themselves by `importedAt` descending (on a tie by `id`
@@ -27,6 +30,14 @@ int compareTimeline(
   Sort sort,
   SortOrder order,
 ) {
+  final notReadyA = _notReady(a);
+  final notReadyB = _notReady(b);
+  if (notReadyA != notReadyB) return notReadyA ? -1 : 1;
+  if (notReadyA) {
+    final byImport = b.importedAt.compareTo(a.importedAt);
+    return byImport != 0 ? byImport : b.id.compareTo(a.id);
+  }
+
   final factor = order == SortOrder.asc ? 1 : -1;
 
   if (sort == Sort.documentDate) {
@@ -46,3 +57,6 @@ int compareTimeline(
   if (byImport != 0) return factor * byImport;
   return factor * a.id.compareTo(b.id);
 }
+
+bool _notReady(EntrySummary entry) =>
+    entry.statusKnown && entry.status != EntryStatus.ready;

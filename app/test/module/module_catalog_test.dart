@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/module/module_definition.dart';
 import 'package:lifelog/module/module_catalog.dart';
 
@@ -110,5 +111,29 @@ void main() {
     ]);
     expect(withGarden.typeName('garden', 'seeds'), 'Saatgut');
     expect(withGarden.modules, hasLength(5));
+  });
+
+  group('entryTitle and an entry without a type', () {
+    EntrySummary entry(String? type, String? fileName) => EntrySummary(
+      id: '6750a1b2c3d4e5f6a7b8c9d0',
+      module: 'health',
+      type: type,
+      documentDate: null,
+      importedAt: DateTime.utc(2026, 12, 3),
+      issuer: null,
+      fileName: fileName,
+    );
+
+    test('type name, else file name, else „Dokument“', () {
+      expect(entryTitle(catalog, entry('lab_report', 'a.pdf')), 'Laborbefund');
+      expect(entryTitle(catalog, entry(null, 'befund.pdf')), 'befund.pdf');
+      expect(entryTitle(catalog, entry(null, null)), 'Dokument');
+      expect(entryTitle(catalog, entry(null, '  ')), 'Dokument');
+    });
+
+    test('without a type: unknown icon and the module color', () {
+      expect(catalog.typeIcon('health', null), ModuleCatalog.unknownIcon);
+      expect(catalog.typeColor('health', null), Colors.teal);
+    });
   });
 }

@@ -89,6 +89,74 @@ void main() {
     });
   });
 
+  group('„Noch nicht fertig“', () {
+    /// An entry with a known [status] that is not read yet: no type, no
+    /// date, as the backend returns it.
+    EntrySummary pending(String id, EntryStatus status) => EntrySummary(
+      id: id,
+      module: 'health',
+      type: null,
+      documentDate: null,
+      importedAt: today.toUtc(),
+      issuer: null,
+      status: status,
+      statusKnown: true,
+    );
+
+    EntrySummary read(String id, PlainDate date) => EntrySummary(
+      id: id,
+      module: 'health',
+      type: 'other',
+      documentDate: date,
+      importedAt: today.toUtc(),
+      issuer: null,
+      statusKnown: true,
+    );
+
+    for (final sort in Sort.values) {
+      test('processing and failed at the top, in the order of the backend '
+          '(${sort.name})', () {
+        // The backend puts them first; the app keeps that order.
+        final list = [
+          pending('p1', EntryStatus.processing),
+          pending('f1', EntryStatus.failed),
+          pending('p2', EntryStatus.processing),
+          read('a', PlainDate(2026, 11, 2)),
+          e('d', null, today),
+        ];
+        final groups = summary(groupTimeline(list, sort));
+        expect(groups.first, '$notReadyTitle: p1, f1, p2');
+        // Not again in a month group or in „Ohne Datum“.
+        expect(groups.skip(1).join(), isNot(matches(RegExp('p1|f1|p2'))));
+        expect(groups, hasLength(sort == Sort.documentDate ? 3 : 2));
+      });
+    }
+
+    test('not first in the list: still in the group at the top', () {
+      final list = [
+        read('a', PlainDate(2026, 11, 2)),
+        pending('p1', EntryStatus.processing),
+      ];
+      expect(summary(groupTimeline(list, Sort.documentDate)), [
+        '$notReadyTitle: p1',
+        'November 2026: a',
+      ]);
+    });
+
+    test('without a known status (older backend): no such group', () {
+      final list = [e('a', PlainDate(2026, 11, 2), today), e('b', null, today)];
+      final titles = groupTimeline(list, Sort.documentDate).map((g) => g.title);
+      expect(titles, isNot(contains(notReadyTitle)));
+    });
+
+    test('only read entries: no such group', () {
+      final list = [read('a', PlainDate(2026, 11, 2))];
+      expect(groupTimeline(list, Sort.documentDate).map((g) => g.title), [
+        'November 2026',
+      ]);
+    });
+  });
+
   test('empty list', () {
     expect(groupTimeline([], Sort.documentDate), isEmpty);
     expect(groupTimeline([], Sort.importedAt), isEmpty);

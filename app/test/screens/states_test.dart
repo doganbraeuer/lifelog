@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/api_client.dart' show maxFileSize;
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/screens/question_screen.dart';
 import 'package:lifelog/screens/upload_screen.dart';
@@ -14,13 +15,9 @@ import '../helpers.dart';
 MockApiClient slowMock() => MockApiClient(
   delay: Durations.extralong4,
   uploadDelay: Durations.extralong4 * 2,
+  // Read at once: a spinner in the timeline would never let it settle.
+  backgroundDelay: Duration.zero,
 );
-
-void turnOffAnimations(WidgetTester tester) {
-  tester.platformDispatcher.accessibilityFeaturesTestValue =
-      const FakeAccessibilityFeatures(disableAnimations: true);
-  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-}
 
 Finder navItem(String label) =>
     find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
@@ -147,17 +144,20 @@ void main() {
   });
 
   group('upload', () {
-    Future<void> startUpload(WidgetTester tester, MockApiClient mock) async {
+    // Files go into the queue; the scan animation is left for the text
+    // import, which still waits for the reading.
+    Future<void> startImport(WidgetTester tester, MockApiClient mock) async {
       useLargeScreen(tester);
-      final chooser = FakeFileChooser()..pdf = testPdf('scan.pdf');
-      await tester.pumpWidget(testApp(mock, chooser: chooser));
+      await tester.pumpWidget(testApp(mock));
       await tester.pumpAndSettle();
       await openHealth(tester);
       await tester.tap(navItem('Hochladen'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('PDF auswählen'));
+      await tester.tap(find.text('Text eingeben'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Hochladen'));
+      await tester.enterText(find.byType(TextField), 'Blutdruck 120/80');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Importieren'));
       await tester.pump();
     }
 
@@ -165,7 +165,7 @@ void main() {
       'scan animation instead of a spinner, with text and semantics',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        await startUpload(tester, slowMock());
+        await startImport(tester, slowMock());
         await tester.pump(Durations.medium2);
 
         expect(
@@ -191,7 +191,10 @@ void main() {
 
     testWidgets('„Animationen entfernen“: scan stays still', (tester) async {
       turnOffAnimations(tester);
-      await startUpload(tester, slowMock());
+      await startImport(tester, slowMock());
+      // The closing keyboard and the field's focus need a few frames.
+      await tester.pump();
+      await tester.pump(Durations.medium2);
       await tester.pump();
 
       expect(find.textContaining('bis zu einer Minute'), findsOneWidget);
@@ -205,31 +208,37 @@ void main() {
       tester,
     ) async {
       useLargeScreen(tester);
-      final chooser = FakeFileChooser()..pdf = testPdf('modelerror.pdf');
+      final chooser = FakeFileChooser()
+        ..pdfs = [SizedFile('gross.pdf', maxFileSize + 1)];
       await tester.pumpWidget(testApp(fastMock(), chooser: chooser));
       await tester.pumpAndSettle();
       await openHealth(tester);
       await tester.tap(navItem('Hochladen'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('PDF auswählen'));
+      await tester.tap(find.text('PDFs auswählen'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Hochladen'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('nicht erreichbar'), findsOneWidget);
+      expect(find.textContaining('größer als 10 MB'), findsOneWidget);
 
-      await tester.tap(find.text('Andere Datei wählen'));
+      // The next choice clears the message.
+      chooser.pdfs = [testPdf('klein.pdf')];
+      await tester.tap(find.text('PDFs auswählen'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('nicht erreichbar'), findsNothing);
-      expect(find.text('PDF auswählen'), findsOneWidget);
+      expect(find.textContaining('größer als 10 MB'), findsNothing);
+      expect(findFileName('klein.pdf'), findsOneWidget);
     });
   });
 
   group('phone size (1080 × 2400, factor 3)', () {
-    testWidgets('skeleton, scan and answer do not overflow', (tester) async {
+    testWidgets('skeleton, scan, selection, queue card and answer do not '
+        'overflow', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      final chooser = FakeFileChooser()..pdf = testPdf('handy.pdf');
+      final chooser = FakeFileChooser()
+        ..pdfs = [
+          testPdf('Befund_Kardiologie_mit_sehr_langem_Dateinamen_2026.pdf'),
+          testPdf('handy.pdf'),
+        ];
       final mock = slowMock();
 
       await tester.pumpWidget(testApp(mock, chooser: chooser));
@@ -244,9 +253,26 @@ void main() {
 
       await tester.tap(navItem('Hochladen'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('PDF auswählen'));
+      await tester.tap(find.text('PDFs auswählen'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Hochladen'));
+      expect(tester.takeException(), isNull); // selection list
+      await tester.ensureVisible(uploadSelectionButton(2));
+      await tester.pumpAndSettle();
+      await tester.tap(uploadSelectionButton(2));
+      await tester.pump(Durations.medium2);
+      expect(tester.takeException(), isNull); // queue card with the bar
+      await tester.pump(Durations.extralong4 * 2);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2 Dateien gesendet.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.text('Text eingeben'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Text eingeben'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Blutdruck 120/80');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Importieren'));
       await tester.pump(Durations.medium2);
       expect(tester.takeException(), isNull); // scan
       await tester.pump(Durations.extralong4 * 2);

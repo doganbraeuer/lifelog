@@ -81,6 +81,9 @@ List<MockEntry> sampleData() {
         'correctedAt': '2026-11-03T19:05:31Z',
       },
     ],
+    // Checked by the user („Geprüft“), so the timeline shows a green check
+    // next to the orange marks of the other files.
+    'reviewedAt': '2026-11-03T19:10:12Z',
   };
 
   // Photo read by OCR: „/min“ was read as „/mln“, so the pulse is
@@ -183,7 +186,8 @@ List<MockEntry> sampleData() {
 
   // PDF with a digital first page (text layer) and a scanned second page
   // (OCR): source „mixed“. The number of packages was corrected to a value
-  // that is not on the prescription.
+  // that is not on the prescription. Every other fact is the first value
+  // after its name in the name's line (row rule), so it is found.
   const prescriptionPage1 = [
     'Dr. Jonas Muster',
     'Facharzt für Innere Medizin',
@@ -217,7 +221,7 @@ List<MockEntry> sampleData() {
       {'id': 'f1', 'name': 'Ramipril', 'value': '5', 'unit': 'mg'},
       {'id': 'f2', 'name': 'Packungen', 'value': '3'},
       {'id': 'f3', 'name': 'Metformin', 'value': '500', 'unit': 'mg'},
-      {'id': 'f4', 'name': 'Einnahme Metformin', 'value': '1-0-1'},
+      {'id': 'f4', 'name': 'Metformin 500 mg', 'value': '1-0-1'},
     ],
     'file': _fileJson(
       '6727a2f0c2b4e5d6f7a8b9f5',

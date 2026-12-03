@@ -1,0 +1,620 @@
+// The upload queue on the phone (plan item E, part 2): one file per POST,
+// the error cases of the table, restart, another user and logout.
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/api_client.dart';
+import 'package:lifelog/api/api_exception.dart';
+import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/model/entry.dart';
+import 'package:lifelog/platform/file_chooser.dart';
+import 'package:lifelog/uploads/queue_storage.dart';
+import 'package:lifelog/uploads/upload_queue.dart';
+
+import '../helpers.dart';
+
+const user = 'user-1';
+
+/// Lets the queue send everything it can, then waits for the writes.
+Future<void> idle(UploadQueue queue) async {
+  for (var i = 0; i < 50; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+  await queue.saved;
+}
+
+/// [fastMock] that records the file names it was sent and can fail some
+/// of them with [failures] (by file name), or every call with [failAll].
+class RecordingMock extends MockApiClient {
+  RecordingMock({this.failAll, Duration backgroundDelay = Duration.zero})
+    : super(
+        delay: Duration.zero,
+        uploadDelay: Duration.zero,
+        backgroundDelay: backgroundDelay,
+        clock: () => mockNow,
+      ) {
+    useToken(signInForTest('admin'));
+  }
+
+  final sentNames = <String>[];
+  final backgroundFlags = <bool>[];
+  final failures = <String, ApiException>{};
+
+  /// Thrown for every upload while set.
+  ApiException? failAll;
+
+  @override
+  Future<Entry> upload(
+    Uint8List bytes,
+    String fileName, {
+    required String module,
+    bool background = false,
+  }) async {
+    sentNames.add(fileName);
+    backgroundFlags.add(background);
+    if (failAll case final error?) throw error;
+    if (failures[fileName] case final error?) throw error;
+    return super.upload(
+      bytes,
+      fileName,
+      module: module,
+      background: background,
+    );
+  }
+}
+
+/// [LegacyMock] (201 without status), signed in.
+LegacyMock signedInLegacy() {
+  final mock = LegacyMock();
+  mock.useToken(mock.signInForTest('admin'));
+  return mock;
+}
+
+const networkError = ApiException(
+  code: ErrorCode.networkError,
+  message: 'Keine Verbindung zum Server.',
+);
+
+void main() {
+  late MemoryQueueStorage storage;
+
+  setUp(() => storage = MemoryQueueStorage());
+
+  Future<UploadQueue> startedQueue(ApiClient api) async {
+    final queue = UploadQueue(storage: storage, api: api);
+    addTearDown(queue.dispose);
+    await queue.start(user);
+    return queue;
+  }
+
+  group('sending', () {
+    test('in order, one file per POST, in the background; the copy is '
+        'deleted after 202', () async {
+      final mock = RecordingMock(backgroundDelay: const Duration(hours: 1));
+      final queue = await startedQueue(mock);
+
+      await queue.add([
+        testPdf('a.pdf'),
+        testPdf('b.pdf'),
+        testPdf('c.pdf'),
+      ], module: 'health');
+      await idle(queue);
+
+      expect(mock.sentNames, ['a.pdf', 'b.pdf', 'c.pdf']);
+      expect(mock.backgroundFlags, everyElement(isTrue));
+      expect(queue.items, isEmpty);
+      expect((queue.total, queue.finished, queue.sent), (3, 3, 3));
+      expect(queue.isDone, isTrue);
+      expect(queue.notices, isEmpty);
+      expect(storage.files, isEmpty);
+      // Nothing waits any more.
+      expect(jsonDecode(storage.index!)['items'], isEmpty);
+      final all = await mock.listEntries(
+        module: 'health',
+        status: ListStatus.all,
+      );
+      expect(all.where((e) => e.isProcessing), hasLength(3));
+    });
+
+    test('a new batch after a finished one starts at zero', () async {
+      final queue = await startedQueue(RecordingMock());
+      await queue.add([testPdf('a.pdf'), testPdf('b.pdf')], module: 'health');
+      await idle(queue);
+      await queue.add([testPdf('c.pdf')], module: 'health');
+      await idle(queue);
+
+      expect((queue.total, queue.sent), (1, 1));
+    });
+
+    test('a file over 10 MB is not copied: „nicht möglich“', () async {
+      final mock = RecordingMock();
+      final queue = await startedQueue(mock);
+
+      await queue.add([
+        SizedFile('riesig.pdf', maxFileSize + 1),
+        testPdf('ok.pdf'),
+      ], module: 'health');
+      await idle(queue);
+
+      expect(mock.sentNames, ['ok.pdf']);
+      expect(queue.total, 1);
+      expect(queue.notices.single.kind, QueueNoticeKind.notPossible);
+      expect(
+        queue.notices.single.text,
+        'nicht möglich: riesig.pdf – größer als 10 MB',
+      );
+    });
+  });
+
+  group('duplicates (D)', () {
+    Future<QueueNotice> duplicateOf(
+      MockApiClient mock,
+      ChosenFileFactory make, {
+      bool background = false,
+    }) async {
+      final file = make();
+      await mock.upload(
+        file.bytes,
+        file.name,
+        module: 'health',
+        background: background,
+      );
+      final queue = await startedQueue(mock);
+      await queue.add([make()], module: 'health');
+      await idle(queue);
+      expect(queue.sent, 0);
+      expect(queue.duplicates, 1);
+      expect(queue.items, isEmpty);
+      return queue.notices.single;
+    }
+
+    test('ready: „schon hochgeladen“ with the existing entry', () async {
+      final notice = await duplicateOf(
+        RecordingMock(),
+        () => testPdf('doppelt.pdf'),
+      );
+      expect(notice.kind, QueueNoticeKind.duplicate);
+      expect(notice.text, 'doppelt.pdf: schon hochgeladen');
+      expect(notice.entryId, isNotNull);
+    });
+
+    test('processing: „wird noch verarbeitet“, no jump', () async {
+      final notice = await duplicateOf(
+        RecordingMock(backgroundDelay: const Duration(hours: 1)),
+        () => testPdf('laeuft.pdf'),
+        background: true,
+      );
+      expect(
+        notice.text,
+        'laeuft.pdf: schon hochgeladen, wird noch verarbeitet',
+      );
+      expect(notice.entryId, isNull);
+    });
+
+    test(
+      'failed: „fehlgeschlagen – in der Zeitleiste erneut versuchen“',
+      () async {
+        final notice = await duplicateOf(
+          RecordingMock(),
+          () => testPdf('unreadable.pdf'),
+          background: true,
+        );
+        expect(
+          notice.text,
+          'unreadable.pdf: schon hochgeladen, fehlgeschlagen – in der '
+          'Zeitleiste erneut versuchen',
+        );
+        expect(notice.entryId, isNull);
+      },
+    );
+
+    test('without details.status (older backend): like ready', () async {
+      final mock = RecordingMock();
+      mock.failures['alt.pdf'] = const ApiException(
+        httpStatus: 409,
+        code: ErrorCode.duplicate,
+        message: 'Diese Datei hast du schon hochgeladen.',
+        details: {'entryId': 'e-1'},
+      );
+      final queue = await startedQueue(mock);
+      await queue.add([testPdf('alt.pdf')], module: 'health');
+      await idle(queue);
+
+      expect(queue.notices.single.text, 'alt.pdf: schon hochgeladen');
+      expect(queue.notices.single.entryId, 'e-1');
+    });
+  });
+
+  group('not possible', () {
+    test('415: the reason, and the next file is sent', () async {
+      final mock = RecordingMock();
+      final queue = await startedQueue(mock);
+      await queue.add([
+        ChosenFile(bytes: Uint8List.fromList([1, 2, 3]), name: 'x.pdf'),
+        testPdf('ok.pdf'),
+      ], module: 'health');
+      await idle(queue);
+
+      expect(mock.sentNames, ['x.pdf', 'ok.pdf']);
+      expect(queue.sent, 1);
+      expect(
+        queue.notices.single.text,
+        startsWith('nicht möglich: x.pdf – Dieser Dateityp'),
+      );
+      expect(storage.files, isEmpty);
+    });
+
+    test('413 from the server: not sent again', () async {
+      final mock = RecordingMock();
+      mock.failures['gross.pdf'] = const ApiException(
+        httpStatus: 413,
+        code: ErrorCode.fileTooLarge,
+        message: 'Die Datei ist größer als 10 MB.',
+      );
+      final queue = await startedQueue(mock);
+      await queue.add([testPdf('gross.pdf')], module: 'health');
+      await idle(queue);
+
+      expect(mock.sentNames, ['gross.pdf']);
+      expect(
+        queue.notices.single.text,
+        'nicht möglich: gross.pdf – Die Datei ist größer als 10 MB.',
+      );
+      expect(queue.isDone, isTrue);
+    });
+
+    test('(B) a copy deleted meanwhile: „Datei nicht mehr vorhanden“, the '
+        'next one is sent, nothing is thrown', () async {
+      final mock = RecordingMock();
+      final queue = await startedQueue(mock);
+      queue.suspend();
+      await queue.add([
+        testPdf('weg.pdf'),
+        testPdf('da.pdf'),
+      ], module: 'health');
+      await idle(queue);
+      // iOS emptied the cache folder.
+      storage.files.remove(queue.items.first.file);
+
+      await queue.start(user);
+      await idle(queue);
+
+      expect(mock.sentNames, ['da.pdf']);
+      expect(
+        queue.notices.single.text,
+        'nicht möglich: weg.pdf – Datei nicht mehr vorhanden',
+      );
+      expect(queue.isDone, isTrue);
+    });
+
+    test('a chosen file that cannot be read any more', () async {
+      final mock = RecordingMock();
+      final queue = await startedQueue(mock);
+      await queue.add([
+        SizedFile('geloescht.jpg', 100, gone: true),
+        testPdf('ok.pdf'),
+      ], module: 'health');
+      await idle(queue);
+
+      expect(mock.sentNames, ['ok.pdf']);
+      expect(
+        queue.notices.single.text,
+        'nicht möglich: geloescht.jpg – Datei nicht mehr vorhanden',
+      );
+    });
+  });
+
+  group('pauses', () {
+    test('429 stops and keeps the rest; „Erneut versuchen“ tries the same '
+        'file again', () async {
+      final mock = RecordingMock();
+      final queue = await startedQueue(mock);
+      await queue.add([
+        testPdf('limitreached.pdf'),
+        testPdf('b.pdf'),
+      ], module: 'health');
+      await idle(queue);
+
+      expect(mock.sentNames, ['limitreached.pdf']);
+      expect(queue.pause?.reason, QueuePauseReason.limit);
+      expect(
+        queue.pause?.message,
+        'Du hast dein Tageslimit erreicht. Morgen geht es weiter.',
+      );
+      expect(queue.items.map((i) => i.fileName), ['limitreached.pdf', 'b.pdf']);
+      expect(storage.files, hasLength(2));
+
+      queue.resume();
+      await idle(queue);
+      expect(mock.sentNames, ['limitreached.pdf', 'limitreached.pdf']);
+      expect(queue.pause, isNotNull);
+    });
+
+    testWidgets('no connection: pauses of 5, 15 and 45 s, then it stops; '
+        'no endless loop', (tester) async {
+      final mock = RecordingMock(failAll: networkError);
+      final queue = UploadQueue(storage: storage, api: mock);
+      addTearDown(queue.dispose);
+      await queue.start(user);
+      await queue.add([testPdf('a.pdf'), testPdf('b.pdf')], module: 'health');
+      await tester.pump();
+      expect(mock.sentNames, ['a.pdf']);
+      expect(queue.items.first.attempts, 1);
+
+      await tester.pump(const Duration(seconds: 4));
+      expect(mock.sentNames, hasLength(1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(mock.sentNames, hasLength(2));
+      await tester.pump(const Duration(seconds: 15));
+      expect(mock.sentNames, hasLength(3));
+      expect(queue.pause, isNull);
+      await tester.pump(const Duration(seconds: 45));
+      expect(mock.sentNames, hasLength(4));
+      expect(queue.pause?.reason, QueuePauseReason.connection);
+      expect(
+        queue.pause?.message,
+        'Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es '
+        'erneut versuchst.',
+      );
+
+      // Stopped for good: no more attempts by itself.
+      await tester.pump(const Duration(minutes: 10));
+      expect(mock.sentNames, hasLength(4));
+      expect(queue.items, hasLength(2));
+
+      // The connection is back: „Erneut versuchen“ sends everything.
+      mock.failAll = null;
+      queue.resume();
+      await tester.pump();
+      await tester.pump();
+      expect(mock.sentNames, [
+        'a.pdf',
+        'a.pdf',
+        'a.pdf',
+        'a.pdf',
+        'a.pdf',
+        'b.pdf',
+      ]);
+      expect(queue.isDone, isTrue);
+      expect(queue.pause, isNull);
+    });
+
+    testWidgets('one failure, then the connection is back: goes on', (
+      tester,
+    ) async {
+      final mock = RecordingMock(failAll: networkError);
+      final queue = UploadQueue(storage: storage, api: mock);
+      addTearDown(queue.dispose);
+      await queue.start(user);
+      await queue.add([testPdf('a.pdf')], module: 'health');
+      await tester.pump();
+      mock.failAll = null;
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(mock.sentNames, ['a.pdf', 'a.pdf']);
+      expect(queue.sent, 1);
+      expect(queue.pause, isNull);
+    });
+
+    testWidgets('a StateError from the storage: like no connection, then '
+        '„Erneut versuchen“; nothing is thrown', (tester) async {
+      final broken = BrokenStorage();
+      final mock = RecordingMock();
+      final queue = UploadQueue(storage: broken, api: mock);
+      addTearDown(queue.dispose);
+      await queue.start(user);
+      await queue.add([testPdf('a.pdf'), testPdf('b.pdf')], module: 'health');
+      await tester.pump();
+      expect(broken.reads, 1);
+      expect(queue.items.first.attempts, 1);
+      expect(queue.pause, isNull);
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump(const Duration(seconds: 45));
+      expect(broken.reads, 4);
+      expect(queue.pause?.reason, QueuePauseReason.connection);
+      expect(queue.items, hasLength(2));
+      expect(mock.sentNames, isEmpty);
+      expect(tester.takeException(), isNull);
+
+      // The storage works again: „Erneut versuchen“ sends everything.
+      broken.failReads = false;
+      queue.resume();
+      await tester.pump();
+      await tester.pump();
+      expect(mock.sentNames, ['a.pdf', 'b.pdf']);
+      expect(queue.isDone, isTrue);
+    });
+
+    test('a StateError while copying: „nicht möglich“, the next file is '
+        'sent', () async {
+      final broken = BrokenStorage()
+        ..failReads = false
+        ..failFirstWrite = true;
+      final mock = RecordingMock();
+      final queue = UploadQueue(storage: broken, api: mock);
+      addTearDown(queue.dispose);
+      await queue.start(user);
+      await queue.add([
+        testPdf('kaputt.pdf'),
+        testPdf('ok.pdf'),
+      ], module: 'health');
+      await idle(queue);
+
+      expect(mock.sentNames, ['ok.pdf']);
+      expect(
+        queue.notices.single.text,
+        'nicht möglich: kaputt.pdf – konnte nicht zwischengespeichert werden',
+      );
+    });
+
+    test('401: stops without losing a file', () async {
+      final mock = RecordingMock()
+        ..failAll = const ApiException(
+          httpStatus: 401,
+          code: ErrorCode.unauthorized,
+          message: 'Bitte melde dich an.',
+        );
+      final queue = await startedQueue(mock);
+      await queue.add([testPdf('a.pdf'), testPdf('b.pdf')], module: 'health');
+      await idle(queue);
+
+      expect(mock.sentNames, ['a.pdf']);
+      expect(queue.items, hasLength(2));
+      expect(queue.notices, isEmpty);
+    });
+  });
+
+  group('restart, another user, logout', () {
+    test('a new queue with the same storage goes on', () async {
+      final first = UploadQueue(storage: storage, api: RecordingMock());
+      await first.start(user);
+      first.suspend(); // the app is closed before anything is sent
+      await first.add([testPdf('a.pdf'), testPdf('b.pdf')], module: 'health');
+      await idle(first);
+      first.dispose();
+      expect(storage.files, hasLength(2));
+
+      final mock = RecordingMock();
+      final second = await startedQueue(mock);
+      expect(second.total, 2);
+      await idle(second);
+
+      expect(mock.sentNames, ['a.pdf', 'b.pdf']);
+      expect((second.total, second.sent), (2, 2));
+      expect(storage.files, isEmpty);
+    });
+
+    test('the list of another user is deleted, not sent', () async {
+      final first = UploadQueue(storage: storage, api: RecordingMock());
+      await first.start('someone-else');
+      first.suspend();
+      await first.add([testPdf('fremd.pdf')], module: 'health');
+      await idle(first);
+      first.dispose();
+
+      final mock = RecordingMock();
+      final queue = await startedQueue(mock);
+      await idle(queue);
+
+      expect(mock.sentNames, isEmpty);
+      expect(queue.hasBatch, isFalse);
+      expect(storage.files, isEmpty);
+      expect(storage.index, isNull);
+    });
+
+    test('clear() deletes every copy and the list', () async {
+      final queue = await startedQueue(RecordingMock());
+      queue.suspend();
+      await queue.add([testPdf('a.pdf'), testPdf('b.pdf')], module: 'health');
+      await idle(queue);
+
+      await queue.clear();
+
+      expect(queue.items, isEmpty);
+      expect(queue.hasBatch, isFalse);
+      expect(storage.files, isEmpty);
+      expect(storage.index, isNull);
+    });
+
+    test('a broken queue.json is deleted', () async {
+      storage.index = '{not json';
+      final mock = RecordingMock();
+      final queue = await startedQueue(mock);
+      await idle(queue);
+
+      expect(queue.hasBatch, isFalse);
+      expect(storage.clears, 1);
+    });
+  });
+
+  group('fallback A: backend without background uploads', () {
+    test('one file and 201 without status: counted as sent, the callback '
+        'opens it for review', () async {
+      final mock = signedInLegacy();
+      final queue = await startedQueue(mock);
+      final opened = <(String, String)>[];
+      queue.onLegacySingleUpload = (id, module) => opened.add((id, module));
+
+      await queue.add([testPdf('a.pdf')], module: 'health');
+      await idle(queue);
+
+      expect(queue.sent, 1);
+      expect(queue.legacy, isTrue);
+      expect(opened, hasLength(1));
+      expect(opened.single.$2, 'health');
+      expect((await mock.getEntry(opened.single.$1)).file.fileName, 'a.pdf');
+    });
+
+    test('202 (backend E): no callback', () async {
+      final queue = await startedQueue(RecordingMock());
+      var called = false;
+      queue.onLegacySingleUpload = (_, _) => called = true;
+
+      await queue.add([testPdf('a.pdf')], module: 'health');
+      await idle(queue);
+
+      expect(queue.legacy, isFalse);
+      expect(called, isFalse);
+    });
+
+    test('several files: legacy, but no callback', () async {
+      final queue = await startedQueue(signedInLegacy());
+      var called = false;
+      queue.onLegacySingleUpload = (_, _) => called = true;
+
+      await queue.add([testPdf('a.pdf'), testPdf('b.pdf')], module: 'health');
+      await idle(queue);
+
+      expect(queue.sent, 2);
+      expect(queue.legacy, isTrue);
+      expect(called, isFalse);
+    });
+  });
+
+  group('where the copies are (B)', () {
+    test('iOS: the cache folder, which iCloud does not back up', () {
+      expect(
+        queueBaseDirectory(TargetPlatform.iOS),
+        QueueBase.applicationCache,
+      );
+    });
+
+    test('Android: application support', () {
+      expect(
+        queueBaseDirectory(TargetPlatform.android),
+        QueueBase.applicationSupport,
+      );
+    });
+  });
+}
+
+typedef ChosenFileFactory = ChosenFile Function();
+
+/// [MemoryQueueStorage] whose [readFile] throws a [StateError] (not an
+/// [Exception]) while [failReads] is set, and whose first [writeFile]
+/// throws one if [failFirstWrite] is set.
+class BrokenStorage extends MemoryQueueStorage {
+  var failReads = true;
+  var failFirstWrite = false;
+  var reads = 0;
+
+  @override
+  Future<Uint8List?> readFile(String name) async {
+    reads++;
+    if (failReads) throw StateError('storage not available');
+    return super.readFile(name);
+  }
+
+  @override
+  Future<void> writeFile(String name, Uint8List bytes) async {
+    if (failFirstWrite) {
+      failFirstWrite = false;
+      throw StateError('storage not available');
+    }
+    return super.writeFile(name, bytes);
+  }
+}
