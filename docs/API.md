@@ -496,7 +496,19 @@ all three sources):
    or if each of its comma-separated parts appears somewhere in the document
    (`Labor Muster GmbH, Salzburg`: the name in the letterhead, the city in
    the address).
-4. A fact's `value` must appear as a whole; its `unit` must follow in the
+4. Facts in a file (since 2026-12-03, plan item F, `nameRowRule`): the
+   `value` must be the **first value after the fact's `name` in the row of
+   the name** (flags like `H`, `*` and the unit are skipped), so a
+   reference bound or a number from another row never confirms it. The
+   `unit` (or a common other spelling: `µg/l` = `ng/ml`, `G/l` =
+   `x10^9/l` …) must be in that row, before or after the value; if the row
+   holds several different units (`HbA1c 5,4 % 36 mmol/mol`), right next to
+   the value. Name words of at most 3 characters must match a whole word
+   (`MCH` ≠ `MCHC`). A name spelled differently in the document stays
+   unconfirmed (safe side). Rules and measurement:
+   `backend/internal/core/verification_namerow.go`, `layout_survey_test.go`.
+   Facts in a **text import** keep the earlier rule: the `value` must
+   appear as a whole; its `unit` must follow in the
    same line within the next three words. "Line" means a visual row,
    decided from the positions: lines that overlap vertically and have a
    similar height form one row, read from left to right. Text layer and OCR
@@ -723,20 +735,18 @@ set, if at least one of these applies:
 3. `verification.source` is `ocr` or `mixed`: a photo or a scanned page.
    Here a value only counts as safe once a second model has read it too
    (plan item F); until then, the user checks every photo and scan. A
-   digital PDF (`pdf_text`) only counts as safe once the check requires
-   every value in the row of its name (plan item F); until then every file
-   needs a review. (Today a value with a unit or longer than 3 characters
-   counts if it is anywhere in the document. The backend keeps whether the
-   check used the row rule in the stored verification, `nameRowRule`; it is
-   not part of the response.)
+   digital PDF (`pdf_text`) counts as safe only if the check required
+   every value in the row of its name (`nameRowRule`, since 2026-12-03);
+   files checked before keep `needsReview: true` until they are checked
+   again (`ocrcheck -recheck -write`). The backend keeps `nameRowRule` in
+   the stored verification; it is not part of the response.
 4. It is a file and `verification.total` is `0`: the vision LLM recognized
    no date, no issuer and no fact, so nothing was confirmed. A text import
    with `total` 0 needs no review: the user wrote the text.
 
 Otherwise `needsReview` is `false`: a text import whose every checked value
-was found, and, once plan item F is built, a digital PDF (`pdf_text`) whose
-every value was found in the row of its name. Until then every file has
-`needsReview: true` until it is reviewed. `false` means "no check needed",
+was found, and a digital PDF (`pdf_text`) whose every value was found in the
+row of its name. `false` means "no check needed",
 not "certainly correct". The rules are deterministic and covered by tests.
 Plan item F changes what the check finds, not these rules; the field stays
 the same.

@@ -118,8 +118,17 @@ func (d *document) findFactNameRow(f Fact) []match {
 		if k < 0 {
 			continue
 		}
-		if m, ok := d.matchAt(k, value); ok && d.tokensOnSameLine(k, m.last) {
-			if len(units) == 0 || d.unitFits(m, units) {
+		// A word value may wrap into the next line ("Blutbild" / "klein");
+		// a number must stay in the row.
+		if m, ok := d.matchAt(k, value); ok && (!numeric || d.tokensOnSameLine(k, m.last)) {
+			if len(units) == 0 {
+				out = append(out, m)
+			} else if d.unitFits(m, units) {
+				// The location covers the unit too if it follows the value
+				// directly (also its OCR confidence counts then).
+				if u, ok := d.unitAfter(m, units); ok {
+					m.last = u.last
+				}
 				out = append(out, m)
 			}
 			continue
@@ -216,17 +225,25 @@ func (d *document) unitFits(m match, units []string) bool {
 	return false
 }
 
-// unitNextTo: the unit directly after the value (flags in between are
-// allowed) or directly before it.
-func (d *document) unitNextTo(m match, units []string) bool {
+// unitAfter: the unit directly after the value, flags in between allowed.
+func (d *document) unitAfter(m match, units []string) (match, bool) {
 	t := m.last + 1
 	for t < len(d.tokens) && d.tokensOnSameLine(t, m.last) && isFlag(d.tokens[t].key) {
 		t++
 	}
 	if t < len(d.tokens) && d.tokensOnSameLine(t, m.last) {
 		if u, ok := d.matchAnyAt(t, units); ok && d.tokensOnSameLine(t, u.last) {
-			return true
+			return u, true
 		}
+	}
+	return match{}, false
+}
+
+// unitNextTo: the unit directly after the value (flags in between are
+// allowed) or directly before it.
+func (d *document) unitNextTo(m match, units []string) bool {
+	if _, ok := d.unitAfter(m, units); ok {
+		return true
 	}
 	for start := m.first - 1; start >= 0 && d.tokensOnSameLine(start, m.first); start-- {
 		if u, ok := d.matchAnyAt(start, units); ok && u.last == m.first-1 {
