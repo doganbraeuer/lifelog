@@ -762,11 +762,12 @@ when the user corrects a value afterwards.
 | `processing` | Loading circle; the row is greyed out |
 | `failed` | Red circle with a white X |
 | `ready`, `needsReview: true` | Orange circle with a white ! |
-| `ready`, `needsReview: false` | Green circle with a white check |
+| `ready`, `needsReview: false` | „In Ordnung“: a small muted green check without a circle (since 2026-12-03) |
 
 Never by color alone: each state has its own shape and a text for screen
-readers. The symbol sits in the place below the date (`statusIconSize`,
-since 2026-12-02). „Alle prüfen (n)“ opens the entries with
+readers. The symbol sits in the place below the date; its size is the
+setting „Symbolgröße“ (24, 32 or 40 dp, since 2026-12-03). „Alle prüfen
+(n)“ opens the entries with
 `needsReview: true` one after another; each is marked with 3.31.
 
 ### Short form for the timeline
