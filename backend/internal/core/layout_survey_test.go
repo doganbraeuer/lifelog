@@ -267,3 +267,35 @@ func surveyReason(d *document, f Fact) string {
 	}
 	return "Einheit nicht in der Zeile (andere Schreibweise?)"
 }
+
+// FactMissReasons names the kind of problem, never content.
+func TestFactMissReasons(t *testing.T) {
+	tests := []struct {
+		name string
+		line []string
+		fact Fact
+		want string
+	}{
+		{"name missing", []string{"Wert 14,2 g/dl"}, Fact{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, MissName},
+		{"nothing", []string{"Labor Muster GmbH"}, Fact{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, MissNameAndValue},
+		{"next row", []string{"Hämoglobin", "14,2 g/dl"}, Fact{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, MissNextRow},
+		{"other first", []string{"Hämoglobin 12,0 14,2 g/dl"}, Fact{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, MissOtherFirst},
+		{"unit missing", []string{"Hämoglobin 14,2"}, Fact{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, MissUnitInRow},
+		{"two units", []string{"HbA1c 5,4 % 36 mmol/mol"}, Fact{Name: "HbA1c", Value: "5,4", Unit: ptr("mmol/mol")}, MissUnitNextToValue},
+		{"flag", []string{"Kalium 5,4 H mmol/l"}, Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l")}, MissFlag},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.fact.ID = "f1"
+			got := FactMissReasons(Entry{Facts: []Fact{tt.fact}}, ocrPage(tt.line...))
+			if got[tt.want] != 1 || len(got) != 1 {
+				t.Errorf("reasons = %v, want 1 × %q", got, tt.want)
+			}
+			for reason := range got {
+				if strings.Contains(reason, tt.fact.Value) || strings.Contains(reason, tt.fact.Name) {
+					t.Errorf("reason %q contains content", reason)
+				}
+			}
+		})
+	}
+}
