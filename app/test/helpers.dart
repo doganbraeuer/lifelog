@@ -383,12 +383,14 @@ MockApiClient fastMock({
   DateTime Function()? clock,
   ModuleCatalog? catalog,
   bool signedIn = true,
+  Duration backgroundDelay = Duration.zero,
 }) {
   final mock = MockApiClient(
     withSampleData: withSampleData,
     delay: Duration.zero,
     uploadDelay: Duration.zero,
     transcriptionDelay: Duration.zero,
+    backgroundDelay: backgroundDelay,
     clock: clock ?? () => mockNow,
     catalog: catalog,
   );

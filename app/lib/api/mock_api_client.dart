@@ -21,6 +21,7 @@ import 'api_exception.dart';
 import 'mime_type.dart';
 import 'mock/mock_data.dart';
 import 'mock/mock_routines.dart';
+import 'mock/mock_status.dart';
 import 'mock/mock_time_zones.dart';
 import 'mock/mock_verification.dart';
 import 'timeline_sort.dart';
@@ -54,6 +55,17 @@ const notFoundAnswer = 'Dazu finde ich nichts in deinen Dokumenten.';
 /// - `limitreached` in a file name, a text, a question or the file name of
 ///   a recording returns `429 LIMIT_REACHED` (daily limit).
 ///
+/// Background uploads (docs/API.md 3.1 "In the background", 3.30, 3.31):
+/// `upload(background: true)` stores the entry as `processing` and returns
+/// it at once. A "worker" without a timer reads the entries one after
+/// another by the mock's clock: each is done [backgroundDelay] after the
+/// one before (or after its upload, if the worker was idle), and the mock
+/// finishes it on the next call that reads entries. Tests stay
+/// deterministic and leave no timers behind. `unreadable`,
+/// `extractionerror` or `modelerror` in the file name make it `failed`; a
+/// `modelerror` (overload) works on the second attempt ([retryEntry]), the
+/// others fail again.
+///
 /// Accounts and login (docs/API.md section 1, 3.10–3.15) work as in the
 /// backend: every call except `/status` and the login needs a token from
 /// [login], otherwise `401 UNAUTHORIZED`; while the start password is
@@ -84,6 +96,7 @@ class MockApiClient implements ApiClient {
     this.delay = const Duration(milliseconds: 300),
     this.uploadDelay = const Duration(seconds: 2),
     this.transcriptionDelay = const Duration(seconds: 3),
+    this.backgroundDelay,
     DateTime Function()? clock,
     ModuleCatalog? catalog,
   }) : _clock = clock ?? (() => DateTime.now().toUtc()),
@@ -107,6 +120,11 @@ class MockApiClient implements ApiClient {
 
   /// Delay for transcriptions (the real backend needs up to 120 s).
   final Duration transcriptionDelay;
+
+  /// How long the background worker reads one document, by the mock's
+  /// clock. `null`: a random 3 to 6 seconds per document (the real backend
+  /// needs 20 to 60).
+  final Duration? backgroundDelay;
 
   /// If `true`, every call fails with `500 INTERNAL_ERROR`.
   bool simulateError = false;
@@ -177,10 +195,12 @@ class MockApiClient implements ApiClient {
     required String module,
     Sort sort = Sort.documentDate,
     SortOrder order = SortOrder.desc,
+    ListStatus status = ListStatus.ready,
   }) => listEntriesWithParameters({
     'module': module,
     'sort': sort.name,
     'order': order.name,
+    'status': status.name,
   });
 
   /// Like [listEntries], but with raw query parameters. This makes it
@@ -213,11 +233,26 @@ class MockApiClient implements ApiClient {
       SortOrder.desc,
       'Unbekannte Richtung. Erlaubt sind desc und asc.',
     );
+    final status = _enumParameter(
+      parameter,
+      'status',
+      ListStatus.values,
+      ListStatus.ready,
+      'Unbekannter Status. Erlaubt sind ready und all.',
+    );
+    _runWorker();
     final chosen = _moduleOrDefault(module);
+    // Without status=all only read entries, as before background uploads.
+    // Those that are not ready come first (timeline_sort.dart, rule 0).
     return sortTimeline(
       _entries.values
           .where((json) => json['module'] == chosen)
-          .map(EntrySummary.fromJson),
+          .where(
+            (json) =>
+                status == ListStatus.all ||
+                storedStatus(json) == EntryStatus.ready.name,
+          )
+          .map((json) => EntrySummary.fromJson(entryView(json))),
       sort,
       order,
     );
@@ -301,8 +336,13 @@ class MockApiClient implements ApiClient {
   @override
   Future<Entry> getEntry(String id) async {
     await _wait(delay);
-    return Entry.fromJson(_find(id));
+    _runWorker();
+    return _view(_find(id));
   }
+
+  /// The stored entry as the backend returns it (mock/mock_status.dart).
+  static Entry _view(Map<String, dynamic> json) =>
+      Entry.fromJson(entryView(json));
 
   @override
   Future<FileContent> getFile(String id) async {
@@ -345,8 +385,11 @@ class MockApiClient implements ApiClient {
     Uint8List bytes,
     String fileName, {
     required String module,
+    bool background = false,
   }) async {
-    await _wait(uploadDelay);
+    // In the background a request only takes as long as the transfer.
+    await _wait(background ? delay : uploadDelay);
+    _runWorker();
 
     // 1. Check module, size and type.
     final moduleId = _checkImportModule(module);
@@ -381,24 +424,30 @@ class MockApiClient implements ApiClient {
       'Diese Datei hast du schon hochgeladen.',
     );
 
+    if (background) {
+      // 3. The daily limit is checked in the request; the model errors only
+      // come later, as `error` on the entry (3.1 "In the background").
+      if (fileName.toLowerCase().contains('limitreached')) throw _limitReached;
+      // Stored as processing, answered with 202; the worker reads it.
+      final entry = _store(
+        module: moduleId,
+        reading: null,
+        fileName: fileName,
+        mimeType: mimeType,
+        bytes: bytes,
+        hash: hash,
+      );
+      _enqueue(entry.id);
+      return entry;
+    }
+
     // 3. "Vision LLM": errors can be triggered via the file name.
     _checkTriggers(fileName);
 
     // 4.–6. Create and store the entry.
     return _store(
       module: moduleId,
-      type: _typeFor(moduleId, 'doctor_letter'),
-      documentDate: PlainDate.fromDateTime(_clock().toLocal()),
-      issuer: 'Mock-Praxis Beispiel',
-      fullText:
-          'Mock-Praxis Beispiel\n'
-          'Dieser Eintrag stammt aus dem Mock, nicht aus einer echten '
-          'Auswertung.\n'
-          'Dateiname: $fileName\n'
-          'Blutdruck 120/80 mmHg',
-      facts: [
-        {'id': 'f1', 'name': 'Blutdruck', 'value': '120/80', 'unit': 'mmHg'},
-      ],
+      reading: _readFile(moduleId, fileName),
       fileName: fileName,
       mimeType: mimeType,
       bytes: bytes,
@@ -406,12 +455,29 @@ class MockApiClient implements ApiClient {
     );
   }
 
+  /// What the mock "reads" from a file instead of a vision LLM.
+  _Reading _readFile(String moduleId, String fileName) => _Reading(
+    type: _typeFor(moduleId, 'doctor_letter'),
+    documentDate: PlainDate.fromDateTime(_clock().toLocal()),
+    issuer: 'Mock-Praxis Beispiel',
+    fullText:
+        'Mock-Praxis Beispiel\n'
+        'Dieser Eintrag stammt aus dem Mock, nicht aus einer echten '
+        'Auswertung.\n'
+        'Dateiname: $fileName\n'
+        'Blutdruck 120/80 mmHg',
+    facts: const [
+      {'id': 'f1', 'name': 'Blutdruck', 'value': '120/80', 'unit': 'mmHg'},
+    ],
+  );
+
   /// Date `DD.MM.YYYY` in the text (e.g. „vom 21.10.2026“).
   static final _dateInText = RegExp(r'\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b');
 
   @override
   Future<Entry> importText(String text, {required String module}) async {
     await _wait(uploadDelay);
+    _runWorker();
 
     // 1. Check module and text.
     final moduleId = _checkImportModule(module);
@@ -465,12 +531,14 @@ class MockApiClient implements ApiClient {
 
     return _store(
       module: moduleId,
-      type: _typeFor(moduleId, 'other'),
-      documentDate: date ?? PlainDate.fromDateTime(_clock().toLocal()),
-      importDay: importDay,
-      issuer: firstLine,
-      fullText: text,
-      facts: const [],
+      reading: _Reading(
+        type: _typeFor(moduleId, 'other'),
+        documentDate: date ?? PlainDate.fromDateTime(_clock().toLocal()),
+        importDay: importDay,
+        issuer: firstLine,
+        fullText: text,
+        facts: const [],
+      ),
       fileName: 'text.txt',
       mimeType: 'text/plain; charset=utf-8',
       bytes: bytes,
@@ -484,11 +552,13 @@ class MockApiClient implements ApiClient {
     final hash = sha256.convert(bytes).toString();
     for (final json in _entries.values) {
       if (asObject(json['file'], 'file')['sha256'] == hash) {
+        // An entry being read or failed counts as uploaded too; the status
+        // says which one it is.
         throw ApiException(
           httpStatus: 409,
           code: ErrorCode.duplicate,
           message: message,
-          details: {'entryId': json['id']},
+          details: {'entryId': json['id'], 'status': storedStatus(json)},
         );
       }
     }
@@ -501,66 +571,44 @@ class MockApiClient implements ApiClient {
     final lower = content.toLowerCase();
     // The daily limit is checked before the model call (section 1).
     if (lower.contains('limitreached')) throw _limitReached;
-    if (lower.contains('unreadable')) {
-      throw const ApiException(
-        httpStatus: 422,
-        code: ErrorCode.unreadable,
-        message:
-            'In der Datei ist kein Dokument erkennbar. '
-            'Versuche es mit einem schärferen Foto.',
-      );
-    }
-    if (lower.contains('extractionerror')) {
-      throw const ApiException(
-        httpStatus: 502,
-        code: ErrorCode.extractionFailed,
-        message:
-            'Das Dokument konnte nicht ausgewertet werden. '
-            'Bitte später noch einmal versuchen.',
-      );
-    }
-    if (lower.contains('modelerror')) {
-      throw _modelUnavailable;
-    }
+    if (lower.contains('unreadable')) throw _unreadable;
+    if (lower.contains('extractionerror')) throw _extractionFailed;
+    if (lower.contains('modelerror')) throw _modelUnavailable;
   }
 
-  /// Creates a new entry together with its original file.
+  static const _unreadable = ApiException(
+    httpStatus: 422,
+    code: ErrorCode.unreadable,
+    message:
+        'In der Datei ist kein Dokument erkennbar. '
+        'Versuche es mit einem schärferen Foto.',
+  );
+
+  static const _extractionFailed = ApiException(
+    httpStatus: 502,
+    code: ErrorCode.extractionFailed,
+    message:
+        'Das Dokument konnte nicht ausgewertet werden. '
+        'Bitte später noch einmal versuchen.',
+  );
+
+  /// Creates a new entry together with its original file. With a
+  /// [reading] it is `ready`; without one it is `processing`, with nothing
+  /// read yet (docs/API.md, section 2).
   Entry _store({
     required String module,
-    required String type,
-    required PlainDate? documentDate,
-    required String? issuer,
-    required String fullText,
-    required List<Map<String, dynamic>> facts,
+    required _Reading? reading,
     required String fileName,
     required String mimeType,
     required Uint8List bytes,
     required String hash,
-    bool importDay = false,
   }) {
     final id = _newId();
-    // The mock "reads" its own full text: a text layer for a PDF, OCR for
-    // an image, the entered text for a text import.
-    final original = mediaType(mimeType) == 'text/plain'
-        ? MockOriginal.text(fullText)
-        : MockOriginal.page(
-            mediaType(mimeType) == 'application/pdf'
-                ? VerificationSource.pdfText
-                : VerificationSource.ocr,
-            fullText.split('\n'),
-          );
     final json = <String, dynamic>{
       'id': id,
       'module': module,
-      'type': type,
-      'documentDate': documentDate?.iso,
-      'documentDateSource': importDay ? 'import' : 'document',
+      ..._notRead,
       'importedAt': formatTimestamp(_clock()),
-      'issuer': issuer,
-      'fullText': fullText,
-      'facts': <dynamic>[
-        for (final fact in facts) <String, dynamic>{...fact},
-      ],
       'file': <String, dynamic>{
         'id': _newId(),
         'fileName': fileName,
@@ -569,16 +617,135 @@ class MockApiClient implements ApiClient {
         'sha256': hash,
       },
       'corrections': <dynamic>[],
+      'status': EntryStatus.processing.name,
+      'error': null,
+      'reviewedAt': null,
     };
-    json['verification'] = checkEntry(
-      json,
-      original,
-      checkedAt: json['importedAt'] as String,
-    );
     _entries[id] = json;
     _files[id] = Uint8List.fromList(bytes);
-    _originals[id] = original;
-    return Entry.fromJson(json);
+    if (reading != null) {
+      _applyReading(json, reading, checkedAt: json['importedAt'] as String);
+    }
+    return _view(json);
+  }
+
+  /// The read fields of an entry that is `processing` or `failed`: nothing
+  /// read yet, `verification` unchecked with reason `not_run`.
+  static Map<String, dynamic> get _notRead => {
+    'type': null,
+    'documentDate': null,
+    'documentDateSource': 'document',
+    'issuer': null,
+    'fullText': '',
+    'facts': <dynamic>[],
+    'verification': uncheckedVerification(VerificationReason.notRun),
+  };
+
+  /// Writes what was read into [json], checks it against what the second
+  /// reader sees and sets `ready`.
+  void _applyReading(
+    Map<String, dynamic> json,
+    _Reading reading, {
+    required String checkedAt,
+  }) {
+    final mimeType = asObject(json['file'], 'file')['mimeType'] as String;
+    // The mock "reads" its own full text: a text layer for a PDF, OCR for
+    // an image, the entered text for a text import.
+    final original = mediaType(mimeType) == 'text/plain'
+        ? MockOriginal.text(reading.fullText)
+        : MockOriginal.page(
+            mediaType(mimeType) == 'application/pdf'
+                ? VerificationSource.pdfText
+                : VerificationSource.ocr,
+            reading.fullText.split('\n'),
+          );
+    json
+      ..['type'] = reading.type
+      ..['documentDate'] = reading.documentDate?.iso
+      ..['documentDateSource'] = reading.importDay ? 'import' : 'document'
+      ..['issuer'] = reading.issuer
+      ..['fullText'] = reading.fullText
+      ..['facts'] = <dynamic>[
+        for (final fact in reading.facts) <String, dynamic>{...fact},
+      ]
+      ..['status'] = EntryStatus.ready.name
+      ..['error'] = null;
+    json['verification'] = checkEntry(json, original, checkedAt: checkedAt);
+    _originals[json['id'] as String] = original;
+  }
+
+  // ---------------------------------------------------------------------
+  // Background worker (3.1 "In the background", 3.30)
+  // ---------------------------------------------------------------------
+
+  /// Entries waiting for the worker, in order, with the time by the mock's
+  /// clock at which each is read.
+  final _queue = <String, DateTime>{};
+
+  /// When the worker has read everything in [_queue].
+  DateTime? _workerFreeAt;
+
+  /// How often each entry was started, for the retry of `modelerror`.
+  final _attempts = <String, int>{};
+
+  /// Puts an entry at the end of the worker's queue.
+  void _enqueue(String id) {
+    final now = _clock();
+    final freeAt = _workerFreeAt;
+    final start = freeAt != null && freeAt.isAfter(now) ? freeAt : now;
+    final readyAt = start.add(
+      backgroundDelay ?? Duration(milliseconds: 3000 + _random.nextInt(3001)),
+    );
+    _workerFreeAt = readyAt;
+    _queue[id] = readyAt;
+    _attempts[id] = (_attempts[id] ?? 0) + 1;
+  }
+
+  /// Finishes every entry whose time has come, in the order of the queue.
+  void _runWorker() {
+    final now = _clock();
+    while (_queue.isNotEmpty) {
+      final MapEntry(key: id, value: readyAt) = _queue.entries.first;
+      if (readyAt.isAfter(now)) break;
+      _queue.remove(id);
+      final json = _entries[id];
+      if (json != null) {
+        _readInBackground(json, checkedAt: formatTimestamp(readyAt));
+      }
+    }
+  }
+
+  /// The worker reads one entry: `failed` for the error triggers in the
+  /// file name, otherwise `ready` as after a synchronous upload.
+  void _readInBackground(
+    Map<String, dynamic> json, {
+    required String checkedAt,
+  }) {
+    final fileName = asObject(json['file'], 'file')['fileName'] as String;
+    final lower = fileName.toLowerCase();
+    final id = json['id'] as String;
+    final error = lower.contains('unreadable')
+        ? _unreadable
+        : lower.contains('extractionerror')
+        ? _extractionFailed
+        // An overload: the second attempt works.
+        : lower.contains('modelerror') && _attempts[id] == 1
+        ? _modelUnavailable
+        : null;
+    if (error == null) {
+      _applyReading(
+        json,
+        _readFile(json['module'] as String, fileName),
+        checkedAt: checkedAt,
+      );
+      return;
+    }
+    // Nothing of what was read is kept; the original file stays.
+    json
+      ..addAll(_notRead)
+      ..['status'] = EntryStatus.failed.name
+      ..['error'] = {'code': error.code, 'message': error.message};
+    _originals.remove(id);
   }
 
   // ---------------------------------------------------------------------
@@ -589,11 +756,66 @@ class MockApiClient implements ApiClient {
   Future<void> deleteEntry(String id) async {
     await _wait(delay);
     final json = _find(id); // 400 INVALID_ID or 404
-    // The mock has no chunks; file and entry disappear.
+    // The mock has no chunks; file and entry disappear, in every status.
     // Afterwards the hash is free, the same file can be uploaded again.
     _files.remove(json['id']);
     _originals.remove(json['id']);
     _entries.remove(json['id']);
+    _queue.remove(json['id']);
+    _attempts.remove(json['id']);
+  }
+
+  // ---------------------------------------------------------------------
+  // POST /entries/{id}/retry and PUT /entries/{id}/review
+  // ---------------------------------------------------------------------
+
+  @override
+  Future<Entry> retryEntry(String id) async {
+    await _wait(delay);
+    _runWorker();
+    final json = _find(id); // 400 INVALID_ID or 404
+    final status = storedStatus(json);
+    if (status != EntryStatus.failed.name) {
+      throw ApiException(
+        httpStatus: 409,
+        code: ErrorCode.entryNotFailed,
+        message: 'Dieser Eintrag muss nicht erneut verarbeitet werden.',
+        details: {'status': status},
+      );
+    }
+    // id, importedAt and the original file stay; back to the end of the
+    // worker's queue.
+    json
+      ..['status'] = EntryStatus.processing.name
+      ..['error'] = null;
+    _enqueue(json['id'] as String);
+    return _view(json);
+  }
+
+  @override
+  Future<Entry> reviewEntry(String id) async {
+    await _wait(delay);
+    _runWorker();
+    final json = _find(id);
+    _checkReady(json);
+    // Calling again changes nothing: the first review stays.
+    json['reviewedAt'] ??= formatTimestamp(_clock());
+    return _view(json);
+  }
+
+  /// `409 ENTRY_NOT_READY` for an entry that is `processing` or `failed`:
+  /// it cannot be corrected or reviewed yet.
+  void _checkReady(Map<String, dynamic> json) {
+    final status = storedStatus(json);
+    if (status == EntryStatus.ready.name) return;
+    throw ApiException(
+      httpStatus: 409,
+      code: ErrorCode.entryNotReady,
+      message: status == EntryStatus.failed.name
+          ? 'Dieser Eintrag konnte nicht verarbeitet werden.'
+          : 'Dieser Eintrag wird noch verarbeitet.',
+      details: {'status': status},
+    );
   }
 
   /// ID in the style of a MongoDB ObjectId: 24 hex characters.
@@ -628,7 +850,10 @@ class MockApiClient implements ApiClient {
   @visibleForTesting
   Future<Entry> correctWithJson(String id, Map<String, dynamic> body) async {
     await _wait(delay);
+    _runWorker();
     final json = _find(id);
+    // As in the backend: the status before the body.
+    _checkReady(json);
 
     // 1. Check everything. If any part is invalid, nothing is changed.
     final changes = _checkPatch(json, body);
@@ -654,7 +879,7 @@ class MockApiClient implements ApiClient {
     if (changed && original != null) {
       json['verification'] = checkEntry(json, original, checkedAt: timestamp);
     }
-    return Entry.fromJson(json);
+    return _view(json);
   }
 
   static const _correctable = {'type', 'documentDate', 'issuer', 'facts'};
@@ -936,8 +1161,14 @@ class MockApiClient implements ApiClient {
     // words (or the other way round, so "Hämoglobinwert" finds "Hämoglobin").
     final searchWords = words.where((w) => w.length >= 4).toSet();
     final hits = <(int, Map<String, dynamic>, String)>[];
-    // Only search documents of the chosen module.
-    for (final json in _entries.values.where((j) => j['module'] == moduleId)) {
+    // Only search read documents of the chosen module: an entry being read
+    // or failed is never a source (3.6).
+    _runWorker();
+    final searched = _entries.values.where(
+      (j) =>
+          j['module'] == moduleId && storedStatus(j) == EntryStatus.ready.name,
+    );
+    for (final json in searched) {
       for (final line in (json['fullText'] as String).split('\n')) {
         final lineWords = _words(line).where((w) => w.length >= 4).toList();
         final score = searchWords
@@ -957,13 +1188,15 @@ class MockApiClient implements ApiClient {
     final sentences = <String>[];
     for (final (_, json, excerpt) in best) {
       final summary = EntrySummary.fromJson(json);
+      // Only ready entries are searched, and they always have a type.
+      final type = summary.type!;
       final number = sources.length + 1;
       sources.add(
         Source(
           number: number,
           entryId: summary.id,
           module: summary.module,
-          type: summary.type,
+          type: type,
           issuer: summary.issuer,
           documentDate: summary.documentDate,
           excerpt: excerpt,
@@ -974,7 +1207,7 @@ class MockApiClient implements ApiClient {
           ? ''
           : ' vom ${summary.documentDate!.display}';
       sentences.add(
-        'Im Dokument „${_catalog.typeName(summary.module, summary.type)}“$byIssuer$onDate '
+        'Im Dokument „${_catalog.typeName(summary.module, type)}“$byIssuer$onDate '
         'steht: '
         '$excerpt [$number].',
       );
@@ -1575,4 +1808,25 @@ class _MockUser {
     consentVersion: consentVersion,
     timeZone: withTimeZone ? timeZone : null,
   );
+}
+
+/// What the mock "read" from a file or a text, instead of a model.
+class _Reading {
+  const _Reading({
+    required this.type,
+    required this.documentDate,
+    required this.issuer,
+    required this.fullText,
+    required this.facts,
+    this.importDay = false,
+  });
+
+  final String type;
+  final PlainDate? documentDate;
+
+  /// [documentDate] is the day of the import, not from the text.
+  final bool importDay;
+  final String? issuer;
+  final String fullText;
+  final List<Map<String, dynamic>> facts;
 }

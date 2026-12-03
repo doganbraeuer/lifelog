@@ -81,6 +81,9 @@ List<MockEntry> sampleData() {
         'correctedAt': '2026-11-03T19:05:31Z',
       },
     ],
+    // Checked by the user („Geprüft“), so the timeline shows a green check
+    // next to the orange marks of the other files.
+    'reviewedAt': '2026-11-03T19:10:12Z',
   };
 
   // Photo read by OCR: „/min“ was read as „/mln“, so the pulse is
