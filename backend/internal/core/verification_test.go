@@ -129,7 +129,7 @@ func TestVerify_Facts(t *testing.T) {
 		{"unit written together", Fact{Name: "Hb", Value: "14,2", Unit: ptr("g/dl")}, []string{"Hb 14,2g/dl"}, FieldConfirmed},
 		{"unit split by OCR", Fact{Name: "Hb", Value: "14,2", Unit: ptr("g/dl")}, []string{"Hb 14,2 g / dl"}, FieldConfirmed},
 		{"unit misread", Fact{Name: "Gesamtcholesterin", Value: "232", Unit: ptr("mg/dl")}, []string{"Gesamtcholesterin 232 mgjdl"}, FieldUnconfirmed},
-		{"unit after a flag", Fact{Name: "LDL", Value: "154", Unit: ptr("mg/dl")}, []string{"LDL 154 H * mg/dl"}, FieldConfirmed},
+		{"unit after a flag", Fact{Name: "LDL", Value: "154", Unit: ptr("mg/dl"), Flag: ptr("H")}, []string{"LDL 154 H * mg/dl"}, FieldConfirmed},
 		// Since NameRowRule (2026-12-03): the unit anywhere in the row of the
 		// name; flag and reference range often stand between (layout B).
 		{"unit later in the row", Fact{Name: "LDL", Value: "154", Unit: ptr("mg/dl")}, []string{"LDL 154 a b c mg/dl"}, FieldConfirmed},
