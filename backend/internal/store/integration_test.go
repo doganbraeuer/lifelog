@@ -86,14 +86,20 @@ func testStore(t *testing.T) (*Store, context.Context) {
 }
 
 // testEntry is synthetic. hash determines the file's sha256.
+// DocumentDateSource and Status hold the values the store reads back for
+// them, so a read entry can be compared with reflect.DeepEqual. UserID stays
+// empty: the owner is the argument of SaveEntry, and tests that compare set
+// it after saving.
 func testEntry(id, fileID, hash string) core.Entry {
 	return core.Entry{
 		ID: id, Module: "health", Type: "lab_report",
-		DocumentDate: ptr("2026-10-14"),
-		ImportedAt:   time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC),
-		Issuer:       ptr("Labor Muster GmbH"),
-		FullText:     "Hämoglobin 14,2 g/dl",
-		Facts:        []core.Fact{{ID: "f1", Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}},
+		DocumentDate:       ptr("2026-10-14"),
+		DocumentDateSource: core.DateSourceDocument,
+		Status:             core.EntryReady,
+		ImportedAt:         time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC),
+		Issuer:             ptr("Labor Muster GmbH"),
+		FullText:           "Hämoglobin 14,2 g/dl",
+		Facts:              []core.Fact{{ID: "f1", Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}},
 		File: core.File{ID: fileID, FileName: "befund.pdf", MimeType: core.MimePDF,
 			Size: 9, Sha256: hash},
 		Corrections:  []core.Correction{},

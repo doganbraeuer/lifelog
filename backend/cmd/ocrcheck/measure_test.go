@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -170,7 +171,7 @@ func TestExtraFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 1 || files[0].Doc != "01_lab_report_2026-01-20" || !files[0].Extra || !strings.HasPrefix(files[0].Path, "/") {
+	if len(files) != 1 || files[0].Doc != "01_lab_report_2026-01-20" || !files[0].Extra || !filepath.IsAbs(files[0].Path) {
 		t.Errorf("files %+v", files)
 	}
 	if got := documentKey("01_lab_report_2026-01-20_phone.jpg"); got != "01_lab_report_2026-01-20" {

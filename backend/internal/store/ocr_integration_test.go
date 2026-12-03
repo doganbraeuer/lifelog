@@ -96,6 +96,7 @@ func TestIntegration_SaveVerification(t *testing.T) {
 	if err := s.SaveEntry(ctx, testOwner, e); err != nil {
 		t.Fatal(err)
 	}
+	e.UserID = testOwner // GetEntry returns the owner
 	v := sampleVerification()
 	if found, err := s.SaveVerification(ctx, testOwner, e.ID, v); err != nil || !found {
 		t.Fatalf("SaveVerification: %v, %v", found, err)
