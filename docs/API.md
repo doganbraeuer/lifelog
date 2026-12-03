@@ -1118,6 +1118,13 @@ This also works for `text`.
    verification never makes an entry fail. After `MODEL_UNAVAILABLE` the
    upload is given back to the daily limit, as described in
    [daily limits](#daily-limits).
+   **Exception, since 2026-12-03:** if the model is unavailable
+   (`MODEL_UNAVAILABLE`, e.g. Gemini overloaded), the entry does **not**
+   become `failed` at once. It stays `processing` and is read again after
+   2, 10 and 30 minutes (`service.ModelWaitDelays`); only if the model is
+   still unavailable after the last pause it becomes `failed`. Meanwhile
+   other entries go on. The upload is given back once, at the first
+   unavailable attempt. „Erneut versuchen“ (3.30) starts the pauses anew.
 5. After a restart of the backend, entries still `processing` are read again
    from the start, in the same order. The worker reserves the entry it reads
    for 5 minutes, so a second backend on the same database never reads it

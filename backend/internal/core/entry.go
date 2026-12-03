@@ -78,6 +78,10 @@ type Entry struct {
 	// ReviewedAt: when the user marked the entry as checked (PUT
 	// /entries/{id}/review); nil until then. UTC.
 	ReviewedAt *time.Time
+	// ModelWaits: how often the upload worker put reading off because the
+	// model was unavailable (service.ModelWaitDelays). Internal, never part
+	// of the API.
+	ModelWaits int
 }
 
 // Fact is an extracted fact. Value always stays a string, exactly as on the

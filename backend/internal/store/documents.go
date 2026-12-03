@@ -57,6 +57,9 @@ type entryDoc struct {
 	QueuedAt    *time.Time `bson:"queuedAt,omitempty"`
 	Attempts    int        `bson:"attempts,omitempty"`
 	LockedUntil *time.Time `bson:"lockedUntil,omitempty"`
+	// ModelWaits: how often reading was put off because the model was
+	// unavailable (PostponeEntry; core.Entry.ModelWaits).
+	ModelWaits int `bson:"modelWaits,omitempty"`
 }
 
 // entryErrorDoc is entry.error: why reading failed (only for failed).
@@ -261,6 +264,7 @@ func (d entryDoc) toCore() core.Entry {
 		Status:       core.StatusOrReady(core.EntryStatus(d.Status)),
 		Error:        d.Error.toCore(),
 		ReviewedAt:   utcOrNil(d.ReviewedAt),
+		ModelWaits:   d.ModelWaits,
 	}
 }
 

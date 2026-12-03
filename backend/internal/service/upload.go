@@ -66,6 +66,10 @@ type input struct {
 	mimeType string
 	text     bool
 	read     func(ctx context.Context) (core.Extraction, error)
+	// noRefund: an unavailable model does not give the upload back. The
+	// worker sets it when it reads an entry again after a model wait: the
+	// first failed attempt gave it back already, once is enough.
+	noRefund bool
 }
 
 // DuplicateError: exactly this file already exists. EntryID names the
@@ -348,6 +352,15 @@ type readResult struct {
 	words  *core.OCRResult
 }
 
+// refundUpload gives the upload back if the model was unavailable, unless
+// in.noRefund (see input). It returns err unchanged.
+func (u *Uploader) refundUpload(ctx context.Context, in input, err error) error {
+	if in.noRefund {
+		return err
+	}
+	return refundIfUnavailable(ctx, u.usage, in.userID, core.LimitUploads, err)
+}
+
 // read runs steps 4–6 for in and gives the result the ID, owner, import
 // time and file of base. checkedAt is the time of the verification. The
 // synchronous upload and the worker use exactly this function, with the
@@ -365,7 +378,7 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 
 	extraction, err := in.read(ctx)
 	if err != nil {
-		return readResult{}, refundIfUnavailable(ctx, u.usage, in.userID, core.LimitUploads, err)
+		return readResult{}, u.refundUpload(ctx, in, err)
 	}
 
 	// 5. Check. Only field names go into the log, never values (health data).
@@ -385,7 +398,7 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	texts := core.SplitIntoChunks(entry.FullText, core.ChunkMaxChars)
 	vectors, err := u.embedder.EmbedChunks(ctx, texts)
 	if err != nil {
-		return readResult{}, refundIfUnavailable(ctx, u.usage, in.userID, core.LimitUploads, err)
+		return readResult{}, u.refundUpload(ctx, in, err)
 	}
 	if len(vectors) != len(texts) {
 		return readResult{}, fmt.Errorf("%d embeddings for %d chunks: %w",
