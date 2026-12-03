@@ -7,6 +7,13 @@
 //	go run ./cmd/ocrcheck -recheck         # show what checking every entry again would change
 //	go run ./cmd/ocrcheck -recheck -write  # check every entry again and store the result
 //	go run ./cmd/ocrcheck -values -out ../docs/ocr/2026-11-11-tesseract.md
+//
+// Privacy: checking prints only entry ID, type, counts and the kinds of
+// reasons why values were not confirmed, never file names, dates or
+// values, because on the server the entries belong to testers. -values
+// only describes the synthetic demo documents of the measurement, which
+// is skipped where there is no demo folder (the server).
+//
 //	go run ./cmd/ocrcheck -upscale 0       # measure without scaling small images up
 //	go run ./cmd/ocrcheck -downscale 3000  # measure with large images scaled down to 3000 pixels
 //	go run ./cmd/ocrcheck -extra ~/Desktop/01_lab_report_2026-01-20_paper.jpg
@@ -137,6 +144,12 @@ func run(o options) error {
 		return err
 	}
 
+	// The measurement needs the synthetic demo files; on the server there
+	// are none, so it is skipped there instead of failing.
+	if _, err := os.Stat(o.demoDir); err != nil {
+		fmt.Printf("No demo folder %s: measurement skipped.\n", o.demoDir)
+		return nil
+	}
 	rep, err := measure(ctx, pipeline, entries, o.demoDir, extra)
 	if err != nil {
 		return err
@@ -230,7 +243,14 @@ func fillIn(ctx context.Context, v *service.Verifier, entries []core.Entry, rech
 		if words != nil {
 			line += fmt.Sprintf(", %d words", len(words.Words))
 		}
-		fmt.Printf("  %s  %-13s %-10s %-45s %s\n", e.ID, e.Type, deref(e.DocumentDate), e.File.FileName, line)
+		// Only ID, type and counts: on the server the entries belong to
+		// testers, and file names, dates and values can be health data.
+		fmt.Printf("  %s  %-13s %s\n", e.ID, e.Type, line)
+		if words != nil && ver.Confirmed < ver.Total {
+			for _, r := range sortedReasons(core.FactMissReasons(e, *words)) {
+				fmt.Printf("      not confirmed: %2d × %s\n", r.n, r.reason)
+			}
+		}
 		if write {
 			if err := v.Save(ctx, e, ver, words); err != nil {
 				return fmt.Errorf("entry %s: %w", e.ID, err)
@@ -246,6 +266,26 @@ func fillIn(ctx context.Context, v *service.Verifier, entries []core.Entry, rech
 	}
 	fmt.Println()
 	return nil
+}
+
+type reasonCount struct {
+	reason string
+	n      int
+}
+
+// sortedReasons: most frequent first.
+func sortedReasons(m map[string]int) []reasonCount {
+	out := make([]reasonCount, 0, len(m))
+	for r, n := range m {
+		out = append(out, reasonCount{r, n})
+	}
+	slices.SortFunc(out, func(a, b reasonCount) int {
+		if a.n != b.n {
+			return b.n - a.n
+		}
+		return strings.Compare(a.reason, b.reason)
+	})
+	return out
 }
 
 // result: "checked via ocr, 5 of 6 confirmed" or "unchecked/not_run".

@@ -356,3 +356,105 @@ func looksLikeValue(key string) bool {
 }
 
 func hasDigit(s string) bool { return strings.IndexFunc(s, unicode.IsDigit) >= 0 }
+
+// Reasons why the strict rule does not confirm a fact (FactMissReasons).
+// Categories only, never names or values.
+const (
+	MissNameAndValue    = "neither name nor value in the document"
+	MissName            = "name not in the document (the value is)"
+	MissNextRow         = "value in the next row, not in the row of the name"
+	MissOtherFirst      = "another value comes first after the name"
+	MissNotInRow        = "value not in the row of the name"
+	MissUnitInRow       = "unit not in the row"
+	MissUnitNextToValue = "unit not next to the value (several units in the row)"
+	MissFlag            = "lab mark does not match"
+)
+
+// FactMissReasons counts, per reason, the facts of e that the strict rule
+// does not confirm in r. For measuring on the server (cmd/ocrcheck): the
+// entries there belong to testers, so the result holds only categories
+// and counts, never names, values or file names.
+func FactMissReasons(e Entry, r OCRResult) map[string]int {
+	d := newDocument(arrangeRows(r.Words), false)
+	out := map[string]int{}
+	if len(d.tokens) == 0 {
+		return out
+	}
+	for _, f := range e.Facts {
+		if normalizeKey(f.Value) == "" || len(d.findFactNameRow(f)) > 0 {
+			continue
+		}
+		out[d.missReason(f)]++
+	}
+	return out
+}
+
+// missReason: the most specific reason over all places of the name.
+func (d *document) missReason(f Fact) string {
+	value := normalizeKey(f.Value)
+	ends := d.nameEnds(f.Name)
+	if len(ends) == 0 {
+		if len(d.find(value)) > 0 {
+			return MissName
+		}
+		return MissNameAndValue
+	}
+	var units []string
+	if f.Unit != nil {
+		units = unitKeys(*f.Unit)
+	}
+	numeric := hasDigit(value)
+	rank := map[string]int{MissNotInRow: 0, MissNextRow: 1, MissOtherFirst: 2, MissUnitInRow: 3, MissUnitNextToValue: 3, MissFlag: 4}
+	best := MissNotInRow
+	consider := func(r string) {
+		if rank[r] > rank[best] {
+			best = r
+		}
+	}
+	for _, end := range ends {
+		k := d.firstValueAfter(end, units, numeric)
+		if k >= 0 {
+			if m, ok := d.matchAt(k, value); ok {
+				switch {
+				case len(units) > 0 && !d.unitFits(m, units) && d.unitsInLine(m) >= 2:
+					consider(MissUnitNextToValue)
+				case len(units) > 0 && !d.unitFits(m, units):
+					consider(MissUnitInRow)
+				default:
+					consider(MissFlag)
+				}
+				continue
+			}
+		}
+		if d.valueInRowAfter(end, value) {
+			consider(MissOtherFirst)
+		} else if d.valueInNextRow(end, value) {
+			consider(MissNextRow)
+		}
+	}
+	return best
+}
+
+// valueInRowAfter: does the value start somewhere after token end in its row?
+func (d *document) valueInRowAfter(end int, value string) bool {
+	for t := end + 1; t < len(d.tokens) && d.tokensOnSameLine(end, t); t++ {
+		if _, ok := d.matchAt(t, value); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// valueInNextRow: does the value start in the row after the row of end?
+func (d *document) valueInNextRow(end int, value string) bool {
+	t := end + 1
+	for t < len(d.tokens) && d.tokensOnSameLine(end, t) {
+		t++
+	}
+	for first := t; t < len(d.tokens) && d.tokensOnSameLine(first, t); t++ {
+		if _, ok := d.matchAt(t, value); ok {
+			return true
+		}
+	}
+	return false
+}
