@@ -27,6 +27,12 @@ import (
 //  3. Name words of at most shortNameChars characters must match a whole
 //     word: "Mg" must not match the unit "mg/dl", "MCH" not "MCHC".
 //     Longer words match as a prefix ("Glukose" finds "Glukose-nüchtern").
+//  4. The lab's mark (Fact.Flag, plan item H): a flag the model read must
+//     be in the row of the name, or the value stays unconfirmed (no "vom
+//     Labor markiert" that nobody printed). And if the model read no flag
+//     but a letter mark ("H", "L", "*", "↑") stands right after the value
+//     or its unit, the model missed it: unconfirmed too. "+" and "-" are
+//     not checked here (on a urine strip they are the values).
 //
 // A name that is spelled differently in the document ("25-OH-Vitamin D3"
 // for "Vitamin D") is not found: the value then stays unconfirmed, which
@@ -122,26 +128,71 @@ func (d *document) findFactNameRow(f Fact) []match {
 		// a number must stay in the row.
 		if m, ok := d.matchAt(k, value); ok && (!numeric || d.tokensOnSameLine(k, m.last)) {
 			if len(units) == 0 {
-				out = append(out, m)
+				if d.flagFits(end, m, m, f.Flag) {
+					out = append(out, m)
+				}
 			} else if d.unitFits(m, units) {
 				// The location covers the unit too if it follows the value
 				// directly (also its OCR confidence counts then).
+				full := m
 				if u, ok := d.unitAfter(m, units); ok {
-					m.last = u.last
+					full.last = u.last
 				}
-				out = append(out, m)
+				if d.flagFits(end, m, full, f.Flag) {
+					out = append(out, full)
+				}
 			}
 			continue
 		}
 		// Written together: "14,2g/dl".
 		for _, u := range units {
 			if m, ok := d.matchAt(k, value+u); ok && d.tokensOnSameLine(k, m.last) {
-				out = append(out, m)
+				if d.flagFits(end, m, m, f.Flag) {
+					out = append(out, m)
+				}
 				break
 			}
 		}
 	}
 	return sortedUnique(out)
+}
+
+// flagFits checks rule 4. end is the last token of the name, value the
+// tokens of the value, full the value with a unit that follows it.
+func (d *document) flagFits(end int, value, full match, flag *string) bool {
+	if flag != nil {
+		key := normalizeWord(*flag)
+		if key == "" {
+			return true
+		}
+		for t := end + 1; t < len(d.tokens) && d.tokensOnSameLine(end, t); t++ {
+			if t >= value.first && t <= value.last {
+				continue
+			}
+			if d.tokens[t].key == key {
+				return true
+			}
+		}
+		return false
+	}
+	// No flag read: is there a letter mark right after the value or its unit?
+	for _, last := range []int{value.last, full.last} {
+		t := last + 1
+		if t < len(d.tokens) && d.tokensOnSameLine(t, last) && isLetterFlag(d.tokens[t].key) {
+			return false
+		}
+	}
+	return true
+}
+
+// isLetterFlag: a lab mark that is never a value itself (unlike "+" and
+// "-" on a urine strip).
+func isLetterFlag(key string) bool {
+	switch key {
+	case "h", "l", "hh", "ll", "*", "**", "!", "↑", "↓", "↑↑", "↓↓":
+		return true
+	}
+	return false
 }
 
 // nameEnds returns, for every place where the name starts, the token

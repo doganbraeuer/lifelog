@@ -110,7 +110,11 @@ func surveyLines(l surveyLayout) []string {
 }
 
 func surveyFact(i int, r surveyRow, value string) Fact {
-	return Fact{ID: fmt.Sprintf("f%d", i+1), Name: r.name, Value: value, Unit: ptr(r.unit)}
+	f := Fact{ID: fmt.Sprintf("f%d", i+1), Name: r.name, Value: value, Unit: ptr(r.unit)}
+	if r.flag != "" {
+		f.Flag = ptr(r.flag) // the model read the lab's mark (rule 4)
+	}
+	return f
 }
 
 func surveyDocument(lines ...string) *document {
@@ -122,21 +126,20 @@ func TestLayoutSurvey(t *testing.T) {
 	for i, r := range surveyRows {
 		facts = append(facts, surveyFact(i, r, r.value))
 	}
-	e := Entry{Facts: facts}
-
 	for li, l := range surveyLayouts {
 		lines := surveyLines(l)
-		v := Verify(e, ocrPage(lines...), checkTime)
 		d := surveyDocument(lines...)
 
-		strict := 0
+		strict, old := 0, 0
 		reasons := map[string]int{}
 		var examples []string
 		for i, f := range facts {
 			if len(d.findFactNameRow(f)) > 0 {
 				strict++
 			}
-			if field(t, v, "facts."+f.ID).Status == FieldConfirmed {
+			// The old rule directly: Verify uses the strict one since #47.
+			if len(d.findFact(f)) > 0 {
+				old++
 				continue
 			}
 			reason := surveyReason(d, f)
@@ -146,7 +149,7 @@ func TestLayoutSurvey(t *testing.T) {
 			}
 		}
 
-		t.Logf("%-36s alte Regel %2d/%d · strenge Regel %2d/%d", l.name, v.Confirmed, len(facts), strict, len(facts))
+		t.Logf("%-36s alte Regel %2d/%d · strenge Regel %2d/%d", l.name, old, len(facts), strict, len(facts))
 		keys := make([]string, 0, len(reasons))
 		for k := range reasons {
 			keys = append(keys, k)
@@ -158,8 +161,8 @@ func TestLayoutSurvey(t *testing.T) {
 		for _, ex := range examples {
 			t.Logf("      z. B. %s", ex)
 		}
-		if li == 0 && v.Confirmed != len(facts) {
-			t.Errorf("layout A lost %d values; the survey itself is broken", len(facts)-v.Confirmed)
+		if li == 0 && old != len(facts) {
+			t.Errorf("layout A lost %d values; the survey itself is broken", len(facts)-old)
 		}
 	}
 }
@@ -200,7 +203,7 @@ func TestNameRowRule_Cases(t *testing.T) {
 		want bool
 	}{
 		{"written together", "Hämoglobin 14,2g/dl 12,0 - 16,0", Fact{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, true},
-		{"unit with digits before value", "Leukozyten x10^9/l 6,8 H 4,0 - 10,0", Fact{Name: "Leukozyten", Value: "6,8", Unit: ptr("G/l")}, true},
+		{"unit with digits before value", "Leukozyten x10^9/l 6,8 H 4,0 - 10,0", Fact{Name: "Leukozyten", Value: "6,8", Unit: ptr("G/l"), Flag: ptr("H")}, true},
 		{"superscript unit", "Leukozyten 6,8 10⁹/l 4,0 - 10,0", Fact{Name: "Leukozyten", Value: "6,8", Unit: ptr("G/l")}, true},
 		{"comparison sign apart", "CRP < 0,5 mg/dl < 0,5", Fact{Name: "CRP", Value: "<0,5", Unit: ptr("mg/dl")}, true},
 		{"word value", "Nitrit negativ negativ", Fact{Name: "Nitrit", Value: "negativ"}, true},
@@ -215,8 +218,18 @@ func TestNameRowRule_Cases(t *testing.T) {
 		{"short name: MCH is not MCHC", "MCHC 33,6 g/dl 32 - 36", Fact{Name: "MCH", Value: "33,6", Unit: ptr("g/dl")}, false},
 		{"two units: own unit next to value", "HbA1c 5,4 % 36 mmol/mol", Fact{Name: "HbA1c", Value: "5,4", Unit: ptr("%")}, true},
 		{"two units: other unit is not enough", "HbA1c 5,4 % 36 mmol/mol", Fact{Name: "HbA1c", Value: "5,4", Unit: ptr("mmol/mol")}, false},
-		{"two units: flag between value and unit", "Glukose 94 H mg/dl 5,2 mmol/l", Fact{Name: "Glukose", Value: "94", Unit: ptr("mg/dl")}, true},
-		{"two units, unit far away: safe side", "Glukose 94 H 70 - 100 mg/dl 5,2 mmol/l", Fact{Name: "Glukose", Value: "94", Unit: ptr("mg/dl")}, false},
+		{"two units: flag between value and unit", "Glukose 94 H mg/dl 5,2 mmol/l", Fact{Name: "Glukose", Value: "94", Unit: ptr("mg/dl"), Flag: ptr("H")}, true},
+		{"two units, unit far away: safe side", "Glukose 94 H 70 - 100 mg/dl 5,2 mmol/l", Fact{Name: "Glukose", Value: "94", Unit: ptr("mg/dl"), Flag: ptr("H")}, false},
+		// Rule 4, the lab's mark (plan item H).
+		{"flag read and printed", "Kalium 5,4 H 3,5 - 5,1 mmol/l", Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l"), Flag: ptr("H")}, true},
+		{"flag invented", "Kalium 4,1 3,5 - 5,1 mmol/l", Fact{Name: "Kalium", Value: "4,1", Unit: ptr("mmol/l"), Flag: ptr("H")}, false},
+		{"flag missed after value", "Kalium 5,4 H 3,5 - 5,1 mmol/l", Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l")}, false},
+		{"flag missed after unit", "Kalium 5,4 mmol/l H 3,5 - 5,1", Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l")}, false},
+		{"flag between value and unit", "Kalium 5,4 H mmol/l 3,5 - 5,1", Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l"), Flag: ptr("H")}, true},
+		{"wrong flag", "Kalium 5,4 H 3,5 - 5,1 mmol/l", Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l"), Flag: ptr("L")}, false},
+		// "+" counts as a mark when looking for the first value, so a urine
+		// strip value stays orange (accepted in review #42, safe side).
+		{"urine ++ stays orange", "Eiweiß ++ negativ", Fact{Name: "Eiweiß", Value: "++"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
