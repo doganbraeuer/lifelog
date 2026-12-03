@@ -118,11 +118,11 @@ class _LifelogAppState extends State<LifelogApp> {
     clock: widget.clock,
   );
 
-  /// The files chosen for uploading, sent one after another while the
-  /// session is ready.
   /// Display preferences of this device; they stay after logout.
   late final _display = DisplaySettings(widget.displaySettingsStore);
 
+  /// The files chosen for uploading, sent one after another while the
+  /// session is ready.
   late final _queue = UploadQueue(
     storage: widget.queueStorage,
     api: _session.api,
