@@ -59,10 +59,11 @@ type Verification struct {
 	Total     int
 	Fields    []FieldCheck // never nil
 	// NameRowRule: true if Verify looked for every value only in the row of
-	// its name. Only then can a digital PDF (pdf_text) count as needing no
-	// review (NeedsReview, rule 3). Verify does not set it yet (a value with
-	// a unit or longer than shortValueChars counts anywhere in the
-	// document); plan item F sets it. Stored, not part of the API response.
+	// its name (findFactNameRow, verification_namerow.go). Only then can a
+	// digital PDF (pdf_text) count as needing no review (NeedsReview, rule
+	// 3). Verify sets it since 2026-12-03 (plan item F); VerifyText does
+	// not (an entered text has no rows). Entries checked before keep false
+	// until ocrcheck -recheck -write. Stored, not part of the API response.
 	NameRowRule bool
 }
 
@@ -110,6 +111,7 @@ func Verify(e Entry, r OCRResult, now time.Time) Verification {
 	if len(d.tokens) == 0 {
 		return Unchecked(ReasonNoText)
 	}
+	d.nameRow = true // facts by the strict rule (NameRowRule)
 	return d.verify(e, d.source(), r.Engine, now)
 }
 
@@ -145,6 +147,9 @@ type document struct {
 	words  []OCRWord
 	tokens []token
 	text   bool // text import: locations are ranges, no confidence
+	// nameRow: facts are checked by the strict rule (findFactNameRow) and
+	// the result carries NameRowRule. Files only.
+	nameRow bool
 }
 
 func newDocument(words []OCRWord, text bool) *document {
@@ -163,11 +168,12 @@ type match struct{ first, last int }
 func (d *document) verify(e Entry, source, engine string, now time.Time) Verification {
 	at := now.UTC()
 	v := Verification{
-		Status:    VerificationChecked,
-		Source:    source,
-		Engine:    engine,
-		CheckedAt: &at,
-		Fields:    []FieldCheck{},
+		Status:      VerificationChecked,
+		Source:      source,
+		Engine:      engine,
+		CheckedAt:   &at,
+		Fields:      []FieldCheck{},
+		NameRowRule: d.nameRow,
 	}
 	add := func(field string, best, all []match) {
 		fc := d.fieldCheck(field, best, all)
@@ -200,7 +206,12 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 		add("issuer", best, all)
 	}
 	for _, f := range e.Facts {
-		all := d.findFact(f)
+		var all []match
+		if d.nameRow {
+			all = d.findFactNameRow(f)
+		} else {
+			all = d.findFact(f)
+		}
 		add("facts."+f.ID, head(all), all)
 	}
 

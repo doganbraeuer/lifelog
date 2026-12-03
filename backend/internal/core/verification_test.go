@@ -130,7 +130,9 @@ func TestVerify_Facts(t *testing.T) {
 		{"unit split by OCR", Fact{Name: "Hb", Value: "14,2", Unit: ptr("g/dl")}, []string{"Hb 14,2 g / dl"}, FieldConfirmed},
 		{"unit misread", Fact{Name: "Gesamtcholesterin", Value: "232", Unit: ptr("mg/dl")}, []string{"Gesamtcholesterin 232 mgjdl"}, FieldUnconfirmed},
 		{"unit after a flag", Fact{Name: "LDL", Value: "154", Unit: ptr("mg/dl")}, []string{"LDL 154 H * mg/dl"}, FieldConfirmed},
-		{"unit too far", Fact{Name: "LDL", Value: "154", Unit: ptr("mg/dl")}, []string{"LDL 154 a b c mg/dl"}, FieldUnconfirmed},
+		// Since NameRowRule (2026-12-03): the unit anywhere in the row of the
+		// name; flag and reference range often stand between (layout B).
+		{"unit later in the row", Fact{Name: "LDL", Value: "154", Unit: ptr("mg/dl")}, []string{"LDL 154 a b c mg/dl"}, FieldConfirmed},
 		{"unit in next line", Fact{Name: "LDL", Value: "154", Unit: ptr("mg/dl")}, []string{"LDL 154", "mg/dl"}, FieldUnconfirmed},
 		{"decimal point vs comma", Fact{Name: "Hb", Value: "14.2", Unit: ptr("g/dl")}, []string{"Hb 14,2 g/dl"}, FieldConfirmed},
 		{"less than", Fact{Name: "CRP", Value: "<0,5", Unit: ptr("mg/dl")}, []string{"CRP < 0,5 mg/dl"}, FieldConfirmed},
@@ -142,7 +144,9 @@ func TestVerify_Facts(t *testing.T) {
 		{"short value in name line", Fact{Name: "Packungen", Value: "2"}, []string{"Packungen: 2"}, FieldConfirmed},
 		{"short value elsewhere", Fact{Name: "Packungen", Value: "2"}, []string{"Seite 2"}, FieldUnconfirmed},
 		{"short value, name prefix", Fact{Name: "Glukose", Value: "98"}, []string{"Glukose-nüchtern 98"}, FieldConfirmed},
-		{"long value without name", Fact{Name: "Dosierung", Value: "1-0-1"}, []string{"Einnahme 1-0-1"}, FieldConfirmed},
+		// Since NameRowRule: a value whose name is not in the document stays
+		// unconfirmed, however long it is (safe side, orange).
+		{"long value without name", Fact{Name: "Dosierung", Value: "1-0-1"}, []string{"Einnahme 1-0-1"}, FieldUnconfirmed},
 		{"empty after normalizing", Fact{Name: "X", Value: "."}, []string{"X ."}, FieldUnconfirmed},
 	}
 	for _, tt := range tests {
@@ -160,8 +164,9 @@ func TestVerify_FactPrefersNameLine(t *testing.T) {
 	f := Fact{ID: "f1", Name: "Glukose", Value: "98", Unit: ptr("mg/dl")}
 	v := Verify(Entry{Facts: []Fact{f}}, ocrPage("Referenz 98 mg/dl", "Glukose 98 mg/dl"), checkTime)
 	fc := field(t, v, "facts.f1")
-	if len(fc.Locations) != 2 || fc.Locations[0].Box.Y != 0.05 || fc.Locations[1].Box.Y != 0 {
-		t.Errorf("locations = %+v, want the Glukose line (y 0.05) first", fc.Locations)
+	// Since NameRowRule only the row of the name counts.
+	if len(fc.Locations) != 1 || fc.Locations[0].Box.Y != 0.05 {
+		t.Errorf("locations = %+v, want only the Glukose line (y 0.05)", fc.Locations)
 	}
 }
 
