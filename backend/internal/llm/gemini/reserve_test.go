@@ -54,9 +54,12 @@ func shortGemini(generate generateFunc, fallback string, limit, reserve time.Dur
 	return g
 }
 
+// Limit and reserve are 4× those of the other tests: on Windows a timer can
+// be ~16 ms late, which made the fallback's ~120 ms look like 70 ms once.
+// With 1.2 s and 480 ms that jitter no longer decides the result.
 func TestReserve_HangingMainModelLeavesTimeForFallback(t *testing.T) {
 	ct := &callTimes{remaining: map[string]time.Duration{}}
-	g := shortGemini(hangingMainModel(ct), "fallback", 300*time.Millisecond, 120*time.Millisecond)
+	g := shortGemini(hangingMainModel(ct), "fallback", 1200*time.Millisecond, 480*time.Millisecond)
 
 	start := time.Now()
 	x, err := g.ReadDocument(context.Background(), []byte("%PDF-"), "application/pdf", []string{"lab_report"})
@@ -65,15 +68,15 @@ func TestReserve_HangingMainModelLeavesTimeForFallback(t *testing.T) {
 	if err != nil || x.Type != "lab_report" {
 		t.Fatalf("want success via the fallback model, got %+v, %v", x, err)
 	}
-	// The main model saw a deadline of ~180 ms (300 − 120), not 300 ms.
-	if r := ct.remaining["main"]; r > 190*time.Millisecond || r < 150*time.Millisecond {
-		t.Errorf("main model had %v until the deadline, want ~180ms", r)
+	// The main model saw a deadline of ~720 ms (1200 − 480), not 1200 ms.
+	if r := ct.remaining["main"]; r > 760*time.Millisecond || r < 600*time.Millisecond {
+		t.Errorf("main model had %v until the deadline, want ~720ms", r)
 	}
 	// About the reserve remained for the fallback.
-	if r := ct.remaining["fallback"]; r < 90*time.Millisecond {
-		t.Errorf("fallback model only had %v, want ~120ms reserve", r)
+	if r := ct.remaining["fallback"]; r < 360*time.Millisecond {
+		t.Errorf("fallback model only had %v, want ~480ms reserve", r)
 	}
-	if duration > 300*time.Millisecond {
+	if duration > 1200*time.Millisecond {
 		t.Errorf("total duration %v exceeds the limit", duration)
 	}
 }
