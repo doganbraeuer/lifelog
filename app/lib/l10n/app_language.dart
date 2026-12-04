@@ -11,6 +11,10 @@ import 'app_localizations.dart';
 
 /// Languages whose texts a native speaker has reviewed. Every other shipped
 /// language shows „(Entwurf)“ in the language setting, in every build.
+///
+/// The entries are tags in the form of [Locale.toLanguageTag] (e.g.
+/// `'pt-BR'`, not `'pt_BR'` as in the .arb file name): the language setting
+/// compares them with `toLanguageTag()` of the shipped locales.
 const reviewedLanguages = {'de'};
 
 /// The language of the app.
