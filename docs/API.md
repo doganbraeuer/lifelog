@@ -826,7 +826,7 @@ Every entry gets four fields, in the full entry and in the short form:
 | Field | Type | Note |
 |---|---|---|
 | `status` | String | `processing`: accepted, being read in the background ([3.1](#in-the-background-proposal-background-uploads)). `ready`: read and stored, like every entry so far. `failed`: reading failed, see `error`; the original file is kept. Entries stored before, and every synchronous upload, have `ready`. |
-| `error` | Object or `null` | Only for `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload. `null` otherwise. |
+| `error` | Object or `null` | Only for `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload (the app shows its own text per `code`, see [error format](#error-format)). `null` otherwise. |
 | `needsReview` | Boolean | `true` if the user should check the recognized values against the original, see below. Always `false` for `processing` and `failed`. |
 | `reviewedAt` | String or `null` | When the user marked the entry as checked ([3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)), RFC 3339, UTC. `null` until then. |
 

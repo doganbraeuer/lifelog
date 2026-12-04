@@ -24,7 +24,16 @@ user-visible terms is in [UI terms](#ui-terms-2026-12-04).
 - Code values (modules, types, sort values): lowercase, snake_case if more
   than one word (`lab_report`).
 - Error codes: UPPER_SNAKE_CASE (`ENTRY_NOT_FOUND`).
-- User-visible texts (since 2026-12-04): the app is multilingual. Its texts live in `app/lib/l10n/app_<language>.arb`; English (`app_en.arb`) is the template, German is the language of the current users; the wording of each term is in [UI terms](#ui-terms-2026-12-04). Never translated: document content and user input (full texts, values, units, names, quotes, routine names, notes), and sample data, test documents and calibration questions. The API field `message` stays German for now (older APKs show it directly); the app shows its own text per `code`. Model answers and the fixed sentence follow `Accept-Language` (German without the header).
+- User-visible texts (since 2026-12-04): the app is multilingual. Its
+  texts live in `app/lib/l10n/app_<language>.arb`; English (`app_en.arb`)
+  is the template, German is the language of the current users; the
+  wording of each term is in [UI terms](#ui-terms-2026-12-04). Never
+  translated: document content and user input (full texts, values, units,
+  names, quotes, routine names, notes), and sample data, test documents
+  and calibration questions. The API field `message` stays German for now
+  (older APKs show it directly); the app shows its own text per `code`.
+  Model answers and the fixed sentence follow `Accept-Language` (German
+  without the header).
 
 ## Domain terms
 
@@ -262,7 +271,8 @@ The backend never sends these; the app sets them itself in an
 
 ## Module and type codes
 
-Display names come from the app's ARB files; German and English are in [UI terms](#ui-terms-2026-12-04).
+Display names come from the app's ARB files; German and English are in
+[UI terms](#ui-terms-2026-12-04).
 
 | Module (German code) | English code | Display name (German) |
 |---|---|---|
@@ -764,7 +774,8 @@ history.
 ### App (login)
 
 Added 2026-11-18. Names in the app (`app/lib/`), all app-internal. Display
-texts are German and quoted as they appear.
+texts are quoted in German as they appear in today's app; the English
+wording is in [UI terms](#ui-terms-2026-12-04).
 
 | German | English | Dart type / file |
 |---|---|---|
@@ -864,7 +875,8 @@ else below is stage 1.
 
 Added 2026-11-27; the rows for „Übersicht“, the status icon and the dialog
 „Uhrzeit“ were added 2026-12-02. Names in the app (`app/lib/`), all
-app-internal. Display texts are German and quoted as they appear.
+app-internal. Display texts are quoted in German as they appear in today's
+app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 
 | German | English | Dart type / file |
 |---|---|---|
@@ -911,7 +923,7 @@ the Dart names below are those in the code.
 | Hochladen im Hintergrund | background upload | form field `mode=background` (default `wait`); Go `service.Upload.Background`, `service.TextUpload.Background`; `202 Accepted` | |
 | Eintrag annehmen (Datei und Eintrag `processing` speichern) | accept | Go `Uploader.accept` (internal) | |
 | Verarbeitungsstatus eines Eintrags (never just „Status“ in code: `verification.status` exists) | entry status: `processing`, `ready`, `failed` | Go `core.EntryStatus` (`EntryProcessing`, `EntryReady`, `EntryFailed`); Dart `EntryStatus` (`.processing`, `.ready`, `.failed`); `status` | „Wird verarbeitet“, –, „Fehlgeschlagen“ |
-| Fehler beim Lesen (am Eintrag) | entry error | `error` (`code`, `message`); Go `core.EntryError` (`EntryErrorUnreadable`, `EntryErrorExtractionFailed`, `EntryErrorModelUnavailable`, `EntryErrorInternal`, the same texts as a synchronous upload); Dart `EntryError` | the German `message` |
+| Fehler beim Lesen (am Eintrag) | entry error | `error` (`code`, `message`); Go `core.EntryError` (`EntryErrorUnreadable`, `EntryErrorExtractionFailed`, `EntryErrorModelUnavailable`, `EntryErrorInternal`, the same texts as a synchronous upload); Dart `EntryError` | the German `message`; since 2026-12-04 the app's own text per `code` |
 | fehlender Status = gelesen (Einträge vor 2026-12-02) | status or ready | Go `core.StatusOrReady` | |
 | welche Einträge die Zeitleiste zeigt | list status | query `status=ready` / `all`; Go `core.ListStatus` (`ListReady`, `ListAll`), `core.ParseListStatus` | |
 | Eintrag noch nicht gelesen bzw. nicht fehlgeschlagen (409) | entry not ready / not failed | Go `core.EntryNotReadyError`, `core.EntryNotFailedError` (field `Status` → `details.status`) | |
