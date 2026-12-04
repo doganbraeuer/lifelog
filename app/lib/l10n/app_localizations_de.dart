@@ -555,4 +555,49 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get errorFieldFutureTakenAt =>
       'Der Zeitpunkt darf nicht in der Zukunft liegen.';
+
+  @override
+  String get commonCancel => 'Abbrechen';
+
+  @override
+  String get commonSave => 'Speichern';
+
+  @override
+  String get commonTryAgain => 'Erneut versuchen';
+
+  @override
+  String get commonLogOut => 'Abmelden';
+
+  @override
+  String get loginLogIn => 'Anmelden';
+
+  @override
+  String get loginWelcome => 'Willkommen bei Lifelog';
+
+  @override
+  String get loginUsername => 'Benutzername';
+
+  @override
+  String get loginPassword => 'Passwort';
+
+  @override
+  String get loginMissingFields => 'Bitte Benutzername und Passwort eingeben.';
+
+  @override
+  String get loginForgotPassword => 'Passwort vergessen? Melde dich bei uns.';
+
+  @override
+  String get loginNoticeRelogin => 'Bitte melde dich erneut an.';
+
+  @override
+  String loginMockAccounts(String start, String admin) {
+    return 'Mock-Zugänge: tester01 / $start oder admin / $admin';
+  }
+
+  @override
+  String get mockBadge => 'Mock';
+
+  @override
+  String get mockTooltip =>
+      'Die App zeigt Beispieldaten, kein Backend verbunden.';
 }

@@ -143,5 +143,19 @@
   "errorFieldInstant": "Bitte einen gültigen Zeitpunkt angeben.",
   "errorFieldNoOccurrence": "Zu diesem Zeitpunkt ist kein Termin der Routine geplant.",
   "errorFieldFutureOccurrence": "Termine in der Zukunft können noch nicht eingetragen werden.",
-  "errorFieldFutureTakenAt": "Der Zeitpunkt darf nicht in der Zukunft liegen."
+  "errorFieldFutureTakenAt": "Der Zeitpunkt darf nicht in der Zukunft liegen.",
+  "commonCancel": "Abbrechen",
+  "commonSave": "Speichern",
+  "commonTryAgain": "Erneut versuchen",
+  "commonLogOut": "Abmelden",
+  "loginLogIn": "Anmelden",
+  "loginWelcome": "Willkommen bei Lifelog",
+  "loginUsername": "Benutzername",
+  "loginPassword": "Passwort",
+  "loginMissingFields": "Bitte Benutzername und Passwort eingeben.",
+  "loginForgotPassword": "Passwort vergessen? Melde dich bei uns.",
+  "loginNoticeRelogin": "Bitte melde dich erneut an.",
+  "loginMockAccounts": "Mock-Zugänge: tester01 / {start} oder admin / {admin}",
+  "mockBadge": "Mock",
+  "mockTooltip": "Die App zeigt Beispieldaten, kein Backend verbunden."
 }

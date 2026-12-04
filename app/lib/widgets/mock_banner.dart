@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
+
 /// Small badge in the app bar while the app runs with mock data.
 /// That way nobody mistakes the sample data for real results.
 class MockBanner extends StatelessWidget {
@@ -11,8 +13,9 @@ class MockBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!visible) return const SizedBox.shrink();
     final colors = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     return Tooltip(
-      message: 'Die App zeigt Beispieldaten, kein Backend verbunden.',
+      message: l10n.mockTooltip,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 8),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -21,7 +24,7 @@ class MockBanner extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
-          'Mock',
+          l10n.mockBadge,
           style: TextStyle(color: colors.onTertiaryContainer, fontSize: 12),
         ),
       ),

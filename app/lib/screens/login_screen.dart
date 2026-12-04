@@ -37,7 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final username = _username.text.trim();
     final password = _password.text;
     if (username.isEmpty || password.isEmpty) {
-      setState(() => _error = 'Bitte Benutzername und Passwort eingeben.');
+      setState(() => _error = context.l10n.loginMissingFields);
       return;
     }
     FocusScope.of(context).unfocus();
@@ -62,12 +62,16 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final notice = session.notice;
+    final notice = switch (session.notice) {
+      SessionNotice.relogin => l10n.loginNoticeRelogin,
+      null => null,
+    };
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Anmelden'),
+        title: Text(l10n.loginLogIn),
         actions: [MockBanner(visible: session.api.isMock)],
       ),
       body: SafeArea(
@@ -83,7 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Icon(Icons.lock_outline, size: 48, color: colors.primary),
                     const SizedBox(height: 12),
                     Text(
-                      'Willkommen bei Lifelog',
+                      l10n.loginWelcome,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.headlineSmall,
                     ),
@@ -103,15 +107,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       keyboardType: TextInputType.visiblePassword,
                       autofillHints: const [AutofillHints.username],
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Benutzername',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n.loginUsername,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 16),
                     PasswordField(
                       controller: _password,
-                      label: 'Passwort',
+                      label: l10n.loginPassword,
                       enabled: !_busy,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _submit(),
@@ -136,11 +140,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Anmelden'),
+                          : Text(l10n.loginLogIn),
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Passwort vergessen? Melde dich bei uns.',
+                      l10n.loginForgotPassword,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
@@ -149,9 +153,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     if (session.api.isMock) ...[
                       const SizedBox(height: 24),
                       Text(
-                        'Mock-Zugänge: tester01 / '
-                        '${MockApiClient.mockStartPassword} oder admin / '
-                        '${MockApiClient.mockAdminPassword}',
+                        l10n.loginMockAccounts(
+                          MockApiClient.mockStartPassword,
+                          MockApiClient.mockAdminPassword,
+                        ),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colors.onSurfaceVariant,

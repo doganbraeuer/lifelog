@@ -35,7 +35,7 @@ class ErrorView extends StatelessWidget {
               const SizedBox(height: 16),
               FilledButton.tonal(
                 onPressed: onRetry,
-                child: const Text('Erneut versuchen'),
+                child: Text(context.l10n.commonTryAgain),
               ),
             ],
           ],

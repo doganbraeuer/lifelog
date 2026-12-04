@@ -31,8 +31,13 @@ enum SessionPhase {
   ready,
 }
 
-/// Notice on the login screen after the session ended without a logout.
-const reloginNotice = 'Bitte melde dich erneut an.';
+/// Why the login screen shows a notice. The login screen turns it into a
+/// text in the app's language.
+enum SessionNotice {
+  /// The session ended without a logout (expired, or `401`): „Bitte melde
+  /// dich erneut an.“
+  relogin,
+}
 
 /// Holds the login state above the MaterialApp and decides which screen is
 /// shown (see [SessionPhase]).
@@ -76,9 +81,9 @@ class SessionController extends ChangeNotifier {
   ApiException? get error => _error;
   ApiException? _error;
 
-  /// Notice for the login screen, e.g. [reloginNotice].
-  String? get notice => _notice;
-  String? _notice;
+  /// Notice for the login screen, e.g. [SessionNotice.relogin].
+  SessionNotice? get notice => _notice;
+  SessionNotice? _notice;
 
   /// Changes whenever the screens of a session must all close (logout,
   /// session ended, password change demanded). The app uses it as the key
@@ -101,7 +106,7 @@ class SessionController extends ChangeNotifier {
     }
     if (stored.isExpired(_clock())) {
       await _store.clear();
-      _notice = reloginNotice;
+      _notice = SessionNotice.relogin;
       _setPhase(SessionPhase.signedOut);
       return;
     }
@@ -122,7 +127,7 @@ class SessionController extends ChangeNotifier {
       _setPhase(_phaseFor(_user!));
     } on ApiException catch (e) {
       if (e.code == ErrorCode.unauthorized) {
-        await _endSession(reloginNotice);
+        await _endSession(SessionNotice.relogin);
       } else {
         // Keep the token: without network the session may still be valid.
         _error = e;
@@ -200,7 +205,7 @@ class SessionController extends ChangeNotifier {
   /// A call answered `401 UNAUTHORIZED`.
   void handleUnauthorized() {
     if (_phase == SessionPhase.signedOut) return;
-    _endSession(reloginNotice);
+    _endSession(SessionNotice.relogin);
   }
 
   /// A call answered `403 PASSWORD_CHANGE_REQUIRED` (e.g. an administrator
@@ -212,7 +217,7 @@ class SessionController extends ChangeNotifier {
     _setPhase(SessionPhase.mustChangePassword);
   }
 
-  Future<void> _endSession(String? notice) async {
+  Future<void> _endSession(SessionNotice? notice) async {
     if (_ending) return;
     _ending = true;
     try {

@@ -961,6 +961,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The time can\'t be in the future.'**
   String get errorFieldFutureTakenAt;
+
+  /// Button in dialogs that closes them without changing anything, e.g. 'Change name' and 'Log out?' in the settings. Dialog button, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get commonCancel;
+
+  /// Button in dialogs that saves the input, e.g. 'Change name' in the settings. Dialog button, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get commonSave;
+
+  /// Button below an error message that repeats what failed, e.g. loading a screen or reaching the server at the start. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get commonTryAgain;
+
+  /// Ends the login on this phone: list tile in the settings, button in the 'Log out?' dialog, and the button below 'Choose your password'. Dialog button, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Log out'**
+  String get commonLogOut;
+
+  /// Login screen: title in the app bar and the button that sends username and password. App bar, at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Log in'**
+  String get loginLogIn;
+
+  /// Login screen: heading above the fields. 'Lifelog' is the name of the app; never translate it. At most about 30 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Lifelog'**
+  String get loginWelcome;
+
+  /// Login screen: label of the field for the username (the account name we give out, lowercase letters and digits). At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get loginUsername;
+
+  /// Login screen: label of the password field. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get loginPassword;
+
+  /// Login screen: error below the fields when the username or the password is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your username and password.'**
+  String get loginMissingFields;
+
+  /// Login screen: small hint below the button. There is no reset in the app; users contact the team, who give out the accounts. One or two lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot your password? Get in touch with us.'**
+  String get loginForgotPassword;
+
+  /// Login screen: notice above the fields after the login ended without 'Log out' (it expired, or the server no longer accepts it).
+  ///
+  /// In en, this message translates to:
+  /// **'Please log in again.'**
+  String get loginNoticeRelogin;
+
+  /// Login screen, only while the app runs with sample data (mock) instead of a server: the test accounts to log in with. 'tester01' and 'admin' are usernames; never translate them.
+  ///
+  /// In en, this message translates to:
+  /// **'Mock accounts: tester01 / {start} or admin / {admin}'**
+  String loginMockAccounts(String start, String admin);
+
+  /// Small badge in the app bar while the app shows sample data instead of a server ('mock' as in a test double). Very little room: at most about 6 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Mock'**
+  String get mockBadge;
+
+  /// Tooltip of the 'Mock' badge in the app bar: the data on the screens are samples, not from a server.
+  ///
+  /// In en, this message translates to:
+  /// **'The app shows sample data, no backend connected.'**
+  String get mockTooltip;
 }
 
 class _AppLocalizationsDelegate

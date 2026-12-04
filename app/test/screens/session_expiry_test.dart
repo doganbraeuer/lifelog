@@ -2,7 +2,6 @@
 // one central place logs out, closes every page and shows the login.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/screens/module_shell.dart';
-import 'package:lifelog/session/session_controller.dart';
 
 import '../helpers.dart';
 
@@ -21,7 +20,7 @@ void main() {
     await openHealth(tester);
 
     expect(usernameField(), findsOneWidget);
-    expect(find.text(reloginNotice), findsOneWidget);
+    expect(find.text('Bitte melde dich erneut an.'), findsOneWidget);
     expect(store.session, isNull);
     expect(localData.clears, 1);
     // The module page is closed, not just covered.
@@ -43,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(usernameField(), findsOneWidget);
-    expect(find.text(reloginNotice), findsOneWidget);
+    expect(find.text('Bitte melde dich erneut an.'), findsOneWidget);
     expect(store.session, isNull);
     expect(find.byTooltip('Zurück'), findsNothing);
   });

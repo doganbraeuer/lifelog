@@ -685,5 +685,73 @@
   "errorFieldFutureTakenAt": "The time can't be in the future.",
   "@errorFieldFutureTakenAt": {
     "description": "Error message when recording with a point in time in the future."
+  },
+  "commonCancel": "Cancel",
+  "@commonCancel": {
+    "description": "Button in dialogs that closes them without changing anything, e.g. 'Change name' and 'Log out?' in the settings. Dialog button, at most about 15 characters."
+  },
+  "commonSave": "Save",
+  "@commonSave": {
+    "description": "Button in dialogs that saves the input, e.g. 'Change name' in the settings. Dialog button, at most about 15 characters."
+  },
+  "commonTryAgain": "Try again",
+  "@commonTryAgain": {
+    "description": "Button below an error message that repeats what failed, e.g. loading a screen or reaching the server at the start. At most about 20 characters."
+  },
+  "commonLogOut": "Log out",
+  "@commonLogOut": {
+    "description": "Ends the login on this phone: list tile in the settings, button in the 'Log out?' dialog, and the button below 'Choose your password'. Dialog button, at most about 15 characters."
+  },
+  "loginLogIn": "Log in",
+  "@loginLogIn": {
+    "description": "Login screen: title in the app bar and the button that sends username and password. App bar, at most about 20 characters."
+  },
+  "loginWelcome": "Welcome to Lifelog",
+  "@loginWelcome": {
+    "description": "Login screen: heading above the fields. 'Lifelog' is the name of the app; never translate it. At most about 30 characters."
+  },
+  "loginUsername": "Username",
+  "@loginUsername": {
+    "description": "Login screen: label of the field for the username (the account name we give out, lowercase letters and digits). At most about 20 characters."
+  },
+  "loginPassword": "Password",
+  "@loginPassword": {
+    "description": "Login screen: label of the password field. At most about 20 characters."
+  },
+  "loginMissingFields": "Please enter your username and password.",
+  "@loginMissingFields": {
+    "description": "Login screen: error below the fields when the username or the password is empty."
+  },
+  "loginForgotPassword": "Forgot your password? Get in touch with us.",
+  "@loginForgotPassword": {
+    "description": "Login screen: small hint below the button. There is no reset in the app; users contact the team, who give out the accounts. One or two lines."
+  },
+  "loginNoticeRelogin": "Please log in again.",
+  "@loginNoticeRelogin": {
+    "description": "Login screen: notice above the fields after the login ended without 'Log out' (it expired, or the server no longer accepts it)."
+  },
+  "loginMockAccounts": "Mock accounts: tester01 / {start} or admin / {admin}",
+  "@loginMockAccounts": {
+    "description": "Login screen, only while the app runs with sample data (mock) instead of a server: the test accounts to log in with. 'tester01' and 'admin' are usernames; never translate them.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "description": "Start password of tester01 in the mock; never translated.",
+        "example": "Startpasswort1"
+      },
+      "admin": {
+        "type": "String",
+        "description": "Password of admin in the mock; never translated.",
+        "example": "Adminpasswort1"
+      }
+    }
+  },
+  "mockBadge": "Mock",
+  "@mockBadge": {
+    "description": "Small badge in the app bar while the app shows sample data instead of a server ('mock' as in a test double). Very little room: at most about 6 characters."
+  },
+  "mockTooltip": "The app shows sample data, no backend connected.",
+  "@mockTooltip": {
+    "description": "Tooltip of the 'Mock' badge in the app bar: the data on the screens are samples, not from a server."
   }
 }
