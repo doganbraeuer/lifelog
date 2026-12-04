@@ -3,16 +3,19 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:http/http.dart' as http;
 
 import '../api/api_client.dart';
 import '../api/api_client_factory.dart';
 import '../api/api_exception.dart';
 import '../api/http_api_client.dart';
+import '../l10n/app_language.dart';
 import '../model/routine.dart';
 import '../module/module_catalog.dart';
 import '../platform/reminders.dart';
 import '../routines/log_occurrence.dart';
 import '../session/session_store.dart';
+import '../settings/display_settings.dart';
 import 'reminder_plan.dart';
 import 'replan_reminders.dart';
 
@@ -88,6 +91,24 @@ Future<bool> logFromReminderButton(
 /// a reminder button logged something (dart:ui IsolateNameServer).
 const reminderPortName = 'lifelog_reminder_logged';
 
+/// The clients of the background isolate, which has no running app: the
+/// language for `Accept-Language` is read once from the stored setting
+/// ([store]) and the phone's languages ([deviceLocales]), as the app would
+/// resolve it ([loadAppLocale]). [client] only exists for tests.
+Future<ApiClient Function()> backgroundApiFactory({
+  required String baseUrl,
+  DisplaySettingsStore? store,
+  List<Locale>? deviceLocales,
+  http.Client? client,
+}) async {
+  final tag = (await loadAppLocale(
+    store: store,
+    deviceLocales: deviceLocales,
+  )).toLanguageTag();
+  return () =>
+      HttpApiClient(baseUrl: baseUrl, client: client, language: () => tag);
+}
+
 /// Entry point of the reminder buttons in the background. Top level and
 /// marked, so that the compiler keeps it for the isolate.
 @pragma('vm:entry-point')
@@ -100,23 +121,26 @@ void reminderButtonInBackground(NotificationResponse response) {
     notificationId: response.id,
   );
   if (tap == null || apiBaseUrl.trim().isEmpty) return;
-  unawaited(
-    logFromReminderButton(
-      tap,
-      store: SecureSessionStore(),
-      createApi: () => HttpApiClient(baseUrl: apiBaseUrl),
-      // With this handler, so that the reminders planned anew here also
-      // send „Ja“ and „Nein“ in the background (path A), as in the app.
-      reminders: PluginReminders(backgroundButtons: reminderButtonInBackground),
-      modules: ModuleCatalog.defaults().activeIds,
-      now: DateTime.now().toUtc(),
-      isIOS: defaultTargetPlatform == TargetPlatform.iOS,
-    ).then((logged) {
-      // Only after planning anew: if the app is running, its screens
-      // reload, and it plans once more (which settles any overlap).
-      if (logged) {
-        IsolateNameServer.lookupPortByName(reminderPortName)?.send('logged');
-      }
-    }),
+  unawaited(_logInBackground(tap));
+}
+
+Future<void> _logInBackground(ReminderTap tap) async {
+  final logged = await logFromReminderButton(
+    tap,
+    store: SecureSessionStore(),
+    // With the app's language, as in the app; if the setting cannot be
+    // read here, the phone's language.
+    createApi: await backgroundApiFactory(baseUrl: apiBaseUrl),
+    // With this handler, so that the reminders planned anew here also
+    // send „Ja“ and „Nein“ in the background (path A), as in the app.
+    reminders: PluginReminders(backgroundButtons: reminderButtonInBackground),
+    modules: ModuleCatalog.defaults().activeIds,
+    now: DateTime.now().toUtc(),
+    isIOS: defaultTargetPlatform == TargetPlatform.iOS,
   );
+  // Only after planning anew: if the app is running, its screens reload,
+  // and it plans once more (which settles any overlap).
+  if (logged) {
+    IsolateNameServer.lookupPortByName(reminderPortName)?.send('logged');
+  }
 }

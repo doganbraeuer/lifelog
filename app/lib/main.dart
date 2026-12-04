@@ -33,7 +33,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final displaySettings = DisplaySettings(FileDisplaySettingsStore());
   await displaySettings.load();
-  final api = createApiClient();
+  // Every request carries the language the app shows right now.
+  final api = createApiClient(
+    language: () => currentAppLocale(displaySettings).toLanguageTag(),
+  );
   runApp(
     LifelogApp(
       api: api,
