@@ -91,6 +91,34 @@ abstract final class ErrorCode {
   static const pickFailed = 'PICK_FAILED';
 }
 
+/// Values of `details.cause` (docs/GLOSSARY.md): which case of an app-only
+/// code it is, so that the app picks its text. Only in the app, never sent
+/// by the backend; the backend's `details.reason` names rules of a field.
+/// For [ErrorCode.unexpectedResponse] `cause` holds the free debug text of
+/// an incomplete answer instead.
+abstract final class ErrorCause {
+  /// [ErrorCode.networkError]: the server did not answer in time.
+  static const timeout = 'timeout';
+
+  /// [ErrorCode.networkError]: no connection to the server.
+  static const offline = 'offline';
+
+  /// [ErrorCode.pickFailed]: no access to the camera or the photos.
+  static const accessDenied = 'access_denied';
+
+  /// [ErrorCode.pickFailed]: choosing failed for another reason.
+  static const failed = 'failed';
+
+  /// [ErrorCode.recordingFailed]: no access to the microphone.
+  static const microphoneDenied = 'microphone_denied';
+
+  /// [ErrorCode.recordingFailed]: the recorder did not start.
+  static const start = 'start';
+
+  /// [ErrorCode.recordingFailed]: the recording could not be saved.
+  static const save = 'save';
+}
+
 /// Every error of an [ApiClient] call. The app evaluates [code] and may show
 /// [message] directly.
 class ApiException implements Exception {
@@ -111,6 +139,12 @@ class ApiException implements Exception {
   /// otherwise `null`.
   int? get retryAfterSeconds => switch (details['retryAfterSeconds']) {
     final num seconds => seconds.ceil(),
+    _ => null,
+  };
+
+  /// `details.cause` of an app-only code ([ErrorCause]), otherwise `null`.
+  String? get cause => switch (details['cause']) {
+    final String cause => cause,
     _ => null,
   };
 

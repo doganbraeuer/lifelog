@@ -207,13 +207,17 @@ class _UploadScreenState extends State<UploadScreen> {
       if (mounted && files.isNotEmpty) await _addToSelection(files);
     } on PlatformException catch (e) {
       if (!mounted) return;
+      final denied = e.code.contains('access_denied');
       setState(() {
         _error = ApiException(
           code: ErrorCode.pickFailed,
-          message: e.code.contains('access_denied')
+          message: denied
               ? 'Kein Zugriff auf Kamera oder Fotos. Bitte in den '
                     'Einstellungen des Geräts erlauben.'
               : 'Die Auswahl hat nicht geklappt. Bitte noch einmal versuchen.',
+          details: {
+            'cause': denied ? ErrorCause.accessDenied : ErrorCause.failed,
+          },
         );
       });
     } finally {
@@ -346,6 +350,7 @@ class _UploadScreenState extends State<UploadScreen> {
           message:
               'Kein Zugriff auf das Mikrofon. Bitte in den Einstellungen '
               'des Geräts erlauben.',
+          details: {'cause': ErrorCause.microphoneDenied},
         );
       }
     });

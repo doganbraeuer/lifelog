@@ -561,6 +561,7 @@ class HttpApiClient implements ApiClient {
         message:
             'Der Server antwortet nicht. '
             'Bitte später noch einmal versuchen.',
+        details: {'cause': ErrorCause.timeout},
       );
     } on http.ClientException {
       throw const ApiException(
@@ -568,6 +569,7 @@ class HttpApiClient implements ApiClient {
         message:
             'Keine Verbindung zum Server. '
             'Bitte prüfe die Internetverbindung.',
+        details: {'cause': ErrorCause.offline},
       );
     }
     if ((response.statusCode >= 200 && response.statusCode < 300) ||
@@ -640,7 +642,9 @@ class HttpApiClient implements ApiClient {
         httpStatus: response.statusCode,
         code: ErrorCode.unexpectedResponse,
         message: 'Die Antwort des Servers ist unvollständig.',
-        details: {'reason': e.message},
+        // A debug text, not a `reason` of docs/API.md: that name belongs
+        // to the backend's field errors.
+        details: {'cause': e.message},
       );
     }
   }
