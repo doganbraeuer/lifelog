@@ -157,5 +157,18 @@
   "loginNoticeRelogin": "Bitte melde dich erneut an.",
   "loginMockAccounts": "Mock-Zugänge: tester01 / {start} oder admin / {admin}",
   "mockBadge": "Mock",
-  "mockTooltip": "Die App zeigt Beispieldaten, kein Backend verbunden."
+  "mockTooltip": "Die App zeigt Beispieldaten, kein Backend verbunden.",
+  "passwordShow": "Passwort anzeigen",
+  "passwordHide": "Passwort verbergen",
+  "passwordChooseTitle": "Eigenes Passwort festlegen",
+  "passwordChangeTitle": "Passwort ändern",
+  "passwordMandatoryIntro": "Du hast dich mit einem Startpasswort angemeldet. Bitte lege jetzt ein eigenes Passwort fest.",
+  "passwordCurrent": "Bisheriges Passwort",
+  "passwordNew": "Neues Passwort",
+  "passwordNewHelper": "Mindestens {min} Zeichen, höchstens {max} Byte (Umlaute zählen doppelt).",
+  "passwordRepeat": "Neues Passwort wiederholen",
+  "passwordSave": "Passwort speichern",
+  "passwordChanged": "Passwort geändert. Andere Geräte wurden abgemeldet.",
+  "passwordErrorCurrentMissing": "Bitte gib dein bisheriges Passwort ein.",
+  "passwordErrorMismatch": "Die beiden neuen Passwörter stimmen nicht überein."
 }

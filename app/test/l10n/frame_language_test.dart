@@ -21,6 +21,38 @@ void usePhoneInEnglish(WidgetTester tester) {
 Finder englishUsernameField() => find.widgetWithText(TextField, 'Username');
 Finder englishPasswordField() => find.widgetWithText(TextField, 'Password');
 
+/// [logIn] of helpers.dart with the English login screen.
+Future<void> logInInEnglish(
+  WidgetTester tester,
+  String username,
+  String password,
+) async {
+  await tester.enterText(englishUsernameField(), username);
+  await tester.enterText(englishPasswordField(), password);
+  await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+  await tester.pumpAndSettle();
+}
+
+/// Fills in the password screen in English and taps „Save password“.
+Future<void> savePasswordInEnglish(
+  WidgetTester tester, {
+  required String current,
+  required String next,
+  String? repeat,
+}) async {
+  await tester.enterText(
+    find.widgetWithText(TextField, 'Current password'),
+    current,
+  );
+  await tester.enterText(find.widgetWithText(TextField, 'New password'), next);
+  await tester.enterText(
+    find.widgetWithText(TextField, 'Repeat new password'),
+    repeat ?? next,
+  );
+  await tester.tap(find.widgetWithText(FilledButton, 'Save password'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('login', () {
     testWidgets('after an expired session: notice, fields, hint and mock '
@@ -80,6 +112,162 @@ void main() {
       );
       expect(
         find.text('Bitte Benutzername und Passwort eingeben.'),
+        findsNothing,
+      );
+    });
+  });
+
+  testWidgets('login: the eye shows and hides the password', (tester) async {
+    usePhoneInEnglish(tester);
+    await startSignedOut(tester, fastMock(signedIn: false));
+
+    expect(find.byTooltip('Passwort anzeigen'), findsNothing);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(find.byTooltip('Hide password'), findsOneWidget);
+    expect(find.byTooltip('Passwort verbergen'), findsNothing);
+  });
+
+  group('password', () {
+    const start = MockApiClient.mockStartPassword;
+    const newPassword = 'Sonnenblume am Berg';
+
+    Future<MockApiClient> toMandatoryChange(WidgetTester tester) async {
+      usePhoneInEnglish(tester);
+      final mock = fastMock(signedIn: false);
+      await startSignedOut(tester, mock);
+      await logInInEnglish(tester, 'tester01', start);
+      return mock;
+    }
+
+    testWidgets('after a start password: title, text, fields, help, buttons', (
+      tester,
+    ) async {
+      await toMandatoryChange(tester);
+
+      for (final text in [
+        'Choose your password',
+        'You logged in with a start password. Please choose your own '
+            'password now.',
+        'Current password',
+        'New password',
+        'At least 10 characters, at most 72 bytes (letters like ä count '
+            'twice).',
+        'Repeat new password',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.widgetWithText(FilledButton, 'Save password'), findsOne);
+      expect(find.widgetWithText(TextButton, 'Log out'), findsOneWidget);
+
+      for (final text in [
+        'Eigenes Passwort festlegen',
+        'Bisheriges Passwort',
+        'Neues Passwort',
+        'Neues Passwort wiederholen',
+        'Passwort speichern',
+        'Abmelden',
+      ]) {
+        expect(find.text(text), findsNothing, reason: text);
+      }
+      expect(find.textContaining('Startpasswort angemeldet'), findsNothing);
+      expect(find.textContaining('Umlaute'), findsNothing);
+    });
+
+    for (final (name, current, next, repeat, english, german) in [
+      (
+        'current password missing',
+        '',
+        newPassword,
+        null,
+        'Please enter your current password.',
+        'Bitte gib dein bisheriges Passwort ein.',
+      ),
+      (
+        'too short',
+        start,
+        'short1234',
+        null,
+        'The new password must have at least 10 characters.',
+        'Das neue Passwort muss mindestens 10 Zeichen lang sein.',
+      ),
+      (
+        'umlauts over 72 bytes',
+        start,
+        'ä' * 37,
+        null,
+        'The new password is too long. It can have at most 72 bytes; letters '
+            'like ä count twice.',
+        'Das neue Passwort ist zu lang. Erlaubt sind höchstens 72 Byte, '
+            'Umlaute zählen doppelt.',
+      ),
+      (
+        'equal to the start password',
+        start,
+        start,
+        null,
+        'The new password must be different from the current one.',
+        'Das neue Passwort muss sich vom bisherigen unterscheiden.',
+      ),
+      (
+        'repetition differs',
+        start,
+        newPassword,
+        'Sonnenblume am Berk',
+        'The two new passwords do not match.',
+        'Die beiden neuen Passwörter stimmen nicht überein.',
+      ),
+    ]) {
+      testWidgets('checked in the app: $name', (tester) async {
+        final mock = await toMandatoryChange(tester);
+        await savePasswordInEnglish(
+          tester,
+          current: current,
+          next: next,
+          repeat: repeat,
+        );
+
+        expect(find.text(english), findsOneWidget);
+        expect(find.text(german), findsNothing);
+        // Nothing was sent.
+        expect(mock.userForTest('tester01').mustChangePassword, isTrue);
+      });
+    }
+
+    testWidgets('from the settings: title and message after saving', (
+      tester,
+    ) async {
+      usePhoneInEnglish(tester);
+      await tester.pumpWidget(testApp(fastMock()));
+      await tester.pumpAndSettle();
+      // Neutral finders: the settings are translated in a later step.
+      await tester.tap(find.byKey(const ValueKey('settings-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.password));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Change password'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Choose your password'), findsNothing);
+      expect(find.text('Passwort ändern'), findsNothing);
+
+      await savePasswordInEnglish(
+        tester,
+        current: MockApiClient.mockAdminPassword,
+        next: newPassword,
+      );
+
+      expect(
+        find.text('Password changed. Other devices have been logged out.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Passwort geändert. Andere Geräte wurden abgemeldet.'),
         findsNothing,
       );
     });

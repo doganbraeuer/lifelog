@@ -520,7 +520,7 @@
   },
   "errorFieldDisplayName": "Your name must be 1 to 50 characters long.",
   "@errorFieldDisplayName": {
-    "description": "Error message in 'Change name' (the display name) in the settings."
+    "description": "Error message in 'Change name' (the display name) in the settings, from the server or the app's own check before sending. The number must stay the app's maximum (maxDisplayNameLength, a test checks it)."
   },
   "errorFieldTimeZone": "Unknown time zone.",
   "@errorFieldTimeZone": {
@@ -532,15 +532,15 @@
   },
   "errorFieldPasswordTooShort": "The new password must have at least 10 characters.",
   "@errorFieldPasswordTooShort": {
-    "description": "Error message on the password screen."
+    "description": "Error message on the password screen, from the server or the app's own check before sending. The number must stay the app's minimum (minPasswordLength, a test checks it)."
   },
   "errorFieldPasswordTooLong": "The new password is too long. It can have at most 72 bytes; letters like ä count twice.",
   "@errorFieldPasswordTooLong": {
-    "description": "Error message on the password screen. The limit is in bytes: letters outside A–Z (like ä) take two bytes."
+    "description": "Error message on the password screen, from the server or the app's own check before sending. The limit is in bytes: letters outside A–Z (like ä) take two bytes. The number must stay the app's maximum (maxPasswordBytes, a test checks it)."
   },
   "errorFieldPasswordNoChange": "The new password must be different from the current one.",
   "@errorFieldPasswordNoChange": {
-    "description": "Error message on the password screen."
+    "description": "Error message on the password screen, from the server or the app's own check before sending."
   },
   "errorFieldPassword": "Please choose a different new password.",
   "@errorFieldPassword": {
@@ -753,5 +753,69 @@
   "mockTooltip": "The app shows sample data, no backend connected.",
   "@mockTooltip": {
     "description": "Tooltip of the 'Mock' badge in the app bar: the data on the screens are samples, not from a server."
+  },
+  "passwordShow": "Show password",
+  "@passwordShow": {
+    "description": "Tooltip and screen reader text of the eye icon in a password field (login and password screen) while the password is hidden."
+  },
+  "passwordHide": "Hide password",
+  "@passwordHide": {
+    "description": "Tooltip and screen reader text of the eye icon in a password field while the password is visible."
+  },
+  "passwordChooseTitle": "Choose your password",
+  "@passwordChooseTitle": {
+    "description": "Password screen after the first login with a start password (the app cannot be used before): title in the app bar. App bar, at most about 20 characters; longer titles are cut off."
+  },
+  "passwordChangeTitle": "Change password",
+  "@passwordChangeTitle": {
+    "description": "Password screen opened from the settings: title in the app bar; also the list tile in the settings that opens it. App bar, at most about 20 characters."
+  },
+  "passwordMandatoryIntro": "You logged in with a start password. Please choose your own password now.",
+  "@passwordMandatoryIntro": {
+    "description": "Password screen after the first login: text above the fields. A start password is the one we gave out with the account."
+  },
+  "passwordCurrent": "Current password",
+  "@passwordCurrent": {
+    "description": "Password screen: label of the field for the password used so far (for a new account the start password). At most about 25 characters."
+  },
+  "passwordNew": "New password",
+  "@passwordNew": {
+    "description": "Password screen: label of the field for the new password. At most about 25 characters."
+  },
+  "passwordNewHelper": "At least {min} characters, at most {max} bytes (letters like ä count twice).",
+  "@passwordNewHelper": {
+    "description": "Password screen: help text below 'New password'. The upper limit is in bytes: letters outside A–Z (like ä) take two bytes. At most two lines.",
+    "placeholders": {
+      "min": {
+        "type": "int",
+        "description": "Smallest number of characters.",
+        "example": "10"
+      },
+      "max": {
+        "type": "int",
+        "description": "Largest number of bytes in UTF-8.",
+        "example": "72"
+      }
+    }
+  },
+  "passwordRepeat": "Repeat new password",
+  "@passwordRepeat": {
+    "description": "Password screen: label of the field where the new password is typed a second time. At most about 25 characters."
+  },
+  "passwordSave": "Save password",
+  "@passwordSave": {
+    "description": "Password screen: button that sends the new password. At most about 25 characters."
+  },
+  "passwordChanged": "Password changed. Other devices have been logged out.",
+  "@passwordChanged": {
+    "description": "Snack bar after the new password was saved. The login on every other phone of this account has ended; this phone stays logged in."
+  },
+  "passwordErrorCurrentMissing": "Please enter your current password.",
+  "@passwordErrorCurrentMissing": {
+    "description": "Password screen: error below the fields when 'Current password' is empty (the app's own check before sending)."
+  },
+  "passwordErrorMismatch": "The two new passwords do not match.",
+  "@passwordErrorMismatch": {
+    "description": "Password screen: error below the fields when 'New password' and 'Repeat new password' differ (the app's own check before sending)."
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
+
 /// Hidden password input with an eye icon to show or hide it.
 ///
 /// No autocorrect, no suggestions and no capitalization: the keyboard must
@@ -51,7 +53,9 @@ class _PasswordFieldState extends State<PasswordField> {
         helperMaxLines: 2,
         border: const OutlineInputBorder(),
         suffixIcon: IconButton(
-          tooltip: _visible ? 'Passwort verbergen' : 'Passwort anzeigen',
+          tooltip: _visible
+              ? context.l10n.passwordHide
+              : context.l10n.passwordShow,
           icon: Icon(
             _visible
                 ? Icons.visibility_off_outlined

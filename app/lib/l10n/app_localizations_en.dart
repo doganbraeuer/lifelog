@@ -584,4 +584,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mockTooltip => 'The app shows sample data, no backend connected.';
+
+  @override
+  String get passwordShow => 'Show password';
+
+  @override
+  String get passwordHide => 'Hide password';
+
+  @override
+  String get passwordChooseTitle => 'Choose your password';
+
+  @override
+  String get passwordChangeTitle => 'Change password';
+
+  @override
+  String get passwordMandatoryIntro =>
+      'You logged in with a start password. Please choose your own password now.';
+
+  @override
+  String get passwordCurrent => 'Current password';
+
+  @override
+  String get passwordNew => 'New password';
+
+  @override
+  String passwordNewHelper(int min, int max) {
+    return 'At least $min characters, at most $max bytes (letters like ä count twice).';
+  }
+
+  @override
+  String get passwordRepeat => 'Repeat new password';
+
+  @override
+  String get passwordSave => 'Save password';
+
+  @override
+  String get passwordChanged =>
+      'Password changed. Other devices have been logged out.';
+
+  @override
+  String get passwordErrorCurrentMissing =>
+      'Please enter your current password.';
+
+  @override
+  String get passwordErrorMismatch => 'The two new passwords do not match.';
 }

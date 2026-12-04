@@ -600,4 +600,49 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get mockTooltip =>
       'Die App zeigt Beispieldaten, kein Backend verbunden.';
+
+  @override
+  String get passwordShow => 'Passwort anzeigen';
+
+  @override
+  String get passwordHide => 'Passwort verbergen';
+
+  @override
+  String get passwordChooseTitle => 'Eigenes Passwort festlegen';
+
+  @override
+  String get passwordChangeTitle => 'Passwort ändern';
+
+  @override
+  String get passwordMandatoryIntro =>
+      'Du hast dich mit einem Startpasswort angemeldet. Bitte lege jetzt ein eigenes Passwort fest.';
+
+  @override
+  String get passwordCurrent => 'Bisheriges Passwort';
+
+  @override
+  String get passwordNew => 'Neues Passwort';
+
+  @override
+  String passwordNewHelper(int min, int max) {
+    return 'Mindestens $min Zeichen, höchstens $max Byte (Umlaute zählen doppelt).';
+  }
+
+  @override
+  String get passwordRepeat => 'Neues Passwort wiederholen';
+
+  @override
+  String get passwordSave => 'Passwort speichern';
+
+  @override
+  String get passwordChanged =>
+      'Passwort geändert. Andere Geräte wurden abgemeldet.';
+
+  @override
+  String get passwordErrorCurrentMissing =>
+      'Bitte gib dein bisheriges Passwort ein.';
+
+  @override
+  String get passwordErrorMismatch =>
+      'Die beiden neuen Passwörter stimmen nicht überein.';
 }

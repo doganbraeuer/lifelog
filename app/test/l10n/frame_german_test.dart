@@ -28,6 +28,31 @@ void main() {
     );
   });
 
+  test('password field and password screen', () {
+    expect(de.passwordShow, 'Passwort anzeigen');
+    expect(de.passwordHide, 'Passwort verbergen');
+    expect(de.passwordChooseTitle, 'Eigenes Passwort festlegen');
+    expect(de.passwordChangeTitle, 'Passwort ändern');
+    expect(
+      de.passwordMandatoryIntro,
+      'Du hast dich mit einem Startpasswort angemeldet. '
+      'Bitte lege jetzt ein eigenes Passwort fest.',
+    );
+    expect(de.passwordCurrent, 'Bisheriges Passwort');
+    expect(de.passwordNew, 'Neues Passwort');
+    expect(
+      de.passwordNewHelper(10, 72),
+      'Mindestens 10 Zeichen, höchstens 72 Byte (Umlaute zählen doppelt).',
+    );
+    expect(de.passwordRepeat, 'Neues Passwort wiederholen');
+    expect(de.passwordSave, 'Passwort speichern');
+    expect(
+      de.passwordChanged,
+      'Passwort geändert. Andere Geräte wurden abgemeldet.',
+    );
+    // The errors of the app's own check: password_rules_test.
+  });
+
   test('mock badge', () {
     expect(de.mockBadge, 'Mock');
     expect(

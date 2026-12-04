@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
-import 'package:lifelog/screens/change_password_screen.dart';
 import 'package:lifelog/screens/settings_screen.dart';
 
 import '../helpers.dart';
@@ -106,7 +105,10 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Passwort speichern'));
     await tester.pumpAndSettle();
 
-    expect(find.text(passwordChangedMessage), findsOneWidget);
+    expect(
+      find.text('Passwort geändert. Andere Geräte wurden abgemeldet.'),
+      findsOneWidget,
+    );
     // Back in the settings, still logged in.
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.text('Angemeldet als admin (admin)'), findsOneWidget);

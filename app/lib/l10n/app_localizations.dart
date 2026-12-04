@@ -728,7 +728,7 @@ abstract class AppLocalizations {
   /// **'The unit must be a text or empty.'**
   String get errorFieldFactUnit;
 
-  /// Error message in 'Change name' (the display name) in the settings.
+  /// Error message in 'Change name' (the display name) in the settings, from the server or the app's own check before sending. The number must stay the app's maximum (maxDisplayNameLength, a test checks it).
   ///
   /// In en, this message translates to:
   /// **'Your name must be 1 to 50 characters long.'**
@@ -746,19 +746,19 @@ abstract class AppLocalizations {
   /// **'Please send the version of the notice.'**
   String get errorFieldConsentVersion;
 
-  /// Error message on the password screen.
+  /// Error message on the password screen, from the server or the app's own check before sending. The number must stay the app's minimum (minPasswordLength, a test checks it).
   ///
   /// In en, this message translates to:
   /// **'The new password must have at least 10 characters.'**
   String get errorFieldPasswordTooShort;
 
-  /// Error message on the password screen. The limit is in bytes: letters outside A–Z (like ä) take two bytes.
+  /// Error message on the password screen, from the server or the app's own check before sending. The limit is in bytes: letters outside A–Z (like ä) take two bytes. The number must stay the app's maximum (maxPasswordBytes, a test checks it).
   ///
   /// In en, this message translates to:
   /// **'The new password is too long. It can have at most 72 bytes; letters like ä count twice.'**
   String get errorFieldPasswordTooLong;
 
-  /// Error message on the password screen.
+  /// Error message on the password screen, from the server or the app's own check before sending.
   ///
   /// In en, this message translates to:
   /// **'The new password must be different from the current one.'**
@@ -1045,6 +1045,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The app shows sample data, no backend connected.'**
   String get mockTooltip;
+
+  /// Tooltip and screen reader text of the eye icon in a password field (login and password screen) while the password is hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get passwordShow;
+
+  /// Tooltip and screen reader text of the eye icon in a password field while the password is visible.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get passwordHide;
+
+  /// Password screen after the first login with a start password (the app cannot be used before): title in the app bar. App bar, at most about 20 characters; longer titles are cut off.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your password'**
+  String get passwordChooseTitle;
+
+  /// Password screen opened from the settings: title in the app bar; also the list tile in the settings that opens it. App bar, at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get passwordChangeTitle;
+
+  /// Password screen after the first login: text above the fields. A start password is the one we gave out with the account.
+  ///
+  /// In en, this message translates to:
+  /// **'You logged in with a start password. Please choose your own password now.'**
+  String get passwordMandatoryIntro;
+
+  /// Password screen: label of the field for the password used so far (for a new account the start password). At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get passwordCurrent;
+
+  /// Password screen: label of the field for the new password. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get passwordNew;
+
+  /// Password screen: help text below 'New password'. The upper limit is in bytes: letters outside A–Z (like ä) take two bytes. At most two lines.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {min} characters, at most {max} bytes (letters like ä count twice).'**
+  String passwordNewHelper(int min, int max);
+
+  /// Password screen: label of the field where the new password is typed a second time. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat new password'**
+  String get passwordRepeat;
+
+  /// Password screen: button that sends the new password. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Save password'**
+  String get passwordSave;
+
+  /// Snack bar after the new password was saved. The login on every other phone of this account has ended; this phone stays logged in.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed. Other devices have been logged out.'**
+  String get passwordChanged;
+
+  /// Password screen: error below the fields when 'Current password' is empty (the app's own check before sending).
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your current password.'**
+  String get passwordErrorCurrentMissing;
+
+  /// Password screen: error below the fields when 'New password' and 'Repeat new password' differ (the app's own check before sending).
+  ///
+  /// In en, this message translates to:
+  /// **'The two new passwords do not match.'**
+  String get passwordErrorMismatch;
 }
 
 class _AppLocalizationsDelegate

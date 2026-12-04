@@ -25,6 +25,7 @@
 //   cause German shows `message`, other languages the code's usual text.
 import '../api/api_exception.dart';
 import '../model/entry.dart';
+import '../session/password_rules.dart';
 import 'app_localizations.dart';
 
 /// The text for [error] in the language of [l].
@@ -163,6 +164,18 @@ String? fieldErrorText(
   if (perField == null) return null;
   return _server(l, message ?? '', perField);
 }
+
+/// The text of a rule the new password breaks in the app's own check
+/// (`checkNewPassword`). Too short, too long and unchanged are the same
+/// sentences as the server's field errors for `newPassword`.
+String newPasswordProblemText(AppLocalizations l, NewPasswordProblem problem) =>
+    switch (problem) {
+      NewPasswordProblem.currentMissing => l.passwordErrorCurrentMissing,
+      NewPasswordProblem.tooShort => l.errorFieldPasswordTooShort,
+      NewPasswordProblem.tooLong => l.errorFieldPasswordTooLong,
+      NewPasswordProblem.sameAsCurrent => l.errorFieldPasswordNoChange,
+      NewPasswordProblem.mismatch => l.passwordErrorMismatch,
+    };
 
 /// The wait after too many failed attempts, in whole minutes rounded up
 /// and at least 1: „Bitte warte etwa 1 Minute.“, „Bitte warte etwa 3
