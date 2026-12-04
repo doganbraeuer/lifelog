@@ -47,12 +47,8 @@ void main() {
     await tester.pumpWidget(
       ModuleCatalogScope(
         catalog: testCatalog(),
-        child: MaterialApp(
-          home: QuestionScreen(
-            api: api,
-            moduleId: 'health',
-            openEntry: (_) async {},
-          ),
+        child: localizedApp(
+          QuestionScreen(api: api, moduleId: 'health', openEntry: (_) async {}),
         ),
       ),
     );

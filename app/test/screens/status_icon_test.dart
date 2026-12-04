@@ -8,6 +8,8 @@ import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/module/module_catalog.dart';
 import 'package:lifelog/widgets/status_icon.dart';
 
+import '../helpers.dart';
+
 /// Contrast ratio as in WCAG 2.
 double contrast(Color a, Color b) {
   final la = a.computeLuminance();
@@ -44,8 +46,8 @@ Future<void> show(
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   }
   await tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
+    localizedApp(
+      Scaffold(
         body: Center(child: EntryStatusIcon(entry: entry)),
       ),
     ),

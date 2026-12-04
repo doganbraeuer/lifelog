@@ -84,6 +84,14 @@ jobs:
       # instead of resolving other versions.
       - name: flutter pub get
         run: flutter pub get --enforce-lockfile
+      # The generated localizations (lib/l10n/app_localizations*.dart) are
+      # committed. Generate them anew from the .arb files and fail if the
+      # committed ones are out of date (e.g. an .arb was changed without
+      # running flutter gen-l10n).
+      - name: Check generated localizations
+        run: |
+          flutter gen-l10n
+          git diff --exit-code -- lib/l10n
       - name: flutter analyze
         run: flutter analyze
       - name: flutter test

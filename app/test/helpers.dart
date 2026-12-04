@@ -9,6 +9,7 @@ import 'package:lifelog/api/api_client.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock/mock_files.dart';
 import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/l10n/app_localizations.dart';
 import 'package:lifelog/main.dart';
 import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/module/module_catalog.dart';
@@ -51,6 +52,9 @@ Future<void> openHealth(WidgetTester tester) async {
 /// Without [store] the app starts logged in as the mock's `admin`, who has
 /// agreed to the current consent notice, so that it opens on the „Bereiche“
 /// screen as before the login existed.
+///
+/// The display settings are read from [displaySettingsStore] at once, as
+/// `main` reads them before the first frame.
 LifelogApp testApp(
   ApiClient api, {
   FileChooser? chooser,
@@ -61,7 +65,7 @@ LifelogApp testApp(
   DeviceTimeZone? deviceTimeZone,
   Reminders? reminders,
   QueueStorage? queueStorage,
-  DisplaySettingsStore? displaySettingsStore,
+  MemoryDisplaySettingsStore? displaySettingsStore,
   DateTime Function()? clock,
 }) => LifelogApp(
   clock: clock ?? () => mockNow,
@@ -74,8 +78,24 @@ LifelogApp testApp(
   deviceTimeZone: deviceTimeZone ?? FakeDeviceTimeZone(),
   reminders: reminders ?? FakeReminders(),
   queueStorage: queueStorage ?? MemoryQueueStorage(),
-  displaySettingsStore: displaySettingsStore ?? MemoryDisplaySettingsStore(),
+  displaySettings: _loadedDisplaySettings(
+    displaySettingsStore ?? MemoryDisplaySettingsStore(),
+  ),
 );
+
+DisplaySettings _loadedDisplaySettings(MemoryDisplaySettingsStore store) =>
+    DisplaySettings.loaded(store, store.json);
+
+/// A MaterialApp around [home] with the app's texts and the Material texts,
+/// German unless [locale] says otherwise. For tests of a single screen or
+/// widget without [testApp]; `context.l10n` works below it.
+MaterialApp localizedApp(Widget home, {Locale locale = const Locale('de')}) =>
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: locale,
+      home: home,
+    );
 
 /// The display settings (`display_settings.json`) in memory; [json] can be
 /// set before the app starts, as if stored by an earlier start.

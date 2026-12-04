@@ -17,8 +17,8 @@ import '../helpers.dart';
 /// screen loaded anyway, an error message would appear.
 Future<void> showText(WidgetTester tester, List<int> bytes) async {
   await tester.pumpWidget(
-    MaterialApp(
-      home: OriginalFileScreen(
+    localizedApp(
+      OriginalFileScreen(
         api: fastMock()..simulateError = true,
         entryId: labReportId,
         fileName: 'text.txt',
@@ -131,9 +131,7 @@ void main() {
     await tester.pumpWidget(
       ModuleCatalogScope(
         catalog: ModuleCatalog.defaults(),
-        child: MaterialApp(
-          home: EntryScreen(api: api, entryId: id),
-        ),
+        child: localizedApp(EntryScreen(api: api, entryId: id)),
       ),
     );
     await tester.pumpAndSettle();

@@ -1,3 +1,5 @@
+import 'package:http/http.dart' as http;
+
 import 'api_client.dart';
 import 'http_api_client.dart';
 import 'mock_api_client.dart';
@@ -7,8 +9,17 @@ import 'mock_api_client.dart';
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
 /// Without `API_BASE_URL` the app uses the mock, otherwise the real backend.
-/// The parameter only exists for tests.
-ApiClient createApiClient({String baseUrl = apiBaseUrl}) {
+/// [baseUrl] and [client] only exist for tests.
+///
+/// [language] returns the tag of the app's language for the header
+/// `Accept-Language` of the real backend; the mock does not need it.
+ApiClient createApiClient({
+  String baseUrl = apiBaseUrl,
+  String Function()? language,
+  http.Client? client,
+}) {
   final url = baseUrl.trim();
-  return url.isEmpty ? MockApiClient() : HttpApiClient(baseUrl: url);
+  return url.isEmpty
+      ? MockApiClient()
+      : HttpApiClient(baseUrl: url, client: client, language: language);
 }

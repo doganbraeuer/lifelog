@@ -22,7 +22,12 @@ import 'mime_type.dart';
 class HttpApiClient implements ApiClient {
   /// [baseUrl] without `/api/v1`, e.g. `http://10.0.2.2:8080`.
   /// In tests [client] can be replaced by a `MockClient`.
-  HttpApiClient({required String baseUrl, http.Client? client})
+  ///
+  /// [language] returns the tag of the app's language (e.g. `de`, `en`);
+  /// it is sent as `Accept-Language` with every request and read anew for
+  /// each one, so a change in „Sprache“ applies from the next request on.
+  /// Without it no header is sent (the backend then answers in German).
+  HttpApiClient({required String baseUrl, http.Client? client, this._language})
     : _base = '${_withoutTrailingSlash(baseUrl.trim())}/api/v1',
       _client = client ?? http.Client();
 
@@ -42,25 +47,40 @@ class HttpApiClient implements ApiClient {
 
   final String _base;
   final http.Client _client;
+  final String Function()? _language;
 
   /// Token for `Authorization: Bearer`. Only in memory; it is never logged
   /// and never put into an [ApiException].
   String? _token;
 
+  /// The language of the app for every request (docs/API.md, "Language of
+  /// a request"). The only place that sets the header: [_jsonHeaders] and
+  /// [_authHeaders] contain it, so every request carries it once.
+  Map<String, String> get _languageHeader => {
+    'Accept-Language': ?_language?.call(),
+  };
+
+  Map<String, String> get _tokenHeader => {
+    if (_token case final token?) 'Authorization': 'Bearer $token',
+  };
+
   /// For the two public endpoints `/status` and the login: without token.
-  static const _jsonHeaders = {
+  Map<String, String> get _jsonHeaders => {
     'Content-Type': 'application/json; charset=utf-8',
     'Accept': 'application/json',
+    ..._languageHeader,
   };
 
   /// [_jsonHeaders] plus the token. Every endpoint except `/status` and the
   /// login needs it (docs/API.md section 1).
-  Map<String, String> get _authJsonHeaders => {..._jsonHeaders, ..._authHeader};
-
-  /// Only the token header (original file and multipart requests).
-  Map<String, String> get _authHeader => {
-    if (_token case final token?) 'Authorization': 'Bearer $token',
+  Map<String, String> get _authJsonHeaders => {
+    ..._jsonHeaders,
+    ..._tokenHeader,
   };
+
+  /// The token and the language, without a content type (original file and
+  /// multipart requests).
+  Map<String, String> get _authHeaders => {..._tokenHeader, ..._languageHeader};
 
   @override
   bool get isMock => false;
@@ -106,7 +126,7 @@ class HttpApiClient implements ApiClient {
   @override
   Future<FileContent> getFile(String id) async {
     final response = await _send(
-      () => _client.get(_uri('${_entryPath(id)}/file'), headers: _authHeader),
+      () => _client.get(_uri('${_entryPath(id)}/file'), headers: _authHeaders),
       longTimeout,
     );
     final contentType = response.headers['content-type'];
@@ -125,7 +145,7 @@ class HttpApiClient implements ApiClient {
   }) async {
     final request = http.MultipartRequest('POST', _uri('/entries'))
       ..headers['Accept'] = 'application/json'
-      ..headers.addAll(_authHeader)
+      ..headers.addAll(_authHeaders)
       ..fields['module'] = module;
     // A backend without background uploads ignores the field and answers
     // synchronously, so the timeout stays the one of a normal upload.
@@ -149,7 +169,7 @@ class HttpApiClient implements ApiClient {
     // MultipartRequest sends form fields as UTF-8.
     final request = http.MultipartRequest('POST', _uri('/entries'))
       ..headers['Accept'] = 'application/json'
-      ..headers.addAll(_authHeader)
+      ..headers.addAll(_authHeaders)
       ..fields['text'] = text
       ..fields['module'] = module;
     return _sendForm(request);
@@ -229,7 +249,7 @@ class HttpApiClient implements ApiClient {
   Future<Transcript> transcribe(Uint8List bytes, String fileName) async {
     final request = http.MultipartRequest('POST', _uri('/transcriptions'))
       ..headers['Accept'] = 'application/json'
-      ..headers.addAll(_authHeader)
+      ..headers.addAll(_authHeaders)
       ..files.add(
         http.MultipartFile.fromBytes(
           'audio',

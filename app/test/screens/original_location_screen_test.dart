@@ -1,7 +1,6 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock/mock_files.dart';
 import 'package:lifelog/api/mock_api_client.dart';
@@ -28,11 +27,8 @@ Future<FakePdfViewer> openEntry(
   await tester.pumpWidget(
     ModuleCatalogScope(
       catalog: ModuleCatalog.defaults(),
-      child: MaterialApp(
-        locale: const Locale('de'),
-        supportedLocales: const [Locale('de')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: EntryScreen(api: api ?? fastMock(), entryId: id, pdfViewer: pdf),
+      child: localizedApp(
+        EntryScreen(api: api ?? fastMock(), entryId: id, pdfViewer: pdf),
       ),
     ),
   );
@@ -263,8 +259,8 @@ void main() {
       expect(location.textIn(text), '64/min');
       expect(location.utf16Range(text), (24, 30));
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
+        localizedApp(
+          const Scaffold(
             body: TextLocationView(
               fullText: text,
               locations: [location],
@@ -283,8 +279,8 @@ void main() {
       final start = text.runes.length - 6;
       final location = TextLocation(start: start, end: start + 6);
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
+        localizedApp(
+          Scaffold(
             body: TextLocationView(
               fullText: text,
               locations: [location],
@@ -309,8 +305,8 @@ void main() {
       final text = ['Puls 64/min', ...lines].join('\n');
       const location = TextLocation(start: 5, end: 11);
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
+        localizedApp(
+          Scaffold(
             body: TextLocationView(
               fullText: text,
               locations: const [location],
@@ -339,8 +335,8 @@ void main() {
       // ignore: prefer_const_constructors
       final current = TextLocation(start: 0, end: 11);
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
+        localizedApp(
+          Scaffold(
             body: TextLocationView(
               fullText: text,
               locations: [other, current],
@@ -372,8 +368,8 @@ void main() {
       // The whole text as scroll target, not in locations: not highlighted.
       const all = TextLocation(start: 0, end: 46);
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
+        localizedApp(
+          const Scaffold(
             body: TextLocationView(
               fullText: text,
               locations: [natrium, kalium, chlorid],

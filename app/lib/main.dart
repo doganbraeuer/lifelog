@@ -2,10 +2,11 @@ import 'dart:isolate';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api/api_client.dart';
 import 'api/api_client_factory.dart';
+import 'l10n/app_language.dart';
+import 'l10n/app_localizations.dart';
 import 'module/module_catalog.dart';
 import 'platform/device_time_zone.dart';
 import 'platform/file_chooser.dart';
@@ -25,8 +26,17 @@ import 'uploads/queue_storage.dart';
 import 'uploads/upload_queue.dart';
 import 'widgets/error_view.dart';
 
-void main() {
-  final api = createApiClient();
+Future<void> main() async {
+  // The display settings (language, icon size) are read before the first
+  // frame, so that the app never shows the wrong language for a moment.
+  // Reading the file needs the binding (path_provider).
+  WidgetsFlutterBinding.ensureInitialized();
+  final displaySettings = DisplaySettings(FileDisplaySettingsStore());
+  await displaySettings.load();
+  // Every request carries the language the app shows right now.
+  final api = createApiClient(
+    language: () => currentAppLocale(displaySettings).toLanguageTag(),
+  );
   runApp(
     LifelogApp(
       api: api,
@@ -42,7 +52,7 @@ void main() {
         backgroundButtons: api.isMock ? null : reminderButtonInBackground,
       ),
       queueStorage: FileQueueStorage(),
-      displaySettingsStore: FileDisplaySettingsStore(),
+      displaySettings: displaySettings,
     ),
   );
 }
@@ -59,7 +69,7 @@ class LifelogApp extends StatefulWidget {
     required this.deviceTimeZone,
     required this.reminders,
     required this.queueStorage,
-    required this.displaySettingsStore,
+    required this.displaySettings,
     this.clock,
   });
 
@@ -91,9 +101,10 @@ class LifelogApp extends StatefulWidget {
   /// Copies and list of the upload queue. In memory in tests.
   final QueueStorage queueStorage;
 
-  /// Where the „Symbolgröße“ is kept on this device (also after logout).
-  /// In memory in tests.
-  final DisplaySettingsStore displaySettingsStore;
+  /// „Symbolgröße“ and „Sprache“ of this device (they stay after logout),
+  /// already loaded, so that the first frame uses them. The caller owns
+  /// them; in tests they come from memory.
+  final DisplaySettings displaySettings;
 
   /// "Now" for planning reminders; the phone's clock if `null`. Tests pass
   /// the mock's clock.
@@ -119,7 +130,10 @@ class _LifelogAppState extends State<LifelogApp> {
   );
 
   /// Display preferences of this device; they stay after logout.
-  late final _display = DisplaySettings(widget.displaySettingsStore);
+  late final _display = widget.displaySettings;
+
+  /// What the MaterialApp listens to; created once, not in every build.
+  late final _sessionOrDisplay = Listenable.merge([_session, _display]);
 
   /// The files chosen for uploading, sent one after another while the
   /// session is ready.
@@ -139,7 +153,6 @@ class _LifelogAppState extends State<LifelogApp> {
     super.initState();
     _session.addListener(_sessionChanged);
     _lifecycle; // create it
-    _display.load();
     _initReminders();
     _session.start();
   }
@@ -174,7 +187,7 @@ class _LifelogAppState extends State<LifelogApp> {
     _session.dispose();
     _sync.dispose();
     _queue.dispose();
-    _display.dispose();
+    // _display belongs to the caller (main or the test).
     super.dispose();
   }
 
@@ -249,22 +262,34 @@ class _LifelogAppState extends State<LifelogApp> {
           controller: _session,
           child: RoutineSyncScope(
             sync: _sync,
+            // Rebuilt when the session or the display settings change (a
+            // new language applies at once).
             child: ListenableBuilder(
-              listenable: _session,
+              listenable: _sessionOrDisplay,
               builder: (context, _) => MaterialApp(
                 // A new key after logout or an ended session: the navigator is
                 // rebuilt, every open page closes and no data of the previous
-                // session stays in memory.
+                // session stays in memory. A new language keeps the key, so
+                // open pages stay open.
                 key: ValueKey(_session.generation),
                 title: 'Lifelog',
                 // Neutral base scheme for the „Bereiche“ screen. Every module
                 // gets its own scheme from its color when it is opened.
                 theme: ThemeData(colorSchemeSeed: Colors.blueGrey),
-                // The app is German. This makes built-in texts such as in the
-                // date picker („Abbrechen“, month names) German too.
-                localizationsDelegates: GlobalMaterialLocalizations.delegates,
-                supportedLocales: const [Locale('de')],
-                locale: const Locale('de'),
+                // The app's texts (lib/l10n) and the built-in texts of the
+                // Material widgets (date picker, „Zurück“) in every shipped
+                // language.
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                // The language chosen under „Sprache“; null: the phone's.
+                locale: shippedLocale(_display.language),
+                // Only the phone's languages here, never the chosen one:
+                // without `locale` Flutter keeps this result until the
+                // phone's languages change, so after „Wie am Handy“ a chosen
+                // language read here would stay. With `locale` set, Flutter
+                // passes [locale] and gets exactly it back.
+                localeListResolutionCallback: (locales, _) =>
+                    resolveAppLocale(null, locales ?? const []),
                 home: _home(),
               ),
             ),

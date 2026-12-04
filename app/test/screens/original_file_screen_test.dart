@@ -12,8 +12,8 @@ Future<void> showOriginal(
   String fileName,
 ) async {
   await tester.pumpWidget(
-    MaterialApp(
-      home: OriginalFileScreen(
+    localizedApp(
+      OriginalFileScreen(
         api: mock,
         entryId: entryId,
         fileName: fileName,

@@ -157,8 +157,8 @@ Future<void> showAnswer(
   await tester.pumpWidget(
     ModuleCatalogScope(
       catalog: ModuleCatalog.defaults(),
-      child: MaterialApp(
-        home: QuestionScreen(
+      child: localizedApp(
+        QuestionScreen(
           api: api,
           moduleId: 'health',
           openEntry: (id) async => opened.add(id),
@@ -414,12 +414,8 @@ void main() {
     await tester.pumpWidget(
       ModuleCatalogScope(
         catalog: ModuleCatalog.defaults(),
-        child: MaterialApp(
-          home: QuestionScreen(
-            api: api,
-            moduleId: 'health',
-            openEntry: (_) async {},
-          ),
+        child: localizedApp(
+          QuestionScreen(api: api, moduleId: 'health', openEntry: (_) async {}),
         ),
       ),
     );
