@@ -123,7 +123,7 @@ func pausedOn(pauses []Pause, d Date) bool {
 // resumed. body as in ParseNewRoutine.
 func ParsePauseRequest(body map[string]any) (until *Date, err error) {
 	if body == nil {
-		return nil, invalidRoutine(msgPauseBody, "", nil)
+		return nil, bodyError(msgPauseBody)
 	}
 	if err := checkFieldNames(body, "", pauseFields, nil); err != nil {
 		return nil, err
@@ -151,7 +151,7 @@ func ParsePauseRequest(body map[string]any) (until *Date, err error) {
 //     already has 100 pauses (*RoutineLimitError).
 func ApplyPause(pauses []Pause, today Date, until *Date) (updated []Pause, changed bool, err error) {
 	if until != nil && *until < today {
-		return nil, false, invalidRoutine(msgPauseUntil, "until", until.String())
+		return nil, false, invalidRoutine(msgPauseUntil, "until", FieldReasonBeforeStart, until.String())
 	}
 	out := clonePauses(pauses)
 	found := false
@@ -229,32 +229,32 @@ func copyDate(d *Date) *Date {
 // Points in time are stored in UTC, to the millisecond.
 func CheckNewLog(r Routine, body map[string]any, zone string, loc *time.Location, now time.Time) (RoutineLog, error) {
 	if body == nil {
-		return RoutineLog{}, invalidRoutine(msgLogBody, "", nil)
+		return RoutineLog{}, bodyError(msgLogBody)
 	}
 	if err := checkFieldNames(body, "", newLogFields, nil); err != nil {
 		return RoutineLog{}, err
 	}
-	status, _ := body["status"].(string)
-	if status != string(LogDone) && status != string(LogSkipped) {
-		return RoutineLog{}, invalidRoutine(msgLogStatus, "status", body["status"])
+	status, err := logChoice(body, "status", msgLogStatus, string(LogDone), string(LogSkipped))
+	if err != nil {
+		return RoutineLog{}, err
 	}
-	source, _ := body["source"].(string)
-	if source != string(LogSourceManual) && source != string(LogSourceNotification) {
-		return RoutineLog{}, invalidRoutine(msgLogSource, "source", body["source"])
+	source, err := logChoice(body, "source", msgLogSource, string(LogSourceManual), string(LogSourceNotification))
+	if err != nil {
+		return RoutineLog{}, err
 	}
 	var dueAt *time.Time
 	if v := body["dueAt"]; v != nil {
-		t, ok := parseInstant(v)
-		if !ok {
-			return RoutineLog{}, invalidRoutine(msgInstant, "dueAt", v)
+		t, err := logInstant(v, "dueAt")
+		if err != nil {
+			return RoutineLog{}, err
 		}
 		dueAt = &t
 	}
 	takenAt := now
 	if v := body["takenAt"]; v != nil {
-		t, ok := parseInstant(v)
-		if !ok {
-			return RoutineLog{}, invalidRoutine(msgInstant, "takenAt", v)
+		t, err := logInstant(v, "takenAt")
+		if err != nil {
+			return RoutineLog{}, err
 		}
 		takenAt = t
 	}
@@ -262,7 +262,7 @@ func CheckNewLog(r Routine, body map[string]any, zone string, loc *time.Location
 	if v := body["amount"]; v != nil {
 		f, ok := v.(float64)
 		if !ok {
-			return RoutineLog{}, invalidRoutine(msgAmount, "amount", v)
+			return RoutineLog{}, invalidRoutine(msgAmount, "amount", FieldReasonWrongType, v)
 		}
 		amount = &f
 	}
@@ -278,22 +278,22 @@ func CheckNewLog(r Routine, body map[string]any, zone string, loc *time.Location
 	if dueAt != nil {
 		occ, ok := findOccurrence(r, *dueAt, loc)
 		if !ok {
-			return RoutineLog{}, invalidRoutine(msgNoOccurrence, "dueAt", body["dueAt"])
+			return RoutineLog{}, invalidRoutine(msgNoOccurrence, "dueAt", FieldReasonUnknownValue, body["dueAt"])
 		}
 		if occ.Date > DateOf(now, loc) {
-			return RoutineLog{}, invalidRoutine(msgFutureOccurrence, "dueAt", body["dueAt"])
+			return RoutineLog{}, invalidRoutine(msgFutureOccurrence, "dueAt", FieldReasonInFuture, body["dueAt"])
 		}
 		due := occ.DueAt
 		log.DueAt, log.DueLocal = &due, occ.DueLocal()
 	}
 	if takenAt.After(now.Add(LogFutureTolerance)) {
-		return RoutineLog{}, invalidRoutine(msgFutureTakenAt, "takenAt", body["takenAt"])
+		return RoutineLog{}, invalidRoutine(msgFutureTakenAt, "takenAt", FieldReasonInFuture, body["takenAt"])
 	}
 	switch {
 	case log.Status == LogSkipped && amount != nil:
-		return RoutineLog{}, invalidRoutine(msgSkippedAmount, "amount", body["amount"])
+		return RoutineLog{}, invalidRoutine(msgSkippedAmount, "amount", FieldReasonNotAllowed, body["amount"])
 	case amount != nil && (!(*amount > 0) || *amount > MaxRoutineAmount):
-		return RoutineLog{}, invalidRoutine(msgAmount, "amount", body["amount"])
+		return RoutineLog{}, invalidRoutine(msgAmount, "amount", FieldReasonOutOfRange, body["amount"]).withMax(MaxRoutineAmount)
 	case amount != nil:
 		log.Amount = amount
 	case log.Status == LogDone && r.Amount != nil:
@@ -618,4 +618,33 @@ func parseDueLocal(s string) (Date, ClockTime, bool) {
 	}
 	c, ok := ParseClockTime(s[11:])
 	return d, c, ok
+}
+
+// logChoice reads a required string field that must be one of allowed
+// (status, source of a log).
+func logChoice(body map[string]any, field, message string, allowed ...string) (string, error) {
+	v := body[field]
+	if v == nil {
+		return "", invalidRoutine(message, field, FieldReasonRequired, nil)
+	}
+	s, ok := v.(string)
+	if !ok {
+		return "", invalidRoutine(message, field, FieldReasonWrongType, v)
+	}
+	if !slices.Contains(allowed, s) {
+		return "", invalidRoutine(message, field, FieldReasonUnknownValue, v)
+	}
+	return s, nil
+}
+
+// logInstant reads dueAt or takenAt: an RFC 3339 point in time.
+func logInstant(v any, field string) (time.Time, error) {
+	if _, ok := v.(string); !ok {
+		return time.Time{}, invalidRoutine(msgInstant, field, FieldReasonWrongType, v)
+	}
+	t, ok := parseInstant(v)
+	if !ok {
+		return time.Time{}, invalidRoutine(msgInstant, field, FieldReasonInvalidFormat, v)
+	}
+	return t, nil
 }

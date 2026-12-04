@@ -187,7 +187,7 @@ func TestRoutineAPI_Errors(t *testing.T) {
 
 	// The example of API.md 3.18.
 	checkBody(t, a.call(http.MethodPost, "/api/v1/routines", `{"name": "Wasser", "schedule": {"frequency": "daily", "interval": 1, "times": ["8 Uhr"]}, "startDate": "2026-11-23"}`),
-		http.StatusBadRequest, `{"error":{"code":"INVALID_REQUEST","message":"Uhrzeiten bitte im Format HH:MM angeben, z. B. 08:00.","details":{"field":"schedule.times","value":"8 Uhr"}}}`)
+		http.StatusBadRequest, `{"error":{"code":"INVALID_REQUEST","message":"Uhrzeiten bitte im Format HH:MM angeben, z. B. 08:00.","details":{"field":"schedule.times","reason":"invalid_format","value":"8 Uhr"}}}`)
 	checkBody(t, a.call(http.MethodPost, "/api/v1/routines", `name=Wasser`),
 		http.StatusBadRequest, `{"error":{"code":"INVALID_REQUEST","message":"Bitte die Routine als JSON-Objekt schicken."}}`)
 	checkBody(t, a.call(http.MethodPost, "/api/v1/routines", `{"name": "`+strings.Repeat("x", 17<<10)+`"}`),
@@ -195,11 +195,11 @@ func TestRoutineAPI_Errors(t *testing.T) {
 	checkBody(t, a.call(http.MethodPost, "/api/v1/routines", `{"name": "vitamin d", "schedule": {"frequency": "daily", "interval": 1, "times": ["09:00"]}, "startDate": "2026-11-23"}`),
 		http.StatusConflict, `{"error":{"code":"ROUTINE_NAME_TAKEN","message":"Eine Routine mit diesem Namen gibt es schon.","details":{"routineId":"`+valid+`"}}}`)
 	checkBody(t, a.call(http.MethodPatch, "/api/v1/routines/"+valid, `{"status": "paused"}`),
-		http.StatusBadRequest, `{"error":{"code":"INVALID_REQUEST","message":"Das Feld status kann nicht geändert werden.","details":{"field":"status"}}}`)
+		http.StatusBadRequest, `{"error":{"code":"INVALID_REQUEST","message":"Das Feld status kann nicht geändert werden.","details":{"field":"status","reason":"not_allowed"}}}`)
 	checkBody(t, a.call(http.MethodPost, "/api/v1/routines/"+valid+"/pause", `{"until": "2026-11-22"}`),
-		http.StatusBadRequest, `{"error":{"code":"INVALID_REQUEST","message":"Das Ende der Pause darf nicht vor heute liegen.","details":{"field":"until","value":"2026-11-22"}}}`)
+		http.StatusBadRequest, `{"error":{"code":"INVALID_REQUEST","message":"Das Ende der Pause darf nicht vor heute liegen.","details":{"field":"until","reason":"before_start","value":"2026-11-22"}}}`)
 	checkBody(t, a.call(http.MethodPost, "/api/v1/routines/"+valid+"/logs", `{"dueAt": "2026-11-24T07:00:00Z", "status": "done", "source": "manual"}`),
-		http.StatusBadRequest, `{"error":{"code":"INVALID_REQUEST","message":"Termine in der Zukunft können noch nicht eingetragen werden.","details":{"field":"dueAt","value":"2026-11-24T07:00:00Z"}}}`)
+		http.StatusBadRequest, `{"error":{"code":"INVALID_REQUEST","message":"Termine in der Zukunft können noch nicht eingetragen werden.","details":{"field":"dueAt","reason":"in_future","value":"2026-11-24T07:00:00Z"}}}`)
 
 	for _, r := range []struct{ method, path, message string }{
 		{http.MethodGet, "/api/v1/routines/abc", messageInvalidRoutineID},

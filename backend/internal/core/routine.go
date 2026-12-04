@@ -153,8 +153,8 @@ const (
 // keeps the progress of a period cheap to compute: without an upper limit,
 // an endDate of 9999-12-31 would mean counting millions of days.
 var (
-	MinRoutineDate = DateFromYMD(2000, time.January, 1)
-	MaxRoutineDate = DateFromYMD(2099, time.December, 31)
+	MinRoutineDate = DateFromYMD(minRoutineYear, time.January, 1)
+	MaxRoutineDate = DateFromYMD(maxRoutineYear, time.December, 31)
 )
 
 var (
@@ -185,6 +185,12 @@ type RoutineError struct {
 	Message string // for the app, German
 	Field   string // e.g. "schedule.times"; empty if it is about the whole body
 	Value   any    // the rejected value as sent; nil if there is none
+	// Reason: the rule the field breaks (details.reason, docs/API.md
+	// "Reasons for field errors"); empty exactly when Field is empty.
+	Reason FieldReason
+	// Min and Max: the inclusive limits of the rule (details.min, .max);
+	// nil if the rule has none.
+	Min, Max *int
 }
 
 func (e *RoutineError) Error() string {
@@ -197,9 +203,20 @@ func (e *RoutineError) Error() string {
 // Is makes errors.Is(err, ErrInvalidRoutine) true.
 func (e *RoutineError) Is(target error) bool { return target == ErrInvalidRoutine }
 
-func invalidRoutine(message, field string, value any) *RoutineError {
-	return &RoutineError{Message: message, Field: field, Value: value}
+// Years of MinRoutineDate and MaxRoutineDate (details.min, .max of a date).
+const minRoutineYear, maxRoutineYear = 2000, 2099
+
+func invalidRoutine(message, field string, reason FieldReason, value any) *RoutineError {
+	return &RoutineError{Message: message, Field: field, Reason: reason, Value: value}
 }
+
+// bodyError: the body as a whole is wrong (not an object, empty); no field,
+// so no reason.
+func bodyError(message string) *RoutineError { return &RoutineError{Message: message} }
+
+// withMin and withMax set the limits of the rule.
+func (e *RoutineError) withMin(n int) *RoutineError { e.Min = &n; return e }
+func (e *RoutineError) withMax(n int) *RoutineError { e.Max = &n; return e }
 
 // RoutineNameTakenError: 409 ROUTINE_NAME_TAKEN with details.routineId.
 type RoutineNameTakenError struct {
@@ -301,7 +318,7 @@ var scheduleFieldsOf = map[Frequency][]string{
 // gives the same error.
 func ParseNewRoutine(body map[string]any) (Routine, error) {
 	if body == nil {
-		return Routine{}, invalidRoutine(msgRoutineBody, "", nil)
+		return Routine{}, bodyError(msgRoutineBody)
 	}
 	if err := checkFieldNames(body, "", routineCreateFields, nil); err != nil {
 		return Routine{}, err
@@ -325,7 +342,7 @@ func ParseNewRoutine(body map[string]any) (Routine, error) {
 		return Routine{}, err
 	}
 	if r.Unit != nil && r.Amount == nil {
-		return Routine{}, invalidRoutine(msgUnitNeedsAmount, "unit", body["unit"])
+		return Routine{}, invalidRoutine(msgUnitNeedsAmount, "unit", FieldReasonRequiresAmount, body["unit"])
 	}
 	if r.Schedule, err = parseSchedule(body["schedule"]); err != nil {
 		return Routine{}, err
@@ -341,7 +358,7 @@ func ParseNewRoutine(body map[string]any) (Routine, error) {
 		r.EndDate = &end
 	}
 	if r.EndDate != nil && *r.EndDate < r.StartDate {
-		return Routine{}, invalidRoutine(msgEndBeforeStart, "endDate", body["endDate"])
+		return Routine{}, invalidRoutine(msgEndBeforeStart, "endDate", FieldReasonBeforeStart, body["endDate"])
 	}
 	return r, nil
 }
@@ -362,10 +379,10 @@ func ParseNewRoutine(body map[string]any) (Routine, error) {
 // merged routine (unit needs an amount, endDate not before startDate).
 func ApplyRoutinePatch(r Routine, body map[string]any) (updated Routine, changed []string, err error) {
 	if body == nil {
-		return Routine{}, nil, invalidRoutine(msgPatchBody, "", nil)
+		return Routine{}, nil, bodyError(msgPatchBody)
 	}
 	if len(body) == 0 {
-		return Routine{}, nil, invalidRoutine(msgEmptyPatch, "", nil)
+		return Routine{}, nil, bodyError(msgEmptyPatch)
 	}
 	if err := checkFieldNames(body, "", routinePatchFields, routineReadOnlyFields); err != nil {
 		return Routine{}, nil, err
@@ -418,13 +435,13 @@ func ApplyRoutinePatch(r Routine, body map[string]any) (updated Routine, changed
 	// The old routine was valid, so a unit without an amount can only come
 	// from this request: a unit sent while the amount is (or becomes) null.
 	if n.Unit != nil && n.Amount == nil {
-		return Routine{}, nil, invalidRoutine(msgUnitNeedsAmount, "unit", body["unit"])
+		return Routine{}, nil, invalidRoutine(msgUnitNeedsAmount, "unit", FieldReasonRequiresAmount, body["unit"])
 	}
 	if n.EndDate != nil && *n.EndDate < n.StartDate {
 		if v := body["endDate"]; v != nil {
-			return Routine{}, nil, invalidRoutine(msgEndBeforeStart, "endDate", v)
+			return Routine{}, nil, invalidRoutine(msgEndBeforeStart, "endDate", FieldReasonBeforeStart, v)
 		}
-		return Routine{}, nil, invalidRoutine(msgStartAfterEnd, "startDate", body["startDate"])
+		return Routine{}, nil, invalidRoutine(msgStartAfterEnd, "startDate", FieldReasonBeforeStart, body["startDate"])
 	}
 	return n, changedRoutineFields(r, n), nil
 }
@@ -467,9 +484,9 @@ func checkFieldNames(obj map[string]any, prefix string, allowed, readOnly []stri
 		switch {
 		case slices.Contains(allowed, name):
 		case slices.Contains(readOnly, name):
-			return invalidRoutine(fmt.Sprintf(msgReadOnlyField, prefix+name), prefix+name, nil)
+			return invalidRoutine(fmt.Sprintf(msgReadOnlyField, prefix+name), prefix+name, FieldReasonNotAllowed, nil)
 		default:
-			return invalidRoutine(fmt.Sprintf(msgUnknownField, prefix+name), prefix+name, nil)
+			return invalidRoutine(fmt.Sprintf(msgUnknownField, prefix+name), prefix+name, FieldReasonUnknownField, nil)
 		}
 	}
 	return nil
@@ -491,11 +508,11 @@ func parseRoutineModule(v any) (string, error) {
 	}
 	s, ok := v.(string)
 	if !ok {
-		return "", invalidRoutine(msgModule, "module", v)
+		return "", invalidRoutine(msgModule, "module", FieldReasonWrongType, v)
 	}
 	m, err := CheckModule(s)
 	if err != nil {
-		return "", invalidRoutine(msgModule, "module", v)
+		return "", invalidRoutine(msgModule, "module", FieldReasonUnknownValue, v)
 	}
 	return m, nil
 }
@@ -503,10 +520,21 @@ func parseRoutineModule(v any) (string, error) {
 // parseRoutineName: a string; whitespace at the edges removed, then 1 to 60
 // characters without control characters.
 func parseRoutineName(v any) (string, error) {
+	if v == nil {
+		return "", invalidRoutine(msgName, "name", FieldReasonRequired, nil)
+	}
 	s, ok := v.(string)
-	name, valid := trimText(s, MaxRoutineNameChars)
-	if !ok || !valid || name == "" {
-		return "", invalidRoutine(msgName, "name", v)
+	if !ok {
+		return "", invalidRoutine(msgName, "name", FieldReasonWrongType, v)
+	}
+	name, reason := checkText(s, MaxRoutineNameChars)
+	switch {
+	case reason == FieldReasonTooLong:
+		return "", invalidRoutine(msgName, "name", reason, v).withMax(MaxRoutineNameChars)
+	case reason != "":
+		return "", invalidRoutine(msgName, "name", reason, v)
+	case name == "":
+		return "", invalidRoutine(msgName, "name", FieldReasonRequired, v)
 	}
 	return name, nil
 }
@@ -514,8 +542,12 @@ func parseRoutineName(v any) (string, error) {
 // parseRoutineAmount: a number greater than 0 and at most 100,000.
 func parseRoutineAmount(v any) (float64, error) {
 	f, ok := v.(float64)
-	if !ok || !(f > 0) || f > MaxRoutineAmount {
-		return 0, invalidRoutine(msgAmount, "amount", v)
+	if !ok {
+		return 0, invalidRoutine(msgAmount, "amount", FieldReasonWrongType, v)
+	}
+	if !(f > 0) || f > MaxRoutineAmount {
+		// No min: the limit 0 is exclusive.
+		return 0, invalidRoutine(msgAmount, "amount", FieldReasonOutOfRange, v).withMax(MaxRoutineAmount)
 	}
 	return f, nil
 }
@@ -529,11 +561,14 @@ func parseRoutineUnit(v any) (*string, error) {
 	}
 	s, ok := v.(string)
 	if !ok {
-		return nil, invalidRoutine(msgUnitType, "unit", v)
+		return nil, invalidRoutine(msgUnitType, "unit", FieldReasonWrongType, v)
 	}
-	unit, valid := trimText(s, MaxRoutineUnitChars)
-	if !valid {
-		return nil, invalidRoutine(msgUnitLength, "unit", v)
+	unit, reason := checkText(s, MaxRoutineUnitChars)
+	if reason == FieldReasonTooLong {
+		return nil, invalidRoutine(msgUnitLength, "unit", reason, v).withMax(MaxRoutineUnitChars)
+	}
+	if reason != "" {
+		return nil, invalidRoutine(msgUnitLength, "unit", reason, v)
 	}
 	if unit == "" {
 		return nil, nil
@@ -541,31 +576,42 @@ func parseRoutineUnit(v any) (*string, error) {
 	return &unit, nil
 }
 
-// trimText removes whitespace at the edges and checks the rest: valid
+// checkText removes whitespace at the edges and checks the rest: valid
 // UTF-8, at most maxChars characters (Unicode characters, not bytes), no
 // control characters such as line breaks or tabs. Empty is allowed here.
-func trimText(s string, maxChars int) (string, bool) {
+// reason is empty if the text is fine.
+func checkText(s string, maxChars int) (string, FieldReason) {
 	t := strings.TrimSpace(s)
-	if !utf8.ValidString(t) || utf8.RuneCountInString(t) > maxChars {
-		return "", false
+	if !utf8.ValidString(t) {
+		return "", FieldReasonInvalidFormat
+	}
+	if utf8.RuneCountInString(t) > maxChars {
+		return "", FieldReasonTooLong
 	}
 	for _, r := range t {
 		if unicode.IsControl(r) {
-			return "", false
+			return "", FieldReasonControlCharacters
 		}
 	}
-	return t, true
+	return t, ""
 }
 
 // parseRoutineDate: "YYYY-MM-DD", a day that exists, from 2000 to 2099.
 func parseRoutineDate(v any, field string) (Date, error) {
+	if v == nil {
+		return 0, invalidRoutine(msgDateFormat, field, FieldReasonRequired, nil)
+	}
 	s, isString := v.(string)
+	if !isString {
+		return 0, invalidRoutine(msgDateFormat, field, FieldReasonWrongType, v)
+	}
 	d, ok := ParseDate(s)
-	if !isString || !ok {
-		return 0, invalidRoutine(msgDateFormat, field, v)
+	if !ok {
+		return 0, invalidRoutine(msgDateFormat, field, FieldReasonInvalidFormat, v)
 	}
 	if d < MinRoutineDate || d > MaxRoutineDate {
-		return 0, invalidRoutine(msgDateRange, field, v)
+		return 0, invalidRoutine(msgDateRange, field, FieldReasonOutOfRange, v).
+			withMin(minRoutineYear).withMax(maxRoutineYear)
 	}
 	return d, nil
 }
@@ -575,29 +621,45 @@ func parseRoutineDate(v any, field string) (Date, error) {
 // interval, then the frequency's own fields in the order of the contract
 // (windowStart, windowEnd; weekdays, times).
 func parseSchedule(v any) (Schedule, error) {
+	if v == nil {
+		return Schedule{}, invalidRoutine(msgSchedule, "schedule", FieldReasonRequired, nil)
+	}
 	obj, ok := v.(map[string]any)
 	if !ok {
-		return Schedule{}, invalidRoutine(msgSchedule, "schedule", v)
+		return Schedule{}, invalidRoutine(msgSchedule, "schedule", FieldReasonWrongType, v)
 	}
 	if err := checkFieldNames(obj, "schedule.", scheduleFields, nil); err != nil {
 		return Schedule{}, err
 	}
-	name, _ := obj["frequency"].(string)
+	freq := obj["frequency"]
+	name, isString := freq.(string)
 	s := Schedule{Frequency: Frequency(name)}
 	maxInterval := MaxInterval(s.Frequency)
-	if maxInterval == 0 {
-		return Schedule{}, invalidRoutine(msgFrequency, "schedule.frequency", obj["frequency"])
+	switch {
+	case freq == nil:
+		return Schedule{}, invalidRoutine(msgFrequency, "schedule.frequency", FieldReasonRequired, nil)
+	case !isString:
+		return Schedule{}, invalidRoutine(msgFrequency, "schedule.frequency", FieldReasonWrongType, freq)
+	case maxInterval == 0:
+		return Schedule{}, invalidRoutine(msgFrequency, "schedule.frequency", FieldReasonUnknownValue, freq)
 	}
 	for _, field := range sortedFieldNames(obj) {
 		if !slices.Contains(scheduleFieldsOf[s.Frequency], field) {
-			return Schedule{}, invalidRoutine(msgForeignField, "schedule."+field, nil)
+			return Schedule{}, invalidRoutine(msgForeignField, "schedule."+field, FieldReasonNotAllowed, nil)
 		}
 	}
 
 	// A whole number: 2.0 is fine, 1.5 is not.
-	interval, ok := obj["interval"].(float64)
-	if !ok || interval < 1 || interval > float64(maxInterval) || interval != math.Trunc(interval) {
-		return Schedule{}, invalidRoutine(fmt.Sprintf(msgInterval, maxInterval), "schedule.interval", obj["interval"])
+	msg := fmt.Sprintf(msgInterval, maxInterval)
+	raw := obj["interval"]
+	interval, ok := raw.(float64)
+	switch {
+	case raw == nil:
+		return Schedule{}, invalidRoutine(msg, "schedule.interval", FieldReasonRequired, nil)
+	case !ok || interval != math.Trunc(interval):
+		return Schedule{}, invalidRoutine(msg, "schedule.interval", FieldReasonWrongType, raw)
+	case interval < 1 || interval > float64(maxInterval):
+		return Schedule{}, invalidRoutine(msg, "schedule.interval", FieldReasonOutOfRange, raw).withMin(1).withMax(maxInterval)
 	}
 	s.Interval = int(interval)
 
@@ -611,7 +673,7 @@ func parseSchedule(v any) (Schedule, error) {
 			return Schedule{}, err
 		}
 		if s.WindowEnd <= s.WindowStart {
-			return Schedule{}, invalidRoutine(msgWindowOrder, "schedule.windowEnd", obj["windowEnd"])
+			return Schedule{}, invalidRoutine(msgWindowOrder, "schedule.windowEnd", FieldReasonBeforeStart, obj["windowEnd"])
 		}
 	case FrequencyWeekly:
 		if s.Weekdays, err = parseWeekdays(obj["weekdays"]); err != nil {
@@ -627,10 +689,17 @@ func parseSchedule(v any) (Schedule, error) {
 }
 
 func parseClockField(obj map[string]any, name string) (ClockTime, error) {
-	s, isString := obj[name].(string)
+	v := obj[name]
+	if v == nil {
+		return 0, invalidRoutine(msgTimeFormat, "schedule."+name, FieldReasonRequired, nil)
+	}
+	s, isString := v.(string)
+	if !isString {
+		return 0, invalidRoutine(msgTimeFormat, "schedule."+name, FieldReasonWrongType, v)
+	}
 	c, ok := ParseClockTime(s)
-	if !isString || !ok {
-		return 0, invalidRoutine(msgTimeFormat, "schedule."+name, obj[name])
+	if !ok {
+		return 0, invalidRoutine(msgTimeFormat, "schedule."+name, FieldReasonInvalidFormat, v)
 	}
 	return c, nil
 }
@@ -639,27 +708,30 @@ func parseClockField(obj map[string]any, name string) (ClockTime, error) {
 func parseTimes(v any) ([]ClockTime, error) {
 	const field = "schedule.times"
 	if v == nil {
-		return nil, invalidRoutine(msgTimesEmpty, field, nil)
+		return nil, invalidRoutine(msgTimesEmpty, field, FieldReasonRequired, nil)
 	}
 	list, ok := v.([]any)
 	if !ok {
-		return nil, invalidRoutine(msgTimeFormat, field, v)
+		return nil, invalidRoutine(msgTimeFormat, field, FieldReasonWrongType, v)
 	}
 	if len(list) == 0 {
-		return nil, invalidRoutine(msgTimesEmpty, field, nil)
+		return nil, invalidRoutine(msgTimesEmpty, field, FieldReasonRequired, nil)
 	}
 	if len(list) > MaxTimesPerDay {
-		return nil, invalidRoutine(msgTimesMax, field, nil)
+		return nil, invalidRoutine(msgTimesMax, field, FieldReasonTooMany, nil).withMax(MaxTimesPerDay)
 	}
 	times := make([]ClockTime, 0, len(list))
 	for _, e := range list {
 		s, isString := e.(string)
+		if !isString {
+			return nil, invalidRoutine(msgTimeFormat, field, FieldReasonWrongType, e)
+		}
 		c, ok := ParseClockTime(s)
-		if !isString || !ok {
-			return nil, invalidRoutine(msgTimeFormat, field, e)
+		if !ok {
+			return nil, invalidRoutine(msgTimeFormat, field, FieldReasonInvalidFormat, e)
 		}
 		if slices.Contains(times, c) {
-			return nil, invalidRoutine(msgTimesDuplicate, field, e)
+			return nil, invalidRoutine(msgTimesDuplicate, field, FieldReasonDuplicate, e)
 		}
 		times = append(times, c)
 	}
@@ -670,19 +742,28 @@ func parseTimes(v any) ([]ClockTime, error) {
 // parseWeekdays: a list of 1 to 7 different codes; stored Monday first.
 func parseWeekdays(v any) ([]time.Weekday, error) {
 	const field = "schedule.weekdays"
+	if v == nil {
+		return nil, invalidRoutine(msgWeekdaysEmpty, field, FieldReasonRequired, nil)
+	}
 	list, ok := v.([]any)
-	if !ok || len(list) == 0 {
-		return nil, invalidRoutine(msgWeekdaysEmpty, field, v)
+	if !ok {
+		return nil, invalidRoutine(msgWeekdaysEmpty, field, FieldReasonWrongType, v)
+	}
+	if len(list) == 0 {
+		return nil, invalidRoutine(msgWeekdaysEmpty, field, FieldReasonRequired, v)
 	}
 	days := make([]time.Weekday, 0, len(list))
 	for _, e := range list {
-		s, _ := e.(string)
+		s, isString := e.(string)
+		if !isString {
+			return nil, invalidRoutine(msgWeekdayUnknown, field, FieldReasonWrongType, e)
+		}
 		d, ok := ParseWeekdayCode(s)
 		if !ok {
-			return nil, invalidRoutine(msgWeekdayUnknown, field, e)
+			return nil, invalidRoutine(msgWeekdayUnknown, field, FieldReasonUnknownValue, e)
 		}
 		if slices.Contains(days, d) {
-			return nil, invalidRoutine(msgWeekdayDuplicate, field, e)
+			return nil, invalidRoutine(msgWeekdayDuplicate, field, FieldReasonDuplicate, e)
 		}
 		days = append(days, d)
 	}
