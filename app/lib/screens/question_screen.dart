@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/answer.dart';
 import '../model/citations.dart';
 import '../model/entry.dart';
@@ -482,7 +484,10 @@ class _SourceCardState extends State<_SourceCard> {
     final source = widget.source;
     // Type name from the module of the source; a type is only unique with it.
     final typeName = catalog.typeName(source.module, source.type);
-    final date = source.documentDate?.display ?? 'ohne Datum';
+    final date = switch (source.documentDate) {
+      final day? => formatDate(day, context.appLocale),
+      null => 'ohne Datum',
+    };
     final issuer = source.issuer ?? 'Quelle unbekannt';
     // Always the number from the backend, never the position in the list:
     // the numbers can have gaps (e.g. only 1 and 3).

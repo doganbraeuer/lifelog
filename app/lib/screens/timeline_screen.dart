@@ -746,6 +746,7 @@ class _TitleLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final locale = context.appLocale;
     final date = entry.documentDate;
     final dateStyle = theme.textTheme.titleMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -755,7 +756,7 @@ class _TitleLine extends StatelessWidget {
     if (entry.type == null && date == null) {
       // Not read yet (or failed): when it was uploaded, in italics.
       dateText = Text(
-        formatDateTime(entry.importedAt, context.appLocale),
+        formatDateTime(entry.importedAt, locale),
         style: italic,
         textAlign: TextAlign.end,
       );
@@ -764,8 +765,9 @@ class _TitleLine extends StatelessWidget {
       // so it is clear that it is not from the document.
       dateText = Text(
         entry.hasImportDate
-            ? '${date.display}, ${formatTime(entry.importedAt, context.appLocale)}'
-            : date.display,
+            ? '${formatDate(date, locale)}, '
+                  '${formatTime(entry.importedAt, locale)}'
+            : formatDate(date, locale),
         style: dateStyle,
         textAlign: TextAlign.end,
       );

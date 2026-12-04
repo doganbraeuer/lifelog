@@ -662,6 +662,13 @@ class _EntryScreenState extends State<EntryScreen> {
     final catalog = ModuleCatalog.of(context);
     String typeName(String type) => catalog.typeName(entry.module, type);
 
+    // Dates in the app's language.
+    final locale = context.appLocale;
+    final documentDate = switch (entry.documentDate) {
+      final date? => formatDate(date, locale),
+      null => null,
+    };
+
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
@@ -681,22 +688,25 @@ class _EntryScreenState extends State<EntryScreen> {
           // the time, instead of „nicht erkannt“ (docs/API.md 3.1). The
           // backend does not check this date, so it is never red.
           value: entry.hasImportDate
-              ? '${entry.documentDate!.display} (Importdatum)'
-              : entry.documentDate?.display ?? 'nicht erkannt',
+              ? '${formatDate(entry.documentDate!, locale)} (Importdatum)'
+              : documentDate ?? 'nicht erkannt',
           note: entry.hasImportDate
               ? 'Im Text stand kein Datum. Importiert um '
                     '${formatTime(entry.importedAt, context.appLocale)} Uhr.'
               : null,
           correction: _correctionHint(
             entry.correctionFor('documentDate'),
-            (iso) => PlainDate.tryParse(iso)?.display ?? iso,
+            (iso) => switch (PlainDate.tryParse(iso)) {
+              final date? => formatDate(date, locale),
+              null => iso,
+            },
           ),
           check: entry.verification.checkFor('documentDate'),
           edit: edit(() => _correctDate(entry)),
           showInOriginal: _jump(
             entry,
             'Dokumentdatum',
-            entry.documentDate?.display ?? '',
+            documentDate ?? '',
             'documentDate',
           ),
         ),
@@ -1164,7 +1174,9 @@ class _OriginalFileCard extends StatelessWidget {
           ListTile(
             leading: Icon(icon),
             title: FileNameText(file.fileName),
-            subtitle: Text('${formatFileSize(file.size, context.appLocale)} · $kind'),
+            subtitle: Text(
+              '${formatFileSize(file.size, context.appLocale)} · $kind',
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

@@ -154,7 +154,11 @@ void main() {
 
     test('without a known status (older backend): no such group', () {
       final list = [e('a', PlainDate(2026, 11, 2), today), e('b', null, today)];
-      final titles = groupTimeline(list, Sort.documentDate, de).map((g) => g.title);
+      final titles = groupTimeline(
+        list,
+        Sort.documentDate,
+        de,
+      ).map((g) => g.title);
       expect(titles, isNot(contains(notReadyTitle)));
     });
 

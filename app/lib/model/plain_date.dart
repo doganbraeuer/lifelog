@@ -68,7 +68,9 @@ class PlainDate implements Comparable<PlainDate> {
       '${_padded(year, 4)}-${_padded(month, 2)}-'
       '${_padded(day, 2)}';
 
-  /// Format for display: `14.10.2026`.
+  /// German, `14.10.2026`. Only for mock contents and routine_texts.dart
+  /// until PR 4; screens use `formatDate(date, context.appLocale)` from
+  /// lib/l10n/formats.dart.
   String get display =>
       '${_padded(day, 2)}.${_padded(month, 2)}.'
       '${_padded(year, 4)}';

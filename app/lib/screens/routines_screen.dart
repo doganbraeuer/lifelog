@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
@@ -693,15 +695,18 @@ class _OtherRoutineTile extends StatelessWidget {
   /// Tap: the routine's detail.
   final VoidCallback onOpen;
 
-  String _state() {
+  String _state(Locale locale) {
     switch (routine.status) {
       case RoutineStatus.paused:
         final until = routine.pauseOn(today)?.until;
-        return until == null ? 'pausiert' : 'pausiert bis ${until.display}';
+        return until == null
+            ? 'pausiert'
+            : 'pausiert bis ${formatDate(until, locale)}';
       case RoutineStatus.upcoming:
-        return 'beginnt am ${routine.startDate.display}';
+        return 'beginnt am ${formatDate(routine.startDate, locale)}';
       case RoutineStatus.ended:
-        return 'beendet am ${routine.endDate?.display ?? ''}';
+        final end = routine.endDate;
+        return 'beendet am ${end == null ? '' : formatDate(end, locale)}';
       case RoutineStatus.active:
         final next = this.next;
         return next == null
@@ -719,7 +724,8 @@ class _OtherRoutineTile extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         title: Text(routine.name, style: theme.textTheme.titleLarge),
         subtitle: Text(
-          '${_state()}\n${capitalize(describeSchedule(routine.schedule))}',
+          '${_state(context.appLocale)}\n'
+          '${capitalize(describeSchedule(routine.schedule))}',
           style: theme.textTheme.bodyLarge,
         ),
         isThreeLine: true,

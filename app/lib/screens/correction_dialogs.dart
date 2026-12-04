@@ -6,6 +6,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/plain_date.dart';
 import '../model/entry.dart';
 import '../model/entry_patch.dart';
@@ -135,7 +137,7 @@ Future<Value<PlainDate?>?> showDocumentDateDialog(
               leading: const Icon(Icons.undo),
               title: Text(
                 'Erkanntes Datum wiederherstellen: '
-                '${recognized.value?.display ?? 'kein Datum'}',
+                '${recognized.value == null ? 'kein Datum' : formatDate(recognized.value!, context.appLocale)}',
               ),
               onTap: () => Navigator.pop(context, _DateAction.restore),
             ),

@@ -330,7 +330,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                     label: Text(
                       routine.status == RoutineStatus.paused &&
                               pause?.until != null
-                          ? 'pausiert bis ${pause!.until!.display}'
+                          ? 'pausiert bis ${formatDate(pause!.until!, context.appLocale)}'
                           : routineStatusLabel(routine.status),
                       style: theme.textTheme.titleMedium,
                     ),
@@ -346,13 +346,13 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                       style: theme.textTheme.bodyLarge,
                     ),
                   Text(
-                    'Beginn: ${routine.startDate.display}',
+                    'Beginn: ${formatDate(routine.startDate, context.appLocale)}',
                     style: theme.textTheme.bodyLarge,
                   ),
                   Text(
                     routine.endDate == null
                         ? 'Ende: ohne'
-                        : 'Ende: ${routine.endDate!.display}',
+                        : 'Ende: ${formatDate(routine.endDate!, context.appLocale)}',
                     style: theme.textTheme.bodyLarge,
                   ),
                 ],
