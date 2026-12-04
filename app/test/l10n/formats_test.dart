@@ -8,7 +8,6 @@ import 'package:lifelog/l10n/formats.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
 import 'package:lifelog/model/routine_texts.dart';
-import 'package:lifelog/model/timeline_groups.dart';
 
 import 'german_reference.dart';
 

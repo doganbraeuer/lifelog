@@ -1,5 +1,8 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_client.dart';
+import 'package:lifelog/l10n/formats.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/timeline_groups.dart';
@@ -22,7 +25,13 @@ List<String> summary(List<TimelineGroup> groups) => [
     '${g.title}: ${g.entries.map((x) => x.id).join(', ')}',
 ];
 
+const de = Locale('de');
+const en = Locale('en');
+
 void main() {
+  // The month titles come from intl's date data (formatMonthYear).
+  setUpAll(initializeFormats);
+
   final today = DateTime(2026, 11, 3, 12);
 
   group('by document date', () {
@@ -34,7 +43,7 @@ void main() {
         e('c', PlainDate(2026, 9, 30), today),
         e('d', null, today),
       ];
-      expect(summary(groupTimeline(list, Sort.documentDate)), [
+      expect(summary(groupTimeline(list, Sort.documentDate, de)), [
         'Oktober 2026: a, b',
         'September 2026: c',
         'Ohne Datum: d',
@@ -47,7 +56,7 @@ void main() {
         e('b', PlainDate(2026, 1, 1), today),
         e('c', PlainDate(2026, 1, 20), today),
       ];
-      expect(summary(groupTimeline(list, Sort.documentDate)), [
+      expect(summary(groupTimeline(list, Sort.documentDate, de)), [
         'Dezember 2025: a',
         'Januar 2026: b, c',
       ]);
@@ -59,7 +68,7 @@ void main() {
         e('b', PlainDate(2026, 3, 1), today),
         e('c', null, today),
       ];
-      expect(summary(groupTimeline(list, Sort.documentDate)), [
+      expect(summary(groupTimeline(list, Sort.documentDate, de)), [
         'März 2026: b',
         'Ohne Datum: a, c',
       ]);
@@ -69,7 +78,7 @@ void main() {
       // 1 October stays October, no matter how late it was imported.
       final list = [e('a', PlainDate(2026, 10, 1), DateTime(2026, 9, 30, 23))];
       expect(
-        groupTimeline(list, Sort.documentDate).single.title,
+        groupTimeline(list, Sort.documentDate, de).single.title,
         'Oktober 2026',
       );
     });
@@ -82,7 +91,7 @@ void main() {
         e('b', PlainDate(2026, 10, 14), DateTime(2026, 10, 31, 23, 30)),
         e('c', PlainDate(2026, 1, 1), DateTime(2026, 10, 2)),
       ];
-      expect(summary(groupTimeline(list, Sort.importedAt)), [
+      expect(summary(groupTimeline(list, Sort.importedAt, de)), [
         'November 2026: a',
         'Oktober 2026: b, c',
       ]);
@@ -124,7 +133,7 @@ void main() {
           read('a', PlainDate(2026, 11, 2)),
           e('d', null, today),
         ];
-        final groups = summary(groupTimeline(list, sort));
+        final groups = summary(groupTimeline(list, sort, de));
         expect(groups.first, '$notReadyTitle: p1, f1, p2');
         // Not again in a month group or in „Ohne Datum“.
         expect(groups.skip(1).join(), isNot(matches(RegExp('p1|f1|p2'))));
@@ -137,7 +146,7 @@ void main() {
         read('a', PlainDate(2026, 11, 2)),
         pending('p1', EntryStatus.processing),
       ];
-      expect(summary(groupTimeline(list, Sort.documentDate)), [
+      expect(summary(groupTimeline(list, Sort.documentDate, de)), [
         '$notReadyTitle: p1',
         'November 2026: a',
       ]);
@@ -145,25 +154,43 @@ void main() {
 
     test('without a known status (older backend): no such group', () {
       final list = [e('a', PlainDate(2026, 11, 2), today), e('b', null, today)];
-      final titles = groupTimeline(list, Sort.documentDate).map((g) => g.title);
+      final titles = groupTimeline(list, Sort.documentDate, de).map((g) => g.title);
       expect(titles, isNot(contains(notReadyTitle)));
     });
 
     test('only read entries: no such group', () {
       final list = [read('a', PlainDate(2026, 11, 2))];
-      expect(groupTimeline(list, Sort.documentDate).map((g) => g.title), [
+      expect(groupTimeline(list, Sort.documentDate, de).map((g) => g.title), [
         'November 2026',
       ]);
     });
   });
 
   test('empty list', () {
-    expect(groupTimeline([], Sort.documentDate), isEmpty);
-    expect(groupTimeline([], Sort.importedAt), isEmpty);
+    expect(groupTimeline([], Sort.documentDate, de), isEmpty);
+    expect(groupTimeline([], Sort.importedAt, de), isEmpty);
   });
 
   test('all month names German', () {
-    expect(monthNames, hasLength(12));
-    expect(monthNames[2], 'März');
+    final list = [
+      for (var month = 1; month <= 12; month++)
+        e('m$month', PlainDate(2026, month, 1), today),
+    ];
+    expect(groupTimeline(list, Sort.documentDate, de).map((g) => g.title), [
+      'Januar 2026', 'Februar 2026', 'März 2026', 'April 2026', //
+      'Mai 2026', 'Juni 2026', 'Juli 2026', 'August 2026',
+      'September 2026', 'Oktober 2026', 'November 2026', 'Dezember 2026',
+    ]);
+  });
+
+  test('month titles in English', () {
+    final list = [
+      e('a', PlainDate(2026, 10, 14), today),
+      e('b', PlainDate(2026, 3, 1), today),
+    ];
+    expect(summary(groupTimeline(list, Sort.documentDate, en)), [
+      'October 2026: a',
+      'March 2026: b',
+    ]);
   });
 }

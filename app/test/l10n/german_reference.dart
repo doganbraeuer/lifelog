@@ -1,6 +1,23 @@
 // The German formatting the screens used before formats.dart, copied word
-// for word from the removed lib/widgets/format.dart, so that formats_test
-// can keep checking „German stays exactly the same“.
+// for word from the removed lib/widgets/format.dart and the month names of
+// lib/model/timeline_groups.dart, so that formats_test can keep checking
+// „German stays exactly the same“.
+
+/// German month names for display (without `intl`).
+const monthNames = [
+  'Januar',
+  'Februar',
+  'März',
+  'April',
+  'Mai',
+  'Juni',
+  'Juli',
+  'August',
+  'September',
+  'Oktober',
+  'November',
+  'Dezember',
+];
 
 /// File size for display, e.g. `340 KB` or `2,4 MB`.
 String formatSize(int bytes) {

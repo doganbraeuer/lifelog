@@ -403,7 +403,7 @@ class TimelineScreenState extends State<TimelineScreen> {
   /// Timeline axis: month headers, on the left a continuous line with one
   /// dot per entry. Above it the buttons for many entries at once.
   Widget _timelineAxis(List<EntrySummary> entries) {
-    final groups = groupTimeline(entries, _sort);
+    final groups = groupTimeline(entries, _sort, context.appLocale);
     final toReview = entries.where((e) => e.needsOpenReview).length;
     final failed = entries.where((e) => e.isFailed).length;
     final lines = <Widget>[

@@ -13,7 +13,7 @@ import '../model/routine.dart';
 // background isolate and tests format alike. Screens pass
 // `context.appLocale` (lib/l10n/l10n.dart). For German every result equals
 // the function the screens used before (PlainDate.display, the former
-// formatLocalTimestamp, formatLocalTime, monthNames and formatSize,
+// formatLocalTimestamp, formatLocalTime, formatSize and monthNames,
 // weekdayLabels, formatAmount, parseAmount), so the switch changes nothing
 // visible; test/l10n/formats_test.dart compares them.
 //
