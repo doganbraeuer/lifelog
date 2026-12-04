@@ -22,7 +22,7 @@ const foundLabel = 'Ohne Markierung: im Original gefunden';
 const showInOriginalHint = 'Im Original zeigen';
 
 /// Red line under an unconfirmed value.
-const notFoundLabel = 'Bitte prüfen: nicht im Original gefunden';
+String notFoundLabel(AppLocalizations l) => l.statusNotFoundInOriginal;
 
 /// Tooltip of the info button.
 const explanationTooltip = 'Was bedeutet die Prüfung?';
@@ -182,7 +182,7 @@ Future<void> showVerificationExplanation(
               _Meaning(
                 icon: Icons.error_outline,
                 color: theme.colorScheme.error,
-                title: notFoundLabel,
+                title: notFoundLabel(context.l10n),
                 text:
                     'Der Wert ließ sich im Original nicht wiederfinden. Das '
                     'heißt nicht, dass er falsch ist, zum Beispiel bei einem '

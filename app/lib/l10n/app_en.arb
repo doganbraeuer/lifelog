@@ -96,5 +96,102 @@
   "entryTitleFallback": "Document",
   "@entryTitleFallback": {
     "description": "Title of an entry that is not read yet and has no file name (e.g. in the timeline). At most about 20 characters."
+  },
+  "settingsIconSizeNormal": "Normal",
+  "@settingsIconSizeNormal": {
+    "description": "Choice under 'Icon size' in the settings: the status icons in the timeline at their normal size. At most about 15 characters."
+  },
+  "settingsIconSizeLarge": "Large",
+  "@settingsIconSizeLarge": {
+    "description": "Choice under 'Icon size' in the settings: larger status icons. At most about 15 characters."
+  },
+  "settingsIconSizeExtraLarge": "Extra large",
+  "@settingsIconSizeExtraLarge": {
+    "description": "Choice under 'Icon size' in the settings: the largest status icons. At most about 15 characters."
+  },
+  "statusEntryProcessing": "Processing",
+  "@statusEntryProcessing": {
+    "description": "Status of an entry that is still being read: next to its icon in the timeline and the entry view, screen reader text of the icon, example in the settings. At most about 20 characters."
+  },
+  "statusEntryFailed": "Failed",
+  "@statusEntryFailed": {
+    "description": "Status of an entry that could not be read: screen reader text of its icon in the timeline, example in the settings. At most about 20 characters."
+  },
+  "statusEntryReview": "Please check",
+  "@statusEntryReview": {
+    "description": "Status of an entry whose recognized details the user should still check: screen reader text of its icon in the timeline, example in the settings. At most about 20 characters."
+  },
+  "statusEntryOk": "OK",
+  "@statusEntryOk": {
+    "description": "Status of an entry that is read and checked: screen reader text of its icon in the timeline, example in the settings. At most about 20 characters."
+  },
+  "statusRoutineUpcoming": "planned",
+  "@statusRoutineUpcoming": {
+    "description": "Status of a routine that starts on a later day, on the routine detail screen. Lower case, as it follows other text. At most about 15 characters."
+  },
+  "statusRoutineActive": "active",
+  "@statusRoutineActive": {
+    "description": "Status of a running routine, on the routine detail screen. Lower case. At most about 15 characters."
+  },
+  "statusRoutinePaused": "paused",
+  "@statusRoutinePaused": {
+    "description": "Status of a paused routine, on the routine detail screen. Lower case. At most about 15 characters."
+  },
+  "statusRoutineEnded": "ended",
+  "@statusRoutineEnded": {
+    "description": "Status of a routine whose end date has passed, on the routine detail screen. Lower case. At most about 15 characters."
+  },
+  "statusOccurrenceOpen": "to do",
+  "@statusOccurrenceOpen": {
+    "description": "Status of a scheduled time of a routine that is not recorded yet: in the list of scheduled times on the routine detail screen and in the occurrence sheet. Lower case. At most about 15 characters."
+  },
+  "statusOccurrenceDone": "done",
+  "@statusOccurrenceDone": {
+    "description": "Status of a scheduled time of a routine that is recorded as done (routine detail screen, occurrence sheet). Lower case. At most about 15 characters."
+  },
+  "statusOccurrenceSkipped": "skipped",
+  "@statusOccurrenceSkipped": {
+    "description": "Status of a scheduled time of a routine that is recorded as skipped (routine detail screen, occurrence sheet). Lower case. At most about 15 characters."
+  },
+  "statusOccurrencePaused": "paused",
+  "@statusOccurrencePaused": {
+    "description": "Status of a scheduled time that falls into a pause of the routine (routine detail screen, occurrence sheet). Lower case. At most about 15 characters."
+  },
+  "statusNotFoundInOriginal": "Please check: not found in original",
+  "@statusNotFoundInOriginal": {
+    "description": "Line in the verification view and the entry view: a recognized detail could not be found in the text of the original file. At most about 45 characters."
+  },
+  "routineIntervalHourly": "{interval, plural, =1{every hour} other{every {interval} hours}}",
+  "@routineIntervalHourly": {
+    "description": "Interval of an hourly routine in the routine form, e.g. 'every 2 hours'. Lower case. At most about 20 characters.",
+    "placeholders": {
+      "interval": {
+        "type": "int",
+        "description": "Number of hours between two scheduled times, 1 to 23.",
+        "example": "2"
+      }
+    }
+  },
+  "routineIntervalDaily": "{interval, plural, =1{every day} other{every {interval} days}}",
+  "@routineIntervalDaily": {
+    "description": "Interval of a daily routine in the routine form, e.g. 'every 3 days'. Lower case. At most about 20 characters.",
+    "placeholders": {
+      "interval": {
+        "type": "int",
+        "description": "Number of days between two scheduled days, 1 to 365.",
+        "example": "3"
+      }
+    }
+  },
+  "routineIntervalWeekly": "{interval, plural, =1{every week} other{every {interval} weeks}}",
+  "@routineIntervalWeekly": {
+    "description": "Interval of a weekly routine in the routine form, e.g. 'every 2 weeks'. Lower case. At most about 20 characters.",
+    "placeholders": {
+      "interval": {
+        "type": "int",
+        "description": "Number of weeks between two scheduled weeks, 1 to 52.",
+        "example": "2"
+      }
+    }
   }
 }

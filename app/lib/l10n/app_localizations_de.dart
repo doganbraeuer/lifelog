@@ -77,4 +77,86 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get entryTitleFallback => 'Dokument';
+
+  @override
+  String get settingsIconSizeNormal => 'Normal';
+
+  @override
+  String get settingsIconSizeLarge => 'Groß';
+
+  @override
+  String get settingsIconSizeExtraLarge => 'Sehr groß';
+
+  @override
+  String get statusEntryProcessing => 'Wird verarbeitet';
+
+  @override
+  String get statusEntryFailed => 'Fehlgeschlagen';
+
+  @override
+  String get statusEntryReview => 'Bitte prüfen';
+
+  @override
+  String get statusEntryOk => 'In Ordnung';
+
+  @override
+  String get statusRoutineUpcoming => 'geplant';
+
+  @override
+  String get statusRoutineActive => 'aktiv';
+
+  @override
+  String get statusRoutinePaused => 'pausiert';
+
+  @override
+  String get statusRoutineEnded => 'beendet';
+
+  @override
+  String get statusOccurrenceOpen => 'offen';
+
+  @override
+  String get statusOccurrenceDone => 'erledigt';
+
+  @override
+  String get statusOccurrenceSkipped => 'ausgelassen';
+
+  @override
+  String get statusOccurrencePaused => 'pausiert';
+
+  @override
+  String get statusNotFoundInOriginal =>
+      'Bitte prüfen: nicht im Original gefunden';
+
+  @override
+  String routineIntervalHourly(int interval) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'alle $interval Stunden',
+      one: 'jede Stunde',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routineIntervalDaily(int interval) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'jeden $interval. Tag',
+      one: 'jeden Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routineIntervalWeekly(int interval) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'jede $interval. Woche',
+      one: 'jede Woche',
+    );
+    return '$_temp0';
+  }
 }

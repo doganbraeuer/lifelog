@@ -661,7 +661,7 @@ class _EntryRow extends StatelessWidget {
       color: failed ? colors.error : colors.onSurfaceVariant,
     );
     final subtitle = processing
-        ? 'Wird verarbeitet'
+        ? context.l10n.statusEntryProcessing
         : failed
         ? entry.error?.message ?? 'Das Lesen hat nicht geklappt.'
         : [

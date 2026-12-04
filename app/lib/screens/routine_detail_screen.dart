@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
+import '../l10n/routine_labels.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
@@ -331,7 +332,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                       routine.status == RoutineStatus.paused &&
                               pause?.until != null
                           ? 'pausiert bis ${formatDate(pause!.until!, context.appLocale)}'
-                          : routineStatusLabel(routine.status),
+                          : routine.status.label(context.l10n),
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -563,7 +564,7 @@ class _OccurrenceRow extends StatelessWidget {
       leading: Icon(icon, color: color, size: 32),
       title: Text(occurrenceWhen(o, today), style: theme.textTheme.titleMedium),
       subtitle: Text(
-        o.isOpen && overdue ? 'noch offen' : occurrenceStatusLabel(o.status),
+        o.isOpen && overdue ? 'noch offen' : o.status.label(context.l10n),
       ),
       trailing: canLog
           ? FilledButton.tonal(

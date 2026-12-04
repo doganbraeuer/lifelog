@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
+import '../l10n/routine_labels.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
@@ -384,7 +385,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
               ),
               Expanded(
                 child: Text(
-                  intervalLabel(_frequency, _interval),
+                  intervalLabel(context.l10n, _frequency, _interval),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleLarge,
                 ),

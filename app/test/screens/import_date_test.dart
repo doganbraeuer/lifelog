@@ -132,7 +132,7 @@ void main() {
         find.text('Im Text stand kein Datum. Importiert um $time Uhr.'),
         findsOneWidget,
       );
-      expect(find.text(notFoundLabel), findsNothing);
+      expect(find.text(notFoundLabel(de)), findsNothing);
       expect(find.text('nicht erkannt'), findsNothing);
       // It can still be corrected.
       expect(find.byTooltip('Dokumentdatum korrigieren'), findsOneWidget);

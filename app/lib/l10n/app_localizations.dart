@@ -211,6 +211,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Document'**
   String get entryTitleFallback;
+
+  /// Choice under 'Icon size' in the settings: the status icons in the timeline at their normal size. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get settingsIconSizeNormal;
+
+  /// Choice under 'Icon size' in the settings: larger status icons. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get settingsIconSizeLarge;
+
+  /// Choice under 'Icon size' in the settings: the largest status icons. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra large'**
+  String get settingsIconSizeExtraLarge;
+
+  /// Status of an entry that is still being read: next to its icon in the timeline and the entry view, screen reader text of the icon, example in the settings. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing'**
+  String get statusEntryProcessing;
+
+  /// Status of an entry that could not be read: screen reader text of its icon in the timeline, example in the settings. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get statusEntryFailed;
+
+  /// Status of an entry whose recognized details the user should still check: screen reader text of its icon in the timeline, example in the settings. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check'**
+  String get statusEntryReview;
+
+  /// Status of an entry that is read and checked: screen reader text of its icon in the timeline, example in the settings. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get statusEntryOk;
+
+  /// Status of a routine that starts on a later day, on the routine detail screen. Lower case, as it follows other text. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'planned'**
+  String get statusRoutineUpcoming;
+
+  /// Status of a running routine, on the routine detail screen. Lower case. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'active'**
+  String get statusRoutineActive;
+
+  /// Status of a paused routine, on the routine detail screen. Lower case. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'paused'**
+  String get statusRoutinePaused;
+
+  /// Status of a routine whose end date has passed, on the routine detail screen. Lower case. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'ended'**
+  String get statusRoutineEnded;
+
+  /// Status of a scheduled time of a routine that is not recorded yet: in the list of scheduled times on the routine detail screen and in the occurrence sheet. Lower case. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'to do'**
+  String get statusOccurrenceOpen;
+
+  /// Status of a scheduled time of a routine that is recorded as done (routine detail screen, occurrence sheet). Lower case. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'done'**
+  String get statusOccurrenceDone;
+
+  /// Status of a scheduled time of a routine that is recorded as skipped (routine detail screen, occurrence sheet). Lower case. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'skipped'**
+  String get statusOccurrenceSkipped;
+
+  /// Status of a scheduled time that falls into a pause of the routine (routine detail screen, occurrence sheet). Lower case. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'paused'**
+  String get statusOccurrencePaused;
+
+  /// Line in the verification view and the entry view: a recognized detail could not be found in the text of the original file. At most about 45 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check: not found in original'**
+  String get statusNotFoundInOriginal;
+
+  /// Interval of an hourly routine in the routine form, e.g. 'every 2 hours'. Lower case. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'{interval, plural, =1{every hour} other{every {interval} hours}}'**
+  String routineIntervalHourly(int interval);
+
+  /// Interval of a daily routine in the routine form, e.g. 'every 3 days'. Lower case. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'{interval, plural, =1{every day} other{every {interval} days}}'**
+  String routineIntervalDaily(int interval);
+
+  /// Interval of a weekly routine in the routine form, e.g. 'every 2 weeks'. Lower case. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'{interval, plural, =1{every week} other{every {interval} weeks}}'**
+  String routineIntervalWeekly(int interval);
 }
 
 class _AppLocalizationsDelegate

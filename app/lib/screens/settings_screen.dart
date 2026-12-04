@@ -204,7 +204,7 @@ class _IconSizeSetting extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      EntryStatusKind.of(entry)!.label,
+                      EntryStatusKind.of(entry)!.label(context.l10n),
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
@@ -223,7 +223,7 @@ class _IconSizeSetting extends StatelessWidget {
                 RadioListTile<IconSize>(
                   key: ValueKey('iconSize-${size.name}'),
                   value: size,
-                  title: Text(size.label),
+                  title: Text(size.label(context.l10n)),
                 ),
             ],
           ),

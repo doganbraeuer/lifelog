@@ -850,7 +850,7 @@ class _ProcessingCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Wird verarbeitet',
+                    context.l10n.statusEntryProcessing,
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: colors.onSecondaryContainer,
                     ),
@@ -1058,7 +1058,7 @@ class _FieldRow extends StatelessWidget {
           else if (notFound)
             _Hint(
               icon: Icons.error_outline,
-              text: notFoundLabel,
+              text: notFoundLabel(context.l10n),
               color: colors.error,
             )
           else if (note != null)

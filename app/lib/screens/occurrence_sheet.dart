@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/l10n.dart';
+import '../l10n/routine_labels.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
@@ -156,7 +158,7 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
           if (!open) ...[
             Text(
               'Schon eingetragen: '
-              '${occurrenceStatusLabel(occurrence.status)}.',
+              '${occurrence.status.label(context.l10n)}.',
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 16),
