@@ -16,6 +16,36 @@ For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
 
+## Texts and languages
+
+Every text the user sees comes from `lib/l10n/app_<language>.arb`, never
+from a string in the code. The template is `app_en.arb` (English): every
+key has an `@` entry with a description (where it appears, its
+placeholders, how long it may be). Wording follows `docs/GLOSSARY.md`,
+section "UI terms". Document contents and what users type are never
+translated.
+
+- In the code: `context.l10n.settingsLanguageTitle` (`lib/l10n/l10n.dart`);
+  without a `BuildContext`: `appLocalizationsFor(locale)`. Dates and numbers:
+  `lib/l10n/formats.dart`.
+- A new text: add the key with its `@` description to `app_en.arb` and the
+  translation to every other `.arb` file.
+- A new language is a new file, e.g. `app_fr.arb` with `"@@locale": "fr"`
+  and every key of the template; no code changes. It appears in the
+  settings under „Sprache“, marked „(Entwurf)“ until a native speaker has
+  reviewed it and it is added to `reviewedLanguages`
+  (`lib/l10n/app_language.dart`). `test/l10n/arb_test.dart` checks keys,
+  placeholders and the language name; the tests must be green.
+- The generated `lib/l10n/app_localizations*.dart` are committed. After
+  changing an `.arb` file run `flutter gen-l10n` (`flutter pub get` and
+  `flutter run` do it too) and commit the result; CI fails if they are
+  out of date.
+- The app uses the language chosen under „Sprache“, otherwise the phone's
+  (`de-AT` → `de`), otherwise English, and sends it to the backend as
+  `Accept-Language`. Tests run on a phone set to `de-AT`
+  (`test/flutter_test_config.dart`); `localizedApp` in `test/helpers.dart`
+  wraps a single screen.
+
 ## Release key („Release-Schlüssel“)
 
 Release APKs are signed with a fixed key, so that a new APK installs over

@@ -1374,8 +1374,8 @@ new version. Read-only under „Einstellungen“ → „Hinweis zum Datenschutz�
 
 #### What it does
 
-Shows who is logged in and offers display name, password, privacy notice
-and logout.
+Shows who is logged in and offers display name, password, privacy notice,
+icon size, language and logout.
 
 #### Where
 
@@ -1388,6 +1388,13 @@ overview.
 - „Anzeigename ändern“: 1 to 50 characters; „Anzeigename geändert.“
 - „Passwort ändern“: see [own password](#152-own-password).
 - „Hinweis zum Datenschutz“: the consent text, read-only.
+- „Symbolgröße“: „Normal“, „Groß“ or „Sehr groß“ for the status icons, with a preview.
+- „Sprache“: „Wie am Handy (Deutsch)“ (the default: the phone's language,
+  English if the app does not have it) or one of the app's languages, each
+  named in itself; a language no native speaker has reviewed yet shows
+  „(Entwurf)“. Applies at once; documents and what you type are never
+  translated. So far only this setting itself is translated; the other
+  screens follow.
 - „Abmelden“ → „Abmelden?“ → „Abmelden“.
 - Only in debug builds („Nur in der Entwicklerversion“): „Nächste
   Erinnerung jetzt zeigen“ shows the reminder of a routine at once: the
@@ -1405,6 +1412,11 @@ overview.
   closes every page and shows the login. The MaterialApp gets a new key, so
   no data of the previous user stays in memory. The same happens whenever
   a session ends (`401`, „Nicht jetzt“ on the consent notice).
+- Icon size and language are stored on the device (`display_settings.json`,
+  read before the first frame) and stay after logout.
+- Every request carries `Accept-Language` with the app's language (`de`,
+  `en`), also from the reminder buttons in the background; the backend does
+  not evaluate it yet (docs/API.md, "Language of a request").
 
 #### Limits
 
