@@ -325,6 +325,636 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{interval, plural, =1{every week} other{every {interval} weeks}}'**
   String routineIntervalWeekly(int interval);
+
+  /// Error message for an error the app has no own text for (an unknown error code, or a request the server refused as a whole). Shown in a snack bar or an error card.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong ({code}). Please try again.'**
+  String errorGeneric(String code);
+
+  /// Error message: the ID of an entry, routine or history entry is not valid (usually a broken link inside the app).
+  ///
+  /// In en, this message translates to:
+  /// **'This ID is not valid.'**
+  String get errorInvalidId;
+
+  /// Error message when uploading: the server got no file, no text or no recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was sent. Please try again.'**
+  String get errorFileMissing;
+
+  /// Error message when correcting an entry: this field cannot be changed.
+  ///
+  /// In en, this message translates to:
+  /// **'The field {field} can\'t be corrected.'**
+  String errorFieldNotCorrectable(String field);
+
+  /// Error message on the 'Ask' screen: the question is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please type a question.'**
+  String get errorQuestionMissing;
+
+  /// Error message on the 'Ask' screen: the question has more than 500 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'The question is too long. It can have at most 500 characters.'**
+  String get errorQuestionTooLong;
+
+  /// Error message: the entry was deleted or never existed.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry doesn\'t exist.'**
+  String get errorEntryNotFound;
+
+  /// Error message when correcting a recognized detail (fact) that is no longer in the entry.
+  ///
+  /// In en, this message translates to:
+  /// **'This detail isn\'t in the entry.'**
+  String get errorFactNotFound;
+
+  /// Error message when uploading a file or text that is already in the timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve already added this.'**
+  String get errorDuplicate;
+
+  /// Error message when adding a typed text that is longer than 100,000 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'The text is longer than 100,000 characters.'**
+  String get errorTextTooLong;
+
+  /// Error message when uploading a file or recording larger than 10 MB.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is larger than 10 MB.'**
+  String get errorFileTooLarge;
+
+  /// Error message when uploading a file or recording of a type the server cannot read.
+  ///
+  /// In en, this message translates to:
+  /// **'This file type isn\'t supported.'**
+  String get errorUnsupportedFileType;
+
+  /// Error message when the server finds no readable document in an upload, or cannot play a recording.
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be read. Please try another photo or file.'**
+  String get errorUnreadable;
+
+  /// Error message for an internal error of the server; also the reason of an entry that failed for this.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong on the server. Please try again later.'**
+  String get errorInternal;
+
+  /// Error message when reading a document failed; also the reason of an entry that failed for this.
+  ///
+  /// In en, this message translates to:
+  /// **'The document couldn\'t be read. Please try again.'**
+  String get errorExtractionFailed;
+
+  /// Error message when text recognition, search or speech recognition of the server is not available for the moment.
+  ///
+  /// In en, this message translates to:
+  /// **'This service isn\'t available right now. Please try again later.'**
+  String get errorModelUnavailable;
+
+  /// Reason of a failed entry in the timeline and the entry view: no readable document on the photo or in the file.
+  ///
+  /// In en, this message translates to:
+  /// **'No readable document found. Try a sharper photo.'**
+  String get errorEntryUnreadable;
+
+  /// Reason of a failed entry in the timeline and the entry view: the text recognition was not available.
+  ///
+  /// In en, this message translates to:
+  /// **'Text recognition isn\'t available right now. Please try again later.'**
+  String get errorEntryModelUnavailable;
+
+  /// Error message when correcting or checking an entry that is still being read.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry is still being processed.'**
+  String get errorEntryNotReadyProcessing;
+
+  /// Error message when correcting or checking an entry whose reading failed.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry could not be processed.'**
+  String get errorEntryNotReadyFailed;
+
+  /// Error message after 'Try again' on an entry that did not fail (e.g. it was read in the meantime).
+  ///
+  /// In en, this message translates to:
+  /// **'This entry doesn\'t need to be processed again.'**
+  String get errorEntryNotFailed;
+
+  /// Error message for a voice note longer than 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording is longer than 5 minutes. Please speak for less time or split it up.'**
+  String get errorAudioTooLong;
+
+  /// Error message for a voice note with only silence or noise.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech can be heard in the recording.'**
+  String get errorNoSpeech;
+
+  /// Error message when the login has expired; the app then shows the login screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Please log in.'**
+  String get errorUnauthorized;
+
+  /// Error message when the user still has to replace the start password with an own one.
+  ///
+  /// In en, this message translates to:
+  /// **'Please change your start password first.'**
+  String get errorPasswordChangeRequired;
+
+  /// Error message on the login screen. Always the same sentence, so it does not reveal which of the two is wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Username or password is wrong.'**
+  String get errorInvalidCredentials;
+
+  /// Error message on the password screen: the current password does not match.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current password is wrong.'**
+  String get errorWrongPassword;
+
+  /// Error message after too many wrong passwords. 'errorWaitMinutes' may follow in the same line.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many failed tries. Please try again in a few minutes.'**
+  String get errorTooManyAttempts;
+
+  /// Added after 'errorTooManyAttempts' when the server says how long to wait, in whole minutes rounded up.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =1{Please wait about 1 minute.} other{Please wait about {minutes} minutes.}}'**
+  String errorWaitMinutes(int minutes);
+
+  /// Error message when a daily limit (uploads, questions, voice notes) is used up.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve reached your daily limit. You can continue tomorrow.'**
+  String get errorLimitReached;
+
+  /// Error message: the routine was deleted or never existed.
+  ///
+  /// In en, this message translates to:
+  /// **'This routine doesn\'t exist.'**
+  String get errorRoutineNotFound;
+
+  /// Error message: the history entry of a routine was deleted or never existed. 'History entry' as in the glossary, never 'entry'.
+  ///
+  /// In en, this message translates to:
+  /// **'This history entry doesn\'t exist.'**
+  String get errorRoutineLogNotFound;
+
+  /// Error message when a scheduled time of a routine already has a history entry.
+  ///
+  /// In en, this message translates to:
+  /// **'This scheduled time is already recorded.'**
+  String get errorRoutineLogExists;
+
+  /// Error message in the routine form: the name is already used by another routine.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a routine with this name.'**
+  String get errorRoutineNameTaken;
+
+  /// Error message when adding a routine beyond the limit of 50.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have 50 routines. Delete one before you add a new one.'**
+  String get errorRoutineLimitRoutines;
+
+  /// Error message when pausing a routine that has reached its limit of pauses.
+  ///
+  /// In en, this message translates to:
+  /// **'This routine has been paused too often.'**
+  String get errorRoutineLimitPauses;
+
+  /// Error message when a routine has reached its limit of history entries for the day.
+  ///
+  /// In en, this message translates to:
+  /// **'No more history entries are possible for this routine today.'**
+  String get errorRoutineLimitLogs;
+
+  /// Error message for a limit of routines the app does not know by name.
+  ///
+  /// In en, this message translates to:
+  /// **'The limit for routines is reached.'**
+  String get errorRoutineLimitOther;
+
+  /// Error message when the server did not answer in time.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is not answering. Please try again later.'**
+  String get errorNetworkTimeout;
+
+  /// Error message when the phone cannot reach the server.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection to the server. Please check your internet connection.'**
+  String get errorNetworkOffline;
+
+  /// Error message when the server's answer is missing something the app needs.
+  ///
+  /// In en, this message translates to:
+  /// **'The server\'s answer is incomplete.'**
+  String get errorUnexpectedIncomplete;
+
+  /// Error message when the server answers with an error the app cannot read (e.g. an error page of a proxy).
+  ///
+  /// In en, this message translates to:
+  /// **'Unexpected answer from the server (status {status}).'**
+  String errorUnexpectedStatus(int status);
+
+  /// Error message when the server's answer does not fit, without more details.
+  ///
+  /// In en, this message translates to:
+  /// **'Unexpected answer from the server.'**
+  String get errorUnexpectedResponse;
+
+  /// Error message on the upload screen: the phone does not allow the app to use the camera or the photos.
+  ///
+  /// In en, this message translates to:
+  /// **'No access to the camera or photos. Please allow it in the phone\'s settings.'**
+  String get errorPickAccessDenied;
+
+  /// Error message on the upload screen: taking a photo or choosing a file failed for another reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Choosing didn\'t work. Please try again.'**
+  String get errorPickFailed;
+
+  /// Error message on the upload screen: the phone does not allow the app to use the microphone for a voice note.
+  ///
+  /// In en, this message translates to:
+  /// **'No access to the microphone. Please allow it in the phone\'s settings.'**
+  String get errorMicrophoneDenied;
+
+  /// Error message: a voice note could not be started on the phone.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording couldn\'t start. Please try again.'**
+  String get errorRecordingStart;
+
+  /// Error message: a voice note could not be saved on the phone.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording couldn\'t be saved. Please record again.'**
+  String get errorRecordingSave;
+
+  /// Error message when the server does not know a field the app sent (usually an app that is too old or too new for the server).
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown field: {field}.'**
+  String errorFieldUnknown(String field);
+
+  /// Error message when the app tried to change a field that cannot be changed.
+  ///
+  /// In en, this message translates to:
+  /// **'The field {field} can\'t be changed.'**
+  String errorFieldReadOnly(String field);
+
+  /// Error message when uploading with an unknown mode. 'wait' and 'background' are technical values; never translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown mode. Allowed are wait and background.'**
+  String get errorFieldMode;
+
+  /// Error message when adding a typed text whose characters the server cannot read.
+  ///
+  /// In en, this message translates to:
+  /// **'The text is not valid UTF-8.'**
+  String get errorFieldTextEncoding;
+
+  /// Error message when the server does not know the module. 'health' is the technical code of the module; never translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown module. So far there is only health.'**
+  String get errorFieldModule;
+
+  /// Error message when the app sent more than one recording for a voice note.
+  ///
+  /// In en, this message translates to:
+  /// **'Please send exactly one recording.'**
+  String get errorFieldAudio;
+
+  /// Error message in 'Change type' when the type sent is empty or not a text.
+  ///
+  /// In en, this message translates to:
+  /// **'The type must be a text.'**
+  String get errorFieldType;
+
+  /// Error message in 'Change type' when the server does not know the type.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown type.'**
+  String get errorFieldTypeUnknown;
+
+  /// Error message when correcting the document date: not a date in the format the server expects. 'YYYY-MM-DD' may be adapted to the letters of the language.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the document date as YYYY-MM-DD.'**
+  String get errorFieldDocumentDate;
+
+  /// Error message when correcting the document date: the date is not valid (e.g. a day that does not exist).
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the document date.'**
+  String get errorFieldDocumentDateCheck;
+
+  /// Error message in 'Change issuer' when the value sent is not a text.
+  ///
+  /// In en, this message translates to:
+  /// **'The issuer must be a text or empty.'**
+  String get errorFieldIssuer;
+
+  /// Error message when correcting recognized details (facts): one of them has no id. 'id' is technical; never translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Each detail needs an id.'**
+  String get errorFieldFactId;
+
+  /// Error message when correcting recognized details: the same detail was sent twice.
+  ///
+  /// In en, this message translates to:
+  /// **'The detail {factId} appears more than once.'**
+  String errorFieldFactDuplicate(String factId);
+
+  /// Error message when correcting a recognized detail without changing anything.
+  ///
+  /// In en, this message translates to:
+  /// **'The detail {factId} has no change.'**
+  String errorFieldFactNoChange(String factId);
+
+  /// Error message when the server refuses the corrected recognized details as a whole.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the details.'**
+  String get errorFieldFacts;
+
+  /// Error message when correcting the value of a recognized detail: the value is missing or not a text.
+  ///
+  /// In en, this message translates to:
+  /// **'The value must be a text.'**
+  String get errorFieldFactValueType;
+
+  /// Error message when correcting the value of a recognized detail: the value is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'The value can\'t be empty.'**
+  String get errorFieldFactValueEmpty;
+
+  /// Error message when correcting the unit of a recognized detail: the unit is not a text.
+  ///
+  /// In en, this message translates to:
+  /// **'The unit must be a text or empty.'**
+  String get errorFieldFactUnit;
+
+  /// Error message in 'Change name' (the display name) in the settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name must be 1 to 50 characters long.'**
+  String get errorFieldDisplayName;
+
+  /// Error message when the server does not accept the phone's time zone.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown time zone.'**
+  String get errorFieldTimeZone;
+
+  /// Error message after 'Agree' on the privacy notice when the server does not accept the version of the notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Please send the version of the notice.'**
+  String get errorFieldConsentVersion;
+
+  /// Error message on the password screen.
+  ///
+  /// In en, this message translates to:
+  /// **'The new password must have at least 10 characters.'**
+  String get errorFieldPasswordTooShort;
+
+  /// Error message on the password screen. The limit is in bytes: letters outside A–Z (like ä) take two bytes.
+  ///
+  /// In en, this message translates to:
+  /// **'The new password is too long. It can have at most 72 bytes; letters like ä count twice.'**
+  String get errorFieldPasswordTooLong;
+
+  /// Error message on the password screen.
+  ///
+  /// In en, this message translates to:
+  /// **'The new password must be different from the current one.'**
+  String get errorFieldPasswordNoChange;
+
+  /// Error message on the password screen when the server refuses the new password for another reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose a different new password.'**
+  String get errorFieldPassword;
+
+  /// Error message below the name in the routine form.
+  ///
+  /// In en, this message translates to:
+  /// **'The name must be 1 to 60 characters long.'**
+  String get errorFieldName;
+
+  /// Error message below the amount in the routine form or when recording an amount.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount must be more than 0 and at most 100,000.'**
+  String get errorFieldAmount;
+
+  /// Error message when a scheduled time recorded as skipped was sent with an amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped times have no amount.'**
+  String get errorFieldAmountSkipped;
+
+  /// Error message below the unit in the routine form.
+  ///
+  /// In en, this message translates to:
+  /// **'The unit must be a text.'**
+  String get errorFieldUnitType;
+
+  /// Error message below the unit in the routine form.
+  ///
+  /// In en, this message translates to:
+  /// **'The unit can have at most 20 characters.'**
+  String get errorFieldUnitLength;
+
+  /// Error message in the routine form: a unit was given without an amount.
+  ///
+  /// In en, this message translates to:
+  /// **'A unit needs an amount.'**
+  String get errorFieldUnitNeedsAmount;
+
+  /// Error message below the unit in the routine form when the server gives no more details.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the unit.'**
+  String get errorFieldUnit;
+
+  /// Error message in the routine form: no schedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose a schedule.'**
+  String get errorFieldSchedule;
+
+  /// Error message in the routine form: the server does not know the frequency (hourly, daily, weekly).
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown schedule.'**
+  String get errorFieldFrequency;
+
+  /// Error message in the routine form: a setting that belongs to another frequency was sent.
+  ///
+  /// In en, this message translates to:
+  /// **'This field doesn\'t fit the chosen schedule.'**
+  String get errorFieldScheduleForeign;
+
+  /// Error message in the routine form: the number of hours, days or weeks between two scheduled times is outside the limits.
+  ///
+  /// In en, this message translates to:
+  /// **'The interval must be between {min} and {max}.'**
+  String errorFieldInterval(int min, int max);
+
+  /// Error message in the routine form when the server refuses the schedule without more details.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the schedule.'**
+  String get errorFieldScheduleCheck;
+
+  /// Error message in the routine form: a time is not in 24-hour format. 'HH:MM' may be adapted to the letters of the language.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter times as HH:MM, e.g. 08:00.'**
+  String get errorFieldTimeFormat;
+
+  /// Error message in the routine form (hourly routines): the end of the time window is not after its start.
+  ///
+  /// In en, this message translates to:
+  /// **'The time window must end after it starts.'**
+  String get errorFieldWindowOrder;
+
+  /// Error message in the routine form: no time of day.
+  ///
+  /// In en, this message translates to:
+  /// **'Please add at least one time.'**
+  String get errorFieldTimesRequired;
+
+  /// Error message in the routine form: more than 24 times of day.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 24 times per day.'**
+  String get errorFieldTimesTooMany;
+
+  /// Error message in the routine form: the same time of day twice.
+  ///
+  /// In en, this message translates to:
+  /// **'Each time only once.'**
+  String get errorFieldTimesDuplicate;
+
+  /// Error message in the routine form (weekly routines): no day of the week.
+  ///
+  /// In en, this message translates to:
+  /// **'Please choose at least one day.'**
+  String get errorFieldWeekdaysRequired;
+
+  /// Error message in the routine form: the server does not know a day of the week.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown day.'**
+  String get errorFieldWeekdayUnknown;
+
+  /// Error message in the routine form: the same day of the week twice.
+  ///
+  /// In en, this message translates to:
+  /// **'Each day only once.'**
+  String get errorFieldWeekdayDuplicate;
+
+  /// Error message in the routine form or when pausing: not a date in the format the server expects. 'YYYY-MM-DD' may be adapted to the letters of the language.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the date as YYYY-MM-DD.'**
+  String get errorFieldDateFormat;
+
+  /// Error message in the routine form or when pausing: the year is outside 2000 to 2099.
+  ///
+  /// In en, this message translates to:
+  /// **'The date must be between 2000 and 2099.'**
+  String get errorFieldDateRange;
+
+  /// Error message in the routine form.
+  ///
+  /// In en, this message translates to:
+  /// **'The end date can\'t be before the start date.'**
+  String get errorFieldEndBeforeStart;
+
+  /// Error message in the routine form.
+  ///
+  /// In en, this message translates to:
+  /// **'The start date can\'t be after the end date.'**
+  String get errorFieldStartAfterEnd;
+
+  /// Error message when pausing a routine until a day in the past.
+  ///
+  /// In en, this message translates to:
+  /// **'The pause can\'t end before today.'**
+  String get errorFieldPauseUntil;
+
+  /// Error message for a date of a routine or a pause when the server gives no more details.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the date.'**
+  String get errorFieldDate;
+
+  /// Error message when recording a scheduled time: the server does not know the status (done, skipped).
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown status.'**
+  String get errorFieldLogStatus;
+
+  /// Error message when recording a scheduled time: the server does not know where the record comes from (app, reminder).
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown source.'**
+  String get errorFieldLogSource;
+
+  /// Error message when recording a scheduled time: the point in time is not valid.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid time.'**
+  String get errorFieldInstant;
+
+  /// Error message when recording a scheduled time that the routine does not have.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is scheduled for this routine at this time.'**
+  String get errorFieldNoOccurrence;
+
+  /// Error message when recording a scheduled time that is still in the future.
+  ///
+  /// In en, this message translates to:
+  /// **'Future times can\'t be recorded yet.'**
+  String get errorFieldFutureOccurrence;
+
+  /// Error message when recording with a point in time in the future.
+  ///
+  /// In en, this message translates to:
+  /// **'The time can\'t be in the future.'**
+  String get errorFieldFutureTakenAt;
 }
 
 class _AppLocalizationsDelegate
