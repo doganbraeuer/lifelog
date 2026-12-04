@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/l10n/app_language.dart';
 import 'package:lifelog/l10n/app_localizations.dart';
 
 // Checks the .arb files in lib/l10n, so that a new language is only a new
@@ -96,10 +97,10 @@ void main() {
       placeholdersOf('{count, plural, =1{one item} other{{count} items}}'),
       {'count'},
     );
-    expect(
-      placeholdersOf('{n, plural, =0{none} other{{name}: {n}}} left'),
-      {'n', 'name'},
-    );
+    expect(placeholdersOf('{n, plural, =0{none} other{{name}: {n}}} left'), {
+      'n',
+      'name',
+    });
   });
 
   test('the template is app_en.arb and every message has a description', () {
@@ -176,5 +177,9 @@ void main() {
       AppLocalizations.supportedLocales.map((l) => l.toLanguageTag()).toSet(),
       files.keys.toSet(),
     );
+  });
+
+  test('every reviewed language is shipped', () {
+    expect(files.keys.toSet().containsAll(reviewedLanguages), isTrue);
   });
 }
