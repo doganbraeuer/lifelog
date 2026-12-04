@@ -14,16 +14,26 @@ proposal for uploads in the background and the review by the user, built
 on branches but not merged yet. See
 [Background uploads](#background-uploads-proposed-2026-12-02).
 
+Names marked "proposed, i18n, 2026-12-04" belong to the proposal for a
+multilingual app (`Accept-Language`, `details.reason`); the wording of
+user-visible terms is in [UI terms](#ui-terms-2026-12-04).
+
 ## Conventions
 
 - JSON keys, BSON fields, query parameters: camelCase (`documentDate`).
 - Code values (modules, types, sort values): lowercase, snake_case if more
   than one word (`lab_report`).
 - Error codes: UPPER_SNAKE_CASE (`ENTRY_NOT_FOUND`).
-- Stays German: everything the user sees — the API field `message`, the
-  fixed answer "Dazu finde ich nichts in deinen Dokumenten.", model answers,
-  app UI texts, display names of modules and types — and document content
-  (sample data, test documents, calibration questions).
+- User-visible texts (since 2026-12-04): the app is multilingual. Its
+  texts live in `app/lib/l10n/app_<language>.arb`; English (`app_en.arb`)
+  is the template, German is the language of the current users; the
+  wording of each term is in [UI terms](#ui-terms-2026-12-04). Never
+  translated: document content and user input (full texts, values, units,
+  names, quotes, routine names, notes), and sample data, test documents
+  and calibration questions. The API field `message` stays German for now
+  (older APKs show it directly); the app shows its own text per `code`.
+  Model answers and the fixed sentence follow `Accept-Language` (German
+  without the header).
 
 ## Domain terms
 
@@ -165,13 +175,23 @@ The PATCH body uses the same keys as the entry JSON (`type`,
 | `quellen[].modul` / `typ` / `quelle` / `dokumentdatum` | `sources[].module` / `type` / `issuer` / `documentDate` |
 | `quellen[].auszug` | `sources[].excerpt` |
 
+### Language of a request (proposed, i18n, 2026-12-04)
+
+docs/API.md, section 1 "Language of a request".
+
+| German | English |
+|---|---|
+| Sprache der Anfrage (Sprache der App) | request language; header `Accept-Language` (base language, e.g. `de`, `en`; without the header `de`, unknown `en`, `de-AT` → `de`) |
+| Antwortsprache, fester Satz in der Sprache der Anfrage | answer language; `answer` of `POST /questions`, `NotFoundAnswer` per language |
+| Sprachhinweis der Transkription | language hint; Whisper parameter `language`, a hint in the Gemini prompt; response field `language` of `POST /transcriptions` (the hint used) |
+
 ### Error format
 
 | German | English |
 |---|---|
 | `fehler` | `error` |
 | `fehler.code` | `error.code` |
-| `fehler.nachricht` | `error.message` (text stays German) |
+| `fehler.nachricht` | `error.message` (German fallback text; since 2026-12-04 the app shows its own text per `code`) |
 | `fehler.details` | `error.details` |
 | `details.feld` | `details.field` |
 | `details.wert` | `details.value` |
@@ -182,7 +202,9 @@ The PATCH body uses the same keys as the entry JSON (`type`,
 | – | `details.maxSeconds` (since 2026-11-12, for `AUDIO_TOO_LONG`) |
 | – | `details.retryAfterSeconds` (since 2026-11-18, for `TOO_MANY_ATTEMPTS`; same value as the header `Retry-After`) |
 | – | `details.limit` (since 2026-11-18, for `LIMIT_REACHED`: `uploads`, `questions`, `transcriptions`; since 2026-11-23 also for `ROUTINE_LIMIT_REACHED`: `routines`, `pauses`, `logs`) |
-| – | `details.max` (since 2026-11-23, for `ROUTINE_LIMIT_REACHED`: the maximum) |
+| – | `details.max` (since 2026-11-23, for `ROUTINE_LIMIT_REACHED`: the maximum; proposed, i18n, 2026-12-04: also the inclusive upper limit of a field error with `details.reason`) |
+| – | `details.min` (proposed, i18n, 2026-12-04: the inclusive lower limit of a field error with `details.reason`; none for an exclusive limit such as `amount` > 0) |
+| – | `details.reason` (proposed, i18n, 2026-12-04; only together with `details.field`, for `INVALID_REQUEST` and `WEAK_PASSWORD`): `required`, `wrong_type`, `too_short`, `too_long`, `too_many`, `out_of_range`, `invalid_format`, `unknown_value`, `unknown_field`, `not_allowed`, `duplicate`, `before_start`, `requires_amount`, `control_characters`, `no_change`, `in_future`. Not the `verification.reason` of an entry, and not the free debug text the app puts into `details.reason` of its own `UNEXPECTED_RESPONSE` (see "App checklist") |
 | – | `details.routineId` (since 2026-11-23, for `ROUTINE_NAME_TAKEN`) |
 | – | `details.logId` (since 2026-11-23, for `ROUTINE_LOG_EXISTS`) |
 | – | `details.suggestionId` (proposed, stage 2, for `ROUTINE_SUGGESTION_NOT_FOUND`) |
@@ -229,7 +251,7 @@ The PATCH body uses the same keys as the entry JSON (`type`,
 ### App-only error codes
 
 The backend never sends these; the app sets them itself in an
-`ApiException` and shows its German `message`.
+`ApiException` and shows its own text from the ARB files.
 
 | German (until 2026-11-09) | English | When | Where in app/lib |
 |---|---|---|---|
@@ -249,16 +271,17 @@ The backend never sends these; the app sets them itself in an
 
 ## Module and type codes
 
-Display names in the app stay German.
+Display names come from the app's ARB files; German and English are in
+[UI terms](#ui-terms-2026-12-04).
 
-| Module (German code) | English code | Display name |
+| Module (German code) | English code | Display name (German) |
 |---|---|---|
 | `gesundheit` | `health` | Gesundheit |
 | `ernaehrung` | `nutrition` | Ernährung |
 | `rezepte` | `recipes` | Rezepte |
 | `sport` | `sport` | Sport |
 
-| Type in `health` (German code) | English code | Display name |
+| Type in `health` (German code) | English code | Display name (German) |
 |---|---|---|
 | `arztbrief` | `doctor_letter` | Arztbrief |
 | `laborbefund` | `lab_report` | Laborbefund |
@@ -288,6 +311,118 @@ Every place where the app talks to the backend:
 | Module and type codes | `module/modul_katalog.dart`, tests | see "Module and type codes" |
 | Fixed sentence | `api/mock_api_client.dart` | unchanged (German) |
 | `--dart-define=API_BASE_URL` | `api/api_client_auswahl.dart` | unchanged |
+
+## UI terms (2026-12-04)
+
+The app is multilingual since 2026-12-04 (docs/API.md, "Language of a
+request"). This table keeps the translation of each term the same
+everywhere and is the basis for the `@` descriptions in the ARB files
+(`app/lib/l10n/app_<language>.arb`). German is the text of today's app;
+English is a proposal. English: short, simple words (many users are
+older), sentence case, informal. Rows marked "new" do not exist in the app
+yet. Document content and user input are never translated (see
+[Conventions](#conventions)).
+
+Tight places: tab labels about 10 characters, the large button
+„Übersicht“ about 8, app bar titles about 20, buttons in dialogs about
+15.
+
+| German | English | Where / note |
+|---|---|---|
+| Lifelog | Lifelog | app name, never translated |
+| Gesundheit | Health | module `health`; tile on „Übersicht“ |
+| Befunde, Arztbriefe, Laborwerte | Reports, letters, lab results | description of `health` |
+| Ernährung / Rezepte / Sport | Nutrition / Recipes / Sport | modules; „Rezepte“ are cooking recipes, never `prescription` |
+| Bald verfügbar | Coming soon | module tile |
+| Arztbrief | Doctor's letter | type `doctor_letter` |
+| Laborbefund | Lab report | type `lab_report` |
+| Rezept | Prescription | type `prescription` (medical) |
+| Sonstiges | Other | type `other` |
+| Dokument | Document | entry title without type and file name |
+| Übersicht | Home | large button back to the modules; about 8 characters |
+| Zeitleiste | Timeline | tab; about 10 characters |
+| Routinen | Routines | tab |
+| Hochladen | Upload | tab and button |
+| Fragen | Ask | tab; a verb like „Hochladen“, „Questions“ is too long |
+| Einstellungen | Settings | app bar, icon button |
+| Eintrag | Entry | a document in the timeline; never for a routine log |
+| Sortieren nach | Sort by | timeline |
+| Nach Dokumentdatum / Nach Importdatum | By document date / By date added | sort |
+| Neueste zuerst / Älteste zuerst | Newest first / Oldest first | sort order |
+| Dokumentdatum | Document date | entry |
+| Importdatum | Date added | entry; „(Importdatum)“ → „(date added)“ |
+| Ohne Datum | No date | timeline group |
+| Noch nicht fertig | Not ready yet | timeline group |
+| Wird verarbeitet | Processing | entry status, also screen reader |
+| Fehlgeschlagen | Failed | entry status |
+| Bitte prüfen | Please check | entry status |
+| In Ordnung | OK | entry status, screen reader |
+| Geprüft / Nicht geprüft | Checked / Not checked | review button, verification |
+| Alle prüfen (n) | Check all (n) | timeline button |
+| Überspringen | Skip | review series |
+| Erneut versuchen | Try again | failed entry, errors |
+| Alle erneut versuchen (n) | Try all again (n) | timeline |
+| 3 von 12 gesendet | 3 of 12 sent | upload progress |
+| Typ | Type | entry |
+| Quelle | Issued by | the `issuer`; not „Quellen“ of an answer |
+| Quelle unbekannt | Issuer unknown | entry |
+| Volltext | Full text | entry |
+| Erkannte Angaben | Details found | the `facts` |
+| Wert / Einheit | Value / Unit | fact; the value and unit themselves are never translated |
+| Typ korrigieren / Quelle korrigieren | Change type / Change issuer | correction dialogs |
+| Originaldatei öffnen | Open original | entry |
+| Im Original zeigen | Show in original | verification |
+| Abgleich mit dem Original | Check against original | verification title |
+| Eintrag löschen | Delete entry | entry |
+| Foto aufnehmen | Take photo | upload |
+| Bilder auswählen / PDFs auswählen | Choose photos / Choose PDFs | upload |
+| Text eingeben | Type text | upload |
+| Sprachnotiz aufnehmen | Record voice note | upload |
+| Aufnahme läuft / Stopp | Recording / Stop | voice note |
+| Importieren | Add | saves a typed or spoken text |
+| Hochladen (n) | Upload (n) | selection list |
+| Weiteres Foto / Datei entfernen / Auswahl verwerfen | Another photo / Remove file / Discard all | selection list |
+| schon vorhanden | already added | duplicate in the upload queue |
+| Zur Zeitleiste | Go to timeline | after uploading |
+| Deine Frage | Your question | question field |
+| Frage senden | Send | button |
+| Quellen | Sources | the `sources` of an answer |
+| Textstelle anzeigen / ausblenden | Show passage / Hide passage | source |
+| Dazu finde ich nichts in deinen Dokumenten. | I can't find anything about that in your documents. | the app's own sentence for `found: false` |
+| Routine / Neue Routine / Routine bearbeiten | Routine / New routine / Edit routine | routines |
+| Heute / Weitere Routinen | Today / Other routines | routines list |
+| Rhythmus | Schedule | routine form |
+| stündlich / täglich / wöchentlich | hourly / daily / weekly | frequency |
+| Uhrzeit / Uhrzeiten / Zeitfenster | Time / Times / Time window | schedule |
+| Wochentage; Mo Di Mi Do Fr Sa So | Days; Mon Tue Wed Thu Fri Sat Sun | schedule; short forms in chips |
+| Beginn / Ende / Kein Ende | Start / End / No end | routine dates |
+| Menge / Einheit | Amount / Unit | routine; suggestions „Stück“, „Tablette“ … are translated, a stored unit is user input |
+| Termin | Scheduled time | an occurrence; „Termin: 08:00“ → „Due: 08:00“ |
+| Termine heute / Nächste Termine | Due today / Coming up | routine detail |
+| Erinnerung / Erinnerungen | Reminder / Reminders | notifications |
+| offen / erledigt / ausgelassen / pausiert | to do / done / skipped / paused | occurrence status |
+| geplant / aktiv / beendet | planned / active / ended | routine status („pausiert“ as above) |
+| Ja, erledigt / Nein, ausgelassen | Yes, done / No, skipped | occurrence sheet |
+| Ja / Nein / Andere Menge | Yes / No / Other amount | reminder buttons; very short |
+| Pausieren / Fortsetzen | Pause / Resume | routine actions |
+| Fortschritt | Progress | routine detail |
+| Verlauf / Verlaufseintrag | History / History entry | routine logs; never „Entry“ |
+| Zusätzlich eintragen | Add extra | log without an occurrence |
+| Rückgängig | Undo | snack bar |
+| Symbolgröße | Icon size | settings |
+| Normal / Groß / Sehr groß | Normal / Large / Extra large | icon size |
+| Sprache | Language | settings; new |
+| Wie am Handy | Same as phone | language follows the phone; new |
+| (Entwurf) | (draft) | after a language whose texts are not reviewed yet; new |
+| Anzeigename / Anzeigename ändern | Your name / Change name | settings |
+| Benutzername / Passwort | Username / Password | login |
+| Anmelden / Abmelden | Log in / Log out | login, settings |
+| Passwort ändern / Bisheriges Passwort / Neues Passwort | Change password / Current password / New password | password screen |
+| Passwort anzeigen / Passwort verbergen | Show password / Hide password | eye icon, screen reader |
+| Hinweis zum Datenschutz | Privacy notice | consent, settings |
+| Zustimmen / Nicht jetzt | Agree / Not now | consent |
+| Speichern / Abbrechen / Löschen / Bearbeiten | Save / Cancel / Delete / Edit | buttons |
+| Verwerfen / Schließen / Weiter / Später | Discard / Close / Continue / Later | buttons |
 
 ## MongoDB
 
@@ -509,6 +644,7 @@ text import (docs/API.md, 3.9).
 | Aufnahme | recording | form field `audio` |
 | erkannter Text | text | `text`, `core.Transcript` |
 | Dauer der Aufnahme | duration | `durationSeconds` |
+| Sprachhinweis (welche Sprache die Erkennung erwarten soll; nie eine Übersetzung) | language hint | `language` (response); today `core.TranscriptLanguage` (`de`); proposed, i18n, 2026-12-04: from `Accept-Language` |
 | Abschnitt der Erkennung (mit Start und Ende) | segment | `core.Segment` |
 | Umwandeln in 16 kHz mono PCM | convert | `speech.Converter` (ffmpeg) |
 | Spracherkennungsprogramm (whisper.cpp) | engine | `speech.Engine`, `Recognize` |
@@ -535,7 +671,7 @@ text import (docs/API.md, 3.9).
 | Item | Value |
 |---|---|
 | allowed MIME types | `audio/mp4`, `audio/3gpp`, `audio/amr`, `audio/wav`, `audio/ogg`, `audio/webm`, `audio/mpeg`, `audio/flac` |
-| response fields | `text`, `durationSeconds`, `language` (always `de`), `engine` |
+| response fields | `text`, `durationSeconds`, `language` (the language hint used; always `de` until the backend evaluates `Accept-Language`, proposed, i18n, 2026-12-04), `engine` |
 | status field | `speech`: `ok`, `unavailable`, `off` |
 | env | `SPEECH_ENGINE` (`whisper` default, `none`), `WHISPER_URL` (default `http://127.0.0.1:8178`) |
 | start script | `backend/scripts/whisper-server.sh` / `.ps1` (`download` fetches and verifies the models; without it: start, warm up with `scripts/warmup.wav`, start again after a crash); its env: `WHISPER_MODEL_DIR`, `WHISPER_PORT`, `WHISPER_SERVER` (Windows) |
@@ -608,7 +744,7 @@ through the API.
 | `PATCH /me` request | `displayName` |
 | `POST /me/password` request | `currentPassword`, `newPassword` |
 | `PUT /me/consent` request | `version` |
-| headers | `Authorization: Bearer <token>`, `WWW-Authenticate: Bearer`, `Retry-After`, `Cache-Control: no-store` (login) |
+| headers | `Authorization: Bearer <token>`, `WWW-Authenticate: Bearer`, `Retry-After`, `Cache-Control: no-store` (login); `Accept-Language` on every request (proposed, i18n, 2026-12-04, see "Language of a request") |
 | error codes | `WRONG_PASSWORD`, `WEAK_PASSWORD`, `INVALID_CREDENTIALS`, `UNAUTHORIZED`, `PASSWORD_CHANGE_REQUIRED`, `TOO_MANY_ATTEMPTS`, `LIMIT_REACHED` |
 | `details.limit` values | `uploads`, `questions`, `transcriptions` |
 | `users` fields | `_id`, `username`, `displayName`, `passwordHash`, `role`, `mustChangePassword`, `disabled`, `createdAt`, `consentVersion`, `consentAt` |
@@ -638,7 +774,8 @@ history.
 ### App (login)
 
 Added 2026-11-18. Names in the app (`app/lib/`), all app-internal. Display
-texts are German and quoted as they appear.
+texts are quoted in German as they appear in today's app; the English
+wording is in [UI terms](#ui-terms-2026-12-04).
 
 | German | English | Dart type / file |
 |---|---|---|
@@ -738,7 +875,8 @@ else below is stage 1.
 
 Added 2026-11-27; the rows for „Übersicht“, the status icon and the dialog
 „Uhrzeit“ were added 2026-12-02. Names in the app (`app/lib/`), all
-app-internal. Display texts are German and quoted as they appear.
+app-internal. Display texts are quoted in German as they appear in today's
+app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 
 | German | English | Dart type / file |
 |---|---|---|
@@ -785,7 +923,7 @@ the Dart names below are those in the code.
 | Hochladen im Hintergrund | background upload | form field `mode=background` (default `wait`); Go `service.Upload.Background`, `service.TextUpload.Background`; `202 Accepted` | |
 | Eintrag annehmen (Datei und Eintrag `processing` speichern) | accept | Go `Uploader.accept` (internal) | |
 | Verarbeitungsstatus eines Eintrags (never just „Status“ in code: `verification.status` exists) | entry status: `processing`, `ready`, `failed` | Go `core.EntryStatus` (`EntryProcessing`, `EntryReady`, `EntryFailed`); Dart `EntryStatus` (`.processing`, `.ready`, `.failed`); `status` | „Wird verarbeitet“, –, „Fehlgeschlagen“ |
-| Fehler beim Lesen (am Eintrag) | entry error | `error` (`code`, `message`); Go `core.EntryError` (`EntryErrorUnreadable`, `EntryErrorExtractionFailed`, `EntryErrorModelUnavailable`, `EntryErrorInternal`, the same texts as a synchronous upload); Dart `EntryError` | the German `message` |
+| Fehler beim Lesen (am Eintrag) | entry error | `error` (`code`, `message`); Go `core.EntryError` (`EntryErrorUnreadable`, `EntryErrorExtractionFailed`, `EntryErrorModelUnavailable`, `EntryErrorInternal`, the same texts as a synchronous upload); Dart `EntryError` | the German `message`; since 2026-12-04 the app's own text per `code` |
 | fehlender Status = gelesen (Einträge vor 2026-12-02) | status or ready | Go `core.StatusOrReady` | |
 | welche Einträge die Zeitleiste zeigt | list status | query `status=ready` / `all`; Go `core.ListStatus` (`ListReady`, `ListAll`), `core.ParseListStatus` | |
 | Eintrag noch nicht gelesen bzw. nicht fehlgeschlagen (409) | entry not ready / not failed | Go `core.EntryNotReadyError`, `core.EntryNotFailedError` (field `Status` → `details.status`) | |

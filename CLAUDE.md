@@ -18,8 +18,9 @@ Dokumenttyp funktionieren.
   Dokumentdatum, ausstellende Stelle, Typ, Volltext und extrahierte Infos.
 - Suche (RAG): Volltext in Abschnitte zerlegen, Embeddings in MongoDB
   speichern, per Vektorsuche passende Abschnitte finden. Antworten nur aus
-  diesen Abschnitten, immer mit Quellenangabe. Ohne passenden Treffer lautet
-  die Antwort: "Dazu finde ich nichts in deinen Dokumenten."
+  diesen Abschnitten, immer mit Quellenangabe. Ohne passenden Treffer kommt
+  `found: false` mit einem festen Satz in der Sprache der Anfrage (Deutsch:
+  „Dazu finde ich nichts in deinen Dokumenten.“).
 - Aufrufe an Sprachmodell und Embedding-Modell laufen nur über eine
   Schnittstelle im Backend, damit der Anbieter austauschbar bleibt. Die App
   ruft nie direkt ein Modell auf.
@@ -41,19 +42,31 @@ Prototyp bis 09.11.2026: Foto oder PDF in der App hochladen → Backend →
 Vision-LLM → MongoDB → Zeitleiste in der App → eine Frage mit Quellenangabe.
 
 ## Sprache
-Vorgabe von Prof. Pree (seit 09.11.2026):
+Code ist englisch (Vorgabe von Prof. Pree seit 09.11.2026), die App ist
+mehrsprachig (seit 04.12.2026):
 - **Englisch** ist der gesamte Code: Bezeichner, Kommentare, Datei-,
   Ordner- und Paketnamen, Tests, Log-Meldungen, Fehlertexte im Code,
   Ausgaben der Programme in `cmd/` und Commit-Nachrichten. Ebenso die API
-  (Pfade, JSON-Felder, Fehlercodes, Modul- und Typcodes), Collections und
-  Felder in MongoDB, Umgebungsvariablen, die Befehle in `cmd/` und die
-  Dokumentation (`docs/`, READMEs). Prompts an die Modelle sind englisch.
-- **Deutsch** bleibt nur, was der Nutzer sieht: Anzeigetexte der App, das
-  API-Feld `message`, der feste Satz „Dazu finde ich nichts in deinen
-  Dokumenten.“ und die Antworten des Sprachmodells. Ebenso
-  Dokumentinhalte (Testdokumente, Beispieldaten, Kalibrierfragen), weil sie
-  echte Nutzereingaben nachbilden. Sie werden nicht übersetzt, sonst
-  ändern sich die Vektoren und die Kalibrierung.
+  (Pfade, JSON-Felder, Fehler- und Grund-Codes, Modul- und Typcodes),
+  Collections und Felder in MongoDB, Umgebungsvariablen, die Befehle in
+  `cmd/` und die Dokumentation (`docs/`, READMEs). Prompts an die Modelle
+  sind englisch.
+- **Texte der App** (alles, was der Nutzer sieht oder hört, auch
+  Screenreader-Texte und Mitteilungen) stehen in
+  `app/lib/l10n/app_<sprache>.arb`, nie fest im Code. Vorlage ist Englisch
+  (`app_en.arb`), Deutsch ist die Sprache der aktuellen Nutzer. Eine neue
+  Sprache ist eine neue `.arb`-Datei. Begriffe einheitlich nach
+  `docs/GLOSSARY.md`, Abschnitt „UI terms“.
+- **Nie übersetzt** werden Dokumentinhalte und Eingaben der Nutzer
+  (Volltexte, Werte, Einheiten, Namen, Zitate, Routinennamen, Notizen),
+  ebenso Testdokumente, Beispieldaten und Kalibrierfragen, weil sie echte
+  Nutzereingaben nachbilden. Sonst ändern sich die Vektoren und die
+  Kalibrierung.
+- **Backend:** Die App schickt ihre Sprache als `Accept-Language`.
+  Antworten des Sprachmodells und der feste Satz folgen ihr (ohne Header
+  Deutsch; im Backend noch offen, siehe `docs/API.md`). Das API-Feld
+  `message` bleibt vorerst deutsch, weil ältere APKs es direkt anzeigen;
+  die App zeigt für jeden Fehlercode ihren eigenen Text.
 - Neue Namen zuerst in `docs/GLOSSARY.md` nachschlagen bzw. eintragen,
   damit Backend und App dieselben verwenden.
 - Diese Datei (`CLAUDE.md`) und Claudes Antworten bleiben deutsch.

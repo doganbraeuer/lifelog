@@ -1,6 +1,6 @@
 # Lifelog REST API (prototype)
 
-Status: 2026-12-02 · Version `v1` · Draft
+Status: 2026-12-04 · Version `v1` · Draft
 (Changes: see [section 5](#5-changes))
 
 **Routines, since 2026-11-23:** stage 1 is implemented in the backend:
@@ -18,6 +18,12 @@ background. Every entry gets a processing status and a review mark
 [3.1](#in-the-background-proposal-background-uploads), 3.2, 3.30, 3.31).
 Not implemented; every part of it is marked "(proposal, background
 uploads)".
+
+**Multilingual app, proposal of 2026-12-04:** the app sends its language as
+`Accept-Language` and shows its own text for every error code
+([language of a request](#language-of-a-request),
+[error format](#error-format), 3.6, 3.9). The backend does not evaluate the
+header yet; every part of it is marked "(proposal, i18n, 2026-12-04)".
 
 This document defines the interface between the Flutter app (`app/`) and the
 Go backend (`backend/`). Both sides build against this contract. Changes to
@@ -178,11 +184,46 @@ Why a plain date for `documentDate`? A report from 14 October should always
 appear on 14 October. A timestamp could shift by one day depending on the
 device's time zone.
 
+### Language of a request
+
+(Proposal, i18n, 2026-12-04.) The app is multilingual. It sends its
+language with every request in the standard header `Accept-Language`,
+e.g. `Accept-Language: de` or `Accept-Language: en`.
+
+What the language controls:
+
+- the language of the answer to a question and of the fixed sentence for
+  "nothing found" ([3.6](#36-ask-a-question)),
+- the language hint for the transcription ([3.9](#39-transcribe-a-recording)).
+
+What it does not control: `message` in errors (see
+[error format](#error-format)), the codes (error codes, reason codes,
+module and type codes), document content (full texts, values, units,
+quotes) and stored data. Nothing stored is ever translated, and the same
+request in two languages stores the same entry.
+
+Fallbacks:
+
+- No header → `de`. Older APKs send none and expect German.
+- A language the backend does not support → `en`.
+- Only the base language counts: `de-AT` → `de`, `en-GB` → `en`. With a
+  list (`de-AT,de;q=0.9,en;q=0.8`) the first supported base language wins.
+
+The app sends the header from its next release on. The backend does not
+evaluate it yet: until it does, every answer, fixed sentence and
+transcription stays German, exactly as without the header (see
+[section 4](#language-and-translation-proposal-i18n-2026-12-04)).
+
 ### Error format
 
-Every error has the same structure. The app evaluates `code`. `message` is a
-German text that the app may show directly. `details` is optional and
-depends on the code.
+Every error has the same structure. The app evaluates `code`. `details` is
+optional and depends on the code.
+
+(Proposal, i18n, 2026-12-04.) The app shows its own text for every `code`,
+in the language of the app. `message` is a German fallback text: the app
+only shows it for a code it does not know. `message` stays German as long
+as older APKs, which show it directly, are in use; `Accept-Language` does
+not change it.
 
 ```json
 {
@@ -194,11 +235,29 @@ depends on the code.
 }
 ```
 
+(Proposal, i18n, 2026-12-04.) A field error (`400 INVALID_REQUEST` with
+`details.field`, and `400 WEAK_PASSWORD`) also names the broken rule in
+`details.reason`, a code from a closed list, and the limit in
+`details.min` or `details.max` where there is one
+([reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+With `field` and `reason` the app can show an exact text in every
+language:
+
+```json
+{
+  "error": {
+    "code": "INVALID_REQUEST",
+    "message": "Der Name muss 1 bis 60 Zeichen lang sein.",
+    "details": { "field": "name", "reason": "too_long", "max": 60, "value": "…" }
+  }
+}
+```
+
 ### All error codes
 
 | HTTP | Code | When |
 |---|---|---|
-| 400 | `INVALID_REQUEST` | JSON not readable, required field missing, wrong format, unknown field, unknown `module`, upload with both `file` and `text`, `displayName` not 1–50 characters; since 2026-11-23 also an unknown `timeZone` (3.13) and a broken rule for routines or logs (3.16–3.27) |
+| 400 | `INVALID_REQUEST` | JSON not readable, required field missing, wrong format, unknown field, unknown `module`, upload with both `file` and `text`, `displayName` not 1–50 characters; since 2026-11-23 also an unknown `timeZone` (3.13) and a broken rule for routines or logs (3.16–3.27). (Proposal, i18n, 2026-12-04) With `details.field` also `details.reason` ([reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)) |
 | 400 | `INVALID_PARAMETER` | Unknown value for a query parameter |
 | 400 | `INVALID_ID` | ID is not a valid ObjectId |
 | 400 | `FILE_MISSING` | Upload without `file` and without `text`, or the content is empty; transcription without `audio` |
@@ -206,7 +265,7 @@ depends on the code.
 | 400 | `QUESTION_MISSING` | Question missing or only whitespace |
 | 400 | `QUESTION_TOO_LONG` | Question longer than 500 characters |
 | 400 | `WRONG_PASSWORD` | Password change: `currentPassword` is wrong (since 2026-11-18). `message`: „Das bisherige Passwort stimmt nicht.“ |
-| 400 | `WEAK_PASSWORD` | Password change: the new password has fewer than 10 characters, more than 72 bytes, or equals the current one (since 2026-11-18). `message` e.g.: „Das neue Passwort muss mindestens 10 Zeichen lang sein.“ |
+| 400 | `WEAK_PASSWORD` | Password change: the new password has fewer than 10 characters, more than 72 bytes, or equals the current one (since 2026-11-18). `message` e.g.: „Das neue Passwort muss mindestens 10 Zeichen lang sein.“ (Proposal, i18n, 2026-12-04) `details.field`: `newPassword`, `details.reason`: `too_short` (`details.min`: `10`), `too_long` (`details.max`: `72`) or `no_change` (see [3.14](#314-change-the-password)) |
 | 401 | `INVALID_CREDENTIALS` | Login: unknown username, wrong password or disabled account, always with the same message (since 2026-11-18). `message`: „Benutzername oder Passwort stimmt nicht.“ |
 | 401 | `UNAUTHORIZED` | Token missing, unknown or expired, or account disabled (since 2026-11-18). `message`: „Bitte melde dich an.“ |
 | 403 | `PASSWORD_CHANGE_REQUIRED` | `mustChangePassword` is `true` and the endpoint is not `GET /me`, `POST /me/password` or `POST /auth/logout` (since 2026-11-18). `message`: „Bitte ändere zuerst dein Startpasswort.“ |
@@ -231,6 +290,55 @@ depends on the code.
 | 500 | `INTERNAL_ERROR` | Unexpected error in the backend, e.g. database unreachable |
 | 502 | `EXTRACTION_FAILED` | The vision LLM returns a response that does not match the expected JSON |
 | 503 | `MODEL_UNAVAILABLE` | Language, embedding or speech recognition model does not respond or reports a limit; for questions also while the search index is being rebuilt (since 2026-11-18, see 3.6) |
+
+### Reasons for field errors (proposal, i18n, 2026-12-04)
+
+`details.reason` names the rule a field breaks, so that the app can show
+an exact text in its own language instead of the German `message`.
+
+- `details.reason` only comes together with `details.field`. An error
+  without `field` (e.g. a body that is not a JSON object, an empty body
+  `{}`, file and text together) has no `reason`; the app shows one text
+  per `code`.
+- Every rule has exactly one `reason`. The app builds its text from
+  `field` and `reason` (and `min`, `max`).
+- The list is closed, but may grow. The app tolerates an unknown `reason`:
+  it falls back to one text per field, or else one text per `code`.
+- `details.value` (the rejected value) stays as before.
+- `details.min` and `details.max` are inclusive limits. An exclusive limit
+  (`amount` greater than 0) has no `min`. Unit: characters (Unicode, not
+  bytes) for texts, bytes for `newPassword`, a count for lists and form
+  fields, years for date fields.
+- The backend builds this in a PR of its own ("details.reason in the
+  backend"; Dylan builds it, Dogan reviews; routines and accounts are
+  Dylan's part, correction, upload, questions and transcription by
+  agreement with Dogan). Cases that share one `message` today get
+  separate checks there (`name`, `unit`, `displayName`, `timeZone`,
+  `frequency`, `interval`); the `message` texts stay unchanged.
+
+| `reason` | Meaning | `min` / `max` |
+|---|---|---|
+| `required` | Missing, `null`, or empty after trimming | – |
+| `wrong_type` | Wrong JSON type, e.g. a number instead of a string, not a list, not an object, not a whole number | – |
+| `too_short` | Text shorter than allowed | `min` |
+| `too_long` | Text longer than allowed | `max` |
+| `too_many` | A list or form field more often than allowed | `max` |
+| `out_of_range` | Number or date outside the limits | `min`, `max` where there are any |
+| `invalid_format` | A string in the wrong format (date, time, point in time, UTF-8), also a day that does not exist | – |
+| `unknown_value` | None of the allowed values (module, type, frequency, weekday, status, source, mode, time zone, occurrence of the routine) | – |
+| `unknown_field` | The field does not exist | – |
+| `not_allowed` | The field exists, but not here: read-only, a field of another frequency, an amount for `skipped` | – |
+| `duplicate` | A value appears twice in a list | – |
+| `before_start` | The range would end before it begins; `details.field` names the field sent (also `startDate` after the stored `endDate`, and `until` of a pause before today) | – |
+| `requires_amount` | A unit without an amount | – |
+| `control_characters` | The text contains control characters (line break, tab) | – |
+| `no_change` | Nothing would change (fact without a change, new password equal to the current one) | – |
+| `in_future` | The point in time or the day lies in the future | – |
+
+Rule of thumb: a wrong JSON type is always `wrong_type`, a string in the
+wrong format always `invalid_format`. The assignment per endpoint is in
+the error tables of 3.1, 3.5, 3.6, 3.9, 3.13, 3.14, 3.15, 3.18, 3.20,
+3.21 and 3.26 (3.28 as 3.26).
 
 ### Important rules
 
@@ -718,7 +826,7 @@ Every entry gets four fields, in the full entry and in the short form:
 | Field | Type | Note |
 |---|---|---|
 | `status` | String | `processing`: accepted, being read in the background ([3.1](#in-the-background-proposal-background-uploads)). `ready`: read and stored, like every entry so far. `failed`: reading failed, see `error`; the original file is kept. Entries stored before, and every synchronous upload, have `ready`. |
-| `error` | Object or `null` | Only for `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload. `null` otherwise. |
+| `error` | Object or `null` | Only for `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload (the app shows its own text per `code`, see [error format](#error-format)). `null` otherwise. |
 | `needsReview` | Boolean | `true` if the user should check the recognized values against the original, see below. Always `false` for `processing` and `failed`. |
 | `reviewedAt` | String or `null` | When the user marked the entry as checked ([3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)), RFC 3339, UTC. `null` until then. |
 
@@ -1076,6 +1184,17 @@ If the original could not be read, `verification` looks like this:
 | 502 | `EXTRACTION_FAILED` | Response of the vision LLM does not match the expected JSON |
 | 503 | `MODEL_UNAVAILABLE` | Vision LLM or embedding model unreachable |
 | 500 | `INTERNAL_ERROR` | e.g. database unreachable |
+
+`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+More than one file, more than one `text` field, and `file` and `text`
+together have no `field` and therefore no `reason`.
+
+| `details.field` | Case | `reason` | Other `details` |
+|---|---|---|---|
+| `mode` | Unknown mode | `unknown_value` | – |
+| `text` | Not valid UTF-8 | `invalid_format` | – |
+| `module` | Unknown module | `unknown_value` | `value` |
 
 Example of a duplicate. With `details.entryId` the app can jump straight to
 the existing entry:
@@ -1500,7 +1619,7 @@ The updated full entry. Excerpt for the example above:
 | HTTP | Code | Note |
 |---|---|---|
 | 400 | `INVALID_ID` | |
-| 400 | `INVALID_REQUEST` | e.g. `"documentDate": "15.10.2026"`, unknown field, unknown `type`, wrong JSON type, `null` for `type` or `value`, empty `value`, fact without `id`, duplicate fact `id`, fact without change, empty body. `details.field` names the field (e.g. `facts.f2.value`), `details.value` the rejected value, for fact errors without a field `details.factId` the ID. |
+| 400 | `INVALID_REQUEST` | e.g. `"documentDate": "15.10.2026"`, unknown field, unknown `type`, wrong JSON type, `null` for `type` or `value`, empty `value`, fact without `id`, duplicate fact `id`, fact without change, empty body. `details.field` names the field (e.g. `facts.f2.value`), `details.value` the rejected value, for fact errors without a field `details.factId` the ID. (Proposal, i18n, 2026-12-04) A duplicate fact `id` and a fact without change also get `details.field`: `facts` (next to `details.factId`), and every error with `details.field` gets `details.reason` (table below). |
 | 400 | `FIELD_NOT_CORRECTABLE` | e.g. `fullText`, `module`, `importedAt`, `file`, `facts.<id>.name`. `details.field` names the field. |
 | 404 | `ENTRY_NOT_FOUND` | No entry with this ID, or it belongs to another user; nothing is changed |
 | 404 | `FACT_NOT_FOUND` | `details.factId` names the unknown ID |
@@ -1510,6 +1629,28 @@ The updated full entry. Excerpt for the example above:
 If a date has the right format but does not exist (`"2026-02-31"`), the
 message is „Das Dokumentdatum ist kein gültiges Kalenderdatum.“ If a request
 contains several errors, the backend reports only one of them.
+
+`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+The body not being a JSON object and an empty body have no `field` and no
+`reason`. `FIELD_NOT_CORRECTABLE` is a code of its own and has no `reason`.
+
+| `details.field` | Case | `reason` | Other `details` |
+|---|---|---|---|
+| the field, e.g. `foo`, `facts.f2.foo` | Unknown field | `unknown_field` | – |
+| `type` | `null` | `required` | – |
+| `type` | Not a string | `wrong_type` | `value` |
+| `type` | Unknown type in the module | `unknown_value` | `value` |
+| `documentDate` | Neither a string nor `null` | `wrong_type` | `value` |
+| `documentDate` | Not `YYYY-MM-DD`, or the day does not exist | `invalid_format` | `value` |
+| `issuer` | Neither a string nor `null` | `wrong_type` | `value` |
+| `facts` | Not a list, or an element is not an object | `wrong_type` | – |
+| `facts` | A fact without `id` | `required` | – |
+| `facts` | The same fact `id` twice | `duplicate` | `factId` |
+| `facts` | A fact with neither `value` nor `unit` | `no_change` | `factId` |
+| `facts.<id>.value` | `null`, or empty after trimming | `required` | `value` (if empty) |
+| `facts.<id>.value` | Not a string | `wrong_type` | `value` |
+| `facts.<id>.unit` | Neither a string nor `null` | `wrong_type` | `value` |
 
 ```json
 {
@@ -1564,6 +1705,12 @@ Content-Type: application/json
 7. Otherwise the language model gets the question and only these chunks. It
    answers only from these chunks and sets references like `[1]`. If the
    chunks do not answer the question, it answers with the fixed sentence.
+   (Proposal, i18n, 2026-12-04) The model answers in the language of the
+   request ([language of a request](#language-of-a-request)); quotes from
+   the documents stay as they are written there. The model's own wording
+   of "nothing found" does not matter: step 8 decides by the references,
+   and the backend then sets its fixed sentence in the language of the
+   request.
 8. Second layer: if the answer contains no valid reference, it counts as
    "nothing found" (fixed sentence, `found: false`). An answer without
    sources never reaches the app.
@@ -1612,7 +1759,7 @@ failed.
 
 | Field | Type | Note |
 |---|---|---|
-| `answer` | String | Answer text (German). References `[n]` point to `sources[].number`. |
+| `answer` | String | Answer text in the language of the request ([language of a request](#language-of-a-request); proposal, i18n, 2026-12-04; German until the backend evaluates the header). References `[n]` point to `sources[].number`. |
 | `found` | Boolean | `false` if no matching chunk was found |
 | `sources` | List | Chunks used. The app opens the entry via `entryId`. |
 | `sources[].module` | String | Module of the entry. A `type` is only unique together with the module (e.g. `prescription`). |
@@ -1623,7 +1770,8 @@ entry, including corrected ones.
 
 **Response `200 OK` without a hit**
 
-No hit is not an error. The answer is always literally:
+No hit is not an error. Without the header `Accept-Language` the answer is
+always literally:
 
 ```json
 {
@@ -1633,11 +1781,18 @@ No hit is not an error. The answer is always literally:
 }
 ```
 
+(Proposal, i18n, 2026-12-04) The app decides by `found`, never by the text
+of `answer`. With `found: false` it may show its own sentence in the
+language of the app instead of `answer`. `answer` is the fixed sentence in
+the language of the request; without the header it is the German sentence
+above. Until the backend evaluates the header, it is always the German
+sentence.
+
 **Errors**
 
 | HTTP | Code | Note |
 |---|---|---|
-| 400 | `INVALID_REQUEST` | Body is not valid JSON, unknown field, or unknown `module` (`details.field`, `details.value`) |
+| 400 | `INVALID_REQUEST` | Body is not valid JSON, unknown field, or unknown `module` (`details.field`, `details.value`). (Proposal, i18n, 2026-12-04) Unknown `module`: `details.reason`: `unknown_value`; the other cases have no `field` and no `reason`. |
 | 400 | `QUESTION_MISSING` | Field missing, empty or only whitespace |
 | 400 | `QUESTION_TOO_LONG` | Over 500 characters |
 | 429 | `LIMIT_REACHED` | Daily limit reached, `details.limit`: `questions` (see [daily limits](#daily-limits)) |
@@ -1796,8 +1951,14 @@ Limits:
   0.5 seconds count as "no speech".
 - Recommended for the app: package `record` with `AudioEncoder.aacLc`
   (M4A), mono, 16 kHz, about 32 kbit/s. A minute is then about 240 KB.
-- Language: always German. Whisper is not asked to detect the language and
-  does not translate.
+- Language (proposal, i18n, 2026-12-04): a hint taken from
+  `Accept-Language` ([language of a request](#language-of-a-request);
+  without the header `de`). With Gemini it is a hint in the prompt, with
+  Whisper the parameter `language`. It only tells the speech recognition
+  which language to expect: the text is never translated, and a recording
+  in another language is written down as spoken (as well as the model can
+  with the wrong hint). Until the backend evaluates the header, the hint is
+  always German, as before. Whisper is not asked to detect the language.
 
 The call is **synchronous** and can take up to about 120 seconds (time
 limit of the backend). The app sets its HTTP timeout for this call to at
@@ -1818,7 +1979,7 @@ least 130 seconds and shows a loading indicator.
 |---|---|---|
 | `text` | String | Recognized text, never empty (no speech → `422 NO_SPEECH`). Sentences separated by a space; how numbers and units are written ("400 Milligramm" or "400 mg") depends on the model. |
 | `durationSeconds` | Number | Length of the recording in seconds, one decimal |
-| `language` | String | Always `de` |
+| `language` | String | The language hint used, as a base language (e.g. `de`, `en`); not detected from the recording. (Proposal, i18n, 2026-12-04; until the backend evaluates `Accept-Language`, always `de`.) |
 | `engine` | String | Program and model, for display and support |
 
 **Errors**
@@ -1826,7 +1987,7 @@ least 130 seconds and shows a loading indicator.
 | HTTP | Code | Note | `message` |
 |---|---|---|---|
 | 400 | `FILE_MISSING` | No field `audio`, or it is empty | Bitte eine Aufnahme mitschicken. |
-| 400 | `INVALID_REQUEST` | More than one `audio` field (`details.field`: `audio`) | Bitte genau eine Aufnahme mitschicken. |
+| 400 | `INVALID_REQUEST` | More than one `audio` field (`details.field`: `audio`; proposal, i18n, 2026-12-04: `details.reason`: `too_many`, `details.max`: `1`) | Bitte genau eine Aufnahme mitschicken. |
 | 413 | `FILE_TOO_LARGE` | Over 10 MB | Die Aufnahme ist größer als 10 MB. |
 | 413 | `AUDIO_TOO_LONG` | Over 5 minutes; `details.maxSeconds`: `300` | Die Aufnahme ist länger als 5 Minuten. Bitte kürzer sprechen oder aufteilen. |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Not one of the formats above | Dieses Audioformat wird nicht unterstützt. Erlaubt sind M4A, 3GP, AMR, WAV, OGG, WebM, MP3 und FLAC. |
@@ -1849,8 +2010,9 @@ least 130 seconds and shows a loading indicator.
    silence ("Untertitel im Auftrag des ZDF").
 4. Whisper (whisper.cpp, model large-v3-turbo, running locally as its own
    server) with voice activity detection (only parts with speech are
-   decoded), language fixed to German, temperature 0, and a list of
-   general medical terms as prompt (`whisper.Vocabulary`, since
+   decoded), language fixed to German (today `core.TranscriptLanguage`;
+   later the hint from `Accept-Language`, see above), temperature 0, and
+   a list of general medical terms as prompt (`whisper.Vocabulary`, since
    2026-11-12; see docs/speech/README.md).
    With `SPEECH_ENGINE=gemini` (since 2026-11-20, for servers without a
    GPU, where Whisper needs about 40 s per 30-second window) the read
@@ -2075,6 +2237,22 @@ The user as in [3.12](#312-get-the-logged-in-user), with the stored
 | 400 | `INVALID_REQUEST` | Body is not a JSON object, or has an unknown field (`details.field` names it) | Unbekanntes Feld: username. |
 | 500 | `INTERNAL_ERROR` | | |
 
+`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)),
+also for `timeZone` (below). A body that is not a JSON object and `{}`
+have no `field` and no `reason`.
+
+| `details.field` | Case | `reason` | Other `details` |
+|---|---|---|---|
+| the field, e.g. `username` | Unknown field | `unknown_field` | – |
+| `displayName` | `null`, or empty after trimming | `required` | – |
+| `displayName` | Not a string | `wrong_type` | – |
+| `displayName` | Longer than 50 characters | `too_long` | `max`: `50` |
+| `displayName` | Control characters | `control_characters` | – |
+| `timeZone` | `null`, or empty | `required` | – |
+| `timeZone` | Not a string | `wrong_type` | `value` |
+| `timeZone` | Not accepted | `unknown_value` | `value` |
+
 ```json
 {
   "error": {
@@ -2186,11 +2364,29 @@ No body.
 |---|---|---|---|
 | 400 | `INVALID_REQUEST` | Body is not a JSON object, or has an unknown field; a field missing or not a string | Bitte das bisherige und das neue Passwort schicken. |
 | 400 | `WRONG_PASSWORD` | `currentPassword` is wrong; counts as a failed attempt. Deliberately `400` and not `401`: the token is still valid, and the app must not log out. | Das bisherige Passwort stimmt nicht. |
-| 400 | `WEAK_PASSWORD` | `newPassword` has fewer than 10 characters | Das neue Passwort muss mindestens 10 Zeichen lang sein. |
-| 400 | `WEAK_PASSWORD` | `newPassword` has more than 72 bytes | Das neue Passwort ist zu lang. Erlaubt sind höchstens 72 Byte, Umlaute zählen doppelt. |
-| 400 | `WEAK_PASSWORD` | `newPassword` equals `currentPassword` | Das neue Passwort muss sich vom bisherigen unterscheiden. |
+| 400 | `WEAK_PASSWORD` | `newPassword` has fewer than 10 characters (proposal, i18n: `details.reason`: `too_short`, `details.min`: `10`) | Das neue Passwort muss mindestens 10 Zeichen lang sein. |
+| 400 | `WEAK_PASSWORD` | `newPassword` has more than 72 bytes (proposal, i18n: `details.reason`: `too_long`, `details.max`: `72`) | Das neue Passwort ist zu lang. Erlaubt sind höchstens 72 Byte, Umlaute zählen doppelt. |
+| 400 | `WEAK_PASSWORD` | `newPassword` equals `currentPassword` (proposal, i18n: `details.reason`: `no_change`) | Das neue Passwort muss sich vom bisherigen unterscheiden. |
 | 429 | `TOO_MANY_ATTEMPTS` | Too many failed attempts, as in [3.10](#310-log-in). Header `Retry-After`, `details.retryAfterSeconds` | Zu viele Fehlversuche. Bitte versuche es in einigen Minuten erneut. |
 | 500 | `INTERNAL_ERROR` | | |
+
+(Proposal, i18n, 2026-12-04.) `WEAK_PASSWORD` gets `details.field`:
+`newPassword` and `details.reason` (see
+[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)),
+taken directly from the backend's password problem: too short →
+`too_short` (`details.min`: `10`, characters), too long → `too_long`
+(`details.max`: `72`, bytes), unchanged → `no_change`. The
+`INVALID_REQUEST` of this endpoint has no `field` and no `reason`.
+
+```json
+{
+  "error": {
+    "code": "WEAK_PASSWORD",
+    "message": "Das neue Passwort muss mindestens 10 Zeichen lang sein.",
+    "details": { "field": "newPassword", "reason": "too_short", "min": 10 }
+  }
+}
+```
 
 ### 3.15 Record the consent
 
@@ -2231,6 +2427,19 @@ show `consentVersion` from then on.
 | 400 | `INVALID_REQUEST` | `version` missing, `null`, not a string, empty after trimming, longer than 100 characters, or with control characters (`details.field`: `version`) | Bitte die Version des Hinweises schicken. |
 | 400 | `INVALID_REQUEST` | Body is not a JSON object, or has an unknown field (`details.field` names it) | Unbekanntes Feld: … |
 | 500 | `INTERNAL_ERROR` | | |
+
+`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+Today the backend answers a body that is not a JSON object like a missing
+`version` (`details.field`: `version`, then `reason` `required`).
+
+| `details.field` | Case | `reason` | Other `details` |
+|---|---|---|---|
+| the field | Unknown field | `unknown_field` | – |
+| `version` | Missing, `null`, or empty after trimming | `required` | – |
+| `version` | Not a string | `wrong_type` | – |
+| `version` | Longer than 100 characters | `too_long` | `max`: `100` |
+| `version` | Control characters | `control_characters` | – |
 
 ### 3.16 Routines: overview and data model
 
@@ -2849,12 +3058,60 @@ unknown field, `frequency`, fields of another frequency, `interval`, then
 more than 24 times before their format), `startDate`, `endDate`, `endDate`
 before `startDate`.
 
+`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04));
+also for 3.20. A body that is not a JSON object has no `field` and no
+`reason`. `value` as described above.
+
+| `details.field` | Case | `reason` | Other `details` |
+|---|---|---|---|
+| the unknown field, e.g. `color`, `schedule.every` | Unknown field | `unknown_field` | – |
+| `module` | Not a string | `wrong_type` | `value` |
+| `module` | Unknown module | `unknown_value` | `value` |
+| `name` | Missing, `null`, or empty after trimming | `required` | – |
+| `name` | Not a string | `wrong_type` | `value` |
+| `name` | Longer than 60 characters | `too_long` | `max`: `60` |
+| `name` | Control characters | `control_characters` | – |
+| `amount` | Not a number | `wrong_type` | `value` |
+| `amount` | Not greater than 0, or above 100,000 | `out_of_range` | `max`: `100000` (no `min`: the limit 0 is exclusive) |
+| `unit` | Not a string | `wrong_type` | `value` |
+| `unit` | Longer than 20 characters | `too_long` | `max`: `20` |
+| `unit` | Control characters | `control_characters` | – |
+| `unit` | A unit without an amount | `requires_amount` | `value` |
+| `schedule` | Missing or `null` | `required` | – |
+| `schedule` | Not an object | `wrong_type` | `value` |
+| `schedule.frequency` | Missing or `null` | `required` | – |
+| `schedule.frequency` | Not a string | `wrong_type` | `value` |
+| `schedule.frequency` | Unknown frequency | `unknown_value` | `value` |
+| a field of another frequency, e.g. `schedule.times` with `hourly` | Field does not belong to the frequency | `not_allowed` | – |
+| `schedule.interval` | Missing or `null` | `required` | – |
+| `schedule.interval` | Not a number, or not a whole number (`1.5`) | `wrong_type` | `value` |
+| `schedule.interval` | Below 1 or above the maximum of the frequency | `out_of_range` | `min`: `1`, `max`: `23`, `365` or `52` |
+| `schedule.windowStart`, `schedule.windowEnd` | Missing or `null` | `required` | – |
+| `schedule.windowStart`, `schedule.windowEnd` | Not a string | `wrong_type` | `value` |
+| `schedule.windowStart`, `schedule.windowEnd` | Not `HH:MM` | `invalid_format` | `value` |
+| `schedule.windowEnd` | Not after `windowStart` | `before_start` | `value` |
+| `schedule.weekdays` | Missing, `null` or `[]` | `required` | – |
+| `schedule.weekdays` | Not a list, or an element is not a string | `wrong_type` | `value` |
+| `schedule.weekdays` | Unknown weekday | `unknown_value` | `value` (the element) |
+| `schedule.weekdays` | A weekday twice | `duplicate` | `value` |
+| `schedule.times` | Missing, `null` or `[]` | `required` | – |
+| `schedule.times` | Not a list, or an element is not a string | `wrong_type` | `value` |
+| `schedule.times` | More than 24 | `too_many` | `max`: `24` |
+| `schedule.times` | An element is not `HH:MM` | `invalid_format` | `value` (the element) |
+| `schedule.times` | A time twice | `duplicate` | `value` |
+| `startDate` | Missing or `null` | `required` | – |
+| `startDate`, `endDate` | Not a string | `wrong_type` | `value` |
+| `startDate`, `endDate` | Not `YYYY-MM-DD`, or the day does not exist | `invalid_format` | `value` |
+| `startDate`, `endDate` | Before 2000 or after 2099 | `out_of_range` | `min`: `2000`, `max`: `2099` (years) |
+| `endDate` | Before `startDate` | `before_start` | `value` |
+
 ```json
 {
   "error": {
     "code": "INVALID_REQUEST",
     "message": "Uhrzeiten bitte im Format HH:MM angeben, z. B. 08:00.",
-    "details": { "field": "schedule.times", "value": "8 Uhr" }
+    "details": { "field": "schedule.times", "reason": "invalid_format", "value": "8 Uhr" }
   }
 }
 ```
@@ -2939,14 +3196,17 @@ again.
 `message` for `INVALID_REQUEST`, in addition to 3.18 (`null` for `name`,
 `schedule` or `startDate` gives the message of that field):
 
-| Case | `details.field` | `message` |
-|---|---|---|
-| Body not a JSON object | – | Bitte die Änderung als JSON-Objekt schicken. |
-| Empty body `{}` | – | Bitte mindestens ein Feld zum Ändern schicken. |
-| A field that cannot be changed | the field, e.g. `status` | Das Feld status kann nicht geändert werden. |
-| New `startDate` after the stored `endDate` | `startDate` | Das Startdatum darf nicht nach dem Enddatum liegen. |
-| New `endDate` before the (new or stored) `startDate` | `endDate` | Das Enddatum darf nicht vor dem Startdatum liegen. |
-| A `unit` while the `amount` is or becomes `null` | `unit` | Eine Einheit braucht eine Menge. |
+| Case | `details.field` | `message` | `reason` (proposal, i18n, 2026-12-04) |
+|---|---|---|---|
+| Body not a JSON object | – | Bitte die Änderung als JSON-Objekt schicken. | – |
+| Empty body `{}` | – | Bitte mindestens ein Feld zum Ändern schicken. | – |
+| A field that cannot be changed | the field, e.g. `status` | Das Feld status kann nicht geändert werden. | `not_allowed` |
+| `null` for `name`, `schedule` or `startDate` | the field | the message of that field | `required` |
+| New `startDate` after the stored `endDate` | `startDate` | Das Startdatum darf nicht nach dem Enddatum liegen. | `before_start` |
+| New `endDate` before the (new or stored) `startDate` | `endDate` | Das Enddatum darf nicht vor dem Startdatum liegen. | `before_start` |
+| A `unit` while the `amount` is or becomes `null` | `unit` | Eine Einheit braucht eine Menge. | `requires_amount` |
+
+All other cases have the `reason` of 3.18.
 
 Order: invalid ID, routine of the user (otherwise `404`, also with an
 invalid body), body not an object, empty body, field names
@@ -3018,6 +3278,18 @@ of its own.
 | 404 | `ROUTINE_NOT_FOUND` | Checked before the body | Diese Routine gibt es nicht. |
 | 409 | `ROUTINE_LIMIT_REACHED` | `details.limit`: `pauses`, `details.max`: `100` | Diese Routine wurde schon zu oft pausiert. |
 | 500 | `INTERNAL_ERROR` | | |
+
+`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+A body that is not a JSON object has no `field` and no `reason`.
+
+| `details.field` | Case | `reason` | Other `details` |
+|---|---|---|---|
+| the field, e.g. `from` | Unknown field | `unknown_field` | – |
+| `until` | Not a string | `wrong_type` | `value` |
+| `until` | Not `YYYY-MM-DD`, or the day does not exist | `invalid_format` | `value` |
+| `until` | Before 2000 or after 2099 | `out_of_range` | `min`: `2000`, `max`: `2099` (years) |
+| `until` | Before today (the pause begins today) | `before_start` | `value` |
 
 ### 3.22 Resume a routine
 
@@ -3277,6 +3549,29 @@ for a single log and therefore no `Location` header.
 | 409 | `ROUTINE_LOG_EXISTS` | The occurrence already has a log; `details.logId` names it. The app treats it as "already done" ([reminders](#reminders-in-the-app)). | Dieser Termin ist schon eingetragen. |
 | 409 | `ROUTINE_LIMIT_REACHED` | `details.limit`: `logs`, `details.max`: `100` | Für heute sind bei dieser Routine keine weiteren Einträge möglich. |
 | 500 | `INTERNAL_ERROR` | | |
+
+`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+The same applies to 3.28. A body that is not a JSON object has no `field`
+and no `reason`.
+
+| `details.field` | Case | `reason` | Other `details` |
+|---|---|---|---|
+| the field, e.g. `entryId` | Unknown field | `unknown_field` | – |
+| `status` | Missing or `null` | `required` | – |
+| `status` | Not a string | `wrong_type` | `value` |
+| `status` | Not `done` or `skipped` | `unknown_value` | `value` |
+| `source` | Missing or `null` | `required` | – |
+| `source` | Not a string | `wrong_type` | `value` |
+| `source` | Not `manual` or `notification` (also `entry`) | `unknown_value` | `value` |
+| `dueAt`, `takenAt` | Not a string | `wrong_type` | `value` |
+| `dueAt`, `takenAt` | Not an RFC 3339 point in time | `invalid_format` | `value` |
+| `dueAt` | No occurrence of the routine | `unknown_value` | `value` |
+| `dueAt` | Its day is after today | `in_future` | `value` |
+| `takenAt` | Later than now + 5 minutes | `in_future` | `value` |
+| `amount` | Not a number | `wrong_type` | `value` |
+| `amount` | Not greater than 0, or above 100,000 | `out_of_range` | `max`: `100000` |
+| `amount` | An amount with `skipped` | `not_allowed` | `value` |
 
 ```json
 {
@@ -3644,6 +3939,35 @@ same way with `start`/`end` in `fullText`.
   slower; the quantized model `ggml-large-v3-turbo-q5_0.bin` is an option
   (backend/README.md), not measured yet.
 
+### Language and translation (proposal, i18n, 2026-12-04)
+
+Collected with the proposal for a multilingual app
+([language of a request](#language-of-a-request)).
+
+1. **Backend evaluates `Accept-Language`** (Dogan, no date yet): language
+   of the answer and fixed sentence in 3.6, type names in the answer
+   prompt, language hint for the transcription (Gemini and Whisper, 3.9).
+   Until then the app sends the header and everything stays German.
+2. **`message` in English later:** once no APK without i18n is in use any
+   more, `message` can become an English text for developers (logs,
+   support). Until then it stays German, because older APKs show it
+   directly.
+3. **Language of the documents:** independent of the app language. A user
+   with an English app can upload German documents and the other way
+   round. OCR for the verification reads with `TESSERACT_LANG` (default
+   `deu`); for English documents `deu+eng` would be needed. Measure with
+   `cmd/ocrcheck` whether `deu+eng` reads German documents as well as
+   `deu` before changing the default.
+4. **`details.reason` in the backend:** a PR of its own (Dylan builds it,
+   Dogan reviews; see
+   [reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+   Until then the app falls back to one text per field or per `code`.
+5. **`details.reason` for `INVALID_PARAMETER`:** query parameters
+   (`details.parameter`) could later use the same list: `invalid_format`
+   (date), `unknown_value` (`module`, `sort`, `order`, `status`),
+   `before_start` (`to` before `from`), `out_of_range` with `details.max`
+   `31` or `366` (range too long). Not part of the proposal yet.
+
 ### Open questions on routines (2026-11-23)
 
 Collected with the proposal
@@ -3732,6 +4056,44 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-04: Multilingual app (proposal, Dylan, to be agreed with Dogan)
+
+**Proposal** for a multilingual app. Additive: an older app sends no
+`Accept-Language` and sees exactly what it sees today; it ignores the new
+keys in `details`.
+
+1. **Language of a request** ([section 1](#language-of-a-request)): the app
+   sends `Accept-Language`; it controls the answer language and the fixed
+   sentence (3.6) and the transcription hint (3.9), never `message`,
+   codes, document content or stored data. No header → `de`, unknown →
+   `en`, only the base language counts. The backend does not evaluate it
+   yet.
+2. **Error format** ([section 1](#error-format)): the app shows its own text
+   per `code`; `message` is a German fallback and stays German while older
+   APKs are in use.
+3. **Questions** ([3.6](#36-ask-a-question)): `answer` in the language of
+   the request; the app decides by `found`, never by the text, and may show
+   its own sentence; with `found: false`, `answer` is the fixed sentence in
+   the language of the request (German without the header).
+4. **Transcription** ([3.9](#39-transcribe-a-recording)): language hint from
+   `Accept-Language` (Gemini prompt, Whisper parameter `language`), never a
+   translation; `language` in the response is the hint used, until then
+   always `de`.
+5. **Open points** ([section 4](#language-and-translation-proposal-i18n-2026-12-04)):
+   evaluation in the backend, `message` in English later, language of the
+   documents (`TESSERACT_LANG`, `cmd/ocrcheck`), `details.reason` in the
+   backend and for `INVALID_PARAMETER`.
+6. **Reasons for field errors**
+   ([section 1](#reasons-for-field-errors-proposal-i18n-2026-12-04)):
+   `INVALID_REQUEST` with `details.field` gets `details.reason` from a
+   closed list of 16 values, and `details.min`/`details.max` where there is
+   a limit; the assignment is in the error tables of 3.1, 3.5, 3.6, 3.9,
+   3.13–3.15, 3.18, 3.20, 3.21 and 3.26. `WEAK_PASSWORD` gets
+   `details.field`: `newPassword` and `details.reason` (`too_short`,
+   `too_long`, `no_change`). A duplicate fact `id` and a fact without
+   change (3.5) also get `details.field`: `facts`. The app tolerates
+   unknown values. Built in the backend in a PR of its own.
 
 ### 2026-12-02: Background uploads and review (proposal, Dylan, to be agreed with Dogan)
 
