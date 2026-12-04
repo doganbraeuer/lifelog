@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../model/timeline_groups.dart';
 import '../module/module_catalog.dart';
@@ -11,7 +14,6 @@ import '../uploads/upload_queue.dart';
 import '../widgets/motion.dart';
 import '../widgets/error_view.dart';
 import '../widgets/file_name_text.dart';
-import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 import '../widgets/skeleton.dart';
@@ -284,6 +286,7 @@ class TimelineScreenState extends State<TimelineScreen> {
         if (e.isFailed) e.id,
     ];
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _retrying = true);
     var retried = 0;
     String? stopped;
@@ -293,7 +296,7 @@ class TimelineScreenState extends State<TimelineScreen> {
         retried++;
       } on ApiException catch (error) {
         if (error.code == ErrorCode.entryNotFailed) continue;
-        stopped = error.message;
+        stopped = errorText(l10n, error);
         break;
       }
     }
@@ -402,7 +405,7 @@ class TimelineScreenState extends State<TimelineScreen> {
   /// Timeline axis: month headers, on the left a continuous line with one
   /// dot per entry. Above it the buttons for many entries at once.
   Widget _timelineAxis(List<EntrySummary> entries) {
-    final groups = groupTimeline(entries, _sort);
+    final groups = groupTimeline(entries, _sort, context.appLocale);
     final toReview = entries.where((e) => e.needsOpenReview).length;
     final failed = entries.where((e) => e.isFailed).length;
     final lines = <Widget>[
@@ -660,13 +663,16 @@ class _EntryRow extends StatelessWidget {
       color: failed ? colors.error : colors.onSurfaceVariant,
     );
     final subtitle = processing
-        ? 'Wird verarbeitet'
+        ? context.l10n.statusEntryProcessing
         : failed
-        ? entry.error?.message ?? 'Das Lesen hat nicht geklappt.'
+        ? switch (entry.error) {
+            final error? => entryErrorText(context.l10n, error),
+            null => 'Das Lesen hat nicht geklappt.',
+          }
         : [
             entry.issuer ?? 'Quelle unbekannt',
             if (showImport)
-              'Importiert: ${formatLocalTimestamp(entry.importedAt)}',
+              'Importiert: ${formatDateTime(entry.importedAt, context.appLocale)}',
           ].join('\n');
 
     return MergeSemantics(
@@ -745,6 +751,7 @@ class _TitleLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final locale = context.appLocale;
     final date = entry.documentDate;
     final dateStyle = theme.textTheme.titleMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -754,7 +761,7 @@ class _TitleLine extends StatelessWidget {
     if (entry.type == null && date == null) {
       // Not read yet (or failed): when it was uploaded, in italics.
       dateText = Text(
-        formatLocalTimestamp(entry.importedAt),
+        formatDateTime(entry.importedAt, locale),
         style: italic,
         textAlign: TextAlign.end,
       );
@@ -763,8 +770,9 @@ class _TitleLine extends StatelessWidget {
       // so it is clear that it is not from the document.
       dateText = Text(
         entry.hasImportDate
-            ? '${date.display}, ${formatLocalTime(entry.importedAt)}'
-            : date.display,
+            ? '${formatDate(date, locale)}, '
+                  '${formatTime(entry.importedAt, locale)}'
+            : formatDate(date, locale),
         style: dateStyle,
         textAlign: TextAlign.end,
       );

@@ -204,7 +204,8 @@ docs/API.md, section 1 "Language of a request".
 | – | `details.limit` (since 2026-11-18, for `LIMIT_REACHED`: `uploads`, `questions`, `transcriptions`; since 2026-11-23 also for `ROUTINE_LIMIT_REACHED`: `routines`, `pauses`, `logs`) |
 | – | `details.max` (since 2026-11-23, for `ROUTINE_LIMIT_REACHED`: the maximum; proposed, i18n, 2026-12-04: also the inclusive upper limit of a field error with `details.reason`) |
 | – | `details.min` (proposed, i18n, 2026-12-04: the inclusive lower limit of a field error with `details.reason`; none for an exclusive limit such as `amount` > 0) |
-| – | `details.reason` (proposed, i18n, 2026-12-04; only together with `details.field`, for `INVALID_REQUEST` and `WEAK_PASSWORD`): `required`, `wrong_type`, `too_short`, `too_long`, `too_many`, `out_of_range`, `invalid_format`, `unknown_value`, `unknown_field`, `not_allowed`, `duplicate`, `before_start`, `requires_amount`, `control_characters`, `no_change`, `in_future`. Not the `verification.reason` of an entry, and not the free debug text the app puts into `details.reason` of its own `UNEXPECTED_RESPONSE` (see "App checklist") |
+| – | `details.reason` (proposed, i18n, 2026-12-04; only together with `details.field`, for `INVALID_REQUEST` and `WEAK_PASSWORD`): `required`, `wrong_type`, `too_short`, `too_long`, `too_many`, `out_of_range`, `invalid_format`, `unknown_value`, `unknown_field`, `not_allowed`, `duplicate`, `before_start`, `requires_amount`, `control_characters`, `no_change`, `in_future`. Not the `verification.reason` of an entry, and not `details.cause` of the app's own codes |
+| – | `details.cause` (app only, since i18n PR 2, 2026-12-04; never sent by the backend): which case of an app-only code, so that the app picks its text: `NETWORK_ERROR` `timeout`/`offline`, `PICK_FAILED` `access_denied`/`failed`, `RECORDING_FAILED` `microphone_denied`/`start`/`save`; for `UNEXPECTED_RESPONSE` the free debug text of an incomplete answer. Dart: `ErrorCause`, `ApiException.cause` (`api/api_exception.dart`) |
 | – | `details.routineId` (since 2026-11-23, for `ROUTINE_NAME_TAKEN`) |
 | – | `details.logId` (since 2026-11-23, for `ROUTINE_LOG_EXISTS`) |
 | – | `details.suggestionId` (proposed, stage 2, for `ROUTINE_SUGGESTION_NOT_FOUND`) |
@@ -307,7 +308,7 @@ Every place where the app talks to the backend:
 | Error envelope `fehler`/`code`/`nachricht`/`details` | `api/http_api_client.dart` | `error`/`code`/`message`/`details` |
 | `details['eintragId']` (duplicate) | `screens/upload_screen.dart` | `details['entryId']` |
 | Error code constants | `api/api_fehler.dart`, mock | see "Error codes" |
-| App-only codes `NETZWERK_FEHLER`, `UNBEKANNTE_ANTWORT`, `details.grund` | `api/api_fehler.dart`, `api/http_api_client.dart` | `NETWORK_ERROR`, `UNEXPECTED_RESPONSE`, `details.reason` |
+| App-only codes `NETZWERK_FEHLER`, `UNBEKANNTE_ANTWORT`, `details.grund` | `api/api_fehler.dart`, `api/http_api_client.dart` | `NETWORK_ERROR`, `UNEXPECTED_RESPONSE`, `details.reason` (renamed to `details.cause` in i18n PR 2, 2026-12-04) |
 | Module and type codes | `module/modul_katalog.dart`, tests | see "Module and type codes" |
 | Fixed sentence | `api/mock_api_client.dart` | unchanged (German) |
 | `--dart-define=API_BASE_URL` | `api/api_client_auswahl.dart` | unchanged |
@@ -892,7 +893,7 @@ app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 | Meldung unten, mit „Rückgängig“ | routine snack bar | `showRoutineSnackBar`, `undoSnackBarDuration` (8 s); `screens/routine_actions.dart` |
 | Vorschläge für die Einheit | unit suggestions | `unitSuggestions` („Stück“, „ml“, „g“, „mg“, „Tropfen“); `screens/routine_form_screen.dart` |
 | größtes Intervall pro Häufigkeit | max intervals | `maxIntervals` |
-| Texte zu Routinen | routine texts | `model/routine_texts.dart`: `describeSchedule` („täglich um 08:00“), `describeRoutinePlan`, `intervalLabel` („jede Stunde“, „jeden 3. Tag“), `formatAmount` and `parseAmount` (German numbers: „1.250“, „0,5“), `amountWithUnit` („2 Stück“), `amountText` and `countText` („heute 1 von 2“), `periodDayText` („Tag 6 von 14“), `occurrenceWhen`, `weekdayDate` („Fr, 27.11.“), `weekdayLabels`, `routineStatusLabel`, `occurrenceStatusLabel` |
+| Texte zu Routinen | routine texts | `model/routine_texts.dart`: `describeSchedule` („täglich um 08:00“), `describeRoutinePlan`, `formatAmount` and `parseAmount` (German numbers: „1.250“, „0,5“), `amountWithUnit` („2 Stück“), `amountText` and `countText` („heute 1 von 2“), `periodDayText` („Tag 6 von 14“), `occurrenceWhen`, `weekdayDate` („Fr, 27.11.“), `weekdayLabels`. In the app's language since i18n PR 2 (2026-12-04), in `l10n/routine_labels.dart`: `intervalLabel` („jede Stunde“, „jeden 3. Tag“), `RoutineStatus.label` and `OccurrenceStatus.label` (extensions `RoutineStatusLabel`, `OccurrenceStatusLabel`; before: `routineStatusLabel`, `occurrenceStatusLabel`) |
 | Zeitzone des Handys | device time zone | `DeviceTimeZone`, `PluginDeviceTimeZone` (flutter_timezone; other names for UTC such as `GMT`, which the backend refuses, become `UTC` via `normalizeUtcAlias`); `platform/device_time_zone.dart`; `SessionController.updateTimeZone` |
 | Abgleich von Zeitzone und Erinnerungen | routine sync | `RoutineSync`, `RoutineSyncScope`; `reminders/routine_sync.dart`; `refresh`, `clear`, `pendingTap` (a tap on a reminder not yet handled), `dataChanged` (the tab reloads) |
 | Erinnerungen (Schnittstelle zum Paket) | reminders | `Reminders`, `PluginReminders`, `ReminderPermission` (`granted`, `denied`); `platform/reminders.dart` |

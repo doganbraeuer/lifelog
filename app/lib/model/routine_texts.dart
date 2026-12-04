@@ -17,35 +17,11 @@ const weekdayLabels = {
   Weekday.sun: 'So',
 };
 
-/// Status of a routine: „geplant“, „aktiv“, „pausiert“, „beendet“.
-String routineStatusLabel(RoutineStatus status) => switch (status) {
-  RoutineStatus.upcoming => 'geplant',
-  RoutineStatus.active => 'aktiv',
-  RoutineStatus.paused => 'pausiert',
-  RoutineStatus.ended => 'beendet',
-};
-
-/// Status of an occurrence: „offen“, „erledigt“, „ausgelassen“, „pausiert“.
-String occurrenceStatusLabel(OccurrenceStatus status) => switch (status) {
-  OccurrenceStatus.open => 'offen',
-  OccurrenceStatus.done => 'erledigt',
-  OccurrenceStatus.skipped => 'ausgelassen',
-  OccurrenceStatus.paused => 'pausiert',
-};
-
 /// „a“, „a und b“, „a, b und c“.
 String germanList(List<String> items) => switch (items.length) {
   0 => '',
   1 => items.single,
   _ => '${items.sublist(0, items.length - 1).join(', ')} und ${items.last}',
-};
-
-/// The interval in words, for the form: „jede Stunde“, „alle 2 Stunden“,
-/// „jeden Tag“, „jeden 2. Tag“, „jede Woche“, „jede 2. Woche“.
-String intervalLabel(Frequency frequency, int interval) => switch (frequency) {
-  Frequency.hourly => interval == 1 ? 'jede Stunde' : 'alle $interval Stunden',
-  Frequency.daily => interval == 1 ? 'jeden Tag' : 'jeden $interval. Tag',
-  Frequency.weekly => interval == 1 ? 'jede Woche' : 'jede $interval. Woche',
 };
 
 /// The schedule in one line (3.16: „the app can explain it in one line“):

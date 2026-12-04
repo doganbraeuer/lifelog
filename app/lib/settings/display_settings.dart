@@ -4,17 +4,23 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../l10n/app_localizations.dart';
+
 /// „Symbolgröße“ under „Einstellungen“: how large the status icons are in
 /// the timeline, the entry screen and the review series.
 enum IconSize {
-  normal('Normal', 24),
-  large('Groß', 32),
-  extraLarge('Sehr groß', 40);
+  normal(24),
+  large(32),
+  extraLarge(40);
 
-  const IconSize(this.label, this.status);
+  const IconSize(this.status);
 
-  /// Name in the settings.
-  final String label;
+  /// Name in the settings, from the ARB files.
+  String label(AppLocalizations l) => switch (this) {
+    normal => l.settingsIconSizeNormal,
+    large => l.settingsIconSizeLarge,
+    extraLarge => l.settingsIconSizeExtraLarge,
+  };
 
   /// Size of a status icon in dp; the check of „In Ordnung“ takes two
   /// thirds of it.

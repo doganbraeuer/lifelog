@@ -166,7 +166,10 @@ void main() {
 
   test('the four states have four different looks', () {
     expect({statusFailedColor, statusReviewColor, statusOkColor}, hasLength(3));
-    expect(EntryStatusKind.values.map((k) => k.label).toSet(), hasLength(4));
+    expect(
+      EntryStatusKind.values.map((k) => k.label(de)).toSet(),
+      hasLength(4),
+    );
   });
 
   test('red and orange keep a contrast of at least 3:1 to white and to '

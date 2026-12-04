@@ -113,7 +113,7 @@ void main() {
 
       expect(find.text('Symbolgröße'), findsOneWidget);
       for (final size in IconSize.values) {
-        expect(find.text(size.label), findsOneWidget);
+        expect(find.text(size.label(de)), findsOneWidget);
       }
       final radios = find.byType(RadioListTile<IconSize>);
       expect(radios, findsNWidgets(3));
@@ -235,7 +235,7 @@ void main() {
   group('360 dp wide, nothing overflows', () {
     for (final size in IconSize.values) {
       for (final scale in [1.0, 1.5]) {
-        testWidgets('${size.label}, font size $scale: timeline, entries, '
+        testWidgets('${size.label(de)}, font size $scale: timeline, entries, '
             'series and settings', (tester) async {
           usePhone(tester, scale: scale);
           turnOffAnimations(tester);
@@ -329,7 +329,7 @@ void main() {
 
   test('the three sizes: 24, 32 and 40 dp', () {
     expect(IconSize.values.map((s) => s.status), [24, 32, 40]);
-    expect(IconSize.values.map((s) => s.label), [
+    expect(IconSize.values.map((s) => s.label(de)), [
       'Normal',
       'Groß',
       'Sehr groß',

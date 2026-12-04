@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/app_localizations.dart';
+import '../l10n/error_texts.dart';
 import '../model/entry.dart';
 import '../platform/file_chooser.dart';
 import 'queue_storage.dart';
@@ -73,19 +75,29 @@ class QueueNotice {
   const QueueNotice({
     required this.kind,
     required this.fileName,
-    required this.text,
+    this.text,
+    this.error,
     this.entryId,
-  });
+  }) : assert((text == null) != (error == null));
 
   final QueueNoticeKind kind;
   final String fileName;
 
-  /// The German line as shown.
-  final String text;
+  /// The German line as shown, for lines the app words itself (screen
+  /// texts, i18n PR 5). `null` if [error] gives the reason.
+  final String? text;
+
+  /// The server's error for a file that is not possible; its text comes
+  /// from error_texts.dart when the line is shown.
+  final ApiException? error;
 
   /// The existing entry for a duplicate that is read („Vorhandenen Eintrag
   /// öffnen“).
   final String? entryId;
+
+  /// The line in the language of [l].
+  String textIn(AppLocalizations l) =>
+      text ?? 'nicht möglich: $fileName – ${errorText(l, error!)}';
 }
 
 /// Why sending stopped before the queue was empty.
@@ -99,10 +111,19 @@ enum QueuePauseReason {
 
 @immutable
 class QueuePause {
-  const QueuePause(this.reason, this.message);
+  const QueuePause(this.reason, {this.error});
 
   final QueuePauseReason reason;
-  final String message;
+
+  /// The error that stopped the queue (`429 LIMIT_REACHED`); `null` for
+  /// [QueuePauseReason.connection].
+  final ApiException? error;
+
+  /// The text under the queue card in the language of [l].
+  String textIn(AppLocalizations l) => switch (error) {
+    final error? => errorText(l, error),
+    null => l.errorUploadPausedConnection,
+  };
 }
 
 /// The files the user chose for uploading, sent one after another in the
@@ -293,6 +314,8 @@ class UploadQueue extends ChangeNotifier {
     _send();
   }
 
+  /// A file the app itself cannot send; [reason] is its German wording
+  /// (screen text, i18n PR 5). Errors from the server go to [_failed].
   void _notPossible(String fileName, String reason) {
     _notices.add(
       QueueNotice(
@@ -371,7 +394,7 @@ class UploadQueue extends ChangeNotifier {
         notifyListeners();
         return true;
       case ErrorCode.limitReached:
-        _pause = QueuePause(QueuePauseReason.limit, error.message);
+        _pause = QueuePause(QueuePauseReason.limit, error: error);
         notifyListeners();
         return false;
       case ErrorCode.unauthorized || ErrorCode.passwordChangeRequired:
@@ -387,7 +410,14 @@ class UploadQueue extends ChangeNotifier {
     // 400, 413, 415, and from an older backend 422 UNREADABLE and 502: the
     // same file would fail again.
     _remove(item);
-    _notPossible(item.fileName, error.message);
+    _notices.add(
+      QueueNotice(
+        kind: QueueNoticeKind.notPossible,
+        fileName: item.fileName,
+        error: error,
+      ),
+    );
+    notifyListeners();
     _persist();
     return true;
   }
@@ -399,11 +429,7 @@ class UploadQueue extends ChangeNotifier {
     _items[0] = item.withAttempts(attempts);
     _persist();
     if (attempts > _retryPauses.length) {
-      _pause = const QueuePause(
-        QueuePauseReason.connection,
-        'Keine Verbindung zum Server. Die übrigen Dateien warten, bis du '
-        'es erneut versuchst.',
-      );
+      _pause = const QueuePause(QueuePauseReason.connection);
       notifyListeners();
       return;
     }

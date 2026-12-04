@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
+import '../l10n/routine_labels.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
 import '../widgets/error_view.dart';
-import '../widgets/format.dart';
 import '../widgets/navigation.dart';
 import 'occurrence_sheet.dart';
 import 'routine_actions.dart';
@@ -74,14 +77,14 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   void _show(String message, {SnackBarAction? action}) =>
       showRoutineSnackBar(context, message, action: action);
 
-  /// Runs an action, then reloads; errors show the backend's message.
+  /// Runs an action, then reloads; errors show their text.
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
     try {
       await action();
       widget.onChanged?.call();
     } on ApiException catch (e) {
-      if (mounted) _show(e.message);
+      if (mounted) _show(errorText(context.l10n, e));
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -206,7 +209,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _show(e.message);
+      _show(errorText(context.l10n, e));
     }
   }
 
@@ -219,7 +222,9 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       today: _today,
     );
     if (result == null || !mounted) return;
-    if (result.alreadyLoggedMessage case final message?) _show(message);
+    if (result.alreadyLogged case final error?) {
+      _show(errorText(context.l10n, error));
+    }
     widget.onChanged?.call();
     await _load();
   }
@@ -314,7 +319,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         children: [
           if (_error case final error?)
             Text(
-              error.message,
+              errorText(context.l10n, error),
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: theme.colorScheme.error,
               ),
@@ -329,8 +334,8 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                     label: Text(
                       routine.status == RoutineStatus.paused &&
                               pause?.until != null
-                          ? 'pausiert bis ${pause!.until!.display}'
-                          : routineStatusLabel(routine.status),
+                          ? 'pausiert bis ${formatDate(pause!.until!, context.appLocale)}'
+                          : routine.status.label(context.l10n),
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -345,13 +350,13 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                       style: theme.textTheme.bodyLarge,
                     ),
                   Text(
-                    'Beginn: ${routine.startDate.display}',
+                    'Beginn: ${formatDate(routine.startDate, context.appLocale)}',
                     style: theme.textTheme.bodyLarge,
                   ),
                   Text(
                     routine.endDate == null
                         ? 'Ende: ohne'
-                        : 'Ende: ${routine.endDate!.display}',
+                        : 'Ende: ${formatDate(routine.endDate!, context.appLocale)}',
                     style: theme.textTheme.bodyLarge,
                   ),
                 ],
@@ -462,7 +467,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                   for (final log in logs)
                     ListTile(
                       title: Text(
-                        '${formatLocalTimestamp(log.takenAt)} · '
+                        '${formatDateTime(log.takenAt, context.appLocale)} · '
                         '${log.status == LogStatus.done ? 'erledigt' : 'ausgelassen'}'
                         '${log.amount != null && routine.hasAmount ? ' (${amountWithUnit(log.amount!, routine.unit)})' : ''}',
                         style: theme.textTheme.bodyLarge,
@@ -562,7 +567,7 @@ class _OccurrenceRow extends StatelessWidget {
       leading: Icon(icon, color: color, size: 32),
       title: Text(occurrenceWhen(o, today), style: theme.textTheme.titleMedium),
       subtitle: Text(
-        o.isOpen && overdue ? 'noch offen' : occurrenceStatusLabel(o.status),
+        o.isOpen && overdue ? 'noch offen' : o.status.label(context.l10n),
       ),
       trailing: canLog
           ? FilledButton.tonal(

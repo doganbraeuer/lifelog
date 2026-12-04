@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -170,6 +171,48 @@ void main() {
         api.getEntry(labReportId),
         throwsApiException(ErrorCode.networkError),
       );
+    });
+
+    // details.cause (docs/GLOSSARY.md): the case of an app-only code. The
+    // backend's details.reason stays free for field errors.
+    Future<ApiException> errorOf(Future<void> call) async {
+      try {
+        await call;
+      } on ApiException catch (e) {
+        return e;
+      }
+      fail('ApiException expected');
+    }
+
+    test('no connection: cause offline, timeout: cause timeout', () async {
+      final offline = await errorOf(
+        client((_) async => throw http.ClientException('offline'))
+            .getEntry(labReportId),
+      );
+      expect(offline.cause, ErrorCause.offline);
+      final timeout = await errorOf(
+        client((_) async => throw TimeoutException('slow'))
+            .getEntry(labReportId),
+      );
+      expect(timeout.code, ErrorCode.networkError);
+      expect(timeout.cause, ErrorCause.timeout);
+    });
+
+    test('incomplete answer: the debug text in cause, no reason', () async {
+      final error = await errorOf(
+        client((_) async => jsonResponse({'foo': 1})).getEntry(labReportId),
+      );
+      expect(error.code, ErrorCode.unexpectedResponse);
+      expect(error.cause, isNotEmpty);
+      expect(error.details.containsKey('reason'), isFalse);
+    });
+
+    test('error page without JSON: no cause', () async {
+      final error = await errorOf(
+        client((_) async => http.Response('<html>Bad Gateway</html>', 502))
+            .getEntry(labReportId),
+      );
+      expect(error.cause, isNull);
     });
   });
 

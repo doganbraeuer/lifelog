@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../model/routine_texts.dart' show formatAmount;
 import '../model/server_status.dart';
@@ -13,7 +16,6 @@ import '../platform/voice_recorder.dart';
 import '../uploads/upload_queue.dart';
 import '../widgets/motion.dart';
 import '../widgets/file_name_text.dart';
-import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 import '../widgets/quantity_highlight.dart';
@@ -206,13 +208,17 @@ class _UploadScreenState extends State<UploadScreen> {
       if (mounted && files.isNotEmpty) await _addToSelection(files);
     } on PlatformException catch (e) {
       if (!mounted) return;
+      final denied = e.code.contains('access_denied');
       setState(() {
         _error = ApiException(
           code: ErrorCode.pickFailed,
-          message: e.code.contains('access_denied')
+          message: denied
               ? 'Kein Zugriff auf Kamera oder Fotos. Bitte in den '
                     'Einstellungen des Geräts erlauben.'
               : 'Die Auswahl hat nicht geklappt. Bitte noch einmal versuchen.',
+          details: {
+            'cause': denied ? ErrorCause.accessDenied : ErrorCause.failed,
+          },
         );
       });
     } finally {
@@ -345,6 +351,7 @@ class _UploadScreenState extends State<UploadScreen> {
           message:
               'Kein Zugriff auf das Mikrofon. Bitte in den Einstellungen '
               'des Geräts erlauben.',
+          details: {'cause': ErrorCause.microphoneDenied},
         );
       }
     });
@@ -704,7 +711,9 @@ class _UploadScreenState extends State<UploadScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: Text(formatSize(selected.size)),
+                  subtitle: Text(
+                    formatFileSize(selected.size, context.appLocale),
+                  ),
                   trailing: IconButton(
                     onPressed: () => _removeFromSelection(selected),
                     icon: const Icon(Icons.close),
@@ -941,7 +950,7 @@ class _QueueCard extends StatelessWidget {
             if (pause != null) ...[
               const SizedBox(height: 12),
               Text(
-                pause.message,
+                pause.textIn(context.l10n),
                 style: TextStyle(color: colors.onErrorContainer),
               ),
               Align(
@@ -959,7 +968,7 @@ class _QueueCard extends StatelessWidget {
                 '${duplicates.length} schon vorhanden',
                 style: theme.textTheme.titleSmall,
               ),
-              for (final notice in duplicates) _noticeLine(notice),
+              for (final notice in duplicates) _noticeLine(context, notice),
             ],
             if (notPossible.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -967,7 +976,7 @@ class _QueueCard extends StatelessWidget {
                 '${notPossible.length} nicht möglich',
                 style: theme.textTheme.titleSmall,
               ),
-              for (final notice in notPossible) _noticeLine(notice),
+              for (final notice in notPossible) _noticeLine(context, notice),
             ],
           ],
         ),
@@ -975,14 +984,14 @@ class _QueueCard extends StatelessWidget {
     );
   }
 
-  Widget _noticeLine(QueueNotice notice) {
+  Widget _noticeLine(BuildContext context, QueueNotice notice) {
     final entryId = notice.entryId;
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(notice.text),
+          Text(notice.textIn(context.l10n)),
           if (entryId != null)
             Align(
               alignment: Alignment.centerRight,
@@ -1121,7 +1130,7 @@ class _ErrorCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    error.message,
+                    errorText(context.l10n, error),
                     style: TextStyle(color: colors.onErrorContainer),
                   ),
                 ),

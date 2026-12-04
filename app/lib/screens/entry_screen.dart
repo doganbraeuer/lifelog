@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/plain_date.dart';
 import '../model/entry.dart';
 import '../model/entry_patch.dart';
@@ -13,7 +16,6 @@ import '../module/module_catalog.dart';
 import '../platform/pdf_viewer.dart';
 import '../widgets/error_view.dart';
 import '../widgets/file_name_text.dart';
-import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 import '../widgets/status_icon.dart';
@@ -161,9 +163,13 @@ class _EntryScreenState extends State<EntryScreen> {
 
   /// A 409 `ENTRY_NOT_READY`: the entry changed its status meanwhile (a
   /// race). Says so and loads it again.
-  bool _notReady(ApiException error, ScaffoldMessengerState message) {
+  bool _notReady(
+    ApiException error,
+    ScaffoldMessengerState message,
+    AppLocalizations l10n,
+  ) {
     if (error.code != ErrorCode.entryNotReady) return false;
-    message.showSnackBar(SnackBar(content: Text(error.message)));
+    message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
     if (mounted) _load();
     return true;
   }
@@ -176,6 +182,7 @@ class _EntryScreenState extends State<EntryScreen> {
     if (patch.isEmpty) return;
     setState(() => _saving = true);
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     try {
       final entry = await widget.api.correct(widget.entryId, patch);
       if (!mounted) return;
@@ -186,8 +193,8 @@ class _EntryScreenState extends State<EntryScreen> {
       );
     } on ApiException catch (error) {
       // The old state stays on screen; the backend changed nothing.
-      if (!_notReady(error, message)) {
-        message.showSnackBar(SnackBar(content: Text(error.message)));
+      if (!_notReady(error, message, l10n)) {
+        message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -324,6 +331,7 @@ class _EntryScreenState extends State<EntryScreen> {
 
     final navigator = Navigator.of(context);
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _saving = true);
     try {
       await widget.api.deleteEntry(widget.entryId);
@@ -332,7 +340,7 @@ class _EntryScreenState extends State<EntryScreen> {
       message.showSnackBar(const SnackBar(content: Text('Eintrag gelöscht.')));
     } on ApiException catch (error) {
       // Nothing deleted (or the entry is still visible): the view stays.
-      message.showSnackBar(SnackBar(content: Text(error.message)));
+      message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
       if (mounted) setState(() => _saving = false);
     }
   }
@@ -348,13 +356,14 @@ class _EntryScreenState extends State<EntryScreen> {
   Future<void> _keep() async {
     final navigator = Navigator.of(context);
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     String? reviewFailed;
     if (_entry?.needsOpenReview ?? false) {
       setState(() => _saving = true);
       try {
         await widget.api.reviewEntry(widget.entryId);
       } on ApiException catch (error) {
-        reviewFailed = error.message;
+        reviewFailed = errorText(l10n, error);
       }
       if (!mounted) return;
     }
@@ -377,6 +386,7 @@ class _EntryScreenState extends State<EntryScreen> {
   Future<void> _discard() async {
     final navigator = Navigator.of(context);
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _saving = true);
     try {
       await widget.api.deleteEntry(widget.entryId);
@@ -385,7 +395,7 @@ class _EntryScreenState extends State<EntryScreen> {
       message.showSnackBar(const SnackBar(content: Text('Verworfen.')));
     } on ApiException catch (error) {
       // Nothing deleted: the entry stays on screen with its buttons.
-      message.showSnackBar(SnackBar(content: Text(error.message)));
+      message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
       if (mounted) setState(() => _saving = false);
     }
   }
@@ -397,6 +407,7 @@ class _EntryScreenState extends State<EntryScreen> {
   /// „Erneut versuchen“ on a failed entry: back to processing.
   Future<void> _retry() async {
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _saving = true);
     try {
       final entry = await widget.api.retryEntry(widget.entryId);
@@ -407,7 +418,7 @@ class _EntryScreenState extends State<EntryScreen> {
       );
     } on ApiException catch (error) {
       // E.g. the daily limit; or it is no longer failed: show it as it is.
-      message.showSnackBar(SnackBar(content: Text(error.message)));
+      message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
       if (error.code == ErrorCode.entryNotFailed && mounted) _load();
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -418,6 +429,7 @@ class _EntryScreenState extends State<EntryScreen> {
   /// the next entry follows.
   Future<void> _markReviewed() async {
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _saving = true);
     try {
       final entry = await widget.api.reviewEntry(widget.entryId);
@@ -433,8 +445,8 @@ class _EntryScreenState extends State<EntryScreen> {
         const SnackBar(content: Text('Als geprüft markiert.')),
       );
     } on ApiException catch (error) {
-      if (!_notReady(error, message)) {
-        message.showSnackBar(SnackBar(content: Text(error.message)));
+      if (!_notReady(error, message, l10n)) {
+        message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -642,9 +654,10 @@ class _EntryScreenState extends State<EntryScreen> {
         children: [
           _FailedCard(
             entry: entry,
-            message:
-                entry.error?.message ??
-                'Das Dokument konnte nicht gelesen werden.',
+            message: switch (entry.error) {
+              final error? => entryErrorText(context.l10n, error),
+              null => 'Das Dokument konnte nicht gelesen werden.',
+            },
             onRetry: _saving ? null : _retry,
             onDelete: _saving ? null : _delete,
           ),
@@ -659,7 +672,15 @@ class _EntryScreenState extends State<EntryScreen> {
 
     // Type names come from the module the entry belongs to.
     final catalog = ModuleCatalog.of(context);
-    String typeName(String type) => catalog.typeName(entry.module, type);
+    final l = context.l10n;
+    String typeName(String type) => catalog.typeName(l, entry.module, type);
+
+    // Dates in the app's language.
+    final locale = context.appLocale;
+    final documentDate = switch (entry.documentDate) {
+      final date? => formatDate(date, locale),
+      null => null,
+    };
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -670,7 +691,7 @@ class _EntryScreenState extends State<EntryScreen> {
         const _Section('Angaben'),
         _FieldRow(
           label: 'Typ',
-          value: entryTitle(catalog, entry),
+          value: entryTitle(l, catalog, entry),
           correction: _correctionHint(entry.correctionFor('type'), typeName),
           edit: edit(() => _correctType(entry)),
         ),
@@ -680,22 +701,25 @@ class _EntryScreenState extends State<EntryScreen> {
           // the time, instead of „nicht erkannt“ (docs/API.md 3.1). The
           // backend does not check this date, so it is never red.
           value: entry.hasImportDate
-              ? '${entry.documentDate!.display} (Importdatum)'
-              : entry.documentDate?.display ?? 'nicht erkannt',
+              ? '${formatDate(entry.documentDate!, locale)} (Importdatum)'
+              : documentDate ?? 'nicht erkannt',
           note: entry.hasImportDate
               ? 'Im Text stand kein Datum. Importiert um '
-                    '${formatLocalTime(entry.importedAt)} Uhr.'
+                    '${formatTime(entry.importedAt, context.appLocale)} Uhr.'
               : null,
           correction: _correctionHint(
             entry.correctionFor('documentDate'),
-            (iso) => PlainDate.tryParse(iso)?.display ?? iso,
+            (iso) => switch (PlainDate.tryParse(iso)) {
+              final date? => formatDate(date, locale),
+              null => iso,
+            },
           ),
           check: entry.verification.checkFor('documentDate'),
           edit: edit(() => _correctDate(entry)),
           showInOriginal: _jump(
             entry,
             'Dokumentdatum',
-            entry.documentDate?.display ?? '',
+            documentDate ?? '',
             'documentDate',
           ),
         ),
@@ -709,7 +733,7 @@ class _EntryScreenState extends State<EntryScreen> {
         ),
         _FieldRow(
           label: 'Importiert',
-          value: formatLocalTimestamp(entry.importedAt),
+          value: formatDateTime(entry.importedAt, context.appLocale),
           correctable: false,
         ),
         const _Section('Erkannte Angaben'),
@@ -838,7 +862,7 @@ class _ProcessingCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Wird verarbeitet',
+                    context.l10n.statusEntryProcessing,
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: colors.onSecondaryContainer,
                     ),
@@ -1046,7 +1070,7 @@ class _FieldRow extends StatelessWidget {
           else if (notFound)
             _Hint(
               icon: Icons.error_outline,
-              text: notFoundLabel,
+              text: notFoundLabel(context.l10n),
               color: colors.error,
             )
           else if (note != null)
@@ -1163,7 +1187,9 @@ class _OriginalFileCard extends StatelessWidget {
           ListTile(
             leading: Icon(icon),
             title: FileNameText(file.fileName),
-            subtitle: Text('${formatSize(file.size)} · $kind'),
+            subtitle: Text(
+              '${formatFileSize(file.size, context.appLocale)} · $kind',
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

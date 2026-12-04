@@ -21,7 +21,7 @@ Color primaryAt(WidgetTester tester, Finder finder) =>
 ModuleDefinition modified(ModuleDefinition m, {Color? color, bool? active}) =>
     ModuleDefinition(
       id: m.id,
-      name: m.name,
+      label: m.label,
       description: m.description,
       icon: m.icon,
       color: color ?? m.color,
@@ -259,7 +259,10 @@ void main() {
       // Active tiles: gradient from the module's container colors.
       for (final module in defaultModules.where((m) => m.active)) {
         final ink = tester.widget<Ink>(
-          find.ancestor(of: find.text(module.name), matching: find.byType(Ink)),
+          find.ancestor(
+            of: find.text(module.label(de)),
+            matching: find.byType(Ink),
+          ),
         );
         final gradient =
             (ink.decoration! as BoxDecoration).gradient! as LinearGradient;

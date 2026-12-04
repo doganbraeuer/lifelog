@@ -28,4 +28,531 @@ class AppLocalizationsDe extends AppLocalizations {
   String settingsLanguageDraft(String language) {
     return '$language (Entwurf)';
   }
+
+  @override
+  String commonFileSizeBytes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Bytes',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get moduleHealth => 'Gesundheit';
+
+  @override
+  String get moduleHealthDescription => 'Befunde, Arztbriefe, Laborwerte';
+
+  @override
+  String get moduleNutrition => 'Ernährung';
+
+  @override
+  String get moduleNutritionDescription => 'Mahlzeiten und Nährwerte';
+
+  @override
+  String get moduleRecipes => 'Rezepte';
+
+  @override
+  String get moduleRecipesDescription => 'Kochrezepte sammeln';
+
+  @override
+  String get moduleSport => 'Sport';
+
+  @override
+  String get moduleSportDescription => 'Training und Wettkämpfe';
+
+  @override
+  String get typeDoctorLetter => 'Arztbrief';
+
+  @override
+  String get typeLabReport => 'Laborbefund';
+
+  @override
+  String get typePrescription => 'Rezept';
+
+  @override
+  String get typeOther => 'Sonstiges';
+
+  @override
+  String get entryTitleFallback => 'Dokument';
+
+  @override
+  String get settingsIconSizeNormal => 'Normal';
+
+  @override
+  String get settingsIconSizeLarge => 'Groß';
+
+  @override
+  String get settingsIconSizeExtraLarge => 'Sehr groß';
+
+  @override
+  String get statusEntryProcessing => 'Wird verarbeitet';
+
+  @override
+  String get statusEntryFailed => 'Fehlgeschlagen';
+
+  @override
+  String get statusEntryReview => 'Bitte prüfen';
+
+  @override
+  String get statusEntryOk => 'In Ordnung';
+
+  @override
+  String get statusRoutineUpcoming => 'geplant';
+
+  @override
+  String get statusRoutineActive => 'aktiv';
+
+  @override
+  String get statusRoutinePaused => 'pausiert';
+
+  @override
+  String get statusRoutineEnded => 'beendet';
+
+  @override
+  String get statusOccurrenceOpen => 'offen';
+
+  @override
+  String get statusOccurrenceDone => 'erledigt';
+
+  @override
+  String get statusOccurrenceSkipped => 'ausgelassen';
+
+  @override
+  String get statusOccurrencePaused => 'pausiert';
+
+  @override
+  String get statusNotFoundInOriginal =>
+      'Bitte prüfen: nicht im Original gefunden';
+
+  @override
+  String routineIntervalHourly(int interval) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'alle $interval Stunden',
+      one: 'jede Stunde',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routineIntervalDaily(int interval) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'jeden $interval. Tag',
+      one: 'jeden Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routineIntervalWeekly(int interval) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'jede $interval. Woche',
+      one: 'jede Woche',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String errorGeneric(String code) {
+    return 'Da ist etwas schiefgegangen ($code). Bitte versuche es noch einmal.';
+  }
+
+  @override
+  String get errorInvalidId => 'Diese ID ist ungültig.';
+
+  @override
+  String get errorFileMissing =>
+      'Es wurde nichts mitgeschickt. Bitte versuche es noch einmal.';
+
+  @override
+  String errorFieldNotCorrectable(String field) {
+    return 'Das Feld $field kann nicht korrigiert werden.';
+  }
+
+  @override
+  String get errorQuestionMissing => 'Bitte stelle eine Frage.';
+
+  @override
+  String get errorQuestionTooLong =>
+      'Die Frage ist zu lang. Erlaubt sind höchstens 500 Zeichen.';
+
+  @override
+  String get errorEntryNotFound => 'Diesen Eintrag gibt es nicht.';
+
+  @override
+  String get errorFactNotFound => 'Diese Info gibt es in dem Eintrag nicht.';
+
+  @override
+  String get errorDuplicate => 'Das ist schon vorhanden.';
+
+  @override
+  String get errorTextTooLong => 'Der Text ist länger als 100 000 Zeichen.';
+
+  @override
+  String get errorFileTooLarge => 'Die Datei ist größer als 10 MB.';
+
+  @override
+  String get errorUnsupportedFileType =>
+      'Dieser Dateityp wird nicht unterstützt.';
+
+  @override
+  String get errorUnreadable =>
+      'Das lässt sich nicht lesen. Bitte versuche es mit einem anderen Foto oder einer anderen Datei.';
+
+  @override
+  String get errorInternal =>
+      'Da ist im Backend etwas schiefgegangen. Bitte versuche es später noch einmal.';
+
+  @override
+  String get errorExtractionFailed =>
+      'Das Dokument konnte nicht ausgelesen werden. Bitte versuche es noch einmal.';
+
+  @override
+  String get errorModelUnavailable =>
+      'Der Dienst ist gerade nicht erreichbar. Bitte versuche es später noch einmal.';
+
+  @override
+  String get errorEntryUnreadable =>
+      'Darauf ist kein lesbares Dokument zu erkennen. Versuche es mit einem schärferen Foto.';
+
+  @override
+  String get errorEntryModelUnavailable =>
+      'Die Texterkennung ist gerade nicht erreichbar. Bitte versuche es später noch einmal.';
+
+  @override
+  String get errorEntryNotReadyProcessing =>
+      'Dieser Eintrag wird noch verarbeitet.';
+
+  @override
+  String get errorEntryNotReadyFailed =>
+      'Dieser Eintrag konnte nicht verarbeitet werden.';
+
+  @override
+  String get errorEntryNotFailed =>
+      'Dieser Eintrag muss nicht erneut verarbeitet werden.';
+
+  @override
+  String get errorAudioTooLong =>
+      'Die Aufnahme ist länger als 5 Minuten. Bitte kürzer sprechen oder aufteilen.';
+
+  @override
+  String get errorNoSpeech => 'In der Aufnahme ist keine Sprache zu hören.';
+
+  @override
+  String get errorUnauthorized => 'Bitte melde dich an.';
+
+  @override
+  String get errorPasswordChangeRequired =>
+      'Bitte ändere zuerst dein Startpasswort.';
+
+  @override
+  String get errorInvalidCredentials =>
+      'Benutzername oder Passwort stimmt nicht.';
+
+  @override
+  String get errorWrongPassword => 'Das bisherige Passwort stimmt nicht.';
+
+  @override
+  String get errorTooManyAttempts =>
+      'Zu viele Fehlversuche. Bitte versuche es in einigen Minuten erneut.';
+
+  @override
+  String errorWaitMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Bitte warte etwa $minutes Minuten.',
+      one: 'Bitte warte etwa 1 Minute.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get errorLimitReached =>
+      'Du hast dein Tageslimit erreicht. Morgen geht es weiter.';
+
+  @override
+  String get errorRoutineNotFound => 'Diese Routine gibt es nicht.';
+
+  @override
+  String get errorRoutineLogNotFound => 'Diesen Verlaufseintrag gibt es nicht.';
+
+  @override
+  String get errorRoutineLogExists => 'Dieser Termin ist schon eingetragen.';
+
+  @override
+  String get errorRoutineNameTaken =>
+      'Eine Routine mit diesem Namen gibt es schon.';
+
+  @override
+  String get errorRoutineLimitRoutines =>
+      'Du hast schon 50 Routinen. Lösche eine, bevor du eine neue anlegst.';
+
+  @override
+  String get errorRoutineLimitPauses =>
+      'Diese Routine wurde schon zu oft pausiert.';
+
+  @override
+  String get errorRoutineLimitLogs =>
+      'Für heute sind bei dieser Routine keine weiteren Einträge möglich.';
+
+  @override
+  String get errorRoutineLimitOther => 'Das Limit für Routinen ist erreicht.';
+
+  @override
+  String get errorNetworkTimeout =>
+      'Der Server antwortet nicht. Bitte später noch einmal versuchen.';
+
+  @override
+  String get errorNetworkOffline =>
+      'Keine Verbindung zum Server. Bitte prüfe die Internetverbindung.';
+
+  @override
+  String get errorUploadPausedConnection =>
+      'Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es erneut versuchst.';
+
+  @override
+  String get errorUnexpectedIncomplete =>
+      'Die Antwort des Servers ist unvollständig.';
+
+  @override
+  String errorUnexpectedStatus(int status) {
+    return 'Unerwartete Antwort vom Server (Status $status).';
+  }
+
+  @override
+  String get errorUnexpectedResponse => 'Unerwartete Antwort des Servers.';
+
+  @override
+  String get errorPickAccessDenied =>
+      'Kein Zugriff auf Kamera oder Fotos. Bitte in den Einstellungen des Geräts erlauben.';
+
+  @override
+  String get errorPickFailed =>
+      'Die Auswahl hat nicht geklappt. Bitte noch einmal versuchen.';
+
+  @override
+  String get errorMicrophoneDenied =>
+      'Kein Zugriff auf das Mikrofon. Bitte in den Einstellungen des Geräts erlauben.';
+
+  @override
+  String get errorRecordingStart =>
+      'Die Aufnahme konnte nicht gestartet werden. Bitte noch einmal versuchen.';
+
+  @override
+  String get errorRecordingSave =>
+      'Die Aufnahme konnte nicht gespeichert werden. Bitte noch einmal aufnehmen.';
+
+  @override
+  String errorFieldUnknown(String field) {
+    return 'Unbekanntes Feld: $field.';
+  }
+
+  @override
+  String errorFieldReadOnly(String field) {
+    return 'Das Feld $field kann nicht geändert werden.';
+  }
+
+  @override
+  String get errorFieldMode =>
+      'Unbekannter Modus. Erlaubt sind wait und background.';
+
+  @override
+  String get errorFieldTextEncoding => 'Der Text ist kein gültiges UTF-8.';
+
+  @override
+  String get errorFieldModule =>
+      'Unbekanntes Modul. Im Prototyp gibt es nur health.';
+
+  @override
+  String get errorFieldAudio => 'Bitte genau eine Aufnahme mitschicken.';
+
+  @override
+  String get errorFieldType => 'Der Typ muss ein Text sein.';
+
+  @override
+  String get errorFieldTypeUnknown => 'Unbekannter Typ.';
+
+  @override
+  String get errorFieldDocumentDate =>
+      'Das Dokumentdatum muss im Format JJJJ-MM-TT angegeben werden.';
+
+  @override
+  String get errorFieldDocumentDateCheck => 'Bitte das Dokumentdatum prüfen.';
+
+  @override
+  String get errorFieldIssuer => 'Die Quelle muss ein Text oder null sein.';
+
+  @override
+  String get errorFieldFactId => 'Jede Info braucht eine id.';
+
+  @override
+  String errorFieldFactDuplicate(String factId) {
+    return 'Die Info $factId kommt mehrfach vor.';
+  }
+
+  @override
+  String errorFieldFactNoChange(String factId) {
+    return 'Die Info $factId enthält keine Änderung.';
+  }
+
+  @override
+  String get errorFieldFacts => 'Bitte die erkannten Angaben prüfen.';
+
+  @override
+  String get errorFieldFactValueType => 'Der Wert muss ein Text sein.';
+
+  @override
+  String get errorFieldFactValueEmpty => 'Der Wert darf nicht leer sein.';
+
+  @override
+  String get errorFieldFactUnit => 'Die Einheit muss ein Text oder null sein.';
+
+  @override
+  String get errorFieldDisplayName =>
+      'Der Anzeigename muss 1 bis 50 Zeichen lang sein.';
+
+  @override
+  String get errorFieldTimeZone => 'Unbekannte Zeitzone.';
+
+  @override
+  String get errorFieldConsentVersion =>
+      'Bitte die Version des Hinweises schicken.';
+
+  @override
+  String get errorFieldPasswordTooShort =>
+      'Das neue Passwort muss mindestens 10 Zeichen lang sein.';
+
+  @override
+  String get errorFieldPasswordTooLong =>
+      'Das neue Passwort ist zu lang. Erlaubt sind höchstens 72 Byte, Umlaute zählen doppelt.';
+
+  @override
+  String get errorFieldPasswordNoChange =>
+      'Das neue Passwort muss sich vom bisherigen unterscheiden.';
+
+  @override
+  String get errorFieldPassword => 'Das neue Passwort ist nicht sicher genug.';
+
+  @override
+  String get errorFieldName => 'Der Name muss 1 bis 60 Zeichen lang sein.';
+
+  @override
+  String get errorFieldAmount =>
+      'Die Menge muss größer als 0 und höchstens 100.000 sein.';
+
+  @override
+  String get errorFieldAmountSkipped =>
+      'Ausgelassene Termine haben keine Menge.';
+
+  @override
+  String get errorFieldUnitType => 'Die Einheit muss ein Text sein.';
+
+  @override
+  String get errorFieldUnitLength =>
+      'Die Einheit darf höchstens 20 Zeichen lang sein.';
+
+  @override
+  String get errorFieldUnitNeedsAmount => 'Eine Einheit braucht eine Menge.';
+
+  @override
+  String get errorFieldUnit => 'Bitte die Einheit prüfen.';
+
+  @override
+  String get errorFieldSchedule => 'Bitte einen Rhythmus angeben.';
+
+  @override
+  String get errorFieldFrequency => 'Unbekannter Rhythmus.';
+
+  @override
+  String get errorFieldScheduleForeign =>
+      'Dieses Feld passt nicht zum gewählten Rhythmus.';
+
+  @override
+  String errorFieldInterval(int min, int max) {
+    return 'Das Intervall muss zwischen $min und $max liegen.';
+  }
+
+  @override
+  String get errorFieldScheduleCheck => 'Bitte den Rhythmus prüfen.';
+
+  @override
+  String get errorFieldTimeFormat =>
+      'Uhrzeiten bitte im Format HH:MM angeben, z. B. 08:00.';
+
+  @override
+  String get errorFieldWindowOrder =>
+      'Das Ende des Zeitfensters muss nach dem Beginn liegen.';
+
+  @override
+  String get errorFieldTimesRequired =>
+      'Bitte mindestens eine Uhrzeit angeben.';
+
+  @override
+  String get errorFieldTimesTooMany => 'Höchstens 24 Uhrzeiten pro Tag.';
+
+  @override
+  String get errorFieldTimesDuplicate => 'Jede Uhrzeit nur einmal.';
+
+  @override
+  String get errorFieldWeekdaysRequired =>
+      'Bitte mindestens einen Wochentag wählen.';
+
+  @override
+  String get errorFieldWeekdayUnknown => 'Unbekannter Wochentag.';
+
+  @override
+  String get errorFieldWeekdayDuplicate => 'Jeden Wochentag nur einmal.';
+
+  @override
+  String get errorFieldDateFormat =>
+      'Das Datum muss im Format JJJJ-MM-TT angegeben werden.';
+
+  @override
+  String get errorFieldDateRange =>
+      'Das Datum muss zwischen 2000 und 2099 liegen.';
+
+  @override
+  String get errorFieldEndBeforeStart =>
+      'Das Enddatum darf nicht vor dem Startdatum liegen.';
+
+  @override
+  String get errorFieldStartAfterEnd =>
+      'Das Startdatum darf nicht nach dem Enddatum liegen.';
+
+  @override
+  String get errorFieldPauseUntil =>
+      'Das Ende der Pause darf nicht vor heute liegen.';
+
+  @override
+  String get errorFieldDate => 'Bitte das Datum prüfen.';
+
+  @override
+  String get errorFieldLogStatus => 'Unbekannter Status.';
+
+  @override
+  String get errorFieldLogSource => 'Unbekannte Herkunft.';
+
+  @override
+  String get errorFieldInstant => 'Bitte einen gültigen Zeitpunkt angeben.';
+
+  @override
+  String get errorFieldNoOccurrence =>
+      'Zu diesem Zeitpunkt ist kein Termin der Routine geplant.';
+
+  @override
+  String get errorFieldFutureOccurrence =>
+      'Termine in der Zukunft können noch nicht eingetragen werden.';
+
+  @override
+  String get errorFieldFutureTakenAt =>
+      'Der Zeitpunkt darf nicht in der Zukunft liegen.';
 }

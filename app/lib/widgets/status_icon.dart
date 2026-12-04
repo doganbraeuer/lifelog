@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../settings/display_settings.dart';
 import 'motion.dart';
@@ -24,21 +25,24 @@ const okCheckRatio = 2 / 3;
 /// What the status icon of an entry shows.
 enum EntryStatusKind {
   /// Still being read on the server.
-  processing('Wird verarbeitet'),
+  processing,
 
   /// Reading failed; it can be tried again.
-  failed('Fehlgeschlagen'),
+  failed,
 
   /// Read, but the user should check the recognized values.
-  review('Bitte prüfen'),
+  review,
 
   /// Read and checked (or nothing to check).
-  ok('In Ordnung');
+  ok;
 
-  const EntryStatusKind(this.label);
-
-  /// Text for screen readers.
-  final String label;
+  /// Text for screen readers, from the ARB files.
+  String label(AppLocalizations l) => switch (this) {
+    processing => l.statusEntryProcessing,
+    failed => l.statusEntryFailed,
+    review => l.statusEntryReview,
+    ok => l.statusEntryOk,
+  };
 
   /// `null` for an entry without a known status (older backend): no icon.
   static EntryStatusKind? of(EntrySummary entry) {
@@ -112,7 +116,7 @@ class EntryStatusIcon extends StatelessWidget {
       ),
     };
     return Semantics(
-      label: kind.label,
+      label: kind.label(context.l10n),
       child: ExcludeSemantics(
         child: SizedBox.square(dimension: size, child: icon),
       ),

@@ -111,6 +111,7 @@ class _VoiceNoteViewState extends State<VoiceNoteView>
           message:
               'Die Aufnahme konnte nicht gestartet werden. '
               'Bitte noch einmal versuchen.',
+          details: {'cause': ErrorCause.start},
         ),
       );
       return;
@@ -145,6 +146,7 @@ class _VoiceNoteViewState extends State<VoiceNoteView>
           message:
               'Die Aufnahme konnte nicht gespeichert werden. '
               'Bitte noch einmal aufnehmen.',
+          details: {'cause': ErrorCause.save},
         ),
       );
       return;

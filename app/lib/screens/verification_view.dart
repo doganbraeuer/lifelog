@@ -10,9 +10,10 @@
 
 import 'package:flutter/material.dart';
 
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../model/verification.dart';
-import '../widgets/format.dart';
 
 /// Meaning of a value without a mark (explanation sheet).
 const foundLabel = 'Ohne Markierung: im Original gefunden';
@@ -21,7 +22,7 @@ const foundLabel = 'Ohne Markierung: im Original gefunden';
 const showInOriginalHint = 'Im Original zeigen';
 
 /// Red line under an unconfirmed value.
-const notFoundLabel = 'Bitte prüfen: nicht im Original gefunden';
+String notFoundLabel(AppLocalizations l) => l.statusNotFoundInOriginal;
 
 /// Tooltip of the info button.
 const explanationTooltip = 'Was bedeutet die Prüfung?';
@@ -181,7 +182,7 @@ Future<void> showVerificationExplanation(
               _Meaning(
                 icon: Icons.error_outline,
                 color: theme.colorScheme.error,
-                title: notFoundLabel,
+                title: notFoundLabel(context.l10n),
                 text:
                     'Der Wert ließ sich im Original nicht wiederfinden. Das '
                     'heißt nicht, dass er falsch ist, zum Beispiel bei einem '
@@ -205,7 +206,7 @@ Future<void> showVerificationExplanation(
                   [
                     if (engine != null) 'Programm: $engine',
                     if (checkedAt != null)
-                      'Geprüft: ${formatLocalTimestamp(checkedAt)}',
+                      'Geprüft: ${formatDateTime(checkedAt, context.appLocale)}',
                   ].join(' · '),
                   style: small,
                 ),

@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:ui' show Locale;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
+import '../l10n/app_localizations.dart';
 import '../model/answer.dart';
 import '../model/plain_date.dart';
 import '../model/entry.dart';
@@ -137,6 +139,10 @@ class MockApiClient implements ApiClient {
 
   /// Allowed types per module, as the backend checks them too.
   final ModuleCatalog _catalog;
+
+  /// German texts for the contents the mock writes itself (answers); the
+  /// mock's contents are never translated.
+  static final _german = lookupAppLocalizations(const Locale('de'));
   final _entries = <String, Map<String, dynamic>>{};
   final _files = <String, Uint8List>{};
 
@@ -1213,8 +1219,10 @@ class MockApiClient implements ApiClient {
       final onDate = summary.documentDate == null
           ? ''
           : ' vom ${summary.documentDate!.display}';
+      // The mock's answers stay German, like the model's answers so far.
+      final typeName = _catalog.typeName(_german, summary.module, type);
       sentences.add(
-        'Im Dokument „${_catalog.typeName(summary.module, type)}“$byIssuer$onDate '
+        'Im Dokument „$typeName“$byIssuer$onDate '
         'steht: '
         '$excerpt [$number].',
       );

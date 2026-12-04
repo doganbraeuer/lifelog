@@ -306,7 +306,7 @@ void main() {
   group('marks per value', () {
     // Since 16.11. found values carry no mark at all.
     Finder foundMarks() => find.byIcon(Icons.check_circle_outline);
-    Finder notFoundLines() => find.text(notFoundLabel);
+    Finder notFoundLines() => find.text(notFoundLabel(de));
 
     testWidgets('found: no mark, not found: red line, corrected: hint', (
       tester,
