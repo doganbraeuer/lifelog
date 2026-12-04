@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/model/verification.dart';
 import 'package:lifelog/widgets/location_overlay.dart';
 
+import '../helpers.dart';
+
 /// A real JPEG of 8×4 pixels with EXIF orientation 6 ("rotate by 90°"), as
 /// a phone stores a portrait photo. Shown upright it is 4×8.
 final rotatedJpeg = base64Decode(
@@ -210,8 +212,8 @@ void main() {
       height: 0.05,
     );
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
+      localizedApp(
+        Scaffold(
           body: LocationOverlay(
             image: MemoryImage(rotatedJpeg),
             pageSize: const Size(4, 8),

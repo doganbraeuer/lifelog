@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/widgets/quantity_highlight.dart';
 
+import '../helpers.dart';
+
 /// The marked parts of [text], as the reader sees them.
 List<String> marked(String text) =>
     findQuantities(text).map((range) => range.textInside(text)).toList();
@@ -161,8 +163,8 @@ void main() {
     Future<BuildContext> pumpContext(WidgetTester tester) async {
       late BuildContext context;
       await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
+        localizedApp(
+          Builder(
             builder: (c) {
               context = c;
               return const SizedBox.shrink();

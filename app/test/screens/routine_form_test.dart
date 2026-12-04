@@ -2,7 +2,6 @@
 // 09:30 UTC, a Wednesday.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/model/plain_date.dart';
@@ -231,11 +230,8 @@ void main() {
           .firstWhere((r) => r.name == 'Wasser');
       useLargeScreen(tester);
       await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          supportedLocales: const [Locale('de')],
-          locale: const Locale('de'),
-          home: Builder(
+        localizedApp(
+          Builder(
             builder: (context) => Scaffold(
               body: TextButton(
                 onPressed: () => Navigator.push(
