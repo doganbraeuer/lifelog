@@ -1,6 +1,6 @@
 # Lifelog REST API (prototype)
 
-Status: 2026-12-02 · Version `v1` · Draft
+Status: 2026-12-04 · Version `v1` · Draft
 (Changes: see [section 5](#5-changes))
 
 **Routines, since 2026-11-23:** stage 1 is implemented in the backend:
@@ -18,6 +18,12 @@ background. Every entry gets a processing status and a review mark
 [3.1](#in-the-background-proposal-background-uploads), 3.2, 3.30, 3.31).
 Not implemented; every part of it is marked "(proposal, background
 uploads)".
+
+**Multilingual app, proposal of 2026-12-04:** the app sends its language as
+`Accept-Language` and shows its own text for every error code
+([language of a request](#language-of-a-request),
+[error format](#error-format), 3.6, 3.9). The backend does not evaluate the
+header yet; every part of it is marked "(proposal, i18n, 2026-12-04)".
 
 This document defines the interface between the Flutter app (`app/`) and the
 Go backend (`backend/`). Both sides build against this contract. Changes to
@@ -178,11 +184,46 @@ Why a plain date for `documentDate`? A report from 14 October should always
 appear on 14 October. A timestamp could shift by one day depending on the
 device's time zone.
 
+### Language of a request
+
+(Proposal, i18n, 2026-12-04.) The app is multilingual. It sends its
+language with every request in the standard header `Accept-Language`,
+e.g. `Accept-Language: de` or `Accept-Language: en`.
+
+What the language controls:
+
+- the language of the answer to a question and of the fixed sentence for
+  "nothing found" ([3.6](#36-ask-a-question)),
+- the language hint for the transcription ([3.9](#39-transcribe-a-recording)).
+
+What it does not control: `message` in errors (see
+[error format](#error-format)), the codes (error codes, reason codes,
+module and type codes), document content (full texts, values, units,
+quotes) and stored data. Nothing stored is ever translated, and the same
+request in two languages stores the same entry.
+
+Fallbacks:
+
+- No header → `de`. Older APKs send none and expect German.
+- A language the backend does not support → `en`.
+- Only the base language counts: `de-AT` → `de`, `en-GB` → `en`. With a
+  list (`de-AT,de;q=0.9,en;q=0.8`) the first supported base language wins.
+
+The app sends the header from its next release on. The backend does not
+evaluate it yet: until it does, every answer, fixed sentence and
+transcription stays German, exactly as without the header (see
+[section 4](#language-and-translation-proposal-i18n-2026-12-04)).
+
 ### Error format
 
-Every error has the same structure. The app evaluates `code`. `message` is a
-German text that the app may show directly. `details` is optional and
-depends on the code.
+Every error has the same structure. The app evaluates `code`. `details` is
+optional and depends on the code.
+
+(Proposal, i18n, 2026-12-04.) The app shows its own text for every `code`,
+in the language of the app. `message` is a German fallback text: the app
+only shows it for a code it does not know. `message` stays German as long
+as older APKs, which show it directly, are in use; `Accept-Language` does
+not change it.
 
 ```json
 {
@@ -1564,6 +1605,12 @@ Content-Type: application/json
 7. Otherwise the language model gets the question and only these chunks. It
    answers only from these chunks and sets references like `[1]`. If the
    chunks do not answer the question, it answers with the fixed sentence.
+   (Proposal, i18n, 2026-12-04) The model answers in the language of the
+   request ([language of a request](#language-of-a-request)); quotes from
+   the documents stay as they are written there. The model's own wording
+   of "nothing found" does not matter: step 8 decides by the references,
+   and the backend then sets its fixed sentence in the language of the
+   request.
 8. Second layer: if the answer contains no valid reference, it counts as
    "nothing found" (fixed sentence, `found: false`). An answer without
    sources never reaches the app.
@@ -1612,7 +1659,7 @@ failed.
 
 | Field | Type | Note |
 |---|---|---|
-| `answer` | String | Answer text (German). References `[n]` point to `sources[].number`. |
+| `answer` | String | Answer text in the language of the request ([language of a request](#language-of-a-request); proposal, i18n, 2026-12-04; German until the backend evaluates the header). References `[n]` point to `sources[].number`. |
 | `found` | Boolean | `false` if no matching chunk was found |
 | `sources` | List | Chunks used. The app opens the entry via `entryId`. |
 | `sources[].module` | String | Module of the entry. A `type` is only unique together with the module (e.g. `prescription`). |
@@ -1623,7 +1670,8 @@ entry, including corrected ones.
 
 **Response `200 OK` without a hit**
 
-No hit is not an error. The answer is always literally:
+No hit is not an error. Without the header `Accept-Language` the answer is
+always literally:
 
 ```json
 {
@@ -1632,6 +1680,13 @@ No hit is not an error. The answer is always literally:
   "sources": []
 }
 ```
+
+(Proposal, i18n, 2026-12-04) The app decides by `found`, never by the text
+of `answer`. With `found: false` it may show its own sentence in the
+language of the app instead of `answer`. `answer` is the fixed sentence in
+the language of the request; without the header it is the German sentence
+above. Until the backend evaluates the header, it is always the German
+sentence.
 
 **Errors**
 
@@ -1796,8 +1851,14 @@ Limits:
   0.5 seconds count as "no speech".
 - Recommended for the app: package `record` with `AudioEncoder.aacLc`
   (M4A), mono, 16 kHz, about 32 kbit/s. A minute is then about 240 KB.
-- Language: always German. Whisper is not asked to detect the language and
-  does not translate.
+- Language (proposal, i18n, 2026-12-04): a hint taken from
+  `Accept-Language` ([language of a request](#language-of-a-request);
+  without the header `de`). With Gemini it is a hint in the prompt, with
+  Whisper the parameter `language`. It only tells the speech recognition
+  which language to expect: the text is never translated, and a recording
+  in another language is written down as spoken (as well as the model can
+  with the wrong hint). Until the backend evaluates the header, the hint is
+  always German, as before. Whisper is not asked to detect the language.
 
 The call is **synchronous** and can take up to about 120 seconds (time
 limit of the backend). The app sets its HTTP timeout for this call to at
@@ -1818,7 +1879,7 @@ least 130 seconds and shows a loading indicator.
 |---|---|---|
 | `text` | String | Recognized text, never empty (no speech → `422 NO_SPEECH`). Sentences separated by a space; how numbers and units are written ("400 Milligramm" or "400 mg") depends on the model. |
 | `durationSeconds` | Number | Length of the recording in seconds, one decimal |
-| `language` | String | Always `de` |
+| `language` | String | The language hint used, as a base language (e.g. `de`, `en`); not detected from the recording. (Proposal, i18n, 2026-12-04; until the backend evaluates `Accept-Language`, always `de`.) |
 | `engine` | String | Program and model, for display and support |
 
 **Errors**
@@ -1849,7 +1910,8 @@ least 130 seconds and shows a loading indicator.
    silence ("Untertitel im Auftrag des ZDF").
 4. Whisper (whisper.cpp, model large-v3-turbo, running locally as its own
    server) with voice activity detection (only parts with speech are
-   decoded), language fixed to German, temperature 0, and a list of
+   decoded), language fixed to German (today `core.TranscriptLanguage`;
+   later the hint from `Accept-Language`, see above), temperature 0, and a list of
    general medical terms as prompt (`whisper.Vocabulary`, since
    2026-11-12; see docs/speech/README.md).
    With `SPEECH_ENGINE=gemini` (since 2026-11-20, for servers without a
@@ -3644,6 +3706,26 @@ same way with `start`/`end` in `fullText`.
   slower; the quantized model `ggml-large-v3-turbo-q5_0.bin` is an option
   (backend/README.md), not measured yet.
 
+### Language and translation (proposal, i18n, 2026-12-04)
+
+Collected with the proposal for a multilingual app
+([language of a request](#language-of-a-request)).
+
+1. **Backend evaluates `Accept-Language`** (Dogan, no date yet): language
+   of the answer and fixed sentence in 3.6, type names in the answer
+   prompt, language hint for the transcription (Gemini and Whisper, 3.9).
+   Until then the app sends the header and everything stays German.
+2. **`message` in English later:** once no APK without i18n is in use any
+   more, `message` can become an English text for developers (logs,
+   support). Until then it stays German, because older APKs show it
+   directly.
+3. **Language of the documents:** independent of the app language. A user
+   with an English app can upload German documents and the other way
+   round. OCR for the verification reads with `TESSERACT_LANG` (default
+   `deu`); for English documents `deu+eng` would be needed. Measure with
+   `cmd/ocrcheck` whether `deu+eng` reads German documents as well as
+   `deu` before changing the default.
+
 ### Open questions on routines (2026-11-23)
 
 Collected with the proposal
@@ -3732,6 +3814,32 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-04: Multilingual app (proposal, Dylan, to be agreed with Dogan)
+
+**Proposal** for a multilingual app. Additive: an older app sends no
+`Accept-Language` and sees exactly what it sees today.
+
+1. **Language of a request** ([section 1](#language-of-a-request)): the app
+   sends `Accept-Language`; it controls the answer language and the fixed
+   sentence (3.6) and the transcription hint (3.9), never `message`,
+   codes, document content or stored data. No header → `de`, unknown →
+   `en`, only the base language counts. The backend does not evaluate it
+   yet.
+2. **Error format** ([section 1](#error-format)): the app shows its own text
+   per `code`; `message` is a German fallback and stays German while older
+   APKs are in use.
+3. **Questions** ([3.6](#36-ask-a-question)): `answer` in the language of
+   the request; the app decides by `found`, never by the text, and may show
+   its own sentence; with `found: false`, `answer` is the fixed sentence in
+   the language of the request (German without the header).
+4. **Transcription** ([3.9](#39-transcribe-a-recording)): language hint from
+   `Accept-Language` (Gemini prompt, Whisper parameter `language`), never a
+   translation; `language` in the response is the hint used, until then
+   always `de`.
+5. **Open points** ([section 4](#language-and-translation-proposal-i18n-2026-12-04)):
+   evaluation in the backend, `message` in English later, language of the
+   documents (`TESSERACT_LANG`, `cmd/ocrcheck`).
 
 ### 2026-12-02: Background uploads and review (proposal, Dylan, to be agreed with Dogan)
 
