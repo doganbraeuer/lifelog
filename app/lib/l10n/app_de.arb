@@ -1,0 +1,8 @@
+{
+  "@@locale": "de",
+  "languageNativeName": "Deutsch",
+  "settingsLanguageTitle": "Sprache",
+  "settingsLanguageSubtitle": "Für alle Texte der App. Deine Dokumente werden nie übersetzt.",
+  "settingsLanguageSystem": "Wie am Handy ({language})",
+  "settingsLanguageDraft": "{language} (Entwurf)"
+}

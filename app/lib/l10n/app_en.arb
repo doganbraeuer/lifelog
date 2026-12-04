@@ -1,0 +1,37 @@
+{
+  "@@locale": "en",
+  "languageNativeName": "English",
+  "@languageNativeName": {
+    "description": "Name of this language in this language itself (not translated into the app language), e.g. 'Deutsch' in app_de.arb. Shown in the language list under Settings > Language and in 'Same as phone (...)'. At most about 20 characters."
+  },
+  "settingsLanguageTitle": "Language",
+  "@settingsLanguageTitle": {
+    "description": "Settings screen: title of the language setting, below 'Icon size'. List tile title, at most about 20 characters."
+  },
+  "settingsLanguageSubtitle": "For all texts in the app. Your documents are never translated.",
+  "@settingsLanguageSubtitle": {
+    "description": "Settings screen: subtitle below 'Language'. Says that the choice changes the texts of the app, but never the content of the user's documents. One or two lines, at most about 80 characters."
+  },
+  "settingsLanguageSystem": "Same as phone ({language})",
+  "@settingsLanguageSystem": {
+    "description": "Settings > Language: first option, the app follows the phone's language (the default). At most about 30 characters plus the language name.",
+    "placeholders": {
+      "language": {
+        "type": "String",
+        "description": "Name of the language the app uses for the phone's settings, in that language itself (languageNativeName), e.g. 'Deutsch' or 'English'.",
+        "example": "Deutsch"
+      }
+    }
+  },
+  "settingsLanguageDraft": "{language} (draft)",
+  "@settingsLanguageDraft": {
+    "description": "Settings > Language: an option for a language whose texts have not been reviewed by a native speaker yet. At most about 10 characters plus the language name.",
+    "placeholders": {
+      "language": {
+        "type": "String",
+        "description": "Name of that language in the language itself (languageNativeName), e.g. 'English'.",
+        "example": "English"
+      }
+    }
+  }
+}
