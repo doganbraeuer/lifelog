@@ -246,6 +246,16 @@ func writeRoutineError(w http.ResponseWriter, r *http.Request, err error) {
 		details := map[string]any{}
 		if invalid.Field != "" {
 			details["field"] = invalid.Field
+			// details.reason only with a field (API.md, "Reasons for field errors").
+			if invalid.Reason != "" {
+				details["reason"] = invalid.Reason
+			}
+		}
+		if invalid.Min != nil {
+			details["min"] = *invalid.Min
+		}
+		if invalid.Max != nil {
+			details["max"] = *invalid.Max
 		}
 		if invalid.Value != nil {
 			details["value"] = invalid.Value

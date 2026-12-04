@@ -178,7 +178,7 @@ func TestUpload_ServiceErrors(t *testing.T) {
 		code    string
 		details map[string]any
 	}{
-		{core.ErrUnknownModule, 400, CodeInvalidRequest, map[string]any{"field": "module", "value": "sport"}},
+		{core.ErrUnknownModule, 400, CodeInvalidRequest, map[string]any{"field": "module", "reason": "unknown_value", "value": "sport"}},
 		{core.ErrFileEmpty, 400, CodeFileMissing, nil},
 		{core.ErrFileTooLarge, 413, CodeFileTooLarge, nil},
 		{core.ErrUnsupportedFileType, 415, CodeUnsupportedFileType, nil},

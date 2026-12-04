@@ -101,6 +101,9 @@ func correctionDetails(ce *core.CorrectionError) map[string]any {
 	d := map[string]any{}
 	if ce.Field != "" {
 		d["field"] = ce.Field
+		if ce.Reason != "" {
+			d["reason"] = ce.Reason
+		}
 	}
 	if ce.Value != nil {
 		d["value"] = ce.Value
@@ -129,7 +132,7 @@ func parseChange(body []byte) (core.Change, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(body, &fields); err != nil || fields == nil {
 		return core.Change{}, core.Invalid(
-			"Bitte die Änderung als JSON-Objekt schicken, z. B. {\"issuer\": \"…\"}.", "", nil)
+			"Bitte die Änderung als JSON-Objekt schicken, z. B. {\"issuer\": \"…\"}.", "", "", nil)
 	}
 
 	names := sortedKeys(fields)
@@ -138,15 +141,18 @@ func parseChange(body []byte) (core.Change, error) {
 		case slices.Contains(notCorrectableFields, name):
 			return core.Change{}, core.NotCorrectable(name)
 		case !slices.Contains([]string{"documentDate", "facts", "issuer", "type"}, name):
-			return core.Change{}, core.Invalid("Unbekanntes Feld: "+name+".", name, nil)
+			return core.Change{}, core.Invalid("Unbekanntes Feld: "+name+".", name, core.FieldReasonUnknownField, nil)
 		}
 	}
 
 	var c core.Change
 	if raw, ok := fields["type"]; ok {
 		typ, isString := asString(raw)
+		if isNull(raw) {
+			return core.Change{}, core.Invalid("Der Typ muss ein Text sein.", "type", core.FieldReasonRequired, nil)
+		}
 		if !isString {
-			return core.Change{}, core.Invalid("Der Typ muss ein Text sein.", "type", asValue(raw))
+			return core.Change{}, core.Invalid("Der Typ muss ein Text sein.", "type", core.FieldReasonWrongType, asValue(raw))
 		}
 		c.Type = &typ
 	}
@@ -154,14 +160,14 @@ func parseChange(body []byte) (core.Change, error) {
 		n, ok := asNullable(raw)
 		if !ok {
 			return core.Change{}, core.Invalid("Das Dokumentdatum muss im Format JJJJ-MM-TT angegeben werden.",
-				"documentDate", asValue(raw))
+				"documentDate", core.FieldReasonWrongType, asValue(raw))
 		}
 		c.DocumentDate = n
 	}
 	if raw, ok := fields["issuer"]; ok {
 		n, ok := asNullable(raw)
 		if !ok {
-			return core.Change{}, core.Invalid("Die Quelle muss ein Text oder null sein.", "issuer", asValue(raw))
+			return core.Change{}, core.Invalid("Die Quelle muss ein Text oder null sein.", "issuer", core.FieldReasonWrongType, asValue(raw))
 		}
 		c.Issuer = n
 	}
@@ -180,17 +186,17 @@ func parseChange(body []byte) (core.Change, error) {
 func parseFacts(raw json.RawMessage) ([]core.FactChange, error) {
 	var list []json.RawMessage
 	if err := json.Unmarshal(raw, &list); err != nil || list == nil {
-		return nil, core.Invalid("\"facts\" muss eine Liste sein.", "facts", nil)
+		return nil, core.Invalid("\"facts\" muss eine Liste sein.", "facts", core.FieldReasonWrongType, nil)
 	}
 	facts := make([]core.FactChange, 0, len(list))
 	for _, element := range list {
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(element, &fields); err != nil || fields == nil {
-			return nil, core.Invalid("Jede Info muss ein Objekt sein.", "facts", nil)
+			return nil, core.Invalid("Jede Info muss ein Objekt sein.", "facts", core.FieldReasonWrongType, nil)
 		}
 		id, isString := asString(fields["id"])
 		if !isString || id == "" {
-			return nil, core.Invalid("Jede Info braucht eine id.", "facts", nil)
+			return nil, core.Invalid("Jede Info braucht eine id.", "facts", core.FieldReasonRequired, nil)
 		}
 		path := "facts." + id + "."
 
@@ -200,22 +206,25 @@ func parseFacts(raw json.RawMessage) ([]core.FactChange, error) {
 			case "name":
 				return nil, core.NotCorrectable(path + "name")
 			default:
-				return nil, core.Invalid("Unbekanntes Feld: "+path+name+".", path+name, nil)
+				return nil, core.Invalid("Unbekanntes Feld: "+path+name+".", path+name, core.FieldReasonUnknownField, nil)
 			}
 		}
 
 		fact := core.FactChange{ID: id}
 		if raw, ok := fields["value"]; ok {
 			value, isString := asString(raw)
+			if isNull(raw) {
+				return nil, core.Invalid("Der Wert muss ein Text sein.", path+"value", core.FieldReasonRequired, nil)
+			}
 			if !isString {
-				return nil, core.Invalid("Der Wert muss ein Text sein.", path+"value", asValue(raw))
+				return nil, core.Invalid("Der Wert muss ein Text sein.", path+"value", core.FieldReasonWrongType, asValue(raw))
 			}
 			fact.Value = &value
 		}
 		if raw, ok := fields["unit"]; ok {
 			n, ok := asNullable(raw)
 			if !ok {
-				return nil, core.Invalid("Die Einheit muss ein Text oder null sein.", path+"unit", asValue(raw))
+				return nil, core.Invalid("Die Einheit muss ein Text oder null sein.", path+"unit", core.FieldReasonWrongType, asValue(raw))
 			}
 			fact.Unit = n
 		}
@@ -247,6 +256,9 @@ func asNullable(raw json.RawMessage) (core.Nullable, bool) {
 
 // asValue decodes a rejected value for details. null gives nil, and the
 // value is then missing in details.
+// isNull: the field is JSON null.
+func isNull(raw json.RawMessage) bool { return bytes.Equal(bytes.TrimSpace(raw), []byte("null")) }
+
 func asValue(raw json.RawMessage) any {
 	var v any
 	_ = json.Unmarshal(raw, &v)

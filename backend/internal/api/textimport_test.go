@@ -112,9 +112,9 @@ func TestTextImport_CheckThroughTheService(t *testing.T) {
 		{"100,001 umlauts", [][2]string{{"text", strings.Repeat("ü", core.MaxTextChars+1)}},
 			413, CodeFileTooLarge, "map[maxChars:100000]"},
 		{"invalid UTF-8", [][2]string{{"text", "Befund \xff\xfe"}},
-			400, CodeInvalidRequest, "map[field:text]"},
+			400, CodeInvalidRequest, "map[field:text reason:invalid_format]"},
 		{"unknown module", [][2]string{{"text", "Befund"}, {"module", "sport"}},
-			400, CodeInvalidRequest, "map[field:module value:sport]"},
+			400, CodeInvalidRequest, "map[field:module reason:unknown_value value:sport]"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			// Service without store and models: the check comes before anything else.

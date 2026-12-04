@@ -112,7 +112,7 @@ func TestQuestions_ServiceErrors(t *testing.T) {
 		t.Run(c.code, func(t *testing.T) {
 			rec := ask(t, &fakeAsker{err: c.err}, `{"question": "x", "module": "sport"}`)
 			a := checkError(t, rec, c.status, c.code)
-			if errors.Is(c.err, core.ErrUnknownModule) && fmt.Sprint(a.Error.Details) != "map[field:module value:sport]" {
+			if errors.Is(c.err, core.ErrUnknownModule) && fmt.Sprint(a.Error.Details) != "map[field:module reason:unknown_value value:sport]" {
 				t.Errorf("details = %v", a.Error.Details)
 			}
 			for _, internal := range []string{"Gemini", "blocked", "vector index"} {

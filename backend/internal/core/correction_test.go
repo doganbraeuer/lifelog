@@ -305,8 +305,8 @@ func TestCorrect_Errors(t *testing.T) {
 			"Das Dokumentdatum ist kein gültiges Kalenderdatum."},
 		{"fact without id", Change{Facts: []FactChange{{Value: ptr("1")}}}, ErrInvalidCorrection, "facts", "", nil, "braucht eine id"},
 		{"fact twice", Change{Facts: []FactChange{{ID: "f1", Value: ptr("1")}, {ID: "f1", Unit: remove}}},
-			ErrInvalidCorrection, "", "f1", nil, "mehrfach"},
-		{"fact without change", Change{Facts: []FactChange{{ID: "f1"}}}, ErrInvalidCorrection, "", "f1", nil, "keine Änderung"},
+			ErrInvalidCorrection, "facts", "f1", nil, "mehrfach"},
+		{"fact without change", Change{Facts: []FactChange{{ID: "f1"}}}, ErrInvalidCorrection, "facts", "f1", nil, "keine Änderung"},
 		{"unknown fact", Change{Facts: []FactChange{{ID: "f9", Value: ptr("1")}}}, ErrFactNotFound, "", "f9", nil, "gibt es in dem Eintrag nicht"},
 		{"empty value", Change{Facts: []FactChange{{ID: "f2", Value: ptr("  ")}}}, ErrInvalidCorrection, "facts.f2.value", "", "  ", "nicht leer"},
 		// Valid parts first, invalid fact afterwards: error, nothing changed.
@@ -346,8 +346,8 @@ func TestCorrect_Errors(t *testing.T) {
 
 func TestCorrectionError_ErrorAndConstructors(t *testing.T) {
 	cases := map[string]error{
-		"invalid correction":                   Invalid("x", "", nil),
-		"invalid correction: issuer":           Invalid("x", "issuer", 42),
+		"invalid correction":                   Invalid("x", "", "", nil),
+		"invalid correction: issuer":           Invalid("x", "issuer", FieldReasonWrongType, 42),
 		"invalid correction: facts.f1":         &CorrectionError{Kind: ErrInvalidCorrection, FactID: "f1"},
 		"field not correctable: fullText":      NotCorrectable("fullText"),
 		"field not correctable: facts.f1.name": NotCorrectable("facts.f1.name"),
