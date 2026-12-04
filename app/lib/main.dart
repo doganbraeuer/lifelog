@@ -25,7 +25,13 @@ import 'uploads/queue_storage.dart';
 import 'uploads/upload_queue.dart';
 import 'widgets/error_view.dart';
 
-void main() {
+Future<void> main() async {
+  // The display settings (language, icon size) are read before the first
+  // frame, so that the app never shows the wrong language for a moment.
+  // Reading the file needs the binding (path_provider).
+  WidgetsFlutterBinding.ensureInitialized();
+  final displaySettings = DisplaySettings(FileDisplaySettingsStore());
+  await displaySettings.load();
   final api = createApiClient();
   runApp(
     LifelogApp(
@@ -42,7 +48,7 @@ void main() {
         backgroundButtons: api.isMock ? null : reminderButtonInBackground,
       ),
       queueStorage: FileQueueStorage(),
-      displaySettingsStore: FileDisplaySettingsStore(),
+      displaySettings: displaySettings,
     ),
   );
 }
@@ -59,7 +65,7 @@ class LifelogApp extends StatefulWidget {
     required this.deviceTimeZone,
     required this.reminders,
     required this.queueStorage,
-    required this.displaySettingsStore,
+    required this.displaySettings,
     this.clock,
   });
 
@@ -91,9 +97,10 @@ class LifelogApp extends StatefulWidget {
   /// Copies and list of the upload queue. In memory in tests.
   final QueueStorage queueStorage;
 
-  /// Where the „Symbolgröße“ is kept on this device (also after logout).
-  /// In memory in tests.
-  final DisplaySettingsStore displaySettingsStore;
+  /// „Symbolgröße“ and „Sprache“ of this device (they stay after logout),
+  /// already loaded, so that the first frame uses them. The caller owns
+  /// them; in tests they come from memory.
+  final DisplaySettings displaySettings;
 
   /// "Now" for planning reminders; the phone's clock if `null`. Tests pass
   /// the mock's clock.
@@ -119,7 +126,7 @@ class _LifelogAppState extends State<LifelogApp> {
   );
 
   /// Display preferences of this device; they stay after logout.
-  late final _display = DisplaySettings(widget.displaySettingsStore);
+  late final _display = widget.displaySettings;
 
   /// The files chosen for uploading, sent one after another while the
   /// session is ready.
@@ -139,7 +146,6 @@ class _LifelogAppState extends State<LifelogApp> {
     super.initState();
     _session.addListener(_sessionChanged);
     _lifecycle; // create it
-    _display.load();
     _initReminders();
     _session.start();
   }
@@ -174,7 +180,7 @@ class _LifelogAppState extends State<LifelogApp> {
     _session.dispose();
     _sync.dispose();
     _queue.dispose();
-    _display.dispose();
+    // _display belongs to the caller (main or the test).
     super.dispose();
   }
 

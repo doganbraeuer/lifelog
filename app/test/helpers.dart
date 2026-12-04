@@ -51,6 +51,9 @@ Future<void> openHealth(WidgetTester tester) async {
 /// Without [store] the app starts logged in as the mock's `admin`, who has
 /// agreed to the current consent notice, so that it opens on the „Bereiche“
 /// screen as before the login existed.
+///
+/// The display settings are read from [displaySettingsStore] at once, as
+/// `main` reads them before the first frame.
 LifelogApp testApp(
   ApiClient api, {
   FileChooser? chooser,
@@ -61,7 +64,7 @@ LifelogApp testApp(
   DeviceTimeZone? deviceTimeZone,
   Reminders? reminders,
   QueueStorage? queueStorage,
-  DisplaySettingsStore? displaySettingsStore,
+  MemoryDisplaySettingsStore? displaySettingsStore,
   DateTime Function()? clock,
 }) => LifelogApp(
   clock: clock ?? () => mockNow,
@@ -74,8 +77,13 @@ LifelogApp testApp(
   deviceTimeZone: deviceTimeZone ?? FakeDeviceTimeZone(),
   reminders: reminders ?? FakeReminders(),
   queueStorage: queueStorage ?? MemoryQueueStorage(),
-  displaySettingsStore: displaySettingsStore ?? MemoryDisplaySettingsStore(),
+  displaySettings: _loadedDisplaySettings(
+    displaySettingsStore ?? MemoryDisplaySettingsStore(),
+  ),
 );
+
+DisplaySettings _loadedDisplaySettings(MemoryDisplaySettingsStore store) =>
+    DisplaySettings.loaded(store, store.json);
 
 /// The display settings (`display_settings.json`) in memory; [json] can be
 /// set before the app starts, as if stored by an earlier start.
