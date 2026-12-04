@@ -26,3 +26,18 @@ const (
 	FieldReasonNoChange          FieldReason = "no_change"          // nothing would change
 	FieldReasonInFuture          FieldReason = "in_future"          // a point in time or day in the future
 )
+
+// TextReason checks a short text such as a display name or a consent
+// version: whitespace at the edges removed, then 1 to maxChars characters
+// of valid UTF-8 without control characters. It returns the reason of the
+// first broken rule, or "" if the text is fine.
+func TextReason(s string, maxChars int) FieldReason {
+	t, reason := checkText(s, maxChars)
+	if reason != "" {
+		return reason
+	}
+	if t == "" {
+		return FieldReasonRequired
+	}
+	return ""
+}

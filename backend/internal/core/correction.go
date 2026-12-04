@@ -60,6 +60,8 @@ type CorrectionError struct {
 	Field   string // e.g. "documentDate", "facts.f2.value"; empty if it is about a fact as a whole
 	FactID  string // for errors concerning a fact as a whole
 	Value   any    // the rejected value, only for details; nil if it does not belong there
+	// Reason: the rule the field breaks (details.reason); only with Field.
+	Reason FieldReason
 }
 
 func (e *CorrectionError) Error() string {
@@ -78,8 +80,8 @@ func (e *CorrectionError) Is(target error) bool { return target == e.Kind }
 
 // Invalid builds an error of kind ErrInvalidCorrection. The API also uses it
 // for errors that show up while reading the JSON.
-func Invalid(message, field string, value any) *CorrectionError {
-	return &CorrectionError{Kind: ErrInvalidCorrection, Message: message, Field: field, Value: value}
+func Invalid(message, field string, reason FieldReason, value any) *CorrectionError {
+	return &CorrectionError{Kind: ErrInvalidCorrection, Message: message, Field: field, Reason: reason, Value: value}
 }
 
 // NotCorrectable builds an error of kind ErrFieldNotCorrectable.
@@ -161,7 +163,7 @@ func Correct(e Entry, c Change, now time.Time) (updated Entry, changed []string,
 // error.
 func checkChange(e Entry, c Change) ([]update, error) {
 	if c.isEmpty() {
-		return nil, Invalid("Die Anfrage enthält keine Änderung.", "", nil)
+		return nil, Invalid("Die Anfrage enthält keine Änderung.", "", "", nil)
 	}
 	var updates []update
 
@@ -170,7 +172,7 @@ func checkChange(e Entry, c Change) ([]update, error) {
 		if !TypeAllowed(e.Module, typ) {
 			return nil, Invalid(
 				fmt.Sprintf("Unbekannter Typ. Erlaubt sind %s.", strings.Join(AllowedTypes(e.Module), ", ")),
-				"type", *c.Type)
+				"type", FieldReasonUnknownValue, *c.Type)
 		}
 		updates = append(updates, update{"type", &typ})
 	}
@@ -184,7 +186,7 @@ func checkChange(e Entry, c Change) ([]update, error) {
 				if errors.Is(err, ErrNoSuchDay) {
 					message = "Das Dokumentdatum ist kein gültiges Kalenderdatum."
 				}
-				return nil, Invalid(message, "documentDate", *c.DocumentDate.Value)
+				return nil, Invalid(message, "documentDate", FieldReasonInvalidFormat, *c.DocumentDate.Value)
 			}
 			date = &d
 		}
@@ -198,15 +200,15 @@ func checkChange(e Entry, c Change) ([]update, error) {
 	seen := map[string]bool{}
 	for _, fc := range c.Facts {
 		if fc.ID == "" {
-			return nil, Invalid("Jede Info braucht eine id.", "facts", nil)
+			return nil, Invalid("Jede Info braucht eine id.", "facts", FieldReasonRequired, nil)
 		}
 		if seen[fc.ID] {
-			return nil, &CorrectionError{Kind: ErrInvalidCorrection, FactID: fc.ID,
+			return nil, &CorrectionError{Kind: ErrInvalidCorrection, FactID: fc.ID, Field: "facts", Reason: FieldReasonDuplicate,
 				Message: fmt.Sprintf("Die Info %s kommt mehrfach vor.", fc.ID)}
 		}
 		seen[fc.ID] = true
 		if fc.Value == nil && !fc.Unit.Set {
-			return nil, &CorrectionError{Kind: ErrInvalidCorrection, FactID: fc.ID,
+			return nil, &CorrectionError{Kind: ErrInvalidCorrection, FactID: fc.ID, Field: "facts", Reason: FieldReasonNoChange,
 				Message: fmt.Sprintf("Die Info %s enthält keine Änderung.", fc.ID)}
 		}
 		if factIndex(e.Facts, fc.ID) < 0 {
@@ -216,7 +218,7 @@ func checkChange(e Entry, c Change) ([]update, error) {
 		if fc.Value != nil {
 			value := strings.TrimSpace(*fc.Value)
 			if value == "" {
-				return nil, Invalid("Der Wert darf nicht leer sein.", "facts."+fc.ID+".value", *fc.Value)
+				return nil, Invalid("Der Wert darf nicht leer sein.", "facts."+fc.ID+".value", FieldReasonRequired, *fc.Value)
 			}
 			updates = append(updates, update{"facts." + fc.ID + ".value", &value})
 		}

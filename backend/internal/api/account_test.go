@@ -237,7 +237,8 @@ func TestConsent_Errors(t *testing.T) {
 		"too long":      {`{"version": "` + strings.Repeat("x", 101) + `"}`, "version"},
 		"control":       {`{"version": "v1\nv2"}`, "version"},
 		"unknown field": {`{"version": "v1", "consentAt": "2020-01-01"}`, "consentAt"},
-		"not an object": {`"v1"`, "version"},
+		// Not an object: about the body, no field (decided 2026-12-04).
+		"not an object": {`"v1"`, ""},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

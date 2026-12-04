@@ -80,7 +80,7 @@ func TestTranscribe_Errors(t *testing.T) {
 	}{
 		{"no audio field", func(t *testing.T) *http.Request { return audioForm(t, "file", m4a) }, nil, 400, CodeFileMissing, "", false},
 		{"empty recording", func(t *testing.T) *http.Request { return audioForm(t, "audio", []byte{}) }, nil, 400, CodeFileMissing, "", false},
-		{"two recordings", func(t *testing.T) *http.Request { return audioForm(t, "audio", m4a, m4a) }, nil, 400, CodeInvalidRequest, `{"field":"audio"}`, false},
+		{"two recordings", func(t *testing.T) *http.Request { return audioForm(t, "audio", m4a, m4a) }, nil, 400, CodeInvalidRequest, `{"field":"audio","max":1,"reason":"too_many"}`, false},
 		{"not multipart", func(t *testing.T) *http.Request {
 			return httptest.NewRequest(http.MethodPost, "/api/v1/transcriptions", strings.NewReader("{}"))
 		}, nil, 400, CodeInvalidRequest, "", false},

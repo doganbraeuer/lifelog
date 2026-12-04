@@ -2430,8 +2430,9 @@ show `consentVersion` from then on.
 
 `details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
 [reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
-Today the backend answers a body that is not a JSON object like a missing
-`version` (`details.field`: `version`, then `reason` `required`).
+A body that is not a JSON object has no `field` and no `reason`, as for
+every other endpoint (decided 2026-12-04; before, it was answered like a
+missing `version`).
 
 | `details.field` | Case | `reason` | Other `details` |
 |---|---|---|---|

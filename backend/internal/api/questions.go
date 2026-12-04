@@ -103,7 +103,7 @@ func writeQuestionError(w http.ResponseWriter, r *http.Request, err error, modul
 	case errors.Is(err, core.ErrUnknownModule):
 		writeError(w, http.StatusBadRequest, CodeInvalidRequest,
 			"Unbekanntes Modul. Im Prototyp gibt es nur health.",
-			map[string]any{"field": "module", "value": module})
+			map[string]any{"field": "module", "reason": core.FieldReasonUnknownValue, "value": module})
 	case errors.Is(err, llm.ErrUnavailable), errors.Is(err, llm.ErrInvalidResponse):
 		slog.Warn("question: model unavailable or answer unusable", "error", err)
 		writeError(w, http.StatusServiceUnavailable, CodeModelUnavailable,

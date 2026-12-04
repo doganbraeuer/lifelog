@@ -74,7 +74,7 @@ func transcribeHandler(t Transcriber, usage Usage) http.HandlerFunc {
 			return
 		case len(files) > 1:
 			writeError(w, http.StatusBadRequest, CodeInvalidRequest, "Bitte genau eine Aufnahme mitschicken.",
-				map[string]any{"field": "audio"})
+				map[string]any{"field": "audio", "reason": core.FieldReasonTooMany, "max": 1})
 			return
 		}
 		audio, err := readFile(files[0])

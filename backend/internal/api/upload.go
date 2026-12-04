@@ -83,7 +83,7 @@ func uploadHandler(u Uploader) http.HandlerFunc {
 			background = true
 		default:
 			writeError(w, http.StatusBadRequest, CodeInvalidRequest,
-				"Unbekannter Modus. Erlaubt sind wait und background.", map[string]any{"field": "mode"})
+				"Unbekannter Modus. Erlaubt sind wait und background.", map[string]any{"field": "mode", "reason": core.FieldReasonUnknownValue})
 			return
 		}
 
@@ -162,7 +162,7 @@ func writeUploadError(w http.ResponseWriter, r *http.Request, err error, kind up
 		writeError(w, http.StatusBadRequest, CodeFileMissing, "Bitte einen Text eingeben.", nil)
 	case errors.Is(err, core.ErrTextNotUTF8):
 		writeError(w, http.StatusBadRequest, CodeInvalidRequest,
-			"Der Text ist kein gültiges UTF-8.", map[string]any{"field": "text"})
+			"Der Text ist kein gültiges UTF-8.", map[string]any{"field": "text", "reason": core.FieldReasonInvalidFormat})
 	case errors.Is(err, core.ErrTextTooLong):
 		writeError(w, http.StatusRequestEntityTooLarge, CodeFileTooLarge,
 			"Der Text ist länger als 100 000 Zeichen.", map[string]any{"maxChars": core.MaxTextChars})
@@ -172,7 +172,7 @@ func writeUploadError(w http.ResponseWriter, r *http.Request, err error, kind up
 	case errors.Is(err, core.ErrUnknownModule):
 		writeError(w, http.StatusBadRequest, CodeInvalidRequest,
 			"Unbekanntes Modul. Im Prototyp gibt es nur health.",
-			map[string]any{"field": "module", "value": module})
+			map[string]any{"field": "module", "reason": core.FieldReasonUnknownValue, "value": module})
 	case errors.Is(err, core.ErrFileEmpty):
 		writeError(w, http.StatusBadRequest, CodeFileMissing, "Die Datei ist leer.", nil)
 	case errors.Is(err, core.ErrFileTooLarge):

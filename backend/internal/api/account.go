@@ -178,7 +178,7 @@ func updateMeHandler(a Accounts) http.HandlerFunc {
 		for _, name := range sortedKeys(fields) {
 			if name != "displayName" && name != "timeZone" {
 				writeError(w, http.StatusBadRequest, CodeInvalidRequest,
-					"Unbekanntes Feld: "+name+".", map[string]any{"field": name})
+					"Unbekanntes Feld: "+name+".", map[string]any{"field": name, "reason": core.FieldReasonUnknownField})
 				return
 			}
 		}
@@ -200,9 +200,9 @@ func updateMeHandler(a Accounts) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, CodeInvalidRequest,
 				"Bitte einen Anzeigenamen oder eine Zeitzone schicken.", nil)
 		case errors.Is(err, core.ErrInvalidDisplayName):
-			writeInvalidDisplayName(w)
+			writeInvalidDisplayName(w, fields["displayName"])
 		case errors.Is(err, core.ErrInvalidTimeZone):
-			details := map[string]any{"field": "timeZone"}
+			details := map[string]any{"field": "timeZone", "reason": timeZoneReason(fields["timeZone"])}
 			if v := asValue(fields["timeZone"]); v != nil {
 				details["value"] = v
 			}
@@ -229,19 +229,21 @@ func consentHandler(a Accounts) http.HandlerFunc {
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxAccountBody))
 		var fields map[string]json.RawMessage
 		if err != nil || json.Unmarshal(body, &fields) != nil || fields == nil {
-			writeInvalidConsentVersion(w)
+			// Not a JSON object: about the body, no field and no reason
+			// (decided 2026-12-04, as for every other endpoint).
+			writeError(w, http.StatusBadRequest, CodeInvalidRequest, messageConsentVersion, nil)
 			return
 		}
 		for _, name := range sortedKeys(fields) {
 			if name != "version" {
 				writeError(w, http.StatusBadRequest, CodeInvalidRequest,
-					"Unbekanntes Feld: "+name+".", map[string]any{"field": name})
+					"Unbekanntes Feld: "+name+".", map[string]any{"field": name, "reason": core.FieldReasonUnknownField})
 				return
 			}
 		}
 		version, isString := asString(fields["version"])
 		if !isString {
-			writeInvalidConsentVersion(w)
+			writeInvalidConsentVersion(w, fields["version"])
 			return
 		}
 
@@ -250,7 +252,7 @@ func consentHandler(a Accounts) http.HandlerFunc {
 		case err == nil:
 			w.WriteHeader(http.StatusNoContent)
 		case errors.Is(err, core.ErrInvalidConsentVersion):
-			writeInvalidConsentVersion(w)
+			writeInvalidConsentVersion(w, fields["version"])
 		case errors.Is(err, core.ErrUnauthorized):
 			writeUnauthorized(w)
 		case errors.Is(err, context.Canceled):
@@ -260,14 +262,59 @@ func consentHandler(a Accounts) http.HandlerFunc {
 	}
 }
 
-func writeInvalidConsentVersion(w http.ResponseWriter) {
-	writeError(w, http.StatusBadRequest, CodeInvalidRequest,
-		"Bitte die Version des Hinweises schicken.", map[string]any{"field": "version"})
+const messageConsentVersion = "Bitte die Version des Hinweises schicken."
+
+// writeInvalidConsentVersion: details.field version with the reason of raw
+// (the field as sent; nil if it is missing).
+func writeInvalidConsentVersion(w http.ResponseWriter, raw json.RawMessage) {
+	details := textFieldDetails("version", raw, core.MaxConsentVersionChars)
+	writeError(w, http.StatusBadRequest, CodeInvalidRequest, messageConsentVersion, details)
 }
 
-func writeInvalidDisplayName(w http.ResponseWriter) {
+func writeInvalidDisplayName(w http.ResponseWriter, raw json.RawMessage) {
+	details := textFieldDetails("displayName", raw, core.MaxDisplayNameChars)
 	writeError(w, http.StatusBadRequest, CodeInvalidRequest,
-		"Der Anzeigename muss 1 bis 50 Zeichen lang sein.", map[string]any{"field": "displayName"})
+		"Der Anzeigename muss 1 bis 50 Zeichen lang sein.", details)
+}
+
+// textFieldDetails: field and reason for a short text field (display name,
+// consent version), from the field as sent: missing or null → required, not
+// a string → wrong_type, else the rule it breaks (core.TextReason), with
+// max for too_long. The value is not sent back (API.md 3.13, 3.15).
+func textFieldDetails(field string, raw json.RawMessage, maxChars int) map[string]any {
+	details := map[string]any{"field": field}
+	s, isString := asString(raw)
+	switch {
+	case len(raw) == 0 || isNull(raw):
+		details["reason"] = core.FieldReasonRequired
+	case !isString:
+		details["reason"] = core.FieldReasonWrongType
+	default:
+		reason := core.TextReason(s, maxChars)
+		if reason == "" { // cannot happen: the rule refused it
+			reason = core.FieldReasonInvalidFormat
+		}
+		details["reason"] = reason
+		if reason == core.FieldReasonTooLong {
+			details["max"] = maxChars
+		}
+	}
+	return details
+}
+
+// timeZoneReason: null or "" → required, not a string → wrong_type,
+// otherwise the name is not accepted → unknown_value.
+func timeZoneReason(raw json.RawMessage) core.FieldReason {
+	s, isString := asString(raw)
+	switch {
+	case len(raw) == 0 || isNull(raw):
+		return core.FieldReasonRequired
+	case !isString:
+		return core.FieldReasonWrongType
+	case strings.TrimSpace(s) == "":
+		return core.FieldReasonRequired
+	}
+	return core.FieldReasonUnknownValue
 }
 
 // changePasswordHandler answers POST /api/v1/me/password (API.md 3.14).
@@ -299,7 +346,7 @@ func changePasswordHandler(deps Dependencies) http.HandlerFunc {
 			// 400, not 401: the token is still valid, the app must not log out.
 			writeError(w, http.StatusBadRequest, CodeWrongPassword, "Das bisherige Passwort stimmt nicht.", nil)
 		case errors.As(err, &weak):
-			writeError(w, http.StatusBadRequest, CodeWeakPassword, weakPasswordMessage(weak.Problem), nil)
+			writeError(w, http.StatusBadRequest, CodeWeakPassword, weakPasswordMessage(weak.Problem), weakPasswordDetails(weak.Problem))
 		case errors.Is(err, core.ErrUnauthorized):
 			writeUnauthorized(w)
 		case errors.Is(err, context.Canceled):
@@ -307,6 +354,21 @@ func changePasswordHandler(deps Dependencies) http.HandlerFunc {
 			writeInternalError(w, r, err)
 		}
 	}
+}
+
+// weakPasswordDetails: details.field newPassword and the reason (API.md
+// 3.14), min in characters, max in bytes.
+func weakPasswordDetails(p core.PasswordProblem) map[string]any {
+	d := map[string]any{"field": "newPassword"}
+	switch p {
+	case core.PasswordTooShort:
+		d["reason"], d["min"] = core.FieldReasonTooShort, core.MinPasswordChars
+	case core.PasswordTooLong:
+		d["reason"], d["max"] = core.FieldReasonTooLong, core.MaxPasswordBytes
+	case core.PasswordUnchanged:
+		d["reason"] = core.FieldReasonNoChange
+	}
+	return d
 }
 
 func weakPasswordMessage(p core.PasswordProblem) string {
