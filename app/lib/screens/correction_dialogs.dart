@@ -62,7 +62,8 @@ class _TypeDialogState extends State<_TypeDialog> {
       for (final t in catalog.types(widget.moduleId)) t.id,
       widget.current,
     };
-    String name(String type) => catalog.typeName(widget.moduleId, type);
+    String name(String type) =>
+        catalog.typeName(context.l10n, widget.moduleId, type);
     return AlertDialog(
       title: const Text('Typ korrigieren'),
       content: DropdownButtonFormField<String>(

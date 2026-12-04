@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../module/module_definition.dart';
 import '../module/module_catalog.dart';
 import '../platform/file_chooser.dart';
@@ -230,6 +231,7 @@ class _ModuleTileState extends State<_ModuleTile> {
   @override
   Widget build(BuildContext context) {
     final module = widget.module;
+    final name = module.label(context.l10n);
     // Every tile in the colors of its own module.
     final colors = moduleTheme(module).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -241,7 +243,7 @@ class _ModuleTileState extends State<_ModuleTile> {
     return Semantics(
       button: true,
       enabled: active,
-      label: active ? module.name : '${module.name}, bald verfügbar',
+      label: active ? name : '$name, bald verfügbar',
       excludeSemantics: true,
       child: AnimatedScale(
         key: ValueKey('press-${module.id}'),
@@ -292,7 +294,7 @@ class _ModuleTileState extends State<_ModuleTile> {
                     ),
                     const Spacer(),
                     Text(
-                      module.name,
+                      name,
                       style: textTheme.titleMedium?.copyWith(
                         color: foreground,
                         fontWeight: active ? FontWeight.w600 : null,
@@ -302,7 +304,7 @@ class _ModuleTileState extends State<_ModuleTile> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      module.description,
+                      module.description(context.l10n),
                       style: textTheme.bodySmall?.copyWith(color: foreground),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

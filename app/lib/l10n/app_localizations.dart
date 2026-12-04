@@ -133,6 +133,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 byte} other{{count} bytes}}'**
   String commonFileSizeBytes(int count);
+
+  /// Name of the health module: tile on the 'Home' screen (module overview), title of the module. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Health'**
+  String get moduleHealth;
+
+  /// Short text below 'Health' on its tile on the 'Home' screen (module overview): what kind of documents belong there. At most about 40 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports, letters, lab results'**
+  String get moduleHealthDescription;
+
+  /// Name of the nutrition module (not available yet): tile on the 'Home' screen (module overview). At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Nutrition'**
+  String get moduleNutrition;
+
+  /// Short text below 'Nutrition' on its tile on the 'Home' screen (module overview). At most about 40 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Meals and nutrients'**
+  String get moduleNutritionDescription;
+
+  /// Name of the recipes module (cooking recipes, not available yet): tile on the 'Home' screen (module overview). Not a medical prescription. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipes'**
+  String get moduleRecipes;
+
+  /// Short text below 'Recipes' on its tile on the 'Home' screen (module overview). At most about 40 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect cooking recipes'**
+  String get moduleRecipesDescription;
+
+  /// Name of the sport module (not available yet): tile on the 'Home' screen (module overview). At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Sport'**
+  String get moduleSport;
+
+  /// Short text below 'Sport' on its tile on the 'Home' screen (module overview). At most about 40 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Training and competitions'**
+  String get moduleSportDescription;
+
+  /// Document type doctor_letter of the health module: title of an entry in the timeline and the entry view, choice when correcting the type. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Doctor\'s letter'**
+  String get typeDoctorLetter;
+
+  /// Document type lab_report of the health module (lab results): title of an entry in the timeline and the entry view, choice when correcting the type. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Lab report'**
+  String get typeLabReport;
+
+  /// Document type prescription of the health module (a medical prescription): title of an entry in the timeline and the entry view, choice when correcting the type. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Prescription'**
+  String get typePrescription;
+
+  /// Document type other of the health module (any other document): title of an entry in the timeline and the entry view, choice when correcting the type. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get typeOther;
+
+  /// Title of an entry that is not read yet and has no file name (e.g. in the timeline). At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Document'**
+  String get entryTitleFallback;
 }
 
 class _AppLocalizationsDelegate

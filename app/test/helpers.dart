@@ -86,6 +86,13 @@ LifelogApp testApp(
 DisplaySettings _loadedDisplaySettings(MemoryDisplaySettingsStore store) =>
     DisplaySettings.loaded(store, store.json);
 
+/// The app's German texts, for calls outside a widget (e.g.
+/// `catalog.typeName(de, 'health', 'lab_report')`).
+final de = lookupAppLocalizations(const Locale('de'));
+
+/// The app's English texts, for calls outside a widget.
+final en = lookupAppLocalizations(const Locale('en'));
+
 /// A MaterialApp around [home] with the app's texts and the Material texts,
 /// German unless [locale] says otherwise. For tests of a single screen or
 /// widget without [testApp]; `context.l10n` works below it.

@@ -5,5 +5,18 @@
   "settingsLanguageSubtitle": "Für alle Texte der App. Deine Dokumente werden nie übersetzt.",
   "settingsLanguageSystem": "Wie am Handy ({language})",
   "settingsLanguageDraft": "{language} (Entwurf)",
-  "commonFileSizeBytes": "{count, plural, other{{count} Bytes}}"
+  "commonFileSizeBytes": "{count, plural, other{{count} Bytes}}",
+  "moduleHealth": "Gesundheit",
+  "moduleHealthDescription": "Befunde, Arztbriefe, Laborwerte",
+  "moduleNutrition": "Ernährung",
+  "moduleNutritionDescription": "Mahlzeiten und Nährwerte",
+  "moduleRecipes": "Rezepte",
+  "moduleRecipesDescription": "Kochrezepte sammeln",
+  "moduleSport": "Sport",
+  "moduleSportDescription": "Training und Wettkämpfe",
+  "typeDoctorLetter": "Arztbrief",
+  "typeLabReport": "Laborbefund",
+  "typePrescription": "Rezept",
+  "typeOther": "Sonstiges",
+  "entryTitleFallback": "Dokument"
 }

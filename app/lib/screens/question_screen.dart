@@ -483,7 +483,7 @@ class _SourceCardState extends State<_SourceCard> {
     final catalog = ModuleCatalog.of(context);
     final source = widget.source;
     // Type name from the module of the source; a type is only unique with it.
-    final typeName = catalog.typeName(source.module, source.type);
+    final typeName = catalog.typeName(context.l10n, source.module, source.type);
     final date = switch (source.documentDate) {
       final day? => formatDate(day, context.appLocale),
       null => 'ohne Datum',

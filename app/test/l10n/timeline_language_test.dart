@@ -13,7 +13,8 @@ void main() {
     useLargeScreen(tester);
     await tester.pumpWidget(testApp(fastMock()));
     await tester.pumpAndSettle();
-    await openHealth(tester);
+    await tester.tap(find.text('Health'));
+    await tester.pumpAndSettle();
 
     expect(find.text('October 2026'), findsOneWidget);
     expect(find.text('September 2026'), findsOneWidget);
@@ -21,5 +22,9 @@ void main() {
     // The lab report of 14 October 2026.
     expect(find.text('Oct 14, 2026'), findsOneWidget);
     expect(find.text('14.10.2026'), findsNothing);
+    // Type names from the ARB files.
+    expect(find.text('Lab report'), findsWidgets);
+    expect(find.text("Doctor's letter"), findsWidgets);
+    expect(find.text('Laborbefund'), findsNothing);
   });
 }

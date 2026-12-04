@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../module/module_catalog.dart';
 
@@ -58,7 +59,7 @@ class EntryTitleText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = entryTitle(ModuleCatalog.of(context), entry);
+    final title = entryTitle(context.l10n, ModuleCatalog.of(context), entry);
     if (entry.type == null && title == entry.fileName?.trim()) {
       return FileNameText(
         title,

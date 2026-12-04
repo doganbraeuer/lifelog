@@ -44,5 +44,57 @@
         "example": "512"
       }
     }
+  },
+  "moduleHealth": "Health",
+  "@moduleHealth": {
+    "description": "Name of the health module: tile on the 'Home' screen (module overview), title of the module. At most about 20 characters."
+  },
+  "moduleHealthDescription": "Reports, letters, lab results",
+  "@moduleHealthDescription": {
+    "description": "Short text below 'Health' on its tile on the 'Home' screen (module overview): what kind of documents belong there. At most about 40 characters."
+  },
+  "moduleNutrition": "Nutrition",
+  "@moduleNutrition": {
+    "description": "Name of the nutrition module (not available yet): tile on the 'Home' screen (module overview). At most about 20 characters."
+  },
+  "moduleNutritionDescription": "Meals and nutrients",
+  "@moduleNutritionDescription": {
+    "description": "Short text below 'Nutrition' on its tile on the 'Home' screen (module overview). At most about 40 characters."
+  },
+  "moduleRecipes": "Recipes",
+  "@moduleRecipes": {
+    "description": "Name of the recipes module (cooking recipes, not available yet): tile on the 'Home' screen (module overview). Not a medical prescription. At most about 20 characters."
+  },
+  "moduleRecipesDescription": "Collect cooking recipes",
+  "@moduleRecipesDescription": {
+    "description": "Short text below 'Recipes' on its tile on the 'Home' screen (module overview). At most about 40 characters."
+  },
+  "moduleSport": "Sport",
+  "@moduleSport": {
+    "description": "Name of the sport module (not available yet): tile on the 'Home' screen (module overview). At most about 20 characters."
+  },
+  "moduleSportDescription": "Training and competitions",
+  "@moduleSportDescription": {
+    "description": "Short text below 'Sport' on its tile on the 'Home' screen (module overview). At most about 40 characters."
+  },
+  "typeDoctorLetter": "Doctor's letter",
+  "@typeDoctorLetter": {
+    "description": "Document type doctor_letter of the health module: title of an entry in the timeline and the entry view, choice when correcting the type. At most about 20 characters."
+  },
+  "typeLabReport": "Lab report",
+  "@typeLabReport": {
+    "description": "Document type lab_report of the health module (lab results): title of an entry in the timeline and the entry view, choice when correcting the type. At most about 20 characters."
+  },
+  "typePrescription": "Prescription",
+  "@typePrescription": {
+    "description": "Document type prescription of the health module (a medical prescription): title of an entry in the timeline and the entry view, choice when correcting the type. At most about 20 characters."
+  },
+  "typeOther": "Other",
+  "@typeOther": {
+    "description": "Document type other of the health module (any other document): title of an entry in the timeline and the entry view, choice when correcting the type. At most about 20 characters."
+  },
+  "entryTitleFallback": "Document",
+  "@entryTitleFallback": {
+    "description": "Title of an entry that is not read yet and has no file name (e.g. in the timeline). At most about 20 characters."
   }
 }

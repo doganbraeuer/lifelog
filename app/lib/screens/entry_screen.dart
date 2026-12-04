@@ -660,7 +660,8 @@ class _EntryScreenState extends State<EntryScreen> {
 
     // Type names come from the module the entry belongs to.
     final catalog = ModuleCatalog.of(context);
-    String typeName(String type) => catalog.typeName(entry.module, type);
+    final l = context.l10n;
+    String typeName(String type) => catalog.typeName(l, entry.module, type);
 
     // Dates in the app's language.
     final locale = context.appLocale;
@@ -678,7 +679,7 @@ class _EntryScreenState extends State<EntryScreen> {
         const _Section('Angaben'),
         _FieldRow(
           label: 'Typ',
-          value: entryTitle(catalog, entry),
+          value: entryTitle(l, catalog, entry),
           correction: _correctionHint(entry.correctionFor('type'), typeName),
           edit: edit(() => _correctType(entry)),
         ),
