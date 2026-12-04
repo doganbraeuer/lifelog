@@ -2,10 +2,11 @@ import 'dart:isolate';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api/api_client.dart';
 import 'api/api_client_factory.dart';
+import 'l10n/app_language.dart';
+import 'l10n/app_localizations.dart';
 import 'module/module_catalog.dart';
 import 'platform/device_time_zone.dart';
 import 'platform/file_chooser.dart';
@@ -127,6 +128,9 @@ class _LifelogAppState extends State<LifelogApp> {
 
   /// Display preferences of this device; they stay after logout.
   late final _display = widget.displaySettings;
+
+  /// What the MaterialApp listens to; created once, not in every build.
+  late final _sessionOrDisplay = Listenable.merge([_session, _display]);
 
   /// The files chosen for uploading, sent one after another while the
   /// session is ready.
@@ -255,22 +259,34 @@ class _LifelogAppState extends State<LifelogApp> {
           controller: _session,
           child: RoutineSyncScope(
             sync: _sync,
+            // Rebuilt when the session or the display settings change (a
+            // new language applies at once).
             child: ListenableBuilder(
-              listenable: _session,
+              listenable: _sessionOrDisplay,
               builder: (context, _) => MaterialApp(
                 // A new key after logout or an ended session: the navigator is
                 // rebuilt, every open page closes and no data of the previous
-                // session stays in memory.
+                // session stays in memory. A new language keeps the key, so
+                // open pages stay open.
                 key: ValueKey(_session.generation),
                 title: 'Lifelog',
                 // Neutral base scheme for the „Bereiche“ screen. Every module
                 // gets its own scheme from its color when it is opened.
                 theme: ThemeData(colorSchemeSeed: Colors.blueGrey),
-                // The app is German. This makes built-in texts such as in the
-                // date picker („Abbrechen“, month names) German too.
-                localizationsDelegates: GlobalMaterialLocalizations.delegates,
-                supportedLocales: const [Locale('de')],
-                locale: const Locale('de'),
+                // The app's texts (lib/l10n) and the built-in texts of the
+                // Material widgets (date picker, „Zurück“) in every shipped
+                // language.
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                // The language chosen under „Sprache“; null: the phone's.
+                locale: shippedLocale(_display.language),
+                // Only the phone's languages here, never the chosen one:
+                // without `locale` Flutter keeps this result until the
+                // phone's languages change, so after „Wie am Handy“ a chosen
+                // language read here would stay. With `locale` set, Flutter
+                // passes [locale] and gets exactly it back.
+                localeListResolutionCallback: (locales, _) =>
+                    resolveAppLocale(null, locales ?? const []),
                 home: _home(),
               ),
             ),
