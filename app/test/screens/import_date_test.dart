@@ -3,11 +3,11 @@
 // shown as „(Importdatum)“ with the time, and is never marked red.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/l10n/formats.dart';
 import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/screens/verification_view.dart';
-import 'package:lifelog/widgets/format.dart';
 
 import '../helpers.dart';
 
@@ -15,7 +15,7 @@ import '../helpers.dart';
 /// expectations are computed the same way (independent of the machine).
 final clock = DateTime.utc(2026, 11, 23, 9, 46);
 final today = PlainDate.fromDateTime(clock.toLocal());
-final time = formatLocalTime(clock);
+final time = formatTime(clock, const Locale('de'));
 
 const voiceNote = 'Blutdruck 130 zu 85, Puls 64';
 
@@ -27,6 +27,9 @@ void usePhoneScreen(WidgetTester tester) {
 }
 
 void main() {
+  // [time] uses the German date data outside a widget.
+  setUpAll(initializeFormats);
+
   group('model', () {
     Map<String, dynamic> summary(Object? source) => {
       'id': '6727a1f3c2b4e5d6f7a8b9c0',

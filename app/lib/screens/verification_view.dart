@@ -10,9 +10,10 @@
 
 import 'package:flutter/material.dart';
 
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../model/verification.dart';
-import '../widgets/format.dart';
 
 /// Meaning of a value without a mark (explanation sheet).
 const foundLabel = 'Ohne Markierung: im Original gefunden';
@@ -205,7 +206,7 @@ Future<void> showVerificationExplanation(
                   [
                     if (engine != null) 'Programm: $engine',
                     if (checkedAt != null)
-                      'Geprüft: ${formatLocalTimestamp(checkedAt)}',
+                      'Geprüft: ${formatDateTime(checkedAt, context.appLocale)}',
                   ].join(' · '),
                   style: small,
                 ),

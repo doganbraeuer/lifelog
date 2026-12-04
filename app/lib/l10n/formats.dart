@@ -10,11 +10,12 @@ import '../model/routine.dart';
 
 // Dates, times and numbers in the app's language: pure functions with the
 // language as a parameter, without a BuildContext, so that screens, the
-// background isolate and tests format alike. Not used yet; the screens
-// switch to them in later steps. For German every result equals today's
-// function (PlainDate.display, formatLocalTimestamp, formatLocalTime,
-// monthNames, weekdayLabels, formatSize, formatAmount, parseAmount), so the
-// switch changes nothing visible.
+// background isolate and tests format alike. Screens pass
+// `context.appLocale` (lib/l10n/l10n.dart). For German every result equals
+// the function the screens used before (PlainDate.display, the former
+// formatLocalTimestamp, formatLocalTime, monthNames and formatSize,
+// weekdayLabels, formatAmount, parseAmount), so the switch changes nothing
+// visible; test/l10n/formats_test.dart compares them.
 //
 // Below the MaterialApp flutter_localizations loads the date data; code
 // without widgets (background isolate, unit tests) calls

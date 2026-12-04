@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../model/timeline_groups.dart';
 import '../module/module_catalog.dart';
@@ -11,7 +13,6 @@ import '../uploads/upload_queue.dart';
 import '../widgets/motion.dart';
 import '../widgets/error_view.dart';
 import '../widgets/file_name_text.dart';
-import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 import '../widgets/skeleton.dart';
@@ -666,7 +667,7 @@ class _EntryRow extends StatelessWidget {
         : [
             entry.issuer ?? 'Quelle unbekannt',
             if (showImport)
-              'Importiert: ${formatLocalTimestamp(entry.importedAt)}',
+              'Importiert: ${formatDateTime(entry.importedAt, context.appLocale)}',
           ].join('\n');
 
     return MergeSemantics(
@@ -754,7 +755,7 @@ class _TitleLine extends StatelessWidget {
     if (entry.type == null && date == null) {
       // Not read yet (or failed): when it was uploaded, in italics.
       dateText = Text(
-        formatLocalTimestamp(entry.importedAt),
+        formatDateTime(entry.importedAt, context.appLocale),
         style: italic,
         textAlign: TextAlign.end,
       );
@@ -763,7 +764,7 @@ class _TitleLine extends StatelessWidget {
       // so it is clear that it is not from the document.
       dateText = Text(
         entry.hasImportDate
-            ? '${date.display}, ${formatLocalTime(entry.importedAt)}'
+            ? '${date.display}, ${formatTime(entry.importedAt, context.appLocale)}'
             : date.display,
         style: dateStyle,
         textAlign: TextAlign.end,

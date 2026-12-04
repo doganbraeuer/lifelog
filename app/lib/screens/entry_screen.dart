@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/plain_date.dart';
 import '../model/entry.dart';
 import '../model/entry_patch.dart';
@@ -13,7 +15,6 @@ import '../module/module_catalog.dart';
 import '../platform/pdf_viewer.dart';
 import '../widgets/error_view.dart';
 import '../widgets/file_name_text.dart';
-import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 import '../widgets/status_icon.dart';
@@ -684,7 +685,7 @@ class _EntryScreenState extends State<EntryScreen> {
               : entry.documentDate?.display ?? 'nicht erkannt',
           note: entry.hasImportDate
               ? 'Im Text stand kein Datum. Importiert um '
-                    '${formatLocalTime(entry.importedAt)} Uhr.'
+                    '${formatTime(entry.importedAt, context.appLocale)} Uhr.'
               : null,
           correction: _correctionHint(
             entry.correctionFor('documentDate'),
@@ -709,7 +710,7 @@ class _EntryScreenState extends State<EntryScreen> {
         ),
         _FieldRow(
           label: 'Importiert',
-          value: formatLocalTimestamp(entry.importedAt),
+          value: formatDateTime(entry.importedAt, context.appLocale),
           correctable: false,
         ),
         const _Section('Erkannte Angaben'),
@@ -1163,7 +1164,7 @@ class _OriginalFileCard extends StatelessWidget {
           ListTile(
             leading: Icon(icon),
             title: FileNameText(file.fileName),
-            subtitle: Text('${formatSize(file.size)} · $kind'),
+            subtitle: Text('${formatFileSize(file.size, context.appLocale)} · $kind'),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

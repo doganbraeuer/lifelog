@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../model/routine_texts.dart' show formatAmount;
 import '../model/server_status.dart';
@@ -13,7 +15,6 @@ import '../platform/voice_recorder.dart';
 import '../uploads/upload_queue.dart';
 import '../widgets/motion.dart';
 import '../widgets/file_name_text.dart';
-import '../widgets/format.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 import '../widgets/quantity_highlight.dart';
@@ -704,7 +705,9 @@ class _UploadScreenState extends State<UploadScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: Text(formatSize(selected.size)),
+                  subtitle: Text(
+                    formatFileSize(selected.size, context.appLocale),
+                  ),
                   trailing: IconButton(
                     onPressed: () => _removeFromSelection(selected),
                     icon: const Icon(Icons.close),

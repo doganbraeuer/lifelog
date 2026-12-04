@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
 import '../widgets/error_view.dart';
-import '../widgets/format.dart';
 import '../widgets/navigation.dart';
 import 'occurrence_sheet.dart';
 import 'routine_actions.dart';
@@ -462,7 +463,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                   for (final log in logs)
                     ListTile(
                       title: Text(
-                        '${formatLocalTimestamp(log.takenAt)} · '
+                        '${formatDateTime(log.takenAt, context.appLocale)} · '
                         '${log.status == LogStatus.done ? 'erledigt' : 'ausgelassen'}'
                         '${log.amount != null && routine.hasAmount ? ' (${amountWithUnit(log.amount!, routine.unit)})' : ''}',
                         style: theme.textTheme.bodyLarge,

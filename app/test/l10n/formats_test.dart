@@ -9,7 +9,8 @@ import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
 import 'package:lifelog/model/routine_texts.dart';
 import 'package:lifelog/model/timeline_groups.dart';
-import 'package:lifelog/widgets/format.dart';
+
+import 'german_reference.dart';
 
 const de = Locale('de');
 const en = Locale('en');
