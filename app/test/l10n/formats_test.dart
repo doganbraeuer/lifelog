@@ -168,11 +168,30 @@ void main() {
 
     test('file sizes', () {
       expect(formatFileSize(512, de), '512 Bytes');
-      expect(formatFileSize(512, en), '512 Bytes');
+      expect(formatFileSize(512, en), '512 bytes');
       expect(formatFileSize(348160, de), '340 KB');
       expect(formatFileSize(348160, en), '340 KB');
       expect(formatFileSize(2516582, de), '2,4 MB');
       expect(formatFileSize(2516582, en), '2.4 MB');
+    });
+
+    test('bytes from the ARB files: German always „Bytes“, English plural', () {
+      expect(
+        [
+          for (final n in [0, 1, 512, 1023]) formatFileSize(n, de),
+        ],
+        [
+          '0 Bytes', '1 Bytes', '512 Bytes', '1023 Bytes', //
+        ],
+      );
+      expect(
+        [
+          for (final n in [0, 1, 512, 1023]) formatFileSize(n, en),
+        ],
+        [
+          '0 bytes', '1 byte', '512 bytes', '1023 bytes', //
+        ],
+      );
     });
 
     test('amounts', () {

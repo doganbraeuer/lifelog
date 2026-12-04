@@ -28,4 +28,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String settingsLanguageDraft(String language) {
     return '$language (Entwurf)';
   }
+
+  @override
+  String commonFileSizeBytes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Bytes',
+    );
+    return '$_temp0';
+  }
 }

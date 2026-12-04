@@ -7,6 +7,7 @@ import 'package:intl/number_symbols.dart';
 
 import '../model/plain_date.dart';
 import '../model/routine.dart';
+import 'app_language.dart';
 
 // Dates, times and numbers in the app's language: pure functions with the
 // language as a parameter, without a BuildContext, so that screens, the
@@ -91,13 +92,13 @@ String formatWeekdayShort(Weekday day, Locale locale) =>
       _intl(locale),
     ).format(DateTime.utc(2024, 1, 1 + day.index));
 
-/// A file size: `512 Bytes`, `340 KB`, de `2,4 MB`, en `2.4 MB`. Only the
-/// decimal separator follows the language so far; the units are the same
-/// in every language.
+/// A file size: de `512 Bytes`, en `512 bytes` (`commonFileSizeBytes`),
+/// then `340 KB`, de `2,4 MB`, en `2.4 MB`. KB and MB are the same in every
+/// language; only their decimal separator follows it.
 String formatFileSize(int bytes, Locale locale) {
   const kb = 1024;
   const mb = 1024 * 1024;
-  if (bytes < kb) return '$bytes Bytes';
+  if (bytes < kb) return appLocalizationsFor(locale).commonFileSizeBytes(bytes);
   if (bytes < mb) return '${(bytes / kb).round()} KB';
   final size = (bytes / mb).toStringAsFixed(1);
   return '${size.replaceAll('.', _numberSymbols(locale).DECIMAL_SEP)} MB';

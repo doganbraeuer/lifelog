@@ -127,6 +127,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{language} (draft)'**
   String settingsLanguageDraft(String language);
+
+  /// A file size below 1 KB, e.g. under a chosen file on the upload screen or under the original file of an entry ('512 bytes · PDF'). Larger sizes use the fixed units KB and MB. At most about 12 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 byte} other{{count} bytes}}'**
+  String commonFileSizeBytes(int count);
 }
 
 class _AppLocalizationsDelegate
