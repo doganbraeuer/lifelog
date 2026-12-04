@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../model/answer.dart';
@@ -227,7 +228,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  error.message,
+                  errorText(context.l10n, error),
                   style: TextStyle(color: theme.colorScheme.onErrorContainer),
                 ),
                 Align(

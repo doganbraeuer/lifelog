@@ -119,8 +119,9 @@ abstract final class ErrorCause {
   static const save = 'save';
 }
 
-/// Every error of an [ApiClient] call. The app evaluates [code] and may show
-/// [message] directly.
+/// Every error of an [ApiClient] call. The app evaluates [code]; [message]
+/// is never shown directly, its text comes from `lib/l10n/error_texts.dart`
+/// (which falls back on [message] in German where the server words it).
 class ApiException implements Exception {
   const ApiException({
     this.httpStatus,

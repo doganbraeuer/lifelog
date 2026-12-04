@@ -77,14 +77,14 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   void _show(String message, {SnackBarAction? action}) =>
       showRoutineSnackBar(context, message, action: action);
 
-  /// Runs an action, then reloads; errors show the backend's message.
+  /// Runs an action, then reloads; errors show their text.
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
     try {
       await action();
       widget.onChanged?.call();
     } on ApiException catch (e) {
-      if (mounted) _show(e.message);
+      if (mounted) _show(errorText(context.l10n, e));
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -209,7 +209,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _show(e.message);
+      _show(errorText(context.l10n, e));
     }
   }
 
@@ -319,7 +319,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         children: [
           if (_error case final error?)
             Text(
-              error.message,
+              errorText(context.l10n, error),
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: theme.colorScheme.error,
               ),

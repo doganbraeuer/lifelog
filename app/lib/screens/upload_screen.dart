@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../model/entry.dart';
@@ -1129,7 +1130,7 @@ class _ErrorCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    error.message,
+                    errorText(context.l10n, error),
                     style: TextStyle(color: colors.onErrorContainer),
                   ),
                 ),

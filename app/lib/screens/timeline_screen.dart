@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../model/entry.dart';
@@ -285,6 +286,7 @@ class TimelineScreenState extends State<TimelineScreen> {
         if (e.isFailed) e.id,
     ];
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _retrying = true);
     var retried = 0;
     String? stopped;
@@ -294,7 +296,7 @@ class TimelineScreenState extends State<TimelineScreen> {
         retried++;
       } on ApiException catch (error) {
         if (error.code == ErrorCode.entryNotFailed) continue;
-        stopped = error.message;
+        stopped = errorText(l10n, error);
         break;
       }
     }
@@ -663,7 +665,10 @@ class _EntryRow extends StatelessWidget {
     final subtitle = processing
         ? context.l10n.statusEntryProcessing
         : failed
-        ? entry.error?.message ?? 'Das Lesen hat nicht geklappt.'
+        ? switch (entry.error) {
+            final error? => entryErrorText(context.l10n, error),
+            null => 'Das Lesen hat nicht geklappt.',
+          }
         : [
             entry.issuer ?? 'Quelle unbekannt',
             if (showImport)

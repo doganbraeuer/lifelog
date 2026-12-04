@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_exception.dart';
 import '../l10n/app_language.dart';
+import '../l10n/error_texts.dart';
 import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../reminders/routine_sync.dart';
@@ -119,13 +120,14 @@ class SettingsScreen extends StatelessWidget {
               subtitle: const Text('Nur in der Entwicklerversion'),
               onTap: () async {
                 final messenger = ScaffoldMessenger.of(context);
+                final l10n = context.l10n;
                 String? notice;
                 try {
                   final shown = await RoutineSyncScope.maybeOf(context)!
                       .showNextNow();
                   if (!shown) notice = 'Heute ist kein Termin mehr offen.';
                 } on ApiException catch (e) {
-                  notice = e.message;
+                  notice = errorText(l10n, e);
                 }
                 if (notice != null) {
                   messenger.showSnackBar(SnackBar(content: Text(notice)));
@@ -360,7 +362,7 @@ class _DisplayNameDialogState extends State<_DisplayNameDialog> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.message;
+        _error = errorText(context.l10n, e);
       });
     }
   }

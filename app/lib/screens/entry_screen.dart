@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../model/plain_date.dart';
@@ -162,9 +163,13 @@ class _EntryScreenState extends State<EntryScreen> {
 
   /// A 409 `ENTRY_NOT_READY`: the entry changed its status meanwhile (a
   /// race). Says so and loads it again.
-  bool _notReady(ApiException error, ScaffoldMessengerState message) {
+  bool _notReady(
+    ApiException error,
+    ScaffoldMessengerState message,
+    AppLocalizations l10n,
+  ) {
     if (error.code != ErrorCode.entryNotReady) return false;
-    message.showSnackBar(SnackBar(content: Text(error.message)));
+    message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
     if (mounted) _load();
     return true;
   }
@@ -177,6 +182,7 @@ class _EntryScreenState extends State<EntryScreen> {
     if (patch.isEmpty) return;
     setState(() => _saving = true);
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     try {
       final entry = await widget.api.correct(widget.entryId, patch);
       if (!mounted) return;
@@ -187,8 +193,8 @@ class _EntryScreenState extends State<EntryScreen> {
       );
     } on ApiException catch (error) {
       // The old state stays on screen; the backend changed nothing.
-      if (!_notReady(error, message)) {
-        message.showSnackBar(SnackBar(content: Text(error.message)));
+      if (!_notReady(error, message, l10n)) {
+        message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -325,6 +331,7 @@ class _EntryScreenState extends State<EntryScreen> {
 
     final navigator = Navigator.of(context);
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _saving = true);
     try {
       await widget.api.deleteEntry(widget.entryId);
@@ -333,7 +340,7 @@ class _EntryScreenState extends State<EntryScreen> {
       message.showSnackBar(const SnackBar(content: Text('Eintrag gelöscht.')));
     } on ApiException catch (error) {
       // Nothing deleted (or the entry is still visible): the view stays.
-      message.showSnackBar(SnackBar(content: Text(error.message)));
+      message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
       if (mounted) setState(() => _saving = false);
     }
   }
@@ -349,13 +356,14 @@ class _EntryScreenState extends State<EntryScreen> {
   Future<void> _keep() async {
     final navigator = Navigator.of(context);
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     String? reviewFailed;
     if (_entry?.needsOpenReview ?? false) {
       setState(() => _saving = true);
       try {
         await widget.api.reviewEntry(widget.entryId);
       } on ApiException catch (error) {
-        reviewFailed = error.message;
+        reviewFailed = errorText(l10n, error);
       }
       if (!mounted) return;
     }
@@ -378,6 +386,7 @@ class _EntryScreenState extends State<EntryScreen> {
   Future<void> _discard() async {
     final navigator = Navigator.of(context);
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _saving = true);
     try {
       await widget.api.deleteEntry(widget.entryId);
@@ -386,7 +395,7 @@ class _EntryScreenState extends State<EntryScreen> {
       message.showSnackBar(const SnackBar(content: Text('Verworfen.')));
     } on ApiException catch (error) {
       // Nothing deleted: the entry stays on screen with its buttons.
-      message.showSnackBar(SnackBar(content: Text(error.message)));
+      message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
       if (mounted) setState(() => _saving = false);
     }
   }
@@ -398,6 +407,7 @@ class _EntryScreenState extends State<EntryScreen> {
   /// „Erneut versuchen“ on a failed entry: back to processing.
   Future<void> _retry() async {
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _saving = true);
     try {
       final entry = await widget.api.retryEntry(widget.entryId);
@@ -408,7 +418,7 @@ class _EntryScreenState extends State<EntryScreen> {
       );
     } on ApiException catch (error) {
       // E.g. the daily limit; or it is no longer failed: show it as it is.
-      message.showSnackBar(SnackBar(content: Text(error.message)));
+      message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
       if (error.code == ErrorCode.entryNotFailed && mounted) _load();
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -419,6 +429,7 @@ class _EntryScreenState extends State<EntryScreen> {
   /// the next entry follows.
   Future<void> _markReviewed() async {
     final message = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     setState(() => _saving = true);
     try {
       final entry = await widget.api.reviewEntry(widget.entryId);
@@ -434,8 +445,8 @@ class _EntryScreenState extends State<EntryScreen> {
         const SnackBar(content: Text('Als geprüft markiert.')),
       );
     } on ApiException catch (error) {
-      if (!_notReady(error, message)) {
-        message.showSnackBar(SnackBar(content: Text(error.message)));
+      if (!_notReady(error, message, l10n)) {
+        message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -643,9 +654,10 @@ class _EntryScreenState extends State<EntryScreen> {
         children: [
           _FailedCard(
             entry: entry,
-            message:
-                entry.error?.message ??
-                'Das Dokument konnte nicht gelesen werden.',
+            message: switch (entry.error) {
+              final error? => entryErrorText(context.l10n, error),
+              null => 'Das Dokument konnte nicht gelesen werden.',
+            },
             onRetry: _saving ? null : _retry,
             onDelete: _saving ? null : _delete,
           ),

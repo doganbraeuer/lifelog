@@ -166,7 +166,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         );
         occurrence = list.occurrences.where(sameOccurrence).firstOrNull;
       } on ApiException catch (e) {
-        if (mounted) _show(e.message);
+        if (mounted) _show(errorText(context.l10n, e));
         return;
       }
     }
@@ -266,7 +266,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
       _sync?.cancelReminderOf(routine.id, occurrence.dueAt);
       _report(routine, result);
     } on ApiException catch (e) {
-      if (mounted) _show(e.message);
+      if (mounted) _show(errorText(context.l10n, e));
     } finally {
       if (mounted) setState(() => _busy.remove(routine.id));
     }
@@ -343,7 +343,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     try {
       await widget.api.deleteRoutineLog(routine.id, log.id);
     } on ApiException catch (e) {
-      if (mounted) _show(e.message);
+      if (mounted) _show(errorText(context.l10n, e));
     }
     if (mounted) _changed();
   }
@@ -432,7 +432,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
                   Icons.error_outline,
                   color: theme.colorScheme.error,
                 ),
-                title: Text(error.message),
+                title: Text(errorText(context.l10n, error)),
                 trailing: TextButton(
                   onPressed: reload,
                   child: const Text('Erneut versuchen'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../l10n/routine_labels.dart';
@@ -184,7 +185,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _errors[_partOf(e)] = e.message;
+        _errors[_partOf(e)] = errorText(context.l10n, e);
       });
     }
   }

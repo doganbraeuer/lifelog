@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
 import '../l10n/l10n.dart';
 import '../l10n/routine_labels.dart';
 import '../model/plain_date.dart';
@@ -102,7 +103,7 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.message;
+        _error = errorText(context.l10n, e);
       });
     }
   }

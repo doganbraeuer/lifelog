@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
+import '../l10n/l10n.dart';
 import '../session/password_rules.dart';
 import '../session/session_controller.dart';
 import '../widgets/password_field.dart';
-import 'login_screen.dart' show tooManyAttemptsText;
 
 /// Message after a successful password change (docs/API.md 3.14: all other
 /// tokens of the account end).
@@ -72,9 +73,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.code == ErrorCode.tooManyAttempts
-            ? tooManyAttemptsText(e)
-            : e.message;
+        _error = errorText(context.l10n, e);
       });
     }
   }
