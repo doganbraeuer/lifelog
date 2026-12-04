@@ -949,7 +949,7 @@ class _QueueCard extends StatelessWidget {
             if (pause != null) ...[
               const SizedBox(height: 12),
               Text(
-                pause.message,
+                pause.textIn(context.l10n),
                 style: TextStyle(color: colors.onErrorContainer),
               ),
               Align(
@@ -967,7 +967,7 @@ class _QueueCard extends StatelessWidget {
                 '${duplicates.length} schon vorhanden',
                 style: theme.textTheme.titleSmall,
               ),
-              for (final notice in duplicates) _noticeLine(notice),
+              for (final notice in duplicates) _noticeLine(context, notice),
             ],
             if (notPossible.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -975,7 +975,7 @@ class _QueueCard extends StatelessWidget {
                 '${notPossible.length} nicht möglich',
                 style: theme.textTheme.titleSmall,
               ),
-              for (final notice in notPossible) _noticeLine(notice),
+              for (final notice in notPossible) _noticeLine(context, notice),
             ],
           ],
         ),
@@ -983,14 +983,14 @@ class _QueueCard extends StatelessWidget {
     );
   }
 
-  Widget _noticeLine(QueueNotice notice) {
+  Widget _noticeLine(BuildContext context, QueueNotice notice) {
     final entryId = notice.entryId;
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(notice.text),
+          Text(notice.textIn(context.l10n)),
           if (entryId != null)
             Align(
               alignment: Alignment.centerRight,

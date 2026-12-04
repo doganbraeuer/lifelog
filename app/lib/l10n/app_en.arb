@@ -375,6 +375,10 @@
   "@errorNetworkOffline": {
     "description": "Error message when the phone cannot reach the server."
   },
+  "errorUploadPausedConnection": "No connection to the server. The other files wait until you try again.",
+  "@errorUploadPausedConnection": {
+    "description": "Upload screen, under the upload progress: sending stopped after several tries without a connection; the remaining files stay in the queue until the user taps 'Try again'."
+  },
   "errorUnexpectedIncomplete": "The server's answer is incomplete.",
   "@errorUnexpectedIncomplete": {
     "description": "Error message when the server's answer is missing something the app needs."

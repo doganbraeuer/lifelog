@@ -4,16 +4,17 @@ import '../model/routine.dart';
 
 /// What happened when a log was sent for an occurrence.
 class LogResult {
-  const LogResult.logged(RoutineLog this.log) : alreadyLoggedMessage = null;
+  const LogResult.logged(RoutineLog this.log) : alreadyLogged = null;
 
-  const LogResult.alreadyLogged(String this.alreadyLoggedMessage) : log = null;
+  const LogResult.alreadyLogged(ApiException this.alreadyLogged) : log = null;
 
   /// The new log; `null` if the occurrence already had one.
   final RoutineLog? log;
 
-  /// The backend's message for `409 ROUTINE_LOG_EXISTS` („Dieser Termin ist
-  /// schon eingetragen.“), shown as information, not as an error.
-  final String? alreadyLoggedMessage;
+  /// The backend's `409 ROUTINE_LOG_EXISTS`; its text („Dieser Termin ist
+  /// schon eingetragen.“, from error_texts.dart) is shown as information,
+  /// not as an error.
+  final ApiException? alreadyLogged;
 }
 
 /// `POST /routines/{id}/logs` for an occurrence. `409 ROUTINE_LOG_EXISTS`
@@ -41,7 +42,7 @@ Future<LogResult> logOccurrence(
     return LogResult.logged(log);
   } on ApiException catch (e) {
     if (e.code == ErrorCode.routineLogExists) {
-      return LogResult.alreadyLogged(e.message);
+      return LogResult.alreadyLogged(e);
     }
     rethrow;
   }

@@ -239,7 +239,7 @@ void main() {
       expect(mock.sentNames, ['x.pdf', 'ok.pdf']);
       expect(queue.sent, 1);
       expect(
-        queue.notices.single.text,
+        queue.notices.single.textIn(de),
         startsWith('nicht möglich: x.pdf – Dieser Dateityp'),
       );
       expect(storage.files, isEmpty);
@@ -258,8 +258,14 @@ void main() {
 
       expect(mock.sentNames, ['gross.pdf']);
       expect(
-        queue.notices.single.text,
+        queue.notices.single.textIn(de),
         'nicht möglich: gross.pdf – Die Datei ist größer als 10 MB.',
+      );
+      // The reason follows the app's language; the frame „nicht möglich“
+      // is a screen text and stays German until i18n PR 5.
+      expect(
+        queue.notices.single.textIn(en),
+        'nicht möglich: gross.pdf – The file is larger than 10 MB.',
       );
       expect(queue.isDone, isTrue);
     });
@@ -319,8 +325,12 @@ void main() {
       expect(mock.sentNames, ['limitreached.pdf']);
       expect(queue.pause?.reason, QueuePauseReason.limit);
       expect(
-        queue.pause?.message,
+        queue.pause?.textIn(de),
         'Du hast dein Tageslimit erreicht. Morgen geht es weiter.',
+      );
+      expect(
+        queue.pause?.textIn(en),
+        "You've reached your daily limit. You can continue tomorrow.",
       );
       expect(queue.items.map((i) => i.fileName), ['limitreached.pdf', 'b.pdf']);
       expect(storage.files, hasLength(2));
@@ -353,9 +363,14 @@ void main() {
       expect(mock.sentNames, hasLength(4));
       expect(queue.pause?.reason, QueuePauseReason.connection);
       expect(
-        queue.pause?.message,
+        queue.pause?.textIn(de),
         'Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es '
         'erneut versuchst.',
+      );
+      expect(
+        queue.pause?.textIn(en),
+        'No connection to the server. The other files wait until you try '
+        'again.',
       );
 
       // Stopped for good: no more attempts by itself.

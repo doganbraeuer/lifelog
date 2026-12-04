@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../model/plain_date.dart';
@@ -291,7 +292,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   void _report(Routine routine, LogResult result) {
     final log = result.log;
     if (log == null) {
-      _show(result.alreadyLoggedMessage!);
+      _show(errorText(context.l10n, result.alreadyLogged!));
       return;
     }
     final what = log.status == LogStatus.done ? 'erledigt' : 'ausgelassen';

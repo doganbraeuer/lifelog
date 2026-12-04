@@ -566,6 +566,12 @@ abstract class AppLocalizations {
   /// **'No connection to the server. Please check your internet connection.'**
   String get errorNetworkOffline;
 
+  /// Upload screen, under the upload progress: sending stopped after several tries without a connection; the remaining files stay in the queue until the user taps 'Try again'.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection to the server. The other files wait until you try again.'**
+  String get errorUploadPausedConnection;
+
   /// Error message when the server's answer is missing something the app needs.
   ///
   /// In en, this message translates to:

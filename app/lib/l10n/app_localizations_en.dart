@@ -313,6 +313,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No connection to the server. Please check your internet connection.';
 
   @override
+  String get errorUploadPausedConnection =>
+      'No connection to the server. The other files wait until you try again.';
+
+  @override
   String get errorUnexpectedIncomplete => 'The server\'s answer is incomplete.';
 
   @override

@@ -78,6 +78,7 @@
   "errorRoutineLimitOther": "Das Limit für Routinen ist erreicht.",
   "errorNetworkTimeout": "Der Server antwortet nicht. Bitte später noch einmal versuchen.",
   "errorNetworkOffline": "Keine Verbindung zum Server. Bitte prüfe die Internetverbindung.",
+  "errorUploadPausedConnection": "Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es erneut versuchst.",
   "errorUnexpectedIncomplete": "Die Antwort des Servers ist unvollständig.",
   "errorUnexpectedStatus": "Unerwartete Antwort vom Server (Status {status}).",
   "errorUnexpectedResponse": "Unerwartete Antwort des Servers.",

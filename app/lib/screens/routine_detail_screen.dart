@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../l10n/routine_labels.dart';
@@ -221,7 +222,9 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       today: _today,
     );
     if (result == null || !mounted) return;
-    if (result.alreadyLoggedMessage case final message?) _show(message);
+    if (result.alreadyLogged case final error?) {
+      _show(errorText(context.l10n, error));
+    }
     widget.onChanged?.call();
     await _load();
   }

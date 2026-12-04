@@ -316,6 +316,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Keine Verbindung zum Server. Bitte prüfe die Internetverbindung.';
 
   @override
+  String get errorUploadPausedConnection =>
+      'Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es erneut versuchst.';
+
+  @override
   String get errorUnexpectedIncomplete =>
       'Die Antwort des Servers ist unvollständig.';
 
