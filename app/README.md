@@ -36,6 +36,18 @@ translated.
   reviewed it and it is added to `reviewedLanguages`
   (`lib/l10n/app_language.dart`). `test/l10n/arb_test.dart` checks keys,
   placeholders and the language name; the tests must be green.
+- Errors: the `message` of an `ApiException` or `EntryError` is never
+  shown directly. `lib/l10n/error_texts.dart` gives the text in the app's
+  language: `errorText(context.l10n, error)`, `entryErrorText` for a failed
+  entry, `fieldErrorText` for `details.field` and `details.reason`. Codes
+  with one fixed text come from the ARB files. Where backend and mock word
+  the same thing differently, and for field errors without a known
+  `reason`, German shows the server's `message` and other languages get
+  their own sentence; an unknown code gets `errorGeneric` with the code.
+  The app's own codes (`NETWORK_ERROR`, `UNEXPECTED_RESPONSE`,
+  `PICK_FAILED`, `RECORDING_FAILED`) name their case in `details.cause`
+  (`ErrorCause`). A new code needs a case there and in
+  `test/l10n/error_texts_test.dart`.
 - The generated `lib/l10n/app_localizations*.dart` are committed. After
   changing an `.arb` file run `flutter gen-l10n` (`flutter pub get` and
   `flutter run` do it too) and commit the result; CI fails if they are
