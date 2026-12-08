@@ -1341,8 +1341,9 @@ new version. Read-only under „Einstellungen“ → „Hinweis zum Datenschutz�
 
 #### Behind the scenes
 
-- The text and its version (`consentVersion = "2026-11-26"`) are constants
-  in `app/lib/session/consent_text.dart`.
+- The text is in the ARB files (`app/lib/l10n/app_<language>.arb`,
+  `consentP1` to `consentP7`), its version (`consentVersion =
+  "2026-11-26"`) in `app/lib/session/consent_text.dart`.
 - Version 2026-11-26 (until then 2026-11-23) adds [routines](#16-routines)
   (API.md §5, 2026-11-23, point 13): routines and their logs (done,
   skipped, amounts) are stored in MongoDB Atlas in Frankfurt and do not go
@@ -1393,8 +1394,9 @@ overview.
   English if the app does not have it) or one of the app's languages, each
   named in itself; a language no native speaker has reviewed yet shows
   „(Entwurf)“. Applies at once; documents and what you type are never
-  translated. So far only this setting itself is translated; the other
-  screens follow.
+  translated. So far the login, the password, the consent, the settings,
+  the modules screen and the tab bar are translated; the other screens
+  follow.
 - „Abmelden“ → „Abmelden?“ → „Abmelden“.
 - Only in debug builds („Nur in der Entwicklerversion“): „Nächste
   Erinnerung jetzt zeigen“ shows the reminder of a routine at once: the

@@ -48,6 +48,13 @@ translated.
   `PICK_FAILED`, `RECORDING_FAILED`) name their case in `details.cause`
   (`ErrorCause`). A new code needs a case there and in
   `test/l10n/error_texts_test.dart`.
+- Logic returns enums, not sentences: `checkNewPassword` returns a
+  `NewPasswordProblem`, the session a `SessionNotice`. The text comes from
+  the screen or from `lib/l10n/error_texts.dart` (`newPasswordProblemText`).
+- The consent notice (`consentP1` to `consentP7`): every change in
+  substance, in any language, needs a new `consentVersion`
+  (`lib/session/consent_text.dart`). The English text is not reviewed yet;
+  it has to be before a real release.
 - The generated `lib/l10n/app_localizations*.dart` are committed. After
   changing an `.arb` file run `flutter gen-l10n` (`flutter pub get` and
   `flutter run` do it too) and commit the result; CI fails if they are

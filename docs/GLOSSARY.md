@@ -416,12 +416,23 @@ Tight places: tab labels about 10 characters, the large button
 | Wie am Handy | Same as phone | language follows the phone; new |
 | (Entwurf) | (draft) | after a language whose texts are not reviewed yet; new |
 | Anzeigename / Anzeigename ändern | Your name / Change name | settings |
+| Angemeldet als … | Logged in as … | settings |
+| Nächste Erinnerung jetzt zeigen | Show next reminder now | settings, debug builds only |
+| Nur in der Entwicklerversion | Developer version only | settings, debug builds only |
+| Willkommen bei Lifelog | Welcome to Lifelog | login |
 | Benutzername / Passwort | Username / Password | login |
+| Passwort vergessen? | Forgot your password? | login |
 | Anmelden / Abmelden | Log in / Log out | login, settings |
+| Startpasswort | start password | the password given out with the account; password screen |
+| Eigenes Passwort festlegen | Choose your password | password screen after a start password |
 | Passwort ändern / Bisheriges Passwort / Neues Passwort | Change password / Current password / New password | password screen |
+| Neues Passwort wiederholen | Repeat new password | password screen |
+| Passwort speichern | Save password | password screen |
 | Passwort anzeigen / Passwort verbergen | Show password / Hide password | eye icon, screen reader |
+| Bevor du startest | Before you start | consent |
 | Hinweis zum Datenschutz | Privacy notice | consent, settings |
 | Zustimmen / Nicht jetzt | Agree / Not now | consent |
+| Mock | Mock | badge in the app bar when no backend is connected |
 | Speichern / Abbrechen / Löschen / Bearbeiten | Save / Cancel / Delete / Edit | buttons |
 | Verwerfen / Schließen / Weiter / Später | Discard / Close / Continue / Later | buttons |
 
@@ -793,14 +804,14 @@ wording is in [UI terms](#ui-terms-2026-12-04).
 | Anmelden (Bildschirm) | login screen | `LoginScreen`; „Anmelden“ |
 | Eigenes Passwort festlegen / Passwort ändern | change password screen | `ChangePasswordScreen(mandatory: …)` |
 | Einwilligung, Hinweis zum Datenschutz | consent screen | `ConsentScreen(readOnly: …)`; „Bevor du startest“, „Zustimmen“, „Nicht jetzt“ |
-| Text und Version der Einwilligung | consent text, consent version | `consentTitle`, `consentParagraphs`, `consentVersion` (`"2026-11-26"`, with routines; before `"2026-11-23"`, `"2026-11-18"`); `session/consent_text.dart` |
+| Text und Version der Einwilligung | consent text, consent version | `consentParagraphs`, `consentLeadIn`, `consentContactEmail`, `consentVersion` (`"2026-11-26"`, with routines; before `"2026-11-23"`, `"2026-11-18"`); `session/consent_text.dart`; the texts are `consentTitle` and `consentP1` to `consentP7` in the ARB files |
 | Einstellungen | settings screen | `SettingsScreen`; „Einstellungen“, `largeButtonIconSize` (36, shared with „Übersicht“; `widgets/navigation.dart`) |
 | Passwortfeld mit Augen-Symbol | password field | `PasswordField`; `widgets/password_field.dart` |
-| Passwortregeln der App | password rules | `checkNewPassword`, `minPasswordLength` (10), `maxPasswordBytes` (72); `session/password_rules.dart` |
+| Passwortregeln der App | password rules | `checkNewPassword`, `NewPasswordProblem` (`currentMissing`, `tooShort`, `tooLong`, `sameAsCurrent`, `mismatch`), `minPasswordLength` (10), `maxPasswordBytes` (72); `session/password_rules.dart`; the text is `newPasswordProblemText`; `l10n/error_texts.dart` |
 | Wartezeit in Minuten | wait hint | `waitHint` („Bitte warte etwa 1 Minute.“ / „… 3 Minuten.“) |
-| Hinweis nach Ende der Sitzung | relogin notice | `reloginNotice` („Bitte melde dich erneut an.“) |
-| Meldung nach Passwortwechsel | password changed message | `passwordChangedMessage` („Passwort geändert. Andere Geräte wurden abgemeldet.“) |
-| Anzeigename prüfen | check display name | `checkDisplayName`, `maxDisplayNameLength` (50) |
+| Hinweis nach Ende der Sitzung | session notice | `SessionNotice` (`relogin`), `SessionController.notice`; `loginNoticeRelogin` in the ARB files („Bitte melde dich erneut an.“) |
+| Meldung nach Passwortwechsel | password changed message | `passwordChanged` in the ARB files („Passwort geändert. Andere Geräte wurden abgemeldet.“) |
+| Anzeigename prüfen | valid display name | `isValidDisplayName`, `maxDisplayNameLength` (50) |
 | Testkonten des Mocks | mock accounts | `tester01` / `MockApiClient.mockStartPassword`, `admin` / `MockApiClient.mockAdminPassword` |
 | Auslöser Tageslimit im Mock | limit trigger | `limitreached` in file name, text, question or recording name |
 
