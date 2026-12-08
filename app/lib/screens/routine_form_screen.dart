@@ -9,7 +9,7 @@ import '../l10n/routine_labels.dart';
 import '../l10n/routine_texts.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
-import '../model/routine_texts.dart';
+import '../widgets/amount_field.dart';
 import '../widgets/time_input_dialog.dart';
 import 'routine_actions.dart';
 
@@ -66,9 +66,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
   late final Routine? _old = widget.routine;
   late final _name = TextEditingController(text: _old?.name ?? '');
   late var _withAmount = _old?.amount != null;
-  late final _amount = TextEditingController(
-    text: _old?.amount == null ? '' : formatAmount(_old!.amount!),
-  );
+  late final _amount = AmountController(_old?.amount);
   late final _unit = TextEditingController(text: _old?.unit ?? '');
   late var _frequency = _old?.schedule.frequency ?? Frequency.daily;
   late var _interval = _old?.schedule.interval ?? 1;
@@ -131,11 +129,9 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
     double? amount;
     String? unit;
     if (_withAmount) {
-      amount = parseAmount(_amount.text);
-      if (amount == null) {
-        _errors[_Part.amount] = (l) => l.amountInvalid;
-      } else if (!(amount > 0) || amount > 100000) {
-        _errors[_Part.amount] = (l) => l.errorFieldAmount;
+      amount = _amount.amount;
+      if (_amount.problem case final problem?) {
+        _errors[_Part.amount] = problem.text;
       }
       final text = _unit.text.trim();
       unit = text.isEmpty ? null : text;
@@ -307,14 +303,15 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
               children: [
                 Expanded(
                   flex: 2,
-                  child: TextField(
-                    key: const ValueKey('routine-amount'),
+                  child: AmountField(
+                    fieldKey: const ValueKey('routine-amount'),
                     controller: _amount,
+                    unit: _unit.text,
                     enabled: !_busy,
-                    style: theme.textTheme.titleLarge,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
+                    // Typing removes the error, which would hide how the
+                    // amount is read.
+                    onChanged: (_) =>
+                        setState(() => _errors.remove(_Part.amount)),
                     decoration: InputDecoration(
                       labelText: l10n.routineAmount,
                       border: const OutlineInputBorder(),
@@ -338,6 +335,9 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                       errorText: errorOf(_Part.unit),
                       errorMaxLines: 3,
                     ),
+                    // The amount field shows the unit too.
+                    onChanged: (_) =>
+                        setState(() => _errors.remove(_Part.unit)),
                   ),
                 ),
               ],

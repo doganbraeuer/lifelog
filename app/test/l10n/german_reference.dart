@@ -1,7 +1,8 @@
 // The German formatting the screens used before formats.dart, copied word
-// for word from the removed lib/widgets/format.dart, the month names of
-// lib/model/timeline_groups.dart and lib/model/routine_texts.dart, so that
-// formats_test can keep checking „German stays exactly the same“.
+// for word from the removed lib/widgets/format.dart and
+// lib/model/routine_texts.dart and the month names of
+// lib/model/timeline_groups.dart, so that formats_test can keep checking
+// „German stays exactly the same“.
 import 'package:lifelog/model/routine.dart';
 
 /// German month names for display (without `intl`).

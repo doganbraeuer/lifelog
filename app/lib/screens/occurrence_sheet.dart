@@ -8,8 +8,8 @@ import '../l10n/routine_labels.dart';
 import '../l10n/routine_texts.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
-import '../model/routine_texts.dart';
 import '../routines/log_occurrence.dart';
+import '../widgets/amount_field.dart';
 import 'routine_actions.dart';
 
 /// One occurrence („Termin“) in a bottom sheet with large buttons: „Ja,
@@ -71,11 +71,7 @@ class OccurrenceSheet extends StatefulWidget {
 }
 
 class _OccurrenceSheetState extends State<OccurrenceSheet> {
-  late final _amount = TextEditingController(
-    text: widget.routine.amount == null
-        ? ''
-        : formatAmount(widget.routine.amount!),
-  );
+  late final _amount = AmountController(widget.routine.amount);
   var _busy = false;
   String? _error;
 
@@ -110,17 +106,11 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
   }
 
   void _saveAmount() {
-    final amount = parseAmount(_amount.text);
-    if (amount == null) {
-      setState(() => _error = context.l10n.amountInvalid);
+    if (_amount.problem case final problem?) {
+      setState(() => _error = problem.text(context.l10n));
       return;
     }
-    if (!(amount > 0) || amount > 100000) {
-      // The same rule and text as the backend (3.16).
-      setState(() => _error = context.l10n.errorFieldAmount);
-      return;
-    }
-    _send(LogStatus.done, amount: amount);
+    _send(LogStatus.done, amount: _amount.amount);
   }
 
   @override
@@ -172,15 +162,12 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
             ),
           ] else ...[
             if (routine.amount != null) ...[
-              TextField(
-                key: const ValueKey('occurrence-amount'),
+              AmountField(
+                fieldKey: const ValueKey('occurrence-amount'),
                 controller: _amount,
+                unit: routine.unit,
                 autofocus: widget.focusAmount,
                 enabled: !_busy,
-                style: theme.textTheme.titleLarge,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _saveAmount(),
                 decoration: InputDecoration(

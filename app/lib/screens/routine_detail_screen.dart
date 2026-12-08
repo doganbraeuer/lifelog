@@ -10,7 +10,7 @@ import '../l10n/routine_labels.dart';
 import '../l10n/routine_texts.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
-import '../model/routine_texts.dart';
+import '../widgets/amount_field.dart';
 import '../widgets/error_view.dart';
 import '../widgets/navigation.dart';
 import 'occurrence_sheet.dart';
@@ -633,10 +633,8 @@ class _ExtraAmountDialog extends StatefulWidget {
 }
 
 class _ExtraAmountDialogState extends State<_ExtraAmountDialog> {
-  late final _amount = TextEditingController(
-    text: formatAmount(widget.routine.amount!),
-  );
-  String? _error;
+  late final _amount = AmountController(widget.routine.amount);
+  AmountProblem? _problem;
 
   @override
   void dispose() {
@@ -645,13 +643,10 @@ class _ExtraAmountDialogState extends State<_ExtraAmountDialog> {
   }
 
   void _submit() {
-    final amount = parseAmount(_amount.text);
-    if (amount == null) {
-      setState(() => _error = context.l10n.amountInvalid);
-    } else if (!(amount > 0) || amount > 100000) {
-      setState(() => _error = context.l10n.errorFieldAmount);
+    if (_amount.problem case final problem?) {
+      setState(() => _problem = problem);
     } else {
-      Navigator.pop(context, amount);
+      Navigator.pop(context, _amount.amount);
     }
   }
 
@@ -659,19 +654,20 @@ class _ExtraAmountDialogState extends State<_ExtraAmountDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(context.l10n.routineAddExtra),
-      content: TextField(
-        key: const ValueKey('extra-amount'),
+      content: AmountField(
+        fieldKey: const ValueKey('extra-amount'),
         controller: _amount,
+        unit: widget.routine.unit,
         autofocus: true,
-        style: Theme.of(context).textTheme.titleLarge,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        // Typing removes the error, which would hide how the amount is
+        // read.
+        onChanged: (_) => setState(() => _problem = null),
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
           labelText: context.l10n.routineAmount,
           suffixText: widget.routine.unit,
           helperText: context.l10n.routineExtraHelper,
-          helperMaxLines: 3,
-          errorText: _error,
+          errorText: _problem?.text(context.l10n),
           errorMaxLines: 3,
         ),
       ),
