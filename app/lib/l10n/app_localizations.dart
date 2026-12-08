@@ -1195,6 +1195,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Health data is specially protected. By tapping “Agree”, you explicitly consent to us processing it in this way for this test.'**
   String get consentP7;
+
+  /// Settings screen: title in the app bar; also the tooltip and screen reader text of the large gear button on the home screen that opens it. App bar, at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// Settings screen: first line, who is logged in on this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Logged in as {name} ({username})'**
+  String settingsLoggedInAs(String name, String username);
+
+  /// Settings screen: list tile that opens the dialog for the display name; also the title of that dialog. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Change name'**
+  String get settingsChangeName;
+
+  /// 'Change name' dialog: label of the text field, the name the app shows for the user (not the username for the login). At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get settingsNameLabel;
+
+  /// 'Change name' dialog: help text below the field. At most about 30 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'1 to {max} characters'**
+  String settingsNameHelper(int max);
+
+  /// Snack bar after the new display name was saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Name changed.'**
+  String get settingsNameChanged;
+
+  /// Settings screen: heading of the choice Normal, Large or Extra large for the status icons. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon size'**
+  String get settingsIconSizeTitle;
+
+  /// Settings screen: explanation below 'Icon size'. At most two lines.
+  ///
+  /// In en, this message translates to:
+  /// **'For the status icons in the timeline and in entries.'**
+  String get settingsIconSizeSubtitle;
+
+  /// Settings screen, only in debug builds: list tile that shows the next reminder of today at once, for trying it out. At most about 35 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Show next reminder now'**
+  String get settingsShowNextReminder;
+
+  /// Settings screen, only in debug builds: second line of 'Show next reminder now'. At most about 35 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer version only'**
+  String get settingsDebugOnly;
+
+  /// Snack bar after 'Show next reminder now' (only in debug builds) when no routine is due today anymore.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing else is due today.'**
+  String get settingsNoReminderLeft;
+
+  /// Title of the dialog that asks before logging out. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Log out?'**
+  String get settingsLogoutTitle;
+
+  /// Text of the 'Log out?' dialog. Its buttons are commonCancel and commonLogOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Next time you open the app, you will need your username and password again.'**
+  String get settingsLogoutMessage;
 }
 
 class _AppLocalizationsDelegate

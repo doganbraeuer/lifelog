@@ -674,4 +674,49 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get consentP7 =>
       'Health data is specially protected. By tapping “Agree”, you explicitly consent to us processing it in this way for this test.';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String settingsLoggedInAs(String name, String username) {
+    return 'Logged in as $name ($username)';
+  }
+
+  @override
+  String get settingsChangeName => 'Change name';
+
+  @override
+  String get settingsNameLabel => 'Your name';
+
+  @override
+  String settingsNameHelper(int max) {
+    return '1 to $max characters';
+  }
+
+  @override
+  String get settingsNameChanged => 'Name changed.';
+
+  @override
+  String get settingsIconSizeTitle => 'Icon size';
+
+  @override
+  String get settingsIconSizeSubtitle =>
+      'For the status icons in the timeline and in entries.';
+
+  @override
+  String get settingsShowNextReminder => 'Show next reminder now';
+
+  @override
+  String get settingsDebugOnly => 'Developer version only';
+
+  @override
+  String get settingsNoReminderLeft => 'Nothing else is due today.';
+
+  @override
+  String get settingsLogoutTitle => 'Log out?';
+
+  @override
+  String get settingsLogoutMessage =>
+      'Next time you open the app, you will need your username and password again.';
 }

@@ -691,4 +691,49 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get consentP7 =>
       'Gesundheitsdaten sind besonders geschützt. Mit „Zustimmen“ willigst du ausdrücklich ein, dass wir sie für diesen Test so verarbeiten.';
+
+  @override
+  String get settingsTitle => 'Einstellungen';
+
+  @override
+  String settingsLoggedInAs(String name, String username) {
+    return 'Angemeldet als $name ($username)';
+  }
+
+  @override
+  String get settingsChangeName => 'Anzeigename ändern';
+
+  @override
+  String get settingsNameLabel => 'Anzeigename';
+
+  @override
+  String settingsNameHelper(int max) {
+    return '1 bis $max Zeichen';
+  }
+
+  @override
+  String get settingsNameChanged => 'Anzeigename geändert.';
+
+  @override
+  String get settingsIconSizeTitle => 'Symbolgröße';
+
+  @override
+  String get settingsIconSizeSubtitle =>
+      'Für die Status-Symbole in der Zeitleiste und bei den Einträgen.';
+
+  @override
+  String get settingsShowNextReminder => 'Nächste Erinnerung jetzt zeigen';
+
+  @override
+  String get settingsDebugOnly => 'Nur in der Entwicklerversion';
+
+  @override
+  String get settingsNoReminderLeft => 'Heute ist kein Termin mehr offen.';
+
+  @override
+  String get settingsLogoutTitle => 'Abmelden?';
+
+  @override
+  String get settingsLogoutMessage =>
+      'Zum nächsten Öffnen brauchst du wieder Benutzername und Passwort.';
 }

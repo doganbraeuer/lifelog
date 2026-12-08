@@ -241,10 +241,9 @@ void main() {
       usePhoneInEnglish(tester);
       await tester.pumpWidget(testApp(fastMock()));
       await tester.pumpAndSettle();
-      // Neutral finders: the settings are translated in a later step.
-      await tester.tap(find.byKey(const ValueKey('settings-button')));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.password));
+      await tester.tap(find.text('Change password'));
       await tester.pumpAndSettle();
 
       expect(
@@ -331,10 +330,9 @@ void main() {
       usePhoneInEnglish(tester);
       await tester.pumpWidget(testApp(fastMock()));
       await tester.pumpAndSettle();
-      // Neutral finders: the settings are translated in a later step.
-      await tester.tap(find.byKey(const ValueKey('settings-button')));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.privacy_tip_outlined));
+      await tester.tap(find.text('Privacy notice'));
       await tester.pumpAndSettle();
 
       expect(inAppBar('Privacy notice'), findsOneWidget);
@@ -344,6 +342,141 @@ void main() {
       expectEnglishNotice(tester);
       expect(find.text('Not now'), findsNothing);
       expect(find.text('Agree'), findsNothing);
+    });
+  });
+
+  group('settings', () {
+    Future<MockApiClient> openSettings(
+      WidgetTester tester, {
+      bool withSampleData = true,
+    }) async {
+      usePhoneInEnglish(tester);
+      final mock = fastMock(withSampleData: withSampleData);
+      await tester.pumpWidget(testApp(mock));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      return mock;
+    }
+
+    testWidgets('every entry', (tester) async {
+      await openSettings(tester);
+
+      for (final text in [
+        'Settings',
+        'Logged in as admin (admin)',
+        'Change name',
+        'Change password',
+        'Privacy notice',
+        'Icon size',
+        'For the status icons in the timeline and in entries.',
+        'Language',
+        'Show next reminder now',
+        'Developer version only',
+        'Log out',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      for (final text in [
+        'Einstellungen',
+        'Angemeldet als admin (admin)',
+        'Anzeigename ändern',
+        'Passwort ändern',
+        'Hinweis zum Datenschutz',
+        'Symbolgröße',
+        'Für die Status-Symbole in der Zeitleiste und bei den Einträgen.',
+        'Sprache',
+        'Nächste Erinnerung jetzt zeigen',
+        'Nur in der Entwicklerversion',
+        'Abmelden',
+      ]) {
+        expect(find.text(text), findsNothing, reason: text);
+      }
+    });
+
+    testWidgets('„Change name“: dialog, error and message', (tester) async {
+      final mock = await openSettings(tester);
+      await tester.tap(find.text('Change name'));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(AlertDialog);
+      Finder inDialog(String text) =>
+          find.descendant(of: dialog, matching: find.text(text));
+      for (final text in [
+        'Change name',
+        'Your name',
+        '1 to 50 characters',
+        'Cancel',
+        'Save',
+      ]) {
+        expect(inDialog(text), findsOneWidget, reason: text);
+      }
+      for (final text in [
+        'Anzeigename ändern',
+        'Anzeigename',
+        '1 bis 50 Zeichen',
+        'Abbrechen',
+        'Speichern',
+      ]) {
+        expect(find.text(text), findsNothing, reason: text);
+      }
+
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pump();
+      expect(
+        inDialog('Your name must be 1 to 50 characters long.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Der Anzeigename muss'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'Erika');
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Name changed.'), findsOneWidget);
+      expect(find.text('Anzeigename geändert.'), findsNothing);
+      expect(find.text('Logged in as Erika (admin)'), findsOneWidget);
+      expect(mock.userForTest('admin').displayName, 'Erika');
+    });
+
+    testWidgets('„Log out?“: dialog, cancel and log out', (tester) async {
+      await openSettings(tester);
+      await tester.tap(find.text('Log out'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Log out?'), findsOneWidget);
+      expect(
+        find.text(
+          'Next time you open the app, you will need your username and '
+          'password again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Log out'), findsOneWidget);
+      for (final text in ['Abmelden?', 'Abmelden', 'Abbrechen']) {
+        expect(find.text(text), findsNothing, reason: text);
+      }
+      expect(find.textContaining('Zum nächsten Öffnen'), findsNothing);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Log out?'), findsNothing);
+      expect(find.text('Logged in as admin (admin)'), findsOneWidget);
+
+      await tester.tap(find.text('Log out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
+      await tester.pumpAndSettle();
+      expect(englishUsernameField(), findsOneWidget);
+    });
+
+    testWidgets('debug: no reminder left today', (tester) async {
+      await openSettings(tester, withSampleData: false);
+      await tester.tap(find.text('Show next reminder now'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nothing else is due today.'), findsOneWidget);
+      expect(find.text('Heute ist kein Termin mehr offen.'), findsNothing);
     });
   });
 

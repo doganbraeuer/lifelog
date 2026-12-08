@@ -62,6 +62,35 @@ void main() {
     // The seven paragraphs: consent_text_test.
   });
 
+  test('settings', () {
+    expect(de.settingsTitle, 'Einstellungen');
+    expect(
+      de.settingsLoggedInAs('Erika', 'tester01'),
+      'Angemeldet als Erika (tester01)',
+    );
+    expect(de.settingsChangeName, 'Anzeigename ändern');
+    expect(de.settingsNameLabel, 'Anzeigename');
+    expect(de.settingsNameHelper(50), '1 bis 50 Zeichen');
+    expect(de.settingsNameChanged, 'Anzeigename geändert.');
+    expect(
+      de.errorFieldDisplayName,
+      'Der Anzeigename muss 1 bis 50 Zeichen lang sein.',
+    );
+    expect(de.settingsIconSizeTitle, 'Symbolgröße');
+    expect(
+      de.settingsIconSizeSubtitle,
+      'Für die Status-Symbole in der Zeitleiste und bei den Einträgen.',
+    );
+    expect(de.settingsShowNextReminder, 'Nächste Erinnerung jetzt zeigen');
+    expect(de.settingsDebugOnly, 'Nur in der Entwicklerversion');
+    expect(de.settingsNoReminderLeft, 'Heute ist kein Termin mehr offen.');
+    expect(de.settingsLogoutTitle, 'Abmelden?');
+    expect(
+      de.settingsLogoutMessage,
+      'Zum nächsten Öffnen brauchst du wieder Benutzername und Passwort.',
+    );
+  });
+
   test('mock badge', () {
     expect(de.mockBadge, 'Mock');
     expect(

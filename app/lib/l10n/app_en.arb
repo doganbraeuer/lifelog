@@ -879,5 +879,76 @@
   "consentP7": "Health data is specially protected. By tapping “Agree”, you explicitly consent to us processing it in this way for this test.",
   "@consentP7": {
     "description": "Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 7 of 7. No colon with a space within the first 40 characters, otherwise the beginning would be shown in bold. Must quote the button exactly as in consentAgree. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion."
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Settings screen: title in the app bar; also the tooltip and screen reader text of the large gear button on the home screen that opens it. App bar, at most about 20 characters."
+  },
+  "settingsLoggedInAs": "Logged in as {name} ({username})",
+  "@settingsLoggedInAs": {
+    "description": "Settings screen: first line, who is logged in on this phone.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The display name the user chose.",
+        "example": "Erika"
+      },
+      "username": {
+        "type": "String",
+        "description": "The username for the login.",
+        "example": "tester01"
+      }
+    }
+  },
+  "settingsChangeName": "Change name",
+  "@settingsChangeName": {
+    "description": "Settings screen: list tile that opens the dialog for the display name; also the title of that dialog. At most about 25 characters."
+  },
+  "settingsNameLabel": "Your name",
+  "@settingsNameLabel": {
+    "description": "'Change name' dialog: label of the text field, the name the app shows for the user (not the username for the login). At most about 25 characters."
+  },
+  "settingsNameHelper": "1 to {max} characters",
+  "@settingsNameHelper": {
+    "description": "'Change name' dialog: help text below the field. At most about 30 characters.",
+    "placeholders": {
+      "max": {
+        "type": "int",
+        "description": "Largest number of characters.",
+        "example": "50"
+      }
+    }
+  },
+  "settingsNameChanged": "Name changed.",
+  "@settingsNameChanged": {
+    "description": "Snack bar after the new display name was saved."
+  },
+  "settingsIconSizeTitle": "Icon size",
+  "@settingsIconSizeTitle": {
+    "description": "Settings screen: heading of the choice Normal, Large or Extra large for the status icons. At most about 25 characters."
+  },
+  "settingsIconSizeSubtitle": "For the status icons in the timeline and in entries.",
+  "@settingsIconSizeSubtitle": {
+    "description": "Settings screen: explanation below 'Icon size'. At most two lines."
+  },
+  "settingsShowNextReminder": "Show next reminder now",
+  "@settingsShowNextReminder": {
+    "description": "Settings screen, only in debug builds: list tile that shows the next reminder of today at once, for trying it out. At most about 35 characters."
+  },
+  "settingsDebugOnly": "Developer version only",
+  "@settingsDebugOnly": {
+    "description": "Settings screen, only in debug builds: second line of 'Show next reminder now'. At most about 35 characters."
+  },
+  "settingsNoReminderLeft": "Nothing else is due today.",
+  "@settingsNoReminderLeft": {
+    "description": "Snack bar after 'Show next reminder now' (only in debug builds) when no routine is due today anymore."
+  },
+  "settingsLogoutTitle": "Log out?",
+  "@settingsLogoutTitle": {
+    "description": "Title of the dialog that asks before logging out. At most about 20 characters."
+  },
+  "settingsLogoutMessage": "Next time you open the app, you will need your username and password again.",
+  "@settingsLogoutMessage": {
+    "description": "Text of the 'Log out?' dialog. Its buttons are commonCancel and commonLogOut."
   }
 }

@@ -32,6 +32,28 @@ Future<FakeSessionStore> openSettings(
 }
 
 void main() {
+  group('isValidDisplayName', () {
+    test('1 to 50 characters after trimming', () {
+      expect(isValidDisplayName(''), isFalse);
+      expect(isValidDisplayName('   '), isFalse);
+      expect(isValidDisplayName(' E '), isTrue);
+      expect(isValidDisplayName('x' * 50), isTrue);
+      expect(isValidDisplayName('  ${'x' * 50}  '), isTrue);
+      expect(isValidDisplayName('x' * 51), isFalse);
+    });
+
+    test('an emoji counts as one character', () {
+      expect(isValidDisplayName('😀' * 50), isTrue);
+      expect(isValidDisplayName('😀' * 51), isFalse);
+    });
+
+    test('no control characters inside', () {
+      expect(isValidDisplayName('Erika\tMuster'), isFalse);
+      expect(isValidDisplayName('Erika\nMuster'), isFalse);
+      expect(isValidDisplayName('Erika Muster\n'), isTrue);
+    });
+  });
+
   testWidgets('large, visible settings icon on the „Bereiche“ screen', (
     tester,
   ) async {

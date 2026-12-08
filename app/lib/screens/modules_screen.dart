@@ -149,7 +149,7 @@ class _ModulesScreenState extends State<ModulesScreen>
             padding: const EdgeInsets.only(right: 12),
             child: IconButton.filledTonal(
               key: const ValueKey('settings-button'),
-              tooltip: 'Einstellungen',
+              tooltip: context.l10n.settingsTitle,
               iconSize: largeButtonIconSize,
               icon: const Icon(Icons.settings_outlined),
               onPressed: () => Navigator.push(

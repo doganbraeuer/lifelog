@@ -182,5 +182,18 @@
   "consentP4": "Wer deine Daten sehen kann: Deine Dokumente und Routinen sind nur für dich sichtbar, andere Nutzer haben keinen Zugriff. Auf Server und Datenbank haben nur die für den Betrieb Verantwortlichen und die genannten Dienstleister Zugriff. Deine Inhalte sehen wir uns nur an, wenn es zur Fehlerbehebung nötig ist und du vorher zugestimmt hast.",
   "consentP5": "Wie lange: Nach der Testphase löschen wir alles, außer du möchtest dein Konto behalten. Es gibt keine Sicherungskopie. Bei einem technischen Fehler können Daten verloren gehen.",
   "consentP6": "Widerruf: Du kannst jederzeit widerrufen. Schreib an {email}, dann löschen wir dein Konto mit allen Daten.",
-  "consentP7": "Gesundheitsdaten sind besonders geschützt. Mit „Zustimmen“ willigst du ausdrücklich ein, dass wir sie für diesen Test so verarbeiten."
+  "consentP7": "Gesundheitsdaten sind besonders geschützt. Mit „Zustimmen“ willigst du ausdrücklich ein, dass wir sie für diesen Test so verarbeiten.",
+  "settingsTitle": "Einstellungen",
+  "settingsLoggedInAs": "Angemeldet als {name} ({username})",
+  "settingsChangeName": "Anzeigename ändern",
+  "settingsNameLabel": "Anzeigename",
+  "settingsNameHelper": "1 bis {max} Zeichen",
+  "settingsNameChanged": "Anzeigename geändert.",
+  "settingsIconSizeTitle": "Symbolgröße",
+  "settingsIconSizeSubtitle": "Für die Status-Symbole in der Zeitleiste und bei den Einträgen.",
+  "settingsShowNextReminder": "Nächste Erinnerung jetzt zeigen",
+  "settingsDebugOnly": "Nur in der Entwicklerversion",
+  "settingsNoReminderLeft": "Heute ist kein Termin mehr offen.",
+  "settingsLogoutTitle": "Abmelden?",
+  "settingsLogoutMessage": "Zum nächsten Öffnen brauchst du wieder Benutzername und Passwort."
 }
