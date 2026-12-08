@@ -1,0 +1,327 @@
+// The routines in English: the English texts are there and no German is
+// left. German stays as before (routines_screen_test, reminders_test). The
+// names and units of the routines are what the user typed and stay German.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/model/plain_date.dart';
+import 'package:lifelog/model/routine.dart';
+import 'package:lifelog/platform/reminders.dart';
+import 'package:lifelog/reminders/reminder_plan.dart';
+import 'package:lifelog/screens/routine_form_screen.dart';
+
+import '../helpers.dart';
+import '../screens/routines_screen_test.dart' show idOf, inCard, navItem;
+import 'frame_language_test.dart' show usePhoneInEnglish;
+
+/// What the mock's sample routines contain: typed by the user, never
+/// translated.
+const _typed = ['Blutdruck messen', 'Wasser', 'Stück'];
+
+/// German letters and quotation marks, and German words of the routine
+/// screens that have none.
+final _german = RegExp(
+  '[äöüßÄÖÜ„]|'
+  r'\b(abbrechen|aktionen|andere|bearbeiten|beginn|bis|bitte|das|der|diese|'
+  r'diesen|einschalten|eintrag|eintragen|ende|erinnerungen|erledigt|'
+  r'ausgelassen|fehlt|fortsetzen|fortschritt|heute|ist|ja|kein|keine|keinen|'
+  r'menge|morgen|nein|neue|nicht|noch|offen|ohne|pausieren|pausiert|'
+  r'routinen|schon|stunde|termin|termine|terminen|uhrzeit|um|und|verlauf|von|'
+  r'weiter|weitere|wird|woche|zeitraum)\b',
+  caseSensitive: false,
+);
+
+/// Nothing on the screen is German except [content].
+void expectNoGerman(WidgetTester tester, {List<String> content = _typed}) {
+  final texts = [
+    for (final text in tester.widgetList<RichText>(find.byType(RichText)))
+      text.text.toPlainText(),
+    for (final tip in tester.widgetList<Tooltip>(find.byType(Tooltip)))
+      tip.message ?? '',
+  ];
+  for (final text in texts) {
+    var rest = text;
+    for (final typed in content) {
+      rest = rest.replaceAll(typed, '');
+    }
+    expect(rest, isNot(contains(_german)), reason: 'still German: "$text"');
+  }
+}
+
+/// The app with the phone in English, on the tab „Routines“.
+Future<void> openRoutinesInEnglish(
+  WidgetTester tester,
+  MockApiClient mock, {
+  FakeReminders? reminders,
+}) async {
+  usePhoneInEnglish(tester);
+  await tester.pumpWidget(testApp(mock, reminders: reminders));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Health'));
+  await tester.pumpAndSettle();
+  await tester.tap(navItem('Routines'));
+  await tester.pumpAndSettle();
+}
+
+Future<Routine> createRoutine(
+  MockApiClient mock,
+  String name, [
+  Map<String, dynamic> extra = const {},
+]) => mock.createRoutineFromJson({
+  'name': name,
+  'schedule': {
+    'frequency': 'daily',
+    'interval': 1,
+    'times': ['08:00'],
+  },
+  'startDate': '2026-11-01',
+  ...extra,
+});
+
+void main() {
+  test('expectNoGerman finds German', () {
+    for (final text in ['Für heute erledigt', 'Ja', 'bis 20:00', '„Tee“']) {
+      expect(text, contains(_german), reason: text);
+    }
+    for (final text in ['Today: 0 of 3,250 ml', 'Yes', 'New routine']) {
+      expect(text, isNot(contains(_german)), reason: text);
+    }
+  });
+
+  group('list', () {
+    testWidgets('today: progress, the next occurrence and the buttons', (
+      tester,
+    ) async {
+      await openRoutinesInEnglish(tester, fastMock());
+
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Routines'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Today'), findsOneWidget);
+      expect(
+        find.widgetWithText(FloatingActionButton, 'New routine'),
+        findsOneWidget,
+      );
+
+      const pressure = 'Blutdruck messen';
+      expect(inCard(pressure, find.text('Today: 0 of 2')), findsOne);
+      expect(
+        inCard(pressure, find.text('Due at 08:00 – still to do')),
+        findsOne,
+      );
+      expect(inCard(pressure, find.text('Yes')), findsOne);
+      expect(inCard(pressure, find.text('No')), findsOne);
+
+      expect(inCard('Vitamin D', find.text('Today: 2 of 2 Stück')), findsOne);
+      expect(inCard('Vitamin D', find.text('Done for today')), findsOne);
+
+      expect(inCard('Wasser', find.text('Today: 0 of 3,250 ml')), findsOne);
+      expect(inCard('Wasser', find.text('0 of 13 done')), findsOne);
+      expect(inCard('Wasser', find.text('Other amount')), findsOne);
+      expectNoGerman(tester);
+    });
+
+    testWidgets('an occurrence that is still ahead', (tester) async {
+      // Far in the future, so that it is not overdue on the real clock.
+      final mock = fastMock(
+        withSampleData: false,
+        clock: () => DateTime.utc(2090, 11, 4, 5),
+      );
+      await createRoutine(mock, 'Tea');
+      await openRoutinesInEnglish(tester, mock);
+
+      expect(inCard('Tea', find.text('Next: 08:00')), findsOne);
+      expectNoGerman(tester);
+    });
+
+    testWidgets('„Yes“ with „Undo“, then „No“', (tester) async {
+      await openRoutinesInEnglish(tester, fastMock());
+
+      await tester.tap(inCard('Blutdruck messen', find.text('Yes')));
+      await tester.pumpAndSettle();
+      expect(find.text('“Blutdruck messen” done.'), findsOneWidget);
+      expectNoGerman(tester);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(inCard('Blutdruck messen', find.text('Today: 0 of 2')), findsOne);
+
+      await tester.tap(inCard('Blutdruck messen', find.text('No')));
+      await tester.pumpAndSettle();
+      expect(find.text('“Blutdruck messen” skipped.'), findsOneWidget);
+    });
+
+    testWidgets('other routines: paused, upcoming, ended, not today', (
+      tester,
+    ) async {
+      final mock = fastMock(withSampleData: false);
+      Map<String, dynamic> weekly(int interval, String day) => {
+        'schedule': {
+          'frequency': 'weekly',
+          'interval': interval,
+          'weekdays': [day],
+          'times': ['07:00'],
+        },
+      };
+      final paused = await createRoutine(mock, 'Paused for now');
+      await mock.pauseRoutine(paused.id);
+      final until = await createRoutine(mock, 'Back soon');
+      await mock.pauseRoutine(until.id, until: PlainDate(2026, 11, 10));
+      await createRoutine(mock, 'In two weeks', {'startDate': '2026-11-20'});
+      await createRoutine(mock, 'Over', {
+        'startDate': '2026-10-01',
+        'endDate': '2026-10-10',
+      });
+      await createRoutine(mock, 'Fridays', weekly(1, 'fri'));
+      await createRoutine(mock, 'Tomorrow', weekly(1, 'thu'));
+      // Every 4 weeks from Monday, October 26: not in the next 7 days.
+      await createRoutine(mock, 'Rarely', {
+        ...weekly(4, 'mon'),
+        'startDate': '2026-10-26',
+      });
+
+      await openRoutinesInEnglish(tester, mock);
+      expect(find.text('Today'), findsNothing);
+      expect(find.text('Other routines'), findsOneWidget);
+      for (final text in [
+        'Paused\nDaily at 08:00',
+        'Paused until Nov 10, 2026\nDaily at 08:00',
+        'Starts on Nov 20, 2026\nDaily at 08:00',
+        'Ended on Oct 10, 2026\nDaily at 08:00',
+        'Next: Fri, Nov 6, 07:00\nWeekly on Fri at 07:00',
+        'Next: tomorrow, 07:00\nWeekly on Thu at 07:00',
+        'Nothing due in the next 7 days\nEvery 4 weeks on Mon at 07:00',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expectNoGerman(tester);
+    });
+
+    testWidgets('no routines: an explanation', (tester) async {
+      await openRoutinesInEnglish(tester, fastMock(withSampleData: false));
+      expect(find.text('No routines yet'), findsOneWidget);
+      expect(
+        find.text(
+          'A routine reminds you of something you want to do regularly, for '
+          'example taking vitamin D every morning. Tap “New routine” below.',
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester);
+    });
+
+    testWidgets('reloading fails: the error with „Try again“', (tester) async {
+      final mock = fastMock();
+      await openRoutinesInEnglish(tester, mock);
+      mock.simulateError = true;
+      await tester.tap(inCard('Blutdruck messen', find.text('Yes')));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextButton, 'Try again'), findsOneWidget);
+      expectNoGerman(tester);
+    });
+  });
+
+  group('reminders', () {
+    testWidgets('switched off: the notice and the hint to the settings', (
+      tester,
+    ) async {
+      await openRoutinesInEnglish(
+        tester,
+        fastMock(),
+        reminders: FakeReminders(permissionAnswer: ReminderPermission.denied),
+      );
+      expect(
+        find.text('Reminders are off. You can still record your routines.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Turn on'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Please allow notifications under Settings › Apps › Lifelog › '
+          'Notifications.',
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester);
+    });
+
+    testWidgets('the first routine: message, and why the app asks', (
+      tester,
+    ) async {
+      await openRoutinesInEnglish(
+        tester,
+        fastMock(withSampleData: false),
+        reminders: FakeReminders(permissionAnswer: ReminderPermission.denied),
+      );
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('routine-name')),
+        'Vitamin D',
+      );
+      final save = find.descendant(
+        of: find.byType(RoutineFormScreen),
+        matching: find.byType(FilledButton),
+      );
+      await tester.ensureVisible(save.last);
+      await tester.tap(save.last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('“Vitamin D” created.'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Reminders'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Lifelog needs your permission to show notifications, so it can '
+          'remind you of your routines.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Continue'), findsOneWidget);
+      expectNoGerman(tester);
+      await tester.tap(find.text('Later'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('of a routine or a time that no longer exists', (tester) async {
+      final mock = fastMock();
+      final reminders = FakeReminders();
+      await openRoutinesInEnglish(tester, mock, reminders: reminders);
+
+      reminders.onTap!(
+        ReminderTap(
+          module: 'health',
+          routineId: '6742c0a1b2c3d4e5f6a7b8c9',
+          dueAt: DateTime.utc(2026, 11, 4, 7),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('This routine no longer exists.'), findsOneWidget);
+
+      reminders.onTap!(
+        ReminderTap(
+          module: 'health',
+          routineId: await idOf(mock, 'Blutdruck messen'),
+          dueAt: DateTime.utc(2026, 11, 4, 7, 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('This scheduled time no longer exists.'),
+        findsOneWidget,
+      );
+      expectNoGerman(tester);
+    });
+  });
+}

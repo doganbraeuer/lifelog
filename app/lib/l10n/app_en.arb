@@ -505,6 +505,193 @@
       }
     }
   },
+  "routineNew": "New routine",
+  "@routineNew": {
+    "description": "Large button at the bottom of the routines list, and title of the form it opens. App bar, at most about 20 characters."
+  },
+  "routineYes": "Yes",
+  "@routineYes": {
+    "description": "Button on a routine's card and on its reminder: the routine is done. Very short; it stands next to routineNo and routineOtherAmount."
+  },
+  "routineNo": "No",
+  "@routineNo": {
+    "description": "Button on a routine's card and on its reminder: the routine is skipped this time. Very short."
+  },
+  "routineOtherAmount": "Other amount",
+  "@routineOtherAmount": {
+    "description": "Button on a routine's card and on its reminder: done, but with another amount than planned. Also the label of the field for that amount. Very short, at most about 15 characters."
+  },
+  "routineMessageDone": "“{name}” done.",
+  "@routineMessageDone": {
+    "description": "Message at the bottom after a routine was marked as done, with the button commonUndo.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineMessageSkipped": "“{name}” skipped.",
+  "@routineMessageSkipped": {
+    "description": "Message at the bottom after a routine was marked as skipped, with the button commonUndo.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineMessageCreated": "“{name}” created.",
+  "@routineMessageCreated": {
+    "description": "Message at the bottom after a new routine was saved.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineMessageDeleted": "“{name}” deleted.",
+  "@routineMessageDeleted": {
+    "description": "Message at the bottom after a routine was deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineProgressCount": "{done} of {due} done",
+  "@routineProgressCount": {
+    "description": "How many scheduled times are done (routines list, routine detail), below the amount reached. One line, at most about 35 characters.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "description": "How many scheduled times are done.",
+        "example": "4"
+      },
+      "due": {
+        "type": "int",
+        "description": "How many scheduled times there are in all.",
+        "example": "13"
+      }
+    }
+  },
+  "routinesGone": "This routine no longer exists.",
+  "@routinesGone": {
+    "description": "Message at the bottom after a tap on a reminder whose routine was deleted."
+  },
+  "routinesOccurrenceGone": "This scheduled time no longer exists.",
+  "@routinesOccurrenceGone": {
+    "description": "Message at the bottom after a tap on a reminder whose time is no longer part of the routine's plan."
+  },
+  "routinesPermissionTitle": "Reminders",
+  "@routinesPermissionTitle": {
+    "description": "Title of the dialog after the first routine, before the phone asks for the permission to show notifications."
+  },
+  "routinesPermissionText": "Lifelog needs your permission to show notifications, so it can remind you of your routines.",
+  "@routinesPermissionText": {
+    "description": "Text of the dialog routinesPermissionTitle. Its buttons are commonLater and commonContinue."
+  },
+  "routinesRemindersOff": "Reminders are off. You can still record your routines.",
+  "@routinesRemindersOff": {
+    "description": "Card at the top of the routines list when the app may not show notifications. Below it stands the button routinesTurnOn."
+  },
+  "routinesTurnOn": "Turn on",
+  "@routinesTurnOn": {
+    "description": "Button below routinesRemindersOff: asks for the permission to show notifications. At most about 20 characters."
+  },
+  "routinesAllowHint": "Please allow notifications under Settings › Apps › Lifelog › Notifications.",
+  "@routinesAllowHint": {
+    "description": "Message at the bottom when the phone no longer asks for the permission and the app opens the phone's settings instead. Use the words of the phone's own settings in this language."
+  },
+  "routinesToday": "Today",
+  "@routinesToday": {
+    "description": "Heading in the routines list above the routines that are due today."
+  },
+  "routinesOther": "Other routines",
+  "@routinesOther": {
+    "description": "Heading in the routines list above the routines that are not due today."
+  },
+  "routinesEmptyTitle": "No routines yet",
+  "@routinesEmptyTitle": {
+    "description": "Title on the routines tab when there are no routines."
+  },
+  "routinesEmptyText": "A routine reminds you of something you want to do regularly, for example taking vitamin D every morning. Tap “New routine” below.",
+  "@routinesEmptyText": {
+    "description": "Explanation below routinesEmptyTitle. The words in quotation marks are the button routineNew."
+  },
+  "routinesDoneToday": "Done for today",
+  "@routinesDoneToday": {
+    "description": "Card of a routine whose scheduled times of today are all done or skipped. One line, at most about 25 characters."
+  },
+  "routinesOverdue": "Due at {time} – still to do",
+  "@routinesOverdue": {
+    "description": "Card of a routine: a scheduled time of today has passed and is neither done nor skipped. Red.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routinesNext": "Next: {when}",
+  "@routinesNext": {
+    "description": "Routines list: when the routine is due next.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "description": "The time of today ('20:00'), or with the day (routineWhenTomorrow, routineWhenDate).",
+        "example": "tomorrow, 08:00"
+      }
+    }
+  },
+  "routinesPaused": "Paused",
+  "@routinesPaused": {
+    "description": "Routines list, below the name of a routine that is paused until the user resumes it."
+  },
+  "routinesPausedUntil": "Paused until {date}",
+  "@routinesPausedUntil": {
+    "description": "Routines list, below the name of a routine that is paused up to and including a day.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The last day of the pause.",
+        "example": "Nov 10, 2026"
+      }
+    }
+  },
+  "routinesStartsOn": "Starts on {date}",
+  "@routinesStartsOn": {
+    "description": "Routines list, below the name of a routine that has not started yet.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The first day of the routine.",
+        "example": "Nov 10, 2026"
+      }
+    }
+  },
+  "routinesEndedOn": "Ended on {date}",
+  "@routinesEndedOn": {
+    "description": "Routines list, below the name of a routine that is over.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The last day of the routine.",
+        "example": "Nov 10, 2026"
+      }
+    }
+  },
+  "routinesNothingSoon": "Nothing due in the next 7 days",
+  "@routinesNothingSoon": {
+    "description": "Routines list, below the name of a routine that is active but not due soon."
+  },
   "errorGeneric": "Something went wrong ({code}). Please try again.",
   "@errorGeneric": {
     "description": "Error message for an error the app has no own text for (an unknown error code, or a request the server refused as a whole). Shown in a snack bar or an error card.",
@@ -1013,6 +1200,18 @@
   "@commonLogOut": {
     "description": "Ends the login on this phone: list tile in the settings, button in the 'Log out?' dialog, and the button below 'Choose your password'. Dialog button, at most about 15 characters."
   },
+  "commonContinue": "Continue",
+  "@commonContinue": {
+    "description": "Button in a dialog that explains something and goes on to the next step, e.g. before the phone asks for the permission for reminders. Dialog button, at most about 15 characters."
+  },
+  "commonLater": "Later",
+  "@commonLater": {
+    "description": "Button in a dialog that closes it without doing anything now, next to commonContinue. Dialog button, at most about 15 characters."
+  },
+  "commonUndo": "Undo",
+  "@commonUndo": {
+    "description": "Button in a message at the bottom of the screen that takes back what the message reports, e.g. 'Vitamin D done.' At most about 12 characters."
+  },
   "loginLogIn": "Log in",
   "@loginLogIn": {
     "description": "Login screen: title in the app bar and the button that sends username and password. App bar, at most about 20 characters."
@@ -1287,7 +1486,7 @@
   },
   "navRoutines": "Routines",
   "@navRoutines": {
-    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the routines with their reminders."
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the routines with their reminders. Four tabs share one row, at most about 10 characters."
   },
   "navUpload": "Upload",
   "@navUpload": {

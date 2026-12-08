@@ -148,7 +148,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   Future<void> _openReminder(ReminderTap tap) async {
     final routine = _routines!.where((r) => r.id == tap.routineId).firstOrNull;
     if (routine == null) {
-      _show('Diese Routine gibt es nicht mehr.');
+      _show(context.l10n.routinesGone);
       return;
     }
     bool sameOccurrence(Occurrence o) =>
@@ -173,7 +173,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     }
     if (!mounted) return;
     if (occurrence == null) {
-      _show('Diesen Termin gibt es nicht mehr.');
+      _show(context.l10n.routinesOccurrenceGone);
       return;
     }
     final status = switch (tap.actionId) {
@@ -206,10 +206,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     if (sync == null) return;
     final result = await sync.requestPermission(openSettings: true);
     if (result != ReminderPermission.granted && mounted) {
-      _show(
-        'Bitte erlaube Mitteilungen unter Einstellungen › Apps › Lifelog › '
-        'Benachrichtigungen.',
-      );
+      _show(context.l10n.routinesAllowHint);
     }
   }
 
@@ -222,20 +219,19 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     final go = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Erinnerungen'),
+        title: Text(context.l10n.routinesPermissionTitle),
         content: Text(
-          'Damit Lifelog dich an deine Routinen erinnern kann, braucht es die '
-          'Erlaubnis für Mitteilungen.',
+          context.l10n.routinesPermissionText,
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Später'),
+            child: Text(context.l10n.commonLater),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Weiter'),
+            child: Text(context.l10n.commonContinue),
           ),
         ],
       ),
@@ -291,16 +287,19 @@ class RoutinesScreenState extends State<RoutinesScreen> {
 
   /// Confirms a log with „Rückgängig“, or shows that it was done already.
   void _report(Routine routine, LogResult result) {
+    final l10n = context.l10n;
     final log = result.log;
     if (log == null) {
-      _show(errorText(context.l10n, result.alreadyLogged!));
+      _show(errorText(l10n, result.alreadyLogged!));
       return;
     }
-    final what = log.status == LogStatus.done ? 'erledigt' : 'ausgelassen';
     _show(
-      '„${routine.name}“ $what.',
+      switch (log.status) {
+        LogStatus.done => l10n.routineMessageDone(routine.name),
+        LogStatus.skipped => l10n.routineMessageSkipped(routine.name),
+      },
       action: SnackBarAction(
-        label: 'Rückgängig',
+        label: l10n.commonUndo,
         onPressed: () => _undo(routine, log),
       ),
     );
@@ -319,7 +318,9 @@ class RoutinesScreenState extends State<RoutinesScreen> {
       ),
     );
     if (!mounted) return;
-    if (deleted == true) _show('„${routine.name}“ gelöscht.');
+    if (deleted == true) {
+      _show(context.l10n.routineMessageDeleted(routine.name));
+    }
     reload();
   }
 
@@ -335,7 +336,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
       ),
     );
     if (created == null || !mounted) return;
-    _show('„${created.name}“ angelegt.');
+    _show(context.l10n.routineMessageCreated(created.name));
     _changed();
     if (first) await _askForReminders();
   }
@@ -354,7 +355,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     return Scaffold(
       appBar: moduleAppBar(
         context,
-        title: 'Routinen',
+        title: context.l10n.navRoutines,
         actions: [MockBanner(visible: widget.api.isMock)],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),
@@ -373,7 +374,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
               heroTag: null,
               onPressed: _newRoutine,
               icon: const Icon(Icons.add),
-              label: const Text('Neue Routine'),
+              label: Text(context.l10n.routineNew),
             ),
     );
   }
@@ -419,6 +420,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     });
 
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     return RefreshIndicator(
       onRefresh: reload,
       child: ListView(
@@ -433,10 +435,10 @@ class RoutinesScreenState extends State<RoutinesScreen> {
                   Icons.error_outline,
                   color: theme.colorScheme.error,
                 ),
-                title: Text(errorText(context.l10n, error)),
+                title: Text(errorText(l10n, error)),
                 trailing: TextButton(
                   onPressed: reload,
-                  child: const Text('Erneut versuchen'),
+                  child: Text(l10n.commonTryAgain),
                 ),
               ),
             ),
@@ -456,8 +458,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Erinnerungen sind ausgeschaltet. Du kannst '
-                            'Routinen trotzdem eintragen.',
+                            l10n.routinesRemindersOff,
                             style: theme.textTheme.bodyLarge,
                           ),
                         ),
@@ -470,14 +471,14 @@ class RoutinesScreenState extends State<RoutinesScreen> {
                         textStyle: theme.textTheme.titleMedium,
                       ),
                       onPressed: _enableReminders,
-                      child: const Text('Einschalten'),
+                      child: Text(l10n.routinesTurnOn),
                     ),
                   ],
                 ),
               ),
             ),
           if (todays.isNotEmpty) ...[
-            Text('Heute', style: theme.textTheme.titleLarge),
+            Text(l10n.routinesToday, style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             for (final (routine, list) in todays)
               _TodayCard(
@@ -492,7 +493,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
           ],
           if (others.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text('Weitere Routinen', style: theme.textTheme.titleLarge),
+            Text(l10n.routinesOther, style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             for (final routine in others)
               _OtherRoutineTile(
@@ -527,15 +528,13 @@ class _EmptyRoutines extends StatelessWidget {
             Icon(Icons.alarm, size: 64, color: theme.colorScheme.primary),
             const SizedBox(height: 16),
             Text(
-              'Noch keine Routinen',
+              context.l10n.routinesEmptyTitle,
               style: theme.textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              'Eine Routine erinnert dich an etwas, das du regelmäßig tun '
-              'möchtest, zum Beispiel Vitamin D jeden Morgen. Tippe unten '
-              'auf „Neue Routine“.',
+              context.l10n.routinesEmptyText,
               style: theme.textTheme.bodyLarge,
               textAlign: TextAlign.center,
             ),
@@ -573,8 +572,9 @@ class _TodayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final today = routine.progress.today;
-    final amount = amountToday(context.l10n, today, routine.unit);
+    final amount = amountToday(l10n, today, routine.unit);
     final next = occurrences.where((o) => o.isOpen).firstOrNull;
     final overdue = next != null && next.isOverdue(DateTime.now().toUtc());
     final fraction = switch ((today.amountDone, today.amountTarget)) {
@@ -604,12 +604,12 @@ class _TodayCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                amount ?? progressToday(context.l10n, today),
+                amount ?? progressToday(l10n, today),
                 style: theme.textTheme.titleMedium,
               ),
               if (amount != null)
                 Text(
-                  '${today.done} von ${today.due} Terminen erledigt',
+                  l10n.routineProgressCount(today.done, today.due),
                   style: theme.textTheme.bodyMedium,
                 ),
               const SizedBox(height: 8),
@@ -627,7 +627,7 @@ class _TodayCard extends StatelessWidget {
                     Icon(Icons.check_circle, color: theme.colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
-                      'Für heute erledigt',
+                      l10n.routinesDoneToday,
                       style: theme.textTheme.titleMedium,
                     ),
                   ],
@@ -635,8 +635,8 @@ class _TodayCard extends StatelessWidget {
               else ...[
                 Text(
                   overdue
-                      ? 'Termin um ${next.time} – noch offen'
-                      : 'Nächster Termin: ${next.time}',
+                      ? l10n.routinesOverdue(next.time)
+                      : l10n.routinesNext(next.time),
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: overdue ? theme.colorScheme.error : null,
                   ),
@@ -651,20 +651,20 @@ class _TodayCard extends StatelessWidget {
                       onPressed: busy
                           ? null
                           : () => onLog(next, LogStatus.done),
-                      child: const Text('Ja'),
+                      child: Text(l10n.routineYes),
                     ),
                     OutlinedButton(
                       style: largeOutlined(context),
                       onPressed: busy
                           ? null
                           : () => onLog(next, LogStatus.skipped),
-                      child: const Text('Nein'),
+                      child: Text(l10n.routineNo),
                     ),
                     if (routine.hasAmount)
                       OutlinedButton(
                         style: largeOutlined(context),
                         onPressed: busy ? null : () => onOtherAmount(next),
-                        child: const Text('Andere Menge'),
+                        child: Text(l10n.routineOtherAmount),
                       ),
                   ],
                 ),
@@ -698,23 +698,25 @@ class _OtherRoutineTile extends StatelessWidget {
   final VoidCallback onOpen;
 
   String _state(BuildContext context) {
+    final l10n = context.l10n;
     final locale = context.appLocale;
     switch (routine.status) {
       case RoutineStatus.paused:
         final until = routine.pauseOn(today)?.until;
         return until == null
-            ? 'pausiert'
-            : 'pausiert bis ${formatDate(until, locale)}';
+            ? l10n.routinesPaused
+            : l10n.routinesPausedUntil(formatDate(until, locale));
       case RoutineStatus.upcoming:
-        return 'beginnt am ${formatDate(routine.startDate, locale)}';
+        return l10n.routinesStartsOn(formatDate(routine.startDate, locale));
       case RoutineStatus.ended:
         final end = routine.endDate;
-        return 'beendet am ${end == null ? '' : formatDate(end, locale)}';
+        // An ended routine always has an end.
+        return l10n.routinesEndedOn(end == null ? '' : formatDate(end, locale));
       case RoutineStatus.active:
         final next = this.next;
         return next == null
-            ? 'kein Termin in den nächsten 7 Tagen'
-            : 'Nächster Termin: ${occurrenceWhen(context.l10n, next, today)}';
+            ? l10n.routinesNothingSoon
+            : l10n.routinesNext(occurrenceWhen(l10n, next, today));
     }
   }
 

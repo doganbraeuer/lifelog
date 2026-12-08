@@ -33,8 +33,8 @@ class NameRejectingApi extends GuardedApiClient {
       );
 }
 
-/// The app with the phone in English, on [tab] of „Health“ (the pages
-/// themselves still have German screen texts).
+/// The app with the phone in English, on [tab] of „Health“ (the other pages
+/// than the routines still have German screen texts).
 Future<void> openInEnglish(
   WidgetTester tester,
   ApiClient api, {
@@ -59,7 +59,7 @@ void main() {
     final mock = fastMock();
     await openInEnglish(tester, mock, tab: 'Routines');
     mock.simulateError = true;
-    await tester.tap(inCard('Blutdruck messen', find.text('Ja')));
+    await tester.tap(inCard('Blutdruck messen', find.text('Yes')));
     await tester.pumpAndSettle();
 
     expect(

@@ -280,6 +280,114 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get routineNew => 'New routine';
+
+  @override
+  String get routineYes => 'Yes';
+
+  @override
+  String get routineNo => 'No';
+
+  @override
+  String get routineOtherAmount => 'Other amount';
+
+  @override
+  String routineMessageDone(String name) {
+    return '“$name” done.';
+  }
+
+  @override
+  String routineMessageSkipped(String name) {
+    return '“$name” skipped.';
+  }
+
+  @override
+  String routineMessageCreated(String name) {
+    return '“$name” created.';
+  }
+
+  @override
+  String routineMessageDeleted(String name) {
+    return '“$name” deleted.';
+  }
+
+  @override
+  String routineProgressCount(int done, int due) {
+    return '$done of $due done';
+  }
+
+  @override
+  String get routinesGone => 'This routine no longer exists.';
+
+  @override
+  String get routinesOccurrenceGone => 'This scheduled time no longer exists.';
+
+  @override
+  String get routinesPermissionTitle => 'Reminders';
+
+  @override
+  String get routinesPermissionText =>
+      'Lifelog needs your permission to show notifications, so it can remind you of your routines.';
+
+  @override
+  String get routinesRemindersOff =>
+      'Reminders are off. You can still record your routines.';
+
+  @override
+  String get routinesTurnOn => 'Turn on';
+
+  @override
+  String get routinesAllowHint =>
+      'Please allow notifications under Settings › Apps › Lifelog › Notifications.';
+
+  @override
+  String get routinesToday => 'Today';
+
+  @override
+  String get routinesOther => 'Other routines';
+
+  @override
+  String get routinesEmptyTitle => 'No routines yet';
+
+  @override
+  String get routinesEmptyText =>
+      'A routine reminds you of something you want to do regularly, for example taking vitamin D every morning. Tap “New routine” below.';
+
+  @override
+  String get routinesDoneToday => 'Done for today';
+
+  @override
+  String routinesOverdue(String time) {
+    return 'Due at $time – still to do';
+  }
+
+  @override
+  String routinesNext(String when) {
+    return 'Next: $when';
+  }
+
+  @override
+  String get routinesPaused => 'Paused';
+
+  @override
+  String routinesPausedUntil(String date) {
+    return 'Paused until $date';
+  }
+
+  @override
+  String routinesStartsOn(String date) {
+    return 'Starts on $date';
+  }
+
+  @override
+  String routinesEndedOn(String date) {
+    return 'Ended on $date';
+  }
+
+  @override
+  String get routinesNothingSoon => 'Nothing due in the next 7 days';
+
+  @override
   String errorGeneric(String code) {
     return 'Something went wrong ($code). Please try again.';
   }
@@ -670,6 +778,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonLogOut => 'Log out';
+
+  @override
+  String get commonContinue => 'Continue';
+
+  @override
+  String get commonLater => 'Later';
+
+  @override
+  String get commonUndo => 'Undo';
 
   @override
   String get loginLogIn => 'Log in';

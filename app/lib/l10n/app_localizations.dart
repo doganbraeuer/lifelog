@@ -440,6 +440,174 @@ abstract class AppLocalizations {
   /// **'{date}, {time}'**
   String routineWhenDate(String date, String time);
 
+  /// Large button at the bottom of the routines list, and title of the form it opens. App bar, at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'New routine'**
+  String get routineNew;
+
+  /// Button on a routine's card and on its reminder: the routine is done. Very short; it stands next to routineNo and routineOtherAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get routineYes;
+
+  /// Button on a routine's card and on its reminder: the routine is skipped this time. Very short.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get routineNo;
+
+  /// Button on a routine's card and on its reminder: done, but with another amount than planned. Also the label of the field for that amount. Very short, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Other amount'**
+  String get routineOtherAmount;
+
+  /// Message at the bottom after a routine was marked as done, with the button commonUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” done.'**
+  String routineMessageDone(String name);
+
+  /// Message at the bottom after a routine was marked as skipped, with the button commonUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” skipped.'**
+  String routineMessageSkipped(String name);
+
+  /// Message at the bottom after a new routine was saved.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” created.'**
+  String routineMessageCreated(String name);
+
+  /// Message at the bottom after a routine was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” deleted.'**
+  String routineMessageDeleted(String name);
+
+  /// How many scheduled times are done (routines list, routine detail), below the amount reached. One line, at most about 35 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {due} done'**
+  String routineProgressCount(int done, int due);
+
+  /// Message at the bottom after a tap on a reminder whose routine was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This routine no longer exists.'**
+  String get routinesGone;
+
+  /// Message at the bottom after a tap on a reminder whose time is no longer part of the routine's plan.
+  ///
+  /// In en, this message translates to:
+  /// **'This scheduled time no longer exists.'**
+  String get routinesOccurrenceGone;
+
+  /// Title of the dialog after the first routine, before the phone asks for the permission to show notifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get routinesPermissionTitle;
+
+  /// Text of the dialog routinesPermissionTitle. Its buttons are commonLater and commonContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Lifelog needs your permission to show notifications, so it can remind you of your routines.'**
+  String get routinesPermissionText;
+
+  /// Card at the top of the routines list when the app may not show notifications. Below it stands the button routinesTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders are off. You can still record your routines.'**
+  String get routinesRemindersOff;
+
+  /// Button below routinesRemindersOff: asks for the permission to show notifications. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get routinesTurnOn;
+
+  /// Message at the bottom when the phone no longer asks for the permission and the app opens the phone's settings instead. Use the words of the phone's own settings in this language.
+  ///
+  /// In en, this message translates to:
+  /// **'Please allow notifications under Settings › Apps › Lifelog › Notifications.'**
+  String get routinesAllowHint;
+
+  /// Heading in the routines list above the routines that are due today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get routinesToday;
+
+  /// Heading in the routines list above the routines that are not due today.
+  ///
+  /// In en, this message translates to:
+  /// **'Other routines'**
+  String get routinesOther;
+
+  /// Title on the routines tab when there are no routines.
+  ///
+  /// In en, this message translates to:
+  /// **'No routines yet'**
+  String get routinesEmptyTitle;
+
+  /// Explanation below routinesEmptyTitle. The words in quotation marks are the button routineNew.
+  ///
+  /// In en, this message translates to:
+  /// **'A routine reminds you of something you want to do regularly, for example taking vitamin D every morning. Tap “New routine” below.'**
+  String get routinesEmptyText;
+
+  /// Card of a routine whose scheduled times of today are all done or skipped. One line, at most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Done for today'**
+  String get routinesDoneToday;
+
+  /// Card of a routine: a scheduled time of today has passed and is neither done nor skipped. Red.
+  ///
+  /// In en, this message translates to:
+  /// **'Due at {time} – still to do'**
+  String routinesOverdue(String time);
+
+  /// Routines list: when the routine is due next.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {when}'**
+  String routinesNext(String when);
+
+  /// Routines list, below the name of a routine that is paused until the user resumes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get routinesPaused;
+
+  /// Routines list, below the name of a routine that is paused up to and including a day.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused until {date}'**
+  String routinesPausedUntil(String date);
+
+  /// Routines list, below the name of a routine that has not started yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts on {date}'**
+  String routinesStartsOn(String date);
+
+  /// Routines list, below the name of a routine that is over.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended on {date}'**
+  String routinesEndedOn(String date);
+
+  /// Routines list, below the name of a routine that is active but not due soon.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing due in the next 7 days'**
+  String get routinesNothingSoon;
+
   /// Error message for an error the app has no own text for (an unknown error code, or a request the server refused as a whole). Shown in a snack bar or an error card.
   ///
   /// In en, this message translates to:
@@ -1100,6 +1268,24 @@ abstract class AppLocalizations {
   /// **'Log out'**
   String get commonLogOut;
 
+  /// Button in a dialog that explains something and goes on to the next step, e.g. before the phone asks for the permission for reminders. Dialog button, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get commonContinue;
+
+  /// Button in a dialog that closes it without doing anything now, next to commonContinue. Dialog button, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get commonLater;
+
+  /// Button in a message at the bottom of the screen that takes back what the message reports, e.g. 'Vitamin D done.' At most about 12 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get commonUndo;
+
   /// Login screen: title in the app bar and the button that sends username and password. App bar, at most about 20 characters.
   ///
   /// In en, this message translates to:
@@ -1412,7 +1598,7 @@ abstract class AppLocalizations {
   /// **'Timeline'**
   String get navTimeline;
 
-  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the routines with their reminders.
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the routines with their reminders. Four tabs share one row, at most about 10 characters.
   ///
   /// In en, this message translates to:
   /// **'Routines'**

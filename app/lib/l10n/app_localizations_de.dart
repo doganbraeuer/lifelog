@@ -280,6 +280,114 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get routineNew => 'Neue Routine';
+
+  @override
+  String get routineYes => 'Ja';
+
+  @override
+  String get routineNo => 'Nein';
+
+  @override
+  String get routineOtherAmount => 'Andere Menge';
+
+  @override
+  String routineMessageDone(String name) {
+    return '„$name“ erledigt.';
+  }
+
+  @override
+  String routineMessageSkipped(String name) {
+    return '„$name“ ausgelassen.';
+  }
+
+  @override
+  String routineMessageCreated(String name) {
+    return '„$name“ angelegt.';
+  }
+
+  @override
+  String routineMessageDeleted(String name) {
+    return '„$name“ gelöscht.';
+  }
+
+  @override
+  String routineProgressCount(int done, int due) {
+    return '$done von $due Terminen erledigt';
+  }
+
+  @override
+  String get routinesGone => 'Diese Routine gibt es nicht mehr.';
+
+  @override
+  String get routinesOccurrenceGone => 'Diesen Termin gibt es nicht mehr.';
+
+  @override
+  String get routinesPermissionTitle => 'Erinnerungen';
+
+  @override
+  String get routinesPermissionText =>
+      'Damit Lifelog dich an deine Routinen erinnern kann, braucht es die Erlaubnis für Mitteilungen.';
+
+  @override
+  String get routinesRemindersOff =>
+      'Erinnerungen sind ausgeschaltet. Du kannst Routinen trotzdem eintragen.';
+
+  @override
+  String get routinesTurnOn => 'Einschalten';
+
+  @override
+  String get routinesAllowHint =>
+      'Bitte erlaube Mitteilungen unter Einstellungen › Apps › Lifelog › Benachrichtigungen.';
+
+  @override
+  String get routinesToday => 'Heute';
+
+  @override
+  String get routinesOther => 'Weitere Routinen';
+
+  @override
+  String get routinesEmptyTitle => 'Noch keine Routinen';
+
+  @override
+  String get routinesEmptyText =>
+      'Eine Routine erinnert dich an etwas, das du regelmäßig tun möchtest, zum Beispiel Vitamin D jeden Morgen. Tippe unten auf „Neue Routine“.';
+
+  @override
+  String get routinesDoneToday => 'Für heute erledigt';
+
+  @override
+  String routinesOverdue(String time) {
+    return 'Termin um $time – noch offen';
+  }
+
+  @override
+  String routinesNext(String when) {
+    return 'Nächster Termin: $when';
+  }
+
+  @override
+  String get routinesPaused => 'pausiert';
+
+  @override
+  String routinesPausedUntil(String date) {
+    return 'pausiert bis $date';
+  }
+
+  @override
+  String routinesStartsOn(String date) {
+    return 'beginnt am $date';
+  }
+
+  @override
+  String routinesEndedOn(String date) {
+    return 'beendet am $date';
+  }
+
+  @override
+  String get routinesNothingSoon => 'kein Termin in den nächsten 7 Tagen';
+
+  @override
   String errorGeneric(String code) {
     return 'Da ist etwas schiefgegangen ($code). Bitte versuche es noch einmal.';
   }
@@ -686,6 +794,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get commonLogOut => 'Abmelden';
+
+  @override
+  String get commonContinue => 'Weiter';
+
+  @override
+  String get commonLater => 'Später';
+
+  @override
+  String get commonUndo => 'Rückgängig';
 
   @override
   String get loginLogIn => 'Anmelden';
