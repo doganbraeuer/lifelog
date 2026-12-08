@@ -556,6 +556,47 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routinesNothingSoon => 'kein Termin in den nächsten 7 Tagen';
 
   @override
+  String occurrenceDue(String when) {
+    return 'Termin: $when';
+  }
+
+  @override
+  String occurrenceDueOpen(String when) {
+    return 'Termin: $when (noch offen)';
+  }
+
+  @override
+  String occurrenceAlreadyRecorded(String status) {
+    return 'Schon eingetragen: $status.';
+  }
+
+  @override
+  String get occurrenceSaveAmount => 'Menge speichern';
+
+  @override
+  String get occurrenceYesDone => 'Ja, erledigt';
+
+  @override
+  String get occurrenceNoSkipped => 'Nein, ausgelassen';
+
+  @override
+  String get timeTitle => 'Uhrzeit';
+
+  @override
+  String get timeHour => 'Stunde';
+
+  @override
+  String get timeMinute => 'Minute';
+
+  @override
+  String get timeMissing => 'fehlt';
+
+  @override
+  String timeRange(int max) {
+    return '00 bis $max';
+  }
+
+  @override
   String errorGeneric(String code) {
     return 'Da ist etwas schiefgegangen ($code). Bitte versuche es noch einmal.';
   }
@@ -977,6 +1018,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get commonEdit => 'Bearbeiten';
+
+  @override
+  String get commonClose => 'Schließen';
+
+  @override
+  String get commonOk => 'OK';
 
   @override
   String get loginLogIn => 'Anmelden';

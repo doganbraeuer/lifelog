@@ -9,6 +9,8 @@ import '../helpers.dart';
 
 void main() {
   test('common words', () {
+    expect(de.commonClose, 'Schließen');
+    expect(de.commonOk, 'OK');
     expect(de.commonContinue, 'Weiter');
     expect(de.commonDelete, 'Löschen');
     expect(de.commonEdit, 'Bearbeiten');
@@ -87,6 +89,27 @@ void main() {
       de.errorFieldAmount,
       'Die Menge muss größer als 0 und höchstens 100.000 sein.',
     );
+  });
+
+  test('occurrence sheet', () {
+    expect(de.occurrenceDue('morgen, 08:00'), 'Termin: morgen, 08:00');
+    expect(de.occurrenceDueOpen('08:00'), 'Termin: 08:00 (noch offen)');
+    expect(
+      de.occurrenceAlreadyRecorded('erledigt'),
+      'Schon eingetragen: erledigt.',
+    );
+    expect(de.occurrenceSaveAmount, 'Menge speichern');
+    expect(de.occurrenceYesDone, 'Ja, erledigt');
+    expect(de.occurrenceNoSkipped, 'Nein, ausgelassen');
+  });
+
+  test('time dialog', () {
+    expect(de.timeTitle, 'Uhrzeit');
+    expect(de.timeHour, 'Stunde');
+    expect(de.timeMinute, 'Minute');
+    expect(de.timeMissing, 'fehlt');
+    expect(de.timeRange(23), '00 bis 23');
+    expect(de.timeRange(59), '00 bis 59');
   });
 
   test('detail: plan, progress, scheduled times', () {

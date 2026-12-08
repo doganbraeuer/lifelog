@@ -555,6 +555,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routinesNothingSoon => 'Nothing due in the next 7 days';
 
   @override
+  String occurrenceDue(String when) {
+    return 'Due: $when';
+  }
+
+  @override
+  String occurrenceDueOpen(String when) {
+    return 'Due: $when (still to do)';
+  }
+
+  @override
+  String occurrenceAlreadyRecorded(String status) {
+    return 'Already recorded: $status.';
+  }
+
+  @override
+  String get occurrenceSaveAmount => 'Save amount';
+
+  @override
+  String get occurrenceYesDone => 'Yes, done';
+
+  @override
+  String get occurrenceNoSkipped => 'No, skipped';
+
+  @override
+  String get timeTitle => 'Time';
+
+  @override
+  String get timeHour => 'Hour';
+
+  @override
+  String get timeMinute => 'Minute';
+
+  @override
+  String get timeMissing => 'missing';
+
+  @override
+  String timeRange(int max) {
+    return '00 to $max';
+  }
+
+  @override
   String errorGeneric(String code) {
     return 'Something went wrong ($code). Please try again.';
   }
@@ -960,6 +1001,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonEdit => 'Edit';
+
+  @override
+  String get commonClose => 'Close';
+
+  @override
+  String get commonOk => 'OK';
 
   @override
   String get loginLogIn => 'Log in';

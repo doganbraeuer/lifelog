@@ -989,6 +989,78 @@
   "@routinesNothingSoon": {
     "description": "Routines list, below the name of a routine that is active but not due soon."
   },
+  "occurrenceDue": "Due: {when}",
+  "@occurrenceDue": {
+    "description": "Occurrence sheet (opened by a reminder or from the routine detail): when the routine is due.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "description": "The time of today ('08:00'), or with the day (routineWhenTomorrow, routineWhenDate).",
+        "example": "08:00"
+      }
+    }
+  },
+  "occurrenceDueOpen": "Due: {when} (still to do)",
+  "@occurrenceDueOpen": {
+    "description": "Occurrence sheet, instead of occurrenceDue if the time has passed and is neither done nor skipped.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "description": "The time of today ('08:00'), or with the day (routineWhenTomorrow, routineWhenDate).",
+        "example": "08:00"
+      }
+    }
+  },
+  "occurrenceAlreadyRecorded": "Already recorded: {status}.",
+  "@occurrenceAlreadyRecorded": {
+    "description": "Occurrence sheet, instead of the buttons if the scheduled time is no longer open.",
+    "placeholders": {
+      "status": {
+        "type": "String",
+        "description": "statusOccurrenceDone, statusOccurrenceSkipped or statusOccurrencePaused.",
+        "example": "done"
+      }
+    }
+  },
+  "occurrenceSaveAmount": "Save amount",
+  "@occurrenceSaveAmount": {
+    "description": "Button in the occurrence sheet below the field for another amount. At most about 25 characters."
+  },
+  "occurrenceYesDone": "Yes, done",
+  "@occurrenceYesDone": {
+    "description": "Large button in the occurrence sheet: done, with the planned amount. At most about 25 characters."
+  },
+  "occurrenceNoSkipped": "No, skipped",
+  "@occurrenceNoSkipped": {
+    "description": "Large button in the occurrence sheet: skipped this time. At most about 25 characters."
+  },
+  "timeTitle": "Time",
+  "@timeTitle": {
+    "description": "Title of the dialog for a time of day, e.g. of a routine."
+  },
+  "timeHour": "Hour",
+  "@timeHour": {
+    "description": "Label of the field for the hour in the dialog timeTitle. The field is narrow, at most about 10 characters."
+  },
+  "timeMinute": "Minute",
+  "@timeMinute": {
+    "description": "Label of the field for the minute in the dialog timeTitle. The field is narrow, at most about 10 characters."
+  },
+  "timeMissing": "missing",
+  "@timeMissing": {
+    "description": "Error below the field for the hour or the minute: it is empty. The field is narrow, at most about 10 characters."
+  },
+  "timeRange": "00 to {max}",
+  "@timeRange": {
+    "description": "Error below the field for the hour or the minute: the number is too large. The field is narrow, at most about 10 characters.",
+    "placeholders": {
+      "max": {
+        "type": "int",
+        "description": "The largest number allowed: 23 or 59.",
+        "example": "23"
+      }
+    }
+  },
   "errorGeneric": "Something went wrong ({code}). Please try again.",
   "@errorGeneric": {
     "description": "Error message for an error the app has no own text for (an unknown error code, or a request the server refused as a whole). Shown in a snack bar or an error card.",
@@ -1516,6 +1588,14 @@
   "commonEdit": "Edit",
   "@commonEdit": {
     "description": "Button that opens something for changing it, e.g. a routine. At most about 20 characters."
+  },
+  "commonClose": "Close",
+  "@commonClose": {
+    "description": "Button that closes a page or a sheet without changing anything. At most about 15 characters."
+  },
+  "commonOk": "OK",
+  "@commonOk": {
+    "description": "Button that confirms the input of a dialog, e.g. a time. Dialog button, at most about 15 characters."
   },
   "loginLogIn": "Log in",
   "@loginLogIn": {

@@ -890,6 +890,72 @@ abstract class AppLocalizations {
   /// **'Nothing due in the next 7 days'**
   String get routinesNothingSoon;
 
+  /// Occurrence sheet (opened by a reminder or from the routine detail): when the routine is due.
+  ///
+  /// In en, this message translates to:
+  /// **'Due: {when}'**
+  String occurrenceDue(String when);
+
+  /// Occurrence sheet, instead of occurrenceDue if the time has passed and is neither done nor skipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Due: {when} (still to do)'**
+  String occurrenceDueOpen(String when);
+
+  /// Occurrence sheet, instead of the buttons if the scheduled time is no longer open.
+  ///
+  /// In en, this message translates to:
+  /// **'Already recorded: {status}.'**
+  String occurrenceAlreadyRecorded(String status);
+
+  /// Button in the occurrence sheet below the field for another amount. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Save amount'**
+  String get occurrenceSaveAmount;
+
+  /// Large button in the occurrence sheet: done, with the planned amount. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, done'**
+  String get occurrenceYesDone;
+
+  /// Large button in the occurrence sheet: skipped this time. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'No, skipped'**
+  String get occurrenceNoSkipped;
+
+  /// Title of the dialog for a time of day, e.g. of a routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get timeTitle;
+
+  /// Label of the field for the hour in the dialog timeTitle. The field is narrow, at most about 10 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Hour'**
+  String get timeHour;
+
+  /// Label of the field for the minute in the dialog timeTitle. The field is narrow, at most about 10 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Minute'**
+  String get timeMinute;
+
+  /// Error below the field for the hour or the minute: it is empty. The field is narrow, at most about 10 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'missing'**
+  String get timeMissing;
+
+  /// Error below the field for the hour or the minute: the number is too large. The field is narrow, at most about 10 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'00 to {max}'**
+  String timeRange(int max);
+
   /// Error message for an error the app has no own text for (an unknown error code, or a request the server refused as a whole). Shown in a snack bar or an error card.
   ///
   /// In en, this message translates to:
@@ -1579,6 +1645,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit'**
   String get commonEdit;
+
+  /// Button that closes a page or a sheet without changing anything. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get commonClose;
+
+  /// Button that confirms the input of a dialog, e.g. a time. Dialog button, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get commonOk;
 
   /// Login screen: title in the app bar and the button that sends username and password. App bar, at most about 20 characters.
   ///

@@ -9,8 +9,11 @@ import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
 import 'package:lifelog/platform/reminders.dart';
 import 'package:lifelog/reminders/reminder_plan.dart';
+import 'package:lifelog/screens/occurrence_sheet.dart';
 import 'package:lifelog/screens/routine_detail_screen.dart';
 import 'package:lifelog/screens/routine_form_screen.dart';
+import 'package:lifelog/screens/routines_screen.dart';
+import 'package:lifelog/widgets/time_input_dialog.dart';
 
 import '../helpers.dart';
 import '../screens/routine_detail_test.dart' show tapVisible;
@@ -560,6 +563,140 @@ void main() {
       expect(find.text('Try again'), findsOneWidget);
       expectNoGerman(tester);
     });
+  });
+
+  group('occurrence sheet', () {
+    Finder inSheet(Finder finder) =>
+        find.descendant(of: find.byType(OccurrenceSheet), matching: finder);
+
+    testWidgets('open, with an amount: buttons and errors', (tester) async {
+      await openRoutinesInEnglish(tester, fastMock());
+      await tester.tap(inCard('Wasser', find.text('Other amount')));
+      await tester.pumpAndSettle();
+      for (final text in [
+        'Due: 08:00 (still to do)',
+        'Amount: 250 ml',
+        'Other amount',
+        'Save amount',
+        'Yes, done',
+        'No, skipped',
+      ]) {
+        expect(inSheet(find.text(text)), findsOneWidget, reason: text);
+      }
+      expectNoGerman(tester);
+
+      final field = find.byKey(const ValueKey('occurrence-amount'));
+      for (final (input, error) in [
+        ('much', 'Please enter an amount, e.g. 250 or 0.5.'),
+        ('0', 'The amount must be more than 0 and at most 100,000.'),
+      ]) {
+        await tester.enterText(field, input);
+        await tester.tap(find.text('Save amount'));
+        await tester.pumpAndSettle();
+        expect(find.text(error), findsOneWidget);
+        expectNoGerman(tester);
+      }
+
+      await tester.enterText(field, '300');
+      await tester.tap(find.text('Save amount'));
+      await tester.pumpAndSettle();
+      expect(find.text('“Wasser” done.'), findsOneWidget);
+    });
+
+    testWidgets('from the detail, without an amount', (tester) async {
+      await openDetailInEnglish(tester, fastMock(), 'Blutdruck messen');
+      await tapVisible(tester, find.text('Record').first);
+      expect(inSheet(find.text('Due: 08:00 (still to do)')), findsOneWidget);
+      expect(find.text('Save amount'), findsNothing);
+      await tester.tap(find.text('No, skipped'));
+      await tester.pumpAndSettle();
+      expect(find.text('0 of 28 done, 1 skipped'), findsOneWidget);
+    });
+
+    testWidgets('still ahead', (tester) async {
+      final mock = fastMock(
+        withSampleData: false,
+        clock: () => DateTime.utc(2090, 11, 4, 5),
+      );
+      await createRoutine(mock, 'Tea');
+      await openDetailInEnglish(tester, mock, 'Tea');
+      await tapVisible(tester, find.text('Record'));
+      expect(inSheet(find.text('Due: 08:00')), findsOneWidget);
+      expectNoGerman(tester);
+    });
+
+    testWidgets('recorded already: no mix of two languages', (tester) async {
+      final mock = fastMock();
+      final reminders = FakeReminders();
+      await openRoutinesInEnglish(tester, mock, reminders: reminders);
+      final pressure = await idOf(mock, 'Blutdruck messen');
+      await mock.addRoutineLog(
+        pressure,
+        NewRoutineLog(
+          status: LogStatus.skipped,
+          source: LogSource.notification,
+          dueAt: DateTime.utc(2026, 11, 4, 7),
+        ),
+      );
+      // The list still shows it as open: load the new log.
+      tester.state<RoutinesScreenState>(find.byType(RoutinesScreen)).reload();
+      await tester.pumpAndSettle();
+
+      for (final (name, status) in [
+        ('Vitamin D', 'done'),
+        ('Blutdruck messen', 'skipped'),
+      ]) {
+        reminders.onTap!(
+          ReminderTap(
+            module: 'health',
+            routineId: await idOf(mock, name),
+            dueAt: DateTime.utc(2026, 11, 4, 7),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          inSheet(find.text('Already recorded: $status.')),
+          findsOneWidget,
+          reason: name,
+        );
+        expectNoGerman(tester);
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Close'));
+        await tester.pumpAndSettle();
+      }
+    });
+  });
+
+  testWidgets('time dialog: fields, errors and buttons', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      localizedApp(
+        Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox.shrink();
+          },
+        ),
+        locale: const Locale('en'),
+      ),
+    );
+    showTimeInput(context, initial: '08:00');
+    await tester.pumpAndSettle();
+    for (final text in ['Time', 'Hour', 'Minute', 'Cancel', 'OK']) {
+      expect(inDialog(find.text(text)), findsOneWidget, reason: text);
+    }
+    expectNoGerman(tester);
+
+    await tester.enterText(find.byKey(const ValueKey('time-hour')), '24');
+    await tester.enterText(find.byKey(const ValueKey('time-minute')), '60');
+    await tester.pumpAndSettle();
+    expect(find.text('00 to 23'), findsOneWidget);
+    expect(find.text('00 to 59'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('time-minute')), '');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('missing'), findsOneWidget);
+    expectNoGerman(tester);
   });
 
   group('reminders', () {
