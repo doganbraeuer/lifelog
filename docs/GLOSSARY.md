@@ -392,22 +392,42 @@ Tight places: tab labels about 10 characters, the large button
 | Dazu finde ich nichts in deinen Dokumenten. | I can't find anything about that in your documents. | the app's own sentence for `found: false` |
 | Routine / Neue Routine / Routine bearbeiten | Routine / New routine / Edit routine | routines |
 | Heute / Weitere Routinen | Today / Other routines | routines list |
+| Noch keine Routinen | No routines yet | routines list |
+| Für heute erledigt | Done for today | card of a routine, everything of today recorded |
+| Nächster Termin: 20:00 | Next: 20:00 | card of a routine |
+| noch offen | still to do | a scheduled time that has passed: „Termin um 08:00 – noch offen“ → „Due at 08:00 – still to do“; „offen“ alone is „to do“ |
 | Rhythmus | Schedule | routine form |
 | stündlich / täglich / wöchentlich | hourly / daily / weekly | frequency |
+| jede Stunde / jeden 2. Tag / jede 2. Woche | every hour / every 2 days / every 2 weeks | interval |
 | Uhrzeit / Uhrzeiten / Zeitfenster | Time / Times / Time window | schedule |
+| Uhrzeit hinzufügen | Add time | routine form |
+| Stunde / Minute | Hour / Minute | time dialog; „00 bis 23“ → „00 to 23“, „fehlt“ → „missing“ |
 | Wochentage; Mo Di Mi Do Fr Sa So | Days; Mon Tue Wed Thu Fri Sat Sun | schedule; short forms in chips |
+| Zeitraum | Period | routine form |
 | Beginn / Ende / Kein Ende | Start / End / No end | routine dates |
 | Menge / Einheit | Amount / Unit | routine; suggestions „Stück“, „Tablette“ … are translated, a stored unit is user input |
+| Mit Menge / Menge speichern | With amount / Save amount | routine form, occurrence sheet |
+| Stück / Tropfen | pieces / drops | suggested units („ml“, „g“, „mg“ stay) |
+| = 1500 ml | = 1500 ml | below an amount with „.“ or „,“: how the app reads it |
 | Termin | Scheduled time | an occurrence; „Termin: 08:00“ → „Due: 08:00“ |
 | Termine heute / Nächste Termine | Due today / Coming up | routine detail |
+| Eintragen / Zurücknehmen | Record / Undo | a scheduled time in the routine detail; „Schon eingetragen“ → „Already recorded“ |
 | Erinnerung / Erinnerungen | Reminder / Reminders | notifications |
+| 08:00 · 250 ml – erledigt? | 08:00 · 250 ml – done? | text of a reminder; the title is the routine's name |
+| Lifelog: Erinnerung | Lifelog: Reminder | title of a reminder on the iPhone, with „Zeit für deine Routine · 08:00“ → „Time for your routine · 08:00“; never the routine's name |
+| Erinnerungen an Routinen | Routine reminders | the app's kind of notification in Android's settings |
+| Erinnerungen sind ausgeschaltet / Einschalten | Reminders are off / Turn on | routines list without the permission |
 | offen / erledigt / ausgelassen / pausiert | to do / done / skipped / paused | occurrence status |
 | geplant / aktiv / beendet | planned / active / ended | routine status („pausiert“ as above) |
 | Ja, erledigt / Nein, ausgelassen | Yes, done / No, skipped | occurrence sheet |
-| Ja / Nein / Andere Menge | Yes / No / Other amount | reminder buttons; very short |
+| Ja / Nein / Andere Menge | Yes / No / Other amount | card of a routine and reminder buttons; very short |
+| Aktionen | Actions | routine detail |
 | Pausieren / Fortsetzen | Pause / Resume | routine actions |
+| Bis ich fortsetze / Für eine Woche / Bis zu einem Datum … | Until I resume / For one week / Until a date … | „Pausieren“ |
 | Fortschritt | Progress | routine detail |
+| heute 1 von 2 / Woche 5 von 7 / Tag 6 von 14 | Today: 1 of 2 / This week: 5 of 7 / Day 6 of 14 | progress; „1 von 2 Terminen erledigt“ → „1 of 2 done“ |
 | Verlauf / Verlaufseintrag | History / History entry | routine logs; never „Entry“ |
+| in der App / zusätzlich, in der App / über die Erinnerung / aus einem Dokument | in the app / extra, in the app / from the reminder / from a document | where a history entry comes from |
 | Zusätzlich eintragen | Add extra | log without an occurrence |
 | Rückgängig | Undo | snack bar |
 | Symbolgröße | Icon size | settings |
@@ -902,11 +922,14 @@ app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 | Termin eintragen (Blatt) | occurrence sheet | `OccurrenceSheet`, `showOccurrenceSheet`; „Termin: 08:00“, „Ja, erledigt“, „Nein, ausgelassen“, „Menge speichern“ |
 | Termin eintragen (Anfrage) und Ergebnis | log an occurrence, log result | `logOccurrence`, `LogResult` (`409 ROUTINE_LOG_EXISTS` = already logged, shown as information); `routines/log_occurrence.dart` (no Flutter UI; used by the screens and the reminder buttons in the background) |
 | Meldung unten, mit „Rückgängig“ | routine snack bar | `showRoutineSnackBar`, `undoSnackBarDuration` (8 s); `screens/routine_actions.dart` |
-| Vorschläge für die Einheit | unit suggestions | `unitSuggestions` („Stück“, „ml“, „g“, „mg“, „Tropfen“); `screens/routine_form_screen.dart` |
+| Vorschläge für die Einheit | unit suggestions | `unitSuggestions` („Stück“, „ml“, „g“, „mg“, „Tropfen“, in the app's language); `screens/routine_form_screen.dart` |
 | größtes Intervall pro Häufigkeit | max intervals | `maxIntervals` |
-| Texte zu Routinen | routine texts | `model/routine_texts.dart`: `describeSchedule` („täglich um 08:00“), `describeRoutinePlan`, `formatAmount` and `parseAmount` (German numbers: „1.250“, „0,5“), `amountWithUnit` („2 Stück“), `amountText` and `countText` („heute 1 von 2“), `periodDayText` („Tag 6 von 14“), `occurrenceWhen`, `weekdayDate` („Fr, 27.11.“), `weekdayLabels`. In the app's language since i18n PR 2 (2026-12-04), in `l10n/routine_labels.dart`: `intervalLabel` („jede Stunde“, „jeden 3. Tag“), `RoutineStatus.label` and `OccurrenceStatus.label` (extensions `RoutineStatusLabel`, `OccurrenceStatusLabel`; before: `routineStatusLabel`, `occurrenceStatusLabel`) |
+| Texte zu Routinen | routine texts | in the app's language since i18n PR 4 (2026-12-08; before: `model/routine_texts.dart`, German only). Sentences in `l10n/routine_texts.dart`: `describeSchedule` („täglich um 08:00“), `describeRoutinePlan`, `amountWithUnit` („2 Stück“), `progressToday` and `progressWeek` („heute 1 von 2“, „Woche 5 von 7“; before: `countText`), `amountToday` and `amountWeek` („heute 1.250 von 3.250 ml“; before: `amountText`), `periodDayText` („Tag 6 von 14“), `occurrenceWhen`, `weekdayDate` („Fr, 27.11.“). Status and interval in `l10n/routine_labels.dart`: `intervalLabel` („jede Stunde“, „jeden 3. Tag“), `RoutineStatus.label` and `OccurrenceStatus.label` (extensions `RoutineStatusLabel`, `OccurrenceStatusLabel`) |
+| Sprachregeln | language rules | `joinList` („a, b und c“), `unitFor` („1 Tablette“, „2 Tabletten“), `capitalize`; `l10n/language_rules.dart` |
+| Zahlen und Wochentage in der Sprache der App | formats | `formatLocalizedAmount` („1.250“, „0,5“; before: `formatAmount`), `formatPlainAmount` (without a thousands separator), `parseLocalizedAmount` (before: `parseAmount`), `formatWeekdayShort` („Mo“; before: `weekdayLabels`); `l10n/formats.dart` |
+| Feld für eine Menge | amount field | `AmountField`, `AmountController` (`amount`, `problem`, `reading`: „= 1500 ml“), `AmountProblem` (`notANumber`, `outOfRange`), `maxAmount` (100,000); `widgets/amount_field.dart` |
 | Zeitzone des Handys | device time zone | `DeviceTimeZone`, `PluginDeviceTimeZone` (flutter_timezone; other names for UTC such as `GMT`, which the backend refuses, become `UTC` via `normalizeUtcAlias`); `platform/device_time_zone.dart`; `SessionController.updateTimeZone` |
-| Abgleich von Zeitzone und Erinnerungen | routine sync | `RoutineSync`, `RoutineSyncScope`; `reminders/routine_sync.dart`; `refresh`, `clear`, `pendingTap` (a tap on a reminder not yet handled), `dataChanged` (the tab reloads) |
+| Abgleich von Zeitzone und Erinnerungen | routine sync | `RoutineSync`, `RoutineSyncScope`; `reminders/routine_sync.dart`; `refresh`, `clear`, `pendingTap` (a tap on a reminder not yet handled), `dataChanged` (the tab reloads), `texts` (the app's texts in the language of now) |
 | Erinnerungen (Schnittstelle zum Paket) | reminders | `Reminders`, `PluginReminders`, `ReminderPermission` (`granted`, `denied`); `platform/reminders.dart` |
 | Erinnerungsplan | reminder plan | `planReminders`, `PlannedReminder`, `maxPlannedReminders` (60); `reminders/reminder_plan.dart` |
 | neu planen vom Server | replan reminders | `replanReminders` (loads, plans, applies; used by `RoutineSync` and the reminder buttons in the background); `reminders/replan_reminders.dart`; `ModuleCatalog.activeIds` |
@@ -914,9 +937,10 @@ app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 | ID und Inhalt einer Erinnerung | reminder ID, occurrence key, payload | `reminderId` (31-bit FNV-1a), `occurrenceKey` (`"<routineId>\|<dueAt>"`), `reminderPayload` (`{"m": module, "r": routineId, "d": dueAt}`, no name) |
 | Antippen einer Erinnerung oder eines Knopfs | reminder tap | `ReminderTap` |
 | Knöpfe der Erinnerung | reminder actions | `reminderActionDone` (`done`, „Ja“), `reminderActionSkipped` (`skipped`, „Nein“), `reminderActionAmount` (`amount`, „Andere Menge“) |
-| Knöpfe im Hintergrund | reminder button in the background | `reminderButtonInBackground` (entry point of the isolate), `logFromReminderButton`, `reminderPortName` (`lifelog_reminder_logged`); `reminders/reminder_action.dart` |
-| Kanal der Erinnerungen (Android) | notification channel | `routine_reminders`, „Erinnerungen an Routinen“; icon `ic_stat_lifelog` |
-| Kategorien der Knöpfe (iOS) | notification categories | `routine_reminder` („Ja“, „Nein“), `routine_reminder_amount` (also „Andere Menge“) |
+| Knöpfe im Hintergrund | reminder button in the background | `reminderButtonInBackground` (entry point of the isolate), `logInBackground` (with the app's language), `logFromReminderButton`, `reminderPortName` (`lifelog_reminder_logged`); `reminders/reminder_action.dart` |
+| Kanal der Erinnerungen (Android) | notification channel | `reminderChannel`, `reminderChannelId` (`routine_reminders`, never changes), „Erinnerungen an Routinen“ (in the app's language); icon `ic_stat_lifelog`; `platform/reminders.dart` |
+| Aussehen und Knöpfe einer Erinnerung | reminder details | `reminderDetails`; `platform/reminders.dart` |
+| Kategorien der Knöpfe (iOS) | notification categories | `reminderCategories`: `routine_reminder` („Ja“, „Nein“), `routine_reminder_amount` (also „Andere Menge“) |
 | Hinweis ohne Erlaubnis | reminders off notice | „Erinnerungen sind ausgeschaltet. Du kannst Routinen trotzdem eintragen.“, „Einschalten“ |
 | Frage nach der Erlaubnis | permission question | „Erinnerungen“, „Damit Lifelog dich an deine Routinen erinnern kann, braucht es die Erlaubnis für Mitteilungen.“, „Später“, „Weiter“ |
 | Routinen im Mock | mock routines | `MockRoutines`, `expandSchedule`, `addSamples` („Vitamin D“, „Blutdruck messen“, „Wasser“); `api/mock/mock_routines.dart`; `ensureTimeZones`, `isAcceptedTimeZone`, `locationOrNull`; `api/mock/mock_time_zones.dart` |

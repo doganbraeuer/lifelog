@@ -51,6 +51,19 @@ translated.
 - Logic returns enums, not sentences: `checkNewPassword` returns a
   `NewPasswordProblem`, the session a `SessionNotice`. The text comes from
   the screen or from `lib/l10n/error_texts.dart` (`newPasswordProblemText`).
+- Routines: the sentences are in `lib/l10n/routine_texts.dart`, rules that
+  are more than a text with placeholders (lists, singular and plural of a
+  unit) in `lib/l10n/language_rules.dart`. A field for an amount is an
+  `AmountField` (`lib/widgets/amount_field.dart`): it writes and reads the
+  number in the app's language.
+- Reminders: the phone keeps the text of a planned reminder, so a new
+  language plans them again (`lib/main.dart`). The reminder buttons run in
+  a background isolate without the app; `logInBackground`
+  (`lib/reminders/reminder_action.dart`) reads the language there with
+  `loadAppLocale`.
+- Long words: `frame_overflow_test` and `routine_overflow_test` in
+  `test/screens` lay the screens out in every language on a phone of 360 dp
+  with large text.
 - The consent notice (`consentP1` to `consentP7`): every change in
   substance, in any language, needs a new `consentVersion`
   (`lib/session/consent_text.dart`). The English text is not reviewed yet;

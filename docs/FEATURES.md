@@ -1395,8 +1395,8 @@ overview.
   named in itself; a language no native speaker has reviewed yet shows
   „(Entwurf)“. Applies at once; documents and what you type are never
   translated. So far the login, the password, the consent, the settings,
-  the modules screen and the tab bar are translated; the other screens
-  follow.
+  the modules screen, the tab bar and the routines with their reminders are
+  translated; the other screens follow.
 - „Abmelden“ → „Abmelden?“ → „Abmelden“.
 - Only in debug builds („Nur in der Entwicklerversion“): „Nächste
   Erinnerung jetzt zeigen“ shows the reminder of a routine at once: the
@@ -1416,6 +1416,8 @@ overview.
   a session ends (`401`, „Nicht jetzt“ on the consent notice).
 - Icon size and language are stored on the device (`display_settings.json`,
   read before the first frame) and stay after logout.
+- A new language plans the [reminders](#16-routines) again, because the
+  phone keeps their text.
 - Every request carries `Accept-Language` with the app's language (`de`,
   `en`), also from the reminder buttons in the background; the backend does
   not evaluate it yet (docs/API.md, "Language of a request").
@@ -1464,7 +1466,10 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
 2. „Name“, e.g. „Vitamin D“ (1 to 60 characters, unique in the module).
 3. Optional „Mit Menge“: „Menge“ per occurrence (e.g. 2 or 0,5) and
    „Einheit“ (suggestions „Stück“, „ml“, „g“, „mg“, „Tropfen“; any unit
-   up to 20 characters). Common units are shown in singular or plural to
+   up to 20 characters). The number is read in the app's language: „1.500“
+   is 1500 in German and 1.5 in English. While it contains a „.“ or „,“,
+   the field shows how it is read („= 1500 ml“), also in „Andere Menge“ and
+   „Zusätzlich eintragen“. Common units are shown in singular or plural to
    fit the amount, whichever form was typed: „1 Tablette“, „2 Tabletten“;
    in the progress the target decides („heute 6 von 7 Tabletten“, „heute
    1 von 1 Tablette“). Other units stay as typed.
@@ -1577,8 +1582,9 @@ Benachrichtigungen.“
     asks for no exact alarms.
   - Planned again at the start of a session, on every return to the
     foreground, after every log, pause, resume, change, deletion or new
-    routine, after a new time zone, and after every answer to a reminder
-    („Ja“, „Nein“), also in the background with the app closed. If loading
+    routine, after a new time zone or a new language of the app, and after
+    every answer to a reminder („Ja“, „Nein“), also in the background with
+    the app closed. If loading
     fails (no network), the planned reminders stay as they are. Runs in
     the app never overlap; logging out waits for a run under way, so that
     it cannot plan on after the reminders were removed.
@@ -1600,6 +1606,12 @@ Benachrichtigungen.“
   - After a restart the package's boot receiver plans the last list again
     without opening the app (`RECEIVE_BOOT_COMPLETED`); the next start of
     the app plans anew anyway.
+  - Text, buttons and the name of the channel are in the app's language,
+    the same from the app and from the background: the isolate reads the
+    stored setting and the phone's languages once. A new language (in the
+    settings, or on the phone with „Wie am Handy“) plans again and renames
+    the channel under its old ID. iOS takes the words on the buttons at the
+    next start of the app.
   - Android: channel „Erinnerungen an Routinen“ (`routine_reminders`), high
     importance, category reminder, `visibility: private`, own icon
     `ic_stat_lifelog`. iOS (prepared, not built): no name at all, title
@@ -1636,6 +1648,8 @@ Benachrichtigungen.“
   answers a reminder for 7 days gets no reminders after that. A later
   solution is a periodic background job (e.g. WorkManager) that plans
   anew.
+- After a change of the language, reminders already shown keep theirs; so
+  do the planned ones without network, until the app loads them again.
 - The lock screen hides a routine's name only if the phone is set to hide
   sensitive content; the package has no `publicVersion` for a neutral text
   (API.md 3.16, reminders, point 7). Not checked on a phone yet (see the
