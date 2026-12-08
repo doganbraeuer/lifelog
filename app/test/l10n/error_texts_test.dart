@@ -1205,7 +1205,7 @@ void main() {
       });
     }
 
-    test('WEAK_PASSWORD of the mock: no details at all', () {
+    test('WEAK_PASSWORD of an older backend: no details at all', () {
       final e = error(
         ErrorCode.weakPassword,
         'Das neue Passwort muss mindestens 10 Zeichen lang sein.',

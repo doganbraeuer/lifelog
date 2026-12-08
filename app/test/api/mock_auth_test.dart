@@ -189,7 +189,11 @@ void main() {
         expect(error?.code, ErrorCode.invalidRequest, reason: name);
         expect(error!.httpStatus, 400);
         expect(error.message, 'Unbekannte Zeitzone.');
-        expect(error.details, {'field': 'timeZone', 'value': name});
+        expect(error.details, {
+          'field': 'timeZone',
+          'reason': name.isEmpty ? 'required' : 'unknown_value',
+          'value': name,
+        });
       }
       expect((await mock.me()).timeZone, 'Europe/Vienna');
     });

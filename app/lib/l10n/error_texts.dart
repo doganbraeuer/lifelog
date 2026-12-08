@@ -17,10 +17,10 @@
 //   errorGeneric with the code.
 // - Field errors (INVALID_REQUEST with details.field, WEAK_PASSWORD): with
 //   a known details.reason that has exactly one backend text, the ARB text
-//   in every language. Without a reason (the mock until i18n PR 4, an older
-//   backend), with an unknown reason, or with a reason that has several
-//   backend texts: German shows `message`, other languages one text per
-//   field.
+//   in every language. Without a reason (an older backend, or the mock
+//   where its text differs), with an unknown reason, or with a reason that
+//   has several backend texts: German shows `message`, other languages one
+//   text per field.
 // - App-only codes say their case in details.cause (ErrorCause); without a
 //   cause German shows `message`, other languages the code's usual text.
 import '../api/api_exception.dart';

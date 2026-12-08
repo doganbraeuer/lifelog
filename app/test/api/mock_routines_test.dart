@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/l10n/error_texts.dart';
 import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
@@ -156,14 +157,24 @@ void main() {
   });
 
   group('rules and messages of 3.18', () {
-    for (final (title, request, field, message, value)
-        in <(String, Map<String, dynamic>?, String?, String, Object?)>[
+    for (final (title, request, field, message, value, rule)
+        in <
+          (
+            String,
+            Map<String, dynamic>?,
+            String?,
+            String,
+            Object?,
+            Map<String, Object>,
+          )
+        >[
           (
             'not an object',
             null,
             null,
             'Bitte die Routine als JSON-Objekt schicken.',
             null,
+            {},
           ),
           (
             'unknown field before everything',
@@ -171,6 +182,7 @@ void main() {
             'color',
             'Unbekanntes Feld: color.',
             null,
+            {'reason': 'unknown_field'},
           ),
           (
             'module',
@@ -178,6 +190,7 @@ void main() {
             'module',
             'Unbekanntes Modul. Im Prototyp gibt es nur health.',
             'garden',
+            {'reason': 'unknown_value'},
           ),
           (
             'empty name',
@@ -185,6 +198,7 @@ void main() {
             'name',
             'Der Name muss 1 bis 60 Zeichen lang sein.',
             '   ',
+            {'reason': 'required'},
           ),
           (
             'long name',
@@ -192,6 +206,7 @@ void main() {
             'name',
             'Der Name muss 1 bis 60 Zeichen lang sein.',
             'x' * 61,
+            {'reason': 'too_long', 'max': 60},
           ),
           (
             'amount 0',
@@ -199,6 +214,7 @@ void main() {
             'amount',
             'Die Menge muss größer als 0 und höchstens 100.000 sein.',
             0,
+            {'reason': 'out_of_range', 'max': 100000},
           ),
           (
             'amount too large',
@@ -206,6 +222,7 @@ void main() {
             'amount',
             'Die Menge muss größer als 0 und höchstens 100.000 sein.',
             100001,
+            {'reason': 'out_of_range', 'max': 100000},
           ),
           (
             'unit without amount',
@@ -213,6 +230,7 @@ void main() {
             'unit',
             'Eine Einheit braucht eine Menge.',
             'ml',
+            {'reason': 'requires_amount'},
           ),
           (
             'long unit',
@@ -220,6 +238,7 @@ void main() {
             'unit',
             'Die Einheit darf höchstens 20 Zeichen lang sein.',
             'u' * 21,
+            {'reason': 'too_long', 'max': 20},
           ),
           (
             'unit not a text',
@@ -227,6 +246,7 @@ void main() {
             'unit',
             'Die Einheit muss ein Text sein.',
             5,
+            {'reason': 'wrong_type'},
           ),
           (
             'no schedule',
@@ -234,6 +254,7 @@ void main() {
             'schedule',
             'Bitte einen Rhythmus angeben.',
             null,
+            {'reason': 'required'},
           ),
           (
             'unknown frequency',
@@ -241,6 +262,7 @@ void main() {
             'schedule.frequency',
             'Unbekannter Rhythmus.',
             'monthly',
+            {'reason': 'unknown_value'},
           ),
           (
             'unknown schedule field',
@@ -248,6 +270,7 @@ void main() {
             'schedule.every',
             'Unbekanntes Feld: schedule.every.',
             null,
+            {'reason': 'unknown_field'},
           ),
           (
             'field of another frequency',
@@ -263,6 +286,7 @@ void main() {
             'schedule.times',
             'Dieses Feld passt nicht zum gewählten Rhythmus.',
             null,
+            {'reason': 'not_allowed'},
           ),
           (
             'interval 1.5',
@@ -270,6 +294,7 @@ void main() {
             'schedule.interval',
             'Das Intervall muss zwischen 1 und 365 liegen.',
             1.5,
+            {'reason': 'wrong_type'},
           ),
           (
             'hourly interval 24',
@@ -284,6 +309,7 @@ void main() {
             'schedule.interval',
             'Das Intervall muss zwischen 1 und 23 liegen.',
             24,
+            {'reason': 'out_of_range', 'min': 1, 'max': 23},
           ),
           (
             'time "8 Uhr" (example of 3.18)',
@@ -296,6 +322,7 @@ void main() {
             'schedule.times',
             'Uhrzeiten bitte im Format HH:MM angeben, z. B. 08:00.',
             '8 Uhr',
+            {'reason': 'invalid_format'},
           ),
           (
             'time 24:00',
@@ -308,6 +335,7 @@ void main() {
             'schedule.times',
             'Uhrzeiten bitte im Format HH:MM angeben, z. B. 08:00.',
             '24:00',
+            {'reason': 'invalid_format'},
           ),
           (
             'no times',
@@ -315,6 +343,7 @@ void main() {
             'schedule.times',
             'Bitte mindestens eine Uhrzeit angeben.',
             null,
+            {'reason': 'required'},
           ),
           (
             '25 times',
@@ -330,6 +359,7 @@ void main() {
             'schedule.times',
             'Höchstens 24 Uhrzeiten pro Tag.',
             null,
+            {'reason': 'too_many', 'max': 24},
           ),
           (
             'a time twice',
@@ -342,6 +372,7 @@ void main() {
             'schedule.times',
             'Jede Uhrzeit nur einmal.',
             '08:00',
+            {'reason': 'duplicate'},
           ),
           (
             'window order',
@@ -356,6 +387,7 @@ void main() {
             'schedule.windowEnd',
             'Das Ende des Zeitfensters muss nach dem Beginn liegen.',
             '08:00',
+            {'reason': 'before_start'},
           ),
           (
             'no weekdays',
@@ -370,6 +402,7 @@ void main() {
             'schedule.weekdays',
             'Bitte mindestens einen Wochentag wählen.',
             <String>[],
+            {'reason': 'required'},
           ),
           (
             'unknown weekday',
@@ -384,6 +417,7 @@ void main() {
             'schedule.weekdays',
             'Unbekannter Wochentag.',
             'montag',
+            {'reason': 'unknown_value'},
           ),
           (
             'a weekday twice',
@@ -398,6 +432,7 @@ void main() {
             'schedule.weekdays',
             'Jeden Wochentag nur einmal.',
             'tue',
+            {'reason': 'duplicate'},
           ),
           (
             'date format',
@@ -405,6 +440,7 @@ void main() {
             'startDate',
             'Das Datum muss im Format JJJJ-MM-TT angegeben werden.',
             '23.11.2026',
+            {'reason': 'invalid_format'},
           ),
           (
             'date before 2000',
@@ -412,6 +448,7 @@ void main() {
             'startDate',
             'Das Datum muss zwischen 2000 und 2099 liegen.',
             '1999-12-31',
+            {'reason': 'out_of_range', 'min': 2000, 'max': 2099},
           ),
           (
             'end before start',
@@ -419,6 +456,236 @@ void main() {
             'endDate',
             'Das Enddatum darf nicht vor dem Startdatum liegen.',
             '2026-11-17',
+            {'reason': 'before_start'},
+          ),
+          (
+            'module not a text',
+            body(extra: {'module': 5}),
+            'module',
+            'Unbekanntes Modul. Im Prototyp gibt es nur health.',
+            5,
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'no name',
+            body(extra: {'name': null}),
+            'name',
+            'Der Name muss 1 bis 60 Zeichen lang sein.',
+            null,
+            {'reason': 'required'},
+          ),
+          (
+            'name not a text',
+            body(extra: {'name': 5}),
+            'name',
+            'Der Name muss 1 bis 60 Zeichen lang sein.',
+            5,
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'name with a line break',
+            body(name: 'Vitamin\nD'),
+            'name',
+            'Der Name muss 1 bis 60 Zeichen lang sein.',
+            'Vitamin\nD',
+            {'reason': 'control_characters'},
+          ),
+          (
+            'amount not a number',
+            body(extra: {'amount': '2'}),
+            'amount',
+            'Die Menge muss größer als 0 und höchstens 100.000 sein.',
+            '2',
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'unit with a tab',
+            body(extra: {'amount': 1, 'unit': 'm\tl'}),
+            'unit',
+            'Die Einheit darf höchstens 20 Zeichen lang sein.',
+            'm\tl',
+            {'reason': 'control_characters'},
+          ),
+          (
+            'schedule not an object',
+            body(extra: {'schedule': 'daily'}),
+            'schedule',
+            'Bitte einen Rhythmus angeben.',
+            'daily',
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'no frequency',
+            body(schedule: {'interval': 1}),
+            'schedule.frequency',
+            'Unbekannter Rhythmus.',
+            null,
+            {'reason': 'required'},
+          ),
+          (
+            'frequency not a text',
+            body(schedule: {'frequency': 5, 'interval': 1}),
+            'schedule.frequency',
+            'Unbekannter Rhythmus.',
+            5,
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'no interval',
+            body(schedule: {...daily0800, 'interval': null}),
+            'schedule.interval',
+            'Das Intervall muss zwischen 1 und 365 liegen.',
+            null,
+            {'reason': 'required'},
+          ),
+          (
+            'interval 0',
+            body(schedule: {...daily0800, 'interval': 0}),
+            'schedule.interval',
+            'Das Intervall muss zwischen 1 und 365 liegen.',
+            0,
+            {'reason': 'out_of_range', 'min': 1, 'max': 365},
+          ),
+          (
+            'no start of the window',
+            body(
+              schedule: {
+                'frequency': 'hourly',
+                'interval': 1,
+                'windowEnd': '20:00',
+              },
+            ),
+            'schedule.windowStart',
+            'Uhrzeiten bitte im Format HH:MM angeben, z. B. 08:00.',
+            null,
+            {'reason': 'required'},
+          ),
+          (
+            'end of the window not a text',
+            body(
+              schedule: {
+                'frequency': 'hourly',
+                'interval': 1,
+                'windowStart': '08:00',
+                'windowEnd': 20,
+              },
+            ),
+            'schedule.windowEnd',
+            'Uhrzeiten bitte im Format HH:MM angeben, z. B. 08:00.',
+            20,
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'end of the window 25:00',
+            body(
+              schedule: {
+                'frequency': 'hourly',
+                'interval': 1,
+                'windowStart': '08:00',
+                'windowEnd': '25:00',
+              },
+            ),
+            'schedule.windowEnd',
+            'Uhrzeiten bitte im Format HH:MM angeben, z. B. 08:00.',
+            '25:00',
+            {'reason': 'invalid_format'},
+          ),
+          (
+            'times missing',
+            body(schedule: {'frequency': 'daily', 'interval': 1}),
+            'schedule.times',
+            'Bitte mindestens eine Uhrzeit angeben.',
+            null,
+            {'reason': 'required'},
+          ),
+          (
+            'times not a list',
+            body(schedule: {...daily0800, 'times': '08:00'}),
+            'schedule.times',
+            'Uhrzeiten bitte im Format HH:MM angeben, z. B. 08:00.',
+            '08:00',
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'a time not a text',
+            body(
+              schedule: {
+                ...daily0800,
+                'times': [8],
+              },
+            ),
+            'schedule.times',
+            'Uhrzeiten bitte im Format HH:MM angeben, z. B. 08:00.',
+            8,
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'weekdays missing',
+            body(
+              schedule: {
+                'frequency': 'weekly',
+                'interval': 1,
+                'times': ['07:00'],
+              },
+            ),
+            'schedule.weekdays',
+            'Bitte mindestens einen Wochentag wählen.',
+            null,
+            {'reason': 'required'},
+          ),
+          (
+            'weekdays not a list',
+            body(
+              schedule: {
+                'frequency': 'weekly',
+                'interval': 1,
+                'weekdays': 'mon',
+                'times': ['07:00'],
+              },
+            ),
+            'schedule.weekdays',
+            'Bitte mindestens einen Wochentag wählen.',
+            'mon',
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'a weekday not a text',
+            body(
+              schedule: {
+                'frequency': 'weekly',
+                'interval': 1,
+                'weekdays': [1],
+                'times': ['07:00'],
+              },
+            ),
+            'schedule.weekdays',
+            'Unbekannter Wochentag.',
+            1,
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'no start date',
+            body(extra: {'startDate': null}),
+            'startDate',
+            'Das Datum muss im Format JJJJ-MM-TT angegeben werden.',
+            null,
+            {'reason': 'required'},
+          ),
+          (
+            'start date not a text',
+            body(extra: {'startDate': 20261123}),
+            'startDate',
+            'Das Datum muss im Format JJJJ-MM-TT angegeben werden.',
+            20261123,
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'end date after 2099',
+            body(extra: {'endDate': '2100-01-01'}),
+            'endDate',
+            'Das Datum muss zwischen 2000 und 2099 liegen.',
+            '2100-01-01',
+            {'reason': 'out_of_range', 'min': 2000, 'max': 2099},
           ),
         ]) {
       test(title, () async {
@@ -426,7 +693,8 @@ void main() {
         expect(error.httpStatus, 400);
         expect(error.code, ErrorCode.invalidRequest);
         expect(error.message, message);
-        expect(error.details, {'field': ?field, 'value': ?value});
+        expect(error.details, {'field': ?field, 'value': ?value, ...rule});
+        expect(errorText(de, error), message, reason: 'shown in German');
       });
     }
 
@@ -501,49 +769,56 @@ void main() {
       expect(same.name, 'Vitamin D');
     });
 
-    for (final (title, request, field, message)
-        in <(String, Map<String, dynamic>?, String?, String)>[
+    for (final (title, request, field, message, reason)
+        in <(String, Map<String, dynamic>?, String?, String, String?)>[
           (
             'not an object',
             null,
             null,
             'Bitte die Änderung als JSON-Objekt schicken.',
+            null,
           ),
           (
             'empty body',
             {},
             null,
             'Bitte mindestens ein Feld zum Ändern schicken.',
+            null,
           ),
           (
             'a field that cannot change',
             {'status': 'paused'},
             'status',
             'Das Feld status kann nicht geändert werden.',
+            'not_allowed',
           ),
           (
             'null for the name',
             {'name': null},
             'name',
             'Der Name muss 1 bis 60 Zeichen lang sein.',
+            'required',
           ),
           (
             'start after the stored end',
             {'startDate': '2026-12-02'},
             'startDate',
             'Das Startdatum darf nicht nach dem Enddatum liegen.',
+            'before_start',
           ),
           (
             'end before the start',
             {'endDate': '2026-11-01'},
             'endDate',
             'Das Enddatum darf nicht vor dem Startdatum liegen.',
+            'before_start',
           ),
           (
             'a unit without amount',
             {'unit': 'ml'},
             'unit',
             'Eine Einheit braucht eine Menge.',
+            'requires_amount',
           ),
         ]) {
       test(title, () async {
@@ -555,6 +830,8 @@ void main() {
         expect(error.code, ErrorCode.invalidRequest);
         expect(error.message, message);
         expect(error.details['field'], field);
+        expect(error.details['reason'], reason);
+        expect(errorText(de, error), message, reason: 'shown in German');
       });
     }
 
@@ -620,11 +897,18 @@ void main() {
         mock.pauseRoutine(r.id, until: PlainDate(2026, 11, 22)),
       );
       expect(error.message, 'Das Ende der Pause darf nicht vor heute liegen.');
-      expect(error.details, {'field': 'until', 'value': '2026-11-22'});
+      expect(error.details, {
+        'field': 'until',
+        'reason': 'before_start',
+        'value': '2026-11-22',
+      });
+      expect(errorText(de, error), error.message);
       final unknown = await errorOf(
         mock.pauseRoutineFromJson(r.id, {'from': '2026-11-23'}),
       );
       expect(unknown.message, 'Unbekanntes Feld: from.');
+      expect(unknown.details, {'field': 'from', 'reason': 'unknown_field'});
+      expect(errorText(de, unknown), unknown.message);
     });
 
     test('upcoming, ended; ended wins over paused', () async {
@@ -998,37 +1282,42 @@ void main() {
       expect(log.amount, 2);
     });
 
-    for (final (title, request, field, message)
-        in <(String, Map<String, dynamic>?, String?, String)>[
+    for (final (title, request, field, message, reason)
+        in <(String, Map<String, dynamic>?, String?, String, String?)>[
           (
             'not an object',
             null,
             null,
             'Bitte den Verlaufseintrag als JSON-Objekt schicken.',
+            null,
           ),
           (
             'unknown field',
             {'status': 'done', 'source': 'manual', 'entryId': 'x'},
             'entryId',
             'Unbekanntes Feld: entryId.',
+            'unknown_field',
           ),
           (
             'unknown status',
             {'status': 'open', 'source': 'manual'},
             'status',
             'Unbekannter Status.',
+            'unknown_value',
           ),
           (
             'source entry',
             {'status': 'done', 'source': 'entry'},
             'source',
             'Unbekannte Herkunft.',
+            'unknown_value',
           ),
           (
             'dueAt not a point in time',
             {'status': 'done', 'source': 'manual', 'dueAt': '2026-11-23'},
             'dueAt',
             'Bitte einen gültigen Zeitpunkt angeben.',
+            'invalid_format',
           ),
           (
             'dueAt no occurrence',
@@ -1039,6 +1328,7 @@ void main() {
             },
             'dueAt',
             'Zu diesem Zeitpunkt ist kein Termin der Routine geplant.',
+            'unknown_value',
           ),
           (
             'dueAt tomorrow',
@@ -1049,6 +1339,7 @@ void main() {
             },
             'dueAt',
             'Termine in der Zukunft können noch nicht eingetragen werden.',
+            'in_future',
           ),
           (
             'takenAt in the future',
@@ -1059,18 +1350,70 @@ void main() {
             },
             'takenAt',
             'Der Zeitpunkt darf nicht in der Zukunft liegen.',
+            'in_future',
           ),
           (
             'amount for skipped',
             {'status': 'skipped', 'source': 'manual', 'amount': 1},
             'amount',
             'Ausgelassene Termine haben keine Menge.',
+            'not_allowed',
           ),
           (
             'amount 0',
             {'status': 'done', 'source': 'manual', 'amount': 0},
             'amount',
             'Die Menge muss größer als 0 und höchstens 100.000 sein.',
+            'out_of_range',
+          ),
+          (
+            'no status',
+            {'source': 'manual'},
+            'status',
+            'Unbekannter Status.',
+            'required',
+          ),
+          (
+            'status not a text',
+            {'status': 1, 'source': 'manual'},
+            'status',
+            'Unbekannter Status.',
+            'wrong_type',
+          ),
+          (
+            'no source',
+            {'status': 'done'},
+            'source',
+            'Unbekannte Herkunft.',
+            'required',
+          ),
+          (
+            'source not a text',
+            {'status': 'done', 'source': 1},
+            'source',
+            'Unbekannte Herkunft.',
+            'wrong_type',
+          ),
+          (
+            'dueAt not a text',
+            {'status': 'done', 'source': 'manual', 'dueAt': 1},
+            'dueAt',
+            'Bitte einen gültigen Zeitpunkt angeben.',
+            'wrong_type',
+          ),
+          (
+            'takenAt not a point in time',
+            {'status': 'done', 'source': 'manual', 'takenAt': 'heute'},
+            'takenAt',
+            'Bitte einen gültigen Zeitpunkt angeben.',
+            'invalid_format',
+          ),
+          (
+            'amount not a number',
+            {'status': 'done', 'source': 'manual', 'amount': '2'},
+            'amount',
+            'Die Menge muss größer als 0 und höchstens 100.000 sein.',
+            'wrong_type',
           ),
         ]) {
       test(title, () async {
@@ -1080,6 +1423,8 @@ void main() {
         expect(error.code, ErrorCode.invalidRequest);
         expect(error.message, message);
         expect(error.details['field'], field);
+        expect(error.details['reason'], reason);
+        expect(errorText(de, error), message, reason: 'shown in German');
       });
     }
 

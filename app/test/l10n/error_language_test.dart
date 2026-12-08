@@ -15,8 +15,9 @@ import 'package:lifelog/session/guarded_api_client.dart';
 import '../helpers.dart';
 import '../screens/routines_screen_test.dart' show inCard, navItem;
 
-/// Refuses every new routine the way the mock refuses an invalid name:
-/// `400 INVALID_REQUEST` with `details.field` and without `details.reason`.
+/// Refuses every new routine the way an older backend refuses an invalid
+/// name: `400 INVALID_REQUEST` with `details.field` and without
+/// `details.reason`.
 /// The form checks the name itself, so the mock's own check never comes
 /// into play there.
 class NameRejectingApi extends GuardedApiClient {
