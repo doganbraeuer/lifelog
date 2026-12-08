@@ -74,6 +74,7 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
   late final _amount = AmountController(widget.routine.amount);
   var _busy = false;
   String? _error;
+  final _errorKey = GlobalKey();
 
   @override
   void dispose() {
@@ -97,17 +98,27 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
       );
       if (mounted) Navigator.pop(context, result);
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = errorText(context.l10n, e);
-      });
+      if (mounted) _showError(errorText(context.l10n, e));
     }
+  }
+
+  /// The error is at the end of the sheet: with large text it can be out of
+  /// sight, so the sheet scrolls to it.
+  void _showError(String error) {
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_errorKey.currentContext case final context?) {
+        Scrollable.ensureVisible(context);
+      }
+    });
   }
 
   void _saveAmount() {
     if (_amount.problem case final problem?) {
-      setState(() => _error = problem.text(context.l10n));
+      _showError(problem.text(context.l10n));
       return;
     }
     _send(LogStatus.done, amount: _amount.amount);
@@ -122,93 +133,94 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
     final open = occurrence.isOpen;
     final overdue = occurrence.isOverdue(DateTime.now().toUtc());
     final when = occurrenceWhen(l10n, occurrence, widget.today);
+    // The keyboard's padding is outside of the scroll view, which therefore
+    // ends above the keyboard and shows the field and every button.
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        0,
-        24,
-        24 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(routine.name, style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 4),
-          Text(
-            open && overdue
-                ? l10n.occurrenceDueOpen(when)
-                : l10n.occurrenceDue(when),
-            style: theme.textTheme.titleMedium,
-          ),
-          if (routine.amount != null)
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(routine.name, style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 4),
             Text(
-              l10n.routineAmountLine(
-                amountWithUnit(l10n, routine.amount!, routine.unit),
-              ),
-              style: theme.textTheme.bodyLarge,
-            ),
-          const SizedBox(height: 20),
-          if (!open) ...[
-            Text(
-              l10n.occurrenceAlreadyRecorded(occurrence.status.label(l10n)),
+              open && overdue
+                  ? l10n.occurrenceDueOpen(when)
+                  : l10n.occurrenceDue(when),
               style: theme.textTheme.titleMedium,
             ),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              style: largeOutlined(context),
-              onPressed: () => Navigator.pop(context),
-              child: Text(l10n.commonClose),
-            ),
-          ] else ...[
-            if (routine.amount != null) ...[
-              AmountField(
-                fieldKey: const ValueKey('occurrence-amount'),
-                controller: _amount,
-                unit: routine.unit,
-                autofocus: widget.focusAmount,
-                enabled: !_busy,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _saveAmount(),
-                decoration: InputDecoration(
-                  labelText: l10n.routineOtherAmount,
-                  suffixText: routine.unit,
-                  border: const OutlineInputBorder(),
+            if (routine.amount != null)
+              Text(
+                l10n.routineAmountLine(
+                  amountWithUnit(l10n, routine.amount!, routine.unit),
                 ),
+                style: theme.textTheme.bodyLarge,
+              ),
+            const SizedBox(height: 20),
+            if (!open) ...[
+              Text(
+                l10n.occurrenceAlreadyRecorded(occurrence.status.label(l10n)),
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                style: largeOutlined(context),
+                onPressed: () => Navigator.pop(context),
+                child: Text(l10n.commonClose),
+              ),
+            ] else ...[
+              if (routine.amount != null) ...[
+                AmountField(
+                  fieldKey: const ValueKey('occurrence-amount'),
+                  controller: _amount,
+                  unit: routine.unit,
+                  autofocus: widget.focusAmount,
+                  enabled: !_busy,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _saveAmount(),
+                  decoration: InputDecoration(
+                    labelText: l10n.routineOtherAmount,
+                    suffixText: routine.unit,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    minimumSize: largeButtonSize,
+                    textStyle: theme.textTheme.titleMedium,
+                  ),
+                  onPressed: _busy ? null : _saveAmount,
+                  child: Text(l10n.occurrenceSaveAmount),
+                ),
+                const SizedBox(height: 20),
+              ],
+              FilledButton(
+                style: largeFilled(context),
+                onPressed: _busy ? null : () => _send(LogStatus.done),
+                child: Text(l10n.occurrenceYesDone),
               ),
               const SizedBox(height: 12),
-              FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                  minimumSize: largeButtonSize,
-                  textStyle: theme.textTheme.titleMedium,
-                ),
-                onPressed: _busy ? null : _saveAmount,
-                child: Text(l10n.occurrenceSaveAmount),
+              OutlinedButton(
+                style: largeOutlined(context),
+                onPressed: _busy ? null : () => _send(LogStatus.skipped),
+                child: Text(l10n.occurrenceNoSkipped),
               ),
-              const SizedBox(height: 20),
             ],
-            FilledButton(
-              style: largeFilled(context),
-              onPressed: _busy ? null : () => _send(LogStatus.done),
-              child: Text(l10n.occurrenceYesDone),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              style: largeOutlined(context),
-              onPressed: _busy ? null : () => _send(LogStatus.skipped),
-              child: Text(l10n.occurrenceNoSkipped),
-            ),
-          ],
-          if (_error case final error?) ...[
-            const SizedBox(height: 12),
-            Text(
-              error,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: theme.colorScheme.error,
+            if (_error case final error?) ...[
+              const SizedBox(height: 12),
+              Text(
+                error,
+                key: _errorKey,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

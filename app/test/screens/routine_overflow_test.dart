@@ -36,14 +36,10 @@ import 'routines_screen_test.dart' show idOf;
 
 /// A routine screen and how to show it with the texts of a language.
 class RoutineCase {
-  const RoutineCase(this.name, this.show, {this.knownOverflow = const {}});
+  const RoutineCase(this.name, this.show);
 
   final String name;
   final Future<void> Function(WidgetTester tester, AppLocalizations l) show;
-
-  /// Languages and font sizes at which it overflows, always in German too
-  /// and not because of the translation: the test is skipped there.
-  final Set<(String, double)> knownOverflow;
 }
 
 final today = PlainDate(2026, 11, 4);
@@ -174,8 +170,38 @@ Future<void> showTimeDialog(WidgetTester tester, AppLocalizations l) async {
 }
 
 /// The keyboard of a phone this size.
+const keyboardHeight = 280.0;
+
 void openKeyboard(WidgetTester tester) => tester.view.viewInsets =
-    FakeViewPadding(bottom: 280 * tester.view.devicePixelRatio);
+    FakeViewPadding(bottom: keyboardHeight * tester.view.devicePixelRatio);
+
+/// The scroll position of the occurrence sheet.
+ScrollPosition sheetPosition(WidgetTester tester) => tester
+    .state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(OccurrenceSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    )
+    .position;
+
+/// [finder] is in the part of the occurrence sheet that can be seen, which
+/// ends above the keyboard.
+void expectVisibleInSheet(WidgetTester tester, Finder finder) {
+  final visible = tester.getRect(
+    find.descendant(
+      of: find.byType(OccurrenceSheet),
+      matching: find.byType(SingleChildScrollView),
+    ),
+  );
+  final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+  expect(visible.bottom, screen.height - keyboardHeight);
+  final rect = tester.getRect(finder);
+  expect(rect.top, greaterThanOrEqualTo(visible.top), reason: '$finder');
+  expect(rect.bottom, lessThanOrEqualTo(visible.bottom), reason: '$finder');
+}
 
 /// Scrolls down to [finder] if necessary, and taps it.
 Future<void> tap(WidgetTester tester, Finder finder) async {
@@ -245,15 +271,10 @@ final cases = {
       await showList(tester, l, mock: mock);
       expect(find.text(l.routinesOther), findsOneWidget);
     }),
-    RoutineCase(
-      'no routines',
-      (tester, l) async {
-        await showList(tester, l, mock: fastMock(withSampleData: false));
-        expect(find.text(l.routinesEmptyTitle), findsOneWidget);
-      },
-      // The explanation does not scroll, and German needs a line more.
-      knownOverflow: {('de', 2.0)},
-    ),
+    RoutineCase('no routines', (tester, l) async {
+      await showList(tester, l, mock: fastMock(withSampleData: false));
+      expect(find.text(l.routinesEmptyTitle), findsOneWidget);
+    }),
     RoutineCase('reminders switched off', (tester, l) async {
       await showList(tester, l, permission: ReminderPermission.denied);
       expect(find.text(l.routinesRemindersOff), findsOneWidget);
@@ -272,11 +293,6 @@ final cases = {
       expect(find.byType(SnackBar), findsOneWidget);
     }),
     RoutineCase('why the app asks for the permission', (tester, l) async {
-      // Large text only for the dialog: the empty list before it overflows
-      // on its own (the case 'no routines').
-      final dispatcher = tester.platformDispatcher;
-      final scale = dispatcher.textScaleFactor;
-      dispatcher.textScaleFactorTestValue = 1;
       await showList(
         tester,
         l,
@@ -288,8 +304,6 @@ final cases = {
       await tester.enterText(key('routine-name'), 'Vitamin D');
       await tester.pumpAndSettle();
       await tap(tester, find.text(l.commonSave));
-      dispatcher.textScaleFactorTestValue = scale;
-      await tester.pumpAndSettle();
       expect(find.text(l.routinesPermissionText), findsOneWidget);
     }),
   ],
@@ -451,20 +465,18 @@ final cases = {
       await showSheet(tester, l, 'Wasser');
       expect(find.text(l.occurrenceSaveAmount), findsOneWidget);
     }),
-    // From here on the sheet can be too high: it does not scroll, and above
-    // the keyboard there is little room for its three large buttons.
     RoutineCase('with an error', (tester, l) async {
       await showSheet(tester, l, 'Wasser');
       await tester.enterText(key('occurrence-amount'), '0');
       await tap(tester, find.text(l.occurrenceSaveAmount));
       expect(find.text(l.errorFieldAmount), findsOneWidget);
-    }, knownOverflow: {('de', 2.0)}),
+    }),
     RoutineCase('with an amount and the keyboard', (tester, l) async {
       await showSheet(tester, l, 'Wasser');
       openKeyboard(tester);
       await tester.pumpAndSettle();
       expect(find.text(l.occurrenceSaveAmount), findsOneWidget);
-    }, knownOverflow: {('de', 2.0), ('en', 2.0)}),
+    }),
     RoutineCase('with an amount, its reading and the keyboard', (
       tester,
       l,
@@ -474,7 +486,7 @@ final cases = {
       openKeyboard(tester);
       await tester.pumpAndSettle();
       expect(find.textContaining('= '), findsOneWidget);
-    }, knownOverflow: {('de', 1.5), ('de', 2.0), ('en', 1.5), ('en', 2.0)}),
+    }),
     RoutineCase('with an error and the keyboard', (tester, l) async {
       await showSheet(tester, l, 'Wasser');
       await tester.enterText(key('occurrence-amount'), '0');
@@ -482,7 +494,7 @@ final cases = {
       openKeyboard(tester);
       await tester.pumpAndSettle();
       expect(find.text(l.errorFieldAmount), findsOneWidget);
-    }, knownOverflow: {('de', 1.5), ('de', 2.0), ('en', 1.5), ('en', 2.0)}),
+    }),
     RoutineCase('recorded already', (tester, l) async {
       await showSheet(tester, l, 'Wasser', status: OccurrenceStatus.skipped);
       expect(find.text(l.commonClose), findsOneWidget);
@@ -540,10 +552,79 @@ void main() {
               await c.show(tester, appLocalizationsFor(locale));
               expect(tester.takeException(), isNull);
               await scrollToEnd(tester);
-            }, skip: c.knownOverflow.contains((language, scale)));
+            });
           }
         }
+
+        // A page that scrolls never overflows, but everything has to be
+        // within reach.
+        testWidgets('occurrence sheet: all of it above the keyboard', (
+          tester,
+        ) async {
+          final l = appLocalizationsFor(locale);
+          useSmallPhone(tester, scale);
+          await showSheet(tester, l, 'Wasser');
+          openKeyboard(tester);
+          await tester.pumpAndSettle();
+          expectVisibleInSheet(tester, key('occurrence-amount'));
+
+          await tester.enterText(key('occurrence-amount'), '1.500');
+          await tester.pumpAndSettle();
+          expectVisibleInSheet(tester, find.textContaining('= '));
+
+          for (final button in [
+            l.occurrenceSaveAmount,
+            l.occurrenceYesDone,
+            l.occurrenceNoSkipped,
+          ]) {
+            final finder = find.ancestor(
+              of: find.text(button),
+              matching: find.bySubtype<ButtonStyleButton>(),
+            );
+            await tester.ensureVisible(finder);
+            await tester.pumpAndSettle();
+            expectVisibleInSheet(tester, finder);
+            expect(finder.hitTestable(), findsOneWidget);
+          }
+        });
+
+        testWidgets('occurrence sheet: scrolls to an error', (tester) async {
+          final l = appLocalizationsFor(locale);
+          useSmallPhone(tester, scale);
+          await showSheet(tester, l, 'Wasser');
+          openKeyboard(tester);
+          await tester.enterText(key('occurrence-amount'), '0');
+          await tap(tester, find.text(l.occurrenceSaveAmount));
+          expectVisibleInSheet(tester, find.text(l.errorFieldAmount));
+        });
+
+        testWidgets('list, no routines: the text ends above the button', (
+          tester,
+        ) async {
+          final l = appLocalizationsFor(locale);
+          useSmallPhone(tester, scale);
+          await showList(tester, l, mock: fastMock(withSampleData: false));
+          await scrollToEnd(tester);
+          expect(
+            tester.getRect(find.text(l.routinesEmptyText)).bottom,
+            lessThan(tester.getRect(find.byType(FloatingActionButton)).top),
+          );
+        });
       });
     }
   }
+
+  testWidgets('occurrence sheet, normal font size: does not scroll, a drag '
+      'down closes it', (tester) async {
+    useSmallPhone(tester, 1);
+    await showSheet(tester, de, 'Wasser');
+    openKeyboard(tester);
+    await tester.enterText(key('occurrence-amount'), '1.500');
+    await tester.pumpAndSettle();
+    expect(sheetPosition(tester).maxScrollExtent, 0);
+
+    await tester.drag(find.text('Wasser'), const Offset(0, 500));
+    await tester.pumpAndSettle();
+    expect(find.byType(OccurrenceSheet), findsNothing);
+  });
 }

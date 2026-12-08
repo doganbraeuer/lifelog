@@ -520,8 +520,10 @@ class _EmptyRoutines extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+      child: SingleChildScrollView(
+        // As much as the list has at its end, so that large text scrolls out
+        // from behind the button; above too, so that it stays in the middle.
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 96),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
