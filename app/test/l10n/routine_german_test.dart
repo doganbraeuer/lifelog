@@ -10,6 +10,8 @@ import '../helpers.dart';
 void main() {
   test('common words', () {
     expect(de.commonContinue, 'Weiter');
+    expect(de.commonDelete, 'Löschen');
+    expect(de.commonEdit, 'Bearbeiten');
     expect(de.commonLater, 'Später');
     expect(de.commonUndo, 'Rückgängig');
     expect(de.routineNew, 'Neue Routine');
@@ -23,11 +25,19 @@ void main() {
     expect(de.routineMessageSkipped('Vitamin D'), '„Vitamin D“ ausgelassen.');
     expect(de.routineMessageCreated('Vitamin D'), '„Vitamin D“ angelegt.');
     expect(de.routineMessageDeleted('Vitamin D'), '„Vitamin D“ gelöscht.');
+    expect(de.routineMessagePaused('Vitamin D'), '„Vitamin D“ pausiert.');
+    expect(de.routineMessageResumed('Vitamin D'), '„Vitamin D“ läuft wieder.');
+    expect(de.routineMessageSaved, 'Änderungen gespeichert.');
+    expect(de.routineMessageExtra('300 ml'), '300 ml eingetragen.');
   });
 
   test('progress: never singular', () {
     expect(de.routineProgressCount(0, 13), '0 von 13 Terminen erledigt');
     expect(de.routineProgressCount(1, 1), '1 von 1 Terminen erledigt');
+    expect(
+      de.routineProgressCountSkipped(9, 28, 1),
+      '9 von 28 Terminen erledigt, 1 ausgelassen',
+    );
   });
 
   test('list', () {
@@ -67,5 +77,88 @@ void main() {
     expect(de.routinesStartsOn('20.11.2026'), 'beginnt am 20.11.2026');
     expect(de.routinesEndedOn('10.10.2026'), 'beendet am 10.10.2026');
     expect(de.routinesNothingSoon, 'kein Termin in den nächsten 7 Tagen');
+  });
+
+  test('amounts', () {
+    expect(de.routineAmount, 'Menge');
+    expect(de.routineAmountLine('250 ml'), 'Menge: 250 ml');
+    expect(de.amountInvalid, 'Bitte eine Menge eingeben, z. B. 250 oder 0,5.');
+    expect(
+      de.errorFieldAmount,
+      'Die Menge muss größer als 0 und höchstens 100.000 sein.',
+    );
+  });
+
+  test('detail: plan, progress, scheduled times', () {
+    expect(de.routineDetailTitle, 'Routine');
+    expect(
+      de.statusRoutinePausedUntil('10.11.2026'),
+      'pausiert bis 10.11.2026',
+    );
+    expect(de.routineStartLine('30.10.2026'), 'Beginn: 30.10.2026');
+    expect(de.routineEndLine('12.11.2026'), 'Ende: 12.11.2026');
+    expect(de.routineEndNone, 'Ende: ohne');
+    expect(de.routineProgressTitle, 'Fortschritt');
+    expect(de.routineDueToday, 'Termine heute');
+    expect(de.routineDueTodayNone, 'Heute gibt es keinen Termin.');
+    expect(de.routineComingUp, 'Nächste Termine');
+    expect(
+      de.routineComingUpNone,
+      'In den nächsten 7 Tagen gibt es keinen weiteren Termin.',
+    );
+    expect(de.routineStillToDo, 'noch offen');
+    expect(de.routineRecord, 'Eintragen');
+    expect(de.routineTakeBack, 'Zurücknehmen');
+    expect(de.routineTakeBackTitle, 'Eintrag zurücknehmen?');
+    expect(
+      de.routineTakeBackText('08:00'),
+      'Der Termin um 08:00 ist danach wieder offen.',
+    );
+    expect(de.routineAddExtra, 'Zusätzlich eintragen');
+    expect(de.routineExtraHelper, 'Zählt für die Menge, nicht als Termin.');
+  });
+
+  test('detail: history', () {
+    expect(de.routineHistory, 'Verlauf');
+    expect(
+      de.routineHistoryNone,
+      'In den letzten 30 Tagen gibt es keinen Verlaufseintrag.',
+    );
+    expect(
+      de.routineHistoryLine('04.11.2026, 08:05', 'ausgelassen'),
+      '04.11.2026, 08:05 · ausgelassen',
+    );
+    expect(
+      de.routineHistoryLineAmount('04.11.2026, 08:05', 'erledigt', '250 ml'),
+      '04.11.2026, 08:05 · erledigt (250 ml)',
+    );
+    expect(de.routineHistoryDelete, 'Verlaufseintrag löschen');
+    expect(de.routineHistoryDeleteTitle, 'Verlaufseintrag löschen?');
+    expect(de.routineHistoryDeleteText, 'Der Eintrag wird gelöscht.');
+    expect(
+      de.routineHistoryDeleteReopens,
+      'Der Eintrag wird gelöscht; sein Termin ist danach wieder offen.',
+    );
+    expect(de.routineSourceApp, 'in der App');
+    expect(de.routineSourceExtra, 'zusätzlich, in der App');
+    expect(de.routineSourceReminder, 'über die Erinnerung');
+    expect(de.routineSourceDocument, 'aus einem Dokument');
+  });
+
+  test('detail: actions', () {
+    expect(de.routineActions, 'Aktionen');
+    expect(de.routinePause, 'Pausieren');
+    expect(de.routineResume, 'Fortsetzen');
+    expect(de.routinePauseTitle, 'Routine pausieren');
+    expect(de.routinePauseOpen, 'Bis ich fortsetze');
+    expect(de.routinePauseWeek, 'Für eine Woche');
+    expect(de.routinePauseDate, 'Bis zu einem Datum …');
+    expect(de.routinePauseDateHelp, 'Pausieren bis');
+    expect(de.routineDeleteTitle, 'Routine löschen?');
+    expect(
+      de.routineDeleteText('Wasser'),
+      '„Wasser“ und der ganze Verlauf werden gelöscht. Das lässt '
+      'sich nicht rückgängig machen.',
+    );
   });
 }

@@ -110,6 +110,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusRoutinePaused => 'paused';
 
   @override
+  String statusRoutinePausedUntil(String date) {
+    return 'paused until $date';
+  }
+
+  @override
   String get statusRoutineEnded => 'ended';
 
   @override
@@ -312,8 +317,170 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String routineMessagePaused(String name) {
+    return '“$name” paused.';
+  }
+
+  @override
+  String routineMessageResumed(String name) {
+    return '“$name” resumed.';
+  }
+
+  @override
+  String get routineMessageSaved => 'Changes saved.';
+
+  @override
+  String routineMessageExtra(String amount) {
+    return '$amount added.';
+  }
+
+  @override
   String routineProgressCount(int done, int due) {
     return '$done of $due done';
+  }
+
+  @override
+  String routineProgressCountSkipped(int done, int due, int skipped) {
+    return '$done of $due done, $skipped skipped';
+  }
+
+  @override
+  String get routineAmount => 'Amount';
+
+  @override
+  String routineAmountLine(String amount) {
+    return 'Amount: $amount';
+  }
+
+  @override
+  String routineStartLine(String date) {
+    return 'Start: $date';
+  }
+
+  @override
+  String routineEndLine(String date) {
+    return 'End: $date';
+  }
+
+  @override
+  String get routineEndNone => 'End: none';
+
+  @override
+  String get amountInvalid => 'Please enter an amount, e.g. 250 or 0.5.';
+
+  @override
+  String get routineDetailTitle => 'Routine';
+
+  @override
+  String get routineProgressTitle => 'Progress';
+
+  @override
+  String get routineDueToday => 'Due today';
+
+  @override
+  String get routineDueTodayNone => 'Nothing is due today.';
+
+  @override
+  String get routineComingUp => 'Coming up';
+
+  @override
+  String get routineComingUpNone => 'Nothing else is due in the next 7 days.';
+
+  @override
+  String get routineStillToDo => 'still to do';
+
+  @override
+  String get routineRecord => 'Record';
+
+  @override
+  String get routineTakeBack => 'Undo';
+
+  @override
+  String get routineTakeBackTitle => 'Undo this?';
+
+  @override
+  String routineTakeBackText(String time) {
+    return 'Then $time will be to do again.';
+  }
+
+  @override
+  String get routineAddExtra => 'Add extra';
+
+  @override
+  String get routineExtraHelper =>
+      'Counts towards the amount, not as a scheduled time.';
+
+  @override
+  String get routineHistory => 'History';
+
+  @override
+  String get routineHistoryNone => 'No history in the last 30 days.';
+
+  @override
+  String routineHistoryLine(String when, String status) {
+    return '$when · $status';
+  }
+
+  @override
+  String routineHistoryLineAmount(String when, String status, String amount) {
+    return '$when · $status ($amount)';
+  }
+
+  @override
+  String get routineHistoryDelete => 'Delete history entry';
+
+  @override
+  String get routineHistoryDeleteTitle => 'Delete history entry?';
+
+  @override
+  String get routineHistoryDeleteText => 'The history entry will be deleted.';
+
+  @override
+  String get routineHistoryDeleteReopens =>
+      'The history entry will be deleted, and its scheduled time will be to do again.';
+
+  @override
+  String get routineSourceApp => 'in the app';
+
+  @override
+  String get routineSourceExtra => 'extra, in the app';
+
+  @override
+  String get routineSourceReminder => 'from the reminder';
+
+  @override
+  String get routineSourceDocument => 'from a document';
+
+  @override
+  String get routineActions => 'Actions';
+
+  @override
+  String get routinePause => 'Pause';
+
+  @override
+  String get routineResume => 'Resume';
+
+  @override
+  String get routinePauseTitle => 'Pause routine';
+
+  @override
+  String get routinePauseOpen => 'Until I resume';
+
+  @override
+  String get routinePauseWeek => 'For one week';
+
+  @override
+  String get routinePauseDate => 'Until a date …';
+
+  @override
+  String get routinePauseDateHelp => 'Pause until';
+
+  @override
+  String get routineDeleteTitle => 'Delete routine?';
+
+  @override
+  String routineDeleteText(String name) {
+    return '“$name” and its whole history will be deleted. This can\'t be undone.';
   }
 
   @override
@@ -787,6 +954,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commonUndo => 'Undo';
+
+  @override
+  String get commonDelete => 'Delete';
+
+  @override
+  String get commonEdit => 'Edit';
 
   @override
   String get loginLogIn => 'Log in';

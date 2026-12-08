@@ -109,6 +109,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get statusRoutinePaused => 'pausiert';
 
   @override
+  String statusRoutinePausedUntil(String date) {
+    return 'pausiert bis $date';
+  }
+
+  @override
   String get statusRoutineEnded => 'beendet';
 
   @override
@@ -312,8 +317,171 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String routineMessagePaused(String name) {
+    return '„$name“ pausiert.';
+  }
+
+  @override
+  String routineMessageResumed(String name) {
+    return '„$name“ läuft wieder.';
+  }
+
+  @override
+  String get routineMessageSaved => 'Änderungen gespeichert.';
+
+  @override
+  String routineMessageExtra(String amount) {
+    return '$amount eingetragen.';
+  }
+
+  @override
   String routineProgressCount(int done, int due) {
     return '$done von $due Terminen erledigt';
+  }
+
+  @override
+  String routineProgressCountSkipped(int done, int due, int skipped) {
+    return '$done von $due Terminen erledigt, $skipped ausgelassen';
+  }
+
+  @override
+  String get routineAmount => 'Menge';
+
+  @override
+  String routineAmountLine(String amount) {
+    return 'Menge: $amount';
+  }
+
+  @override
+  String routineStartLine(String date) {
+    return 'Beginn: $date';
+  }
+
+  @override
+  String routineEndLine(String date) {
+    return 'Ende: $date';
+  }
+
+  @override
+  String get routineEndNone => 'Ende: ohne';
+
+  @override
+  String get amountInvalid => 'Bitte eine Menge eingeben, z. B. 250 oder 0,5.';
+
+  @override
+  String get routineDetailTitle => 'Routine';
+
+  @override
+  String get routineProgressTitle => 'Fortschritt';
+
+  @override
+  String get routineDueToday => 'Termine heute';
+
+  @override
+  String get routineDueTodayNone => 'Heute gibt es keinen Termin.';
+
+  @override
+  String get routineComingUp => 'Nächste Termine';
+
+  @override
+  String get routineComingUpNone =>
+      'In den nächsten 7 Tagen gibt es keinen weiteren Termin.';
+
+  @override
+  String get routineStillToDo => 'noch offen';
+
+  @override
+  String get routineRecord => 'Eintragen';
+
+  @override
+  String get routineTakeBack => 'Zurücknehmen';
+
+  @override
+  String get routineTakeBackTitle => 'Eintrag zurücknehmen?';
+
+  @override
+  String routineTakeBackText(String time) {
+    return 'Der Termin um $time ist danach wieder offen.';
+  }
+
+  @override
+  String get routineAddExtra => 'Zusätzlich eintragen';
+
+  @override
+  String get routineExtraHelper => 'Zählt für die Menge, nicht als Termin.';
+
+  @override
+  String get routineHistory => 'Verlauf';
+
+  @override
+  String get routineHistoryNone =>
+      'In den letzten 30 Tagen gibt es keinen Verlaufseintrag.';
+
+  @override
+  String routineHistoryLine(String when, String status) {
+    return '$when · $status';
+  }
+
+  @override
+  String routineHistoryLineAmount(String when, String status, String amount) {
+    return '$when · $status ($amount)';
+  }
+
+  @override
+  String get routineHistoryDelete => 'Verlaufseintrag löschen';
+
+  @override
+  String get routineHistoryDeleteTitle => 'Verlaufseintrag löschen?';
+
+  @override
+  String get routineHistoryDeleteText => 'Der Eintrag wird gelöscht.';
+
+  @override
+  String get routineHistoryDeleteReopens =>
+      'Der Eintrag wird gelöscht; sein Termin ist danach wieder offen.';
+
+  @override
+  String get routineSourceApp => 'in der App';
+
+  @override
+  String get routineSourceExtra => 'zusätzlich, in der App';
+
+  @override
+  String get routineSourceReminder => 'über die Erinnerung';
+
+  @override
+  String get routineSourceDocument => 'aus einem Dokument';
+
+  @override
+  String get routineActions => 'Aktionen';
+
+  @override
+  String get routinePause => 'Pausieren';
+
+  @override
+  String get routineResume => 'Fortsetzen';
+
+  @override
+  String get routinePauseTitle => 'Routine pausieren';
+
+  @override
+  String get routinePauseOpen => 'Bis ich fortsetze';
+
+  @override
+  String get routinePauseWeek => 'Für eine Woche';
+
+  @override
+  String get routinePauseDate => 'Bis zu einem Datum …';
+
+  @override
+  String get routinePauseDateHelp => 'Pausieren bis';
+
+  @override
+  String get routineDeleteTitle => 'Routine löschen?';
+
+  @override
+  String routineDeleteText(String name) {
+    return '„$name“ und der ganze Verlauf werden gelöscht. Das lässt sich nicht rückgängig machen.';
   }
 
   @override
@@ -803,6 +971,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get commonUndo => 'Rückgängig';
+
+  @override
+  String get commonDelete => 'Löschen';
+
+  @override
+  String get commonEdit => 'Bearbeiten';
 
   @override
   String get loginLogIn => 'Anmelden';

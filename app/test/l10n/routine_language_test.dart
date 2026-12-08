@@ -1,6 +1,7 @@
 // The routines in English: the English texts are there and no German is
-// left. German stays as before (routines_screen_test, reminders_test). The
-// names and units of the routines are what the user typed and stay German.
+// left. German stays as before (routines_screen_test, routine_detail_test,
+// reminders_test). The names and units of the routines are what the user
+// typed and stay German.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
@@ -8,9 +9,11 @@ import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
 import 'package:lifelog/platform/reminders.dart';
 import 'package:lifelog/reminders/reminder_plan.dart';
+import 'package:lifelog/screens/routine_detail_screen.dart';
 import 'package:lifelog/screens/routine_form_screen.dart';
 
 import '../helpers.dart';
+import '../screens/routine_detail_test.dart' show tapVisible;
 import '../screens/routines_screen_test.dart' show idOf, inCard, navItem;
 import 'frame_language_test.dart' show usePhoneInEnglish;
 
@@ -62,6 +65,36 @@ Future<void> openRoutinesInEnglish(
   await tester.tap(navItem('Routines'));
   await tester.pumpAndSettle();
 }
+
+/// The detail of the routine [name].
+Future<void> openDetailInEnglish(
+  WidgetTester tester,
+  MockApiClient mock,
+  String name,
+) async {
+  await openRoutinesInEnglish(tester, mock);
+  await tester.tap(find.text(name));
+  await tester.pumpAndSettle();
+  expect(find.byType(RoutineDetailScreen), findsOneWidget);
+}
+
+/// Types into the routine form and saves, whatever the button says.
+Future<void> saveRoutineNamed(WidgetTester tester, String name) async {
+  await tester.enterText(find.byKey(const ValueKey('routine-name')), name);
+  final save = find
+      .descendant(
+        of: find.byType(RoutineFormScreen),
+        matching: find.byType(FilledButton),
+      )
+      .last;
+  await tester.ensureVisible(save);
+  await tester.pumpAndSettle();
+  await tester.tap(save);
+  await tester.pumpAndSettle();
+}
+
+Finder inDialog(Finder finder) =>
+    find.descendant(of: find.byType(AlertDialog), matching: finder);
 
 Future<Routine> createRoutine(
   MockApiClient mock,
@@ -225,6 +258,310 @@ void main() {
     });
   });
 
+  group('detail', () {
+    /// Every part of the list is built at some point of the way down.
+    Future<void> expectNoGermanDownToTheEnd(WidgetTester tester) async {
+      expectNoGerman(tester);
+      await tester.scrollUntilVisible(
+        find.text('Delete'),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(RoutineDetailScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expectNoGerman(tester);
+    }
+
+    testWidgets('plan, progress, scheduled times and actions', (tester) async {
+      await openDetailInEnglish(tester, fastMock(), 'Blutdruck messen');
+      for (final text in [
+        'active',
+        'Daily at 08:00 and 20:00',
+        'Start: Oct 30, 2026',
+        'End: Nov 12, 2026',
+        'Progress',
+        'Today: 0 of 2',
+        'This week: 0 of 14',
+        'Day 6 of 14',
+        '0 of 28 done',
+        'Due today',
+        'Coming up',
+        'tomorrow, 08:00',
+        'History',
+        'No history in the last 30 days.',
+        'Actions',
+        'Pause',
+        'Edit',
+        'Delete',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.text('still to do'), findsWidgets);
+      expect(find.text('Record'), findsNWidgets(2));
+      await expectNoGermanDownToTheEnd(tester);
+    });
+
+    testWidgets('with an amount; skipped times', (tester) async {
+      final mock = fastMock();
+      final pressure = await idOf(mock, 'Blutdruck messen');
+      await mock.addRoutineLog(
+        pressure,
+        NewRoutineLog(
+          status: LogStatus.skipped,
+          source: LogSource.manual,
+          dueAt: DateTime.utc(2026, 11, 4, 7),
+        ),
+      );
+      await openDetailInEnglish(tester, mock, 'Wasser');
+      for (final text in [
+        'Hourly from 08:00 to 20:00',
+        'Amount: 250 ml',
+        'End: none',
+        'Today: 0 of 3,250 ml',
+        'This week: 0 of 22,750 ml',
+        '0 of 13 done',
+        '0 of 91 done',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      await expectNoGermanDownToTheEnd(tester);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Blutdruck messen'));
+      await tester.pumpAndSettle();
+      expect(find.text('0 of 28 done, 1 skipped'), findsOneWidget);
+      expect(find.textContaining(' · skipped'), findsOneWidget);
+      expect(find.text('skipped'), findsOneWidget);
+    });
+
+    testWidgets('nothing due today and in the next days', (tester) async {
+      final mock = fastMock(withSampleData: false);
+      await createRoutine(mock, 'Rarely', {
+        'schedule': {
+          'frequency': 'weekly',
+          'interval': 4,
+          'weekdays': ['mon'],
+          'times': ['07:00'],
+        },
+        'startDate': '2026-10-26',
+      });
+      await openDetailInEnglish(tester, mock, 'Rarely');
+      expect(find.text('Nothing is due today.'), findsOneWidget);
+      expect(
+        find.text('Nothing else is due in the next 7 days.'),
+        findsOneWidget,
+      );
+      await expectNoGermanDownToTheEnd(tester);
+    });
+
+    testWidgets('history: where it comes from, and deleting it', (
+      tester,
+    ) async {
+      final mock = fastMock();
+      final water = await idOf(mock, 'Wasser');
+      for (final log in [
+        NewRoutineLog(
+          status: LogStatus.done,
+          source: LogSource.manual,
+          dueAt: DateTime.utc(2026, 11, 4, 7),
+          amount: 1250,
+        ),
+        NewRoutineLog(
+          status: LogStatus.skipped,
+          source: LogSource.notification,
+          dueAt: DateTime.utc(2026, 11, 4, 8),
+        ),
+        const NewRoutineLog(
+          status: LogStatus.done,
+          source: LogSource.manual,
+          amount: 300,
+        ),
+      ]) {
+        await mock.addRoutineLog(water, log);
+      }
+      await openDetailInEnglish(tester, mock, 'Wasser');
+      await tester.scrollUntilVisible(find.text('Actions'), 300);
+      await tester.pumpAndSettle();
+      Finder row(String source) => find.widgetWithText(ListTile, source);
+      Finder inRow(String source, Finder finder) =>
+          find.descendant(of: row(source), matching: finder);
+      expect(
+        inRow('in the app', find.textContaining(', 2026, ')),
+        findsOneWidget,
+        reason: 'the date in English',
+      );
+      expect(
+        inRow('in the app', find.textContaining(' · done (1,250 ml)')),
+        findsOneWidget,
+      );
+      expect(
+        inRow('from the reminder', find.textContaining(' · skipped')),
+        findsOneWidget,
+      );
+      expect(
+        inRow('extra, in the app', find.textContaining(' · done (300 ml)')),
+        findsOneWidget,
+      );
+      expectNoGerman(tester);
+
+      final bin = find.byTooltip('Delete history entry');
+      await tapVisible(tester, inRow('in the app', bin));
+      expect(inDialog(find.text('Delete history entry?')), findsOneWidget);
+      expect(
+        find.text(
+          'The history entry will be deleted, and its scheduled time will be '
+          'to do again.',
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, inRow('extra, in the app', bin));
+      expect(find.text('The history entry will be deleted.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('extra, in the app'), findsNothing);
+    });
+
+    testWidgets('„Undo“ makes a time open again', (tester) async {
+      await openDetailInEnglish(tester, fastMock(), 'Vitamin D');
+      expect(find.text('done'), findsOneWidget);
+      await tapVisible(tester, find.text('Undo'));
+      expect(inDialog(find.text('Undo this?')), findsOneWidget);
+      expect(find.text('Then 08:00 will be to do again.'), findsOneWidget);
+      expectNoGerman(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Today: 0 of 2 Stück'), findsOneWidget);
+    });
+
+    testWidgets('pause for a week, resume, pause without an end', (
+      tester,
+    ) async {
+      await openDetailInEnglish(tester, fastMock(), 'Vitamin D');
+      await tapVisible(tester, find.text('Pause'));
+      for (final text in [
+        'Pause routine',
+        'Until I resume',
+        'For one week',
+        'Until a date …',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expectNoGerman(tester);
+      await tester.tap(find.text('For one week'));
+      await tester.pumpAndSettle();
+      expect(find.text('“Vitamin D” paused.'), findsOneWidget);
+      expect(find.text('paused until Nov 10, 2026'), findsOneWidget);
+      expectNoGerman(tester);
+
+      await tapVisible(tester, find.text('Resume'));
+      expect(find.text('“Vitamin D” resumed.'), findsOneWidget);
+      expect(find.text('active'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Pause'));
+      await tester.tap(find.text('Until I resume'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(Chip, 'paused'), findsOneWidget);
+    });
+
+    testWidgets('pause until a date: the calendar', (tester) async {
+      await openDetailInEnglish(tester, fastMock(), 'Vitamin D');
+      await tapVisible(tester, find.text('Pause'));
+      await tester.tap(find.text('Until a date …'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pause until'), findsOneWidget);
+      expectNoGerman(tester);
+      await tester.tap(find.text('20'));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('paused until Nov 20, 2026'), findsOneWidget);
+    });
+
+    testWidgets('delete: the question and the message', (tester) async {
+      await openDetailInEnglish(tester, fastMock(), 'Wasser');
+      await tapVisible(tester, find.widgetWithText(OutlinedButton, 'Delete'));
+      expect(inDialog(find.text('Delete routine?')), findsOneWidget);
+      expect(
+        find.text(
+          "“Wasser” and its whole history will be deleted. This can't be "
+          'undone.',
+        ),
+        findsOneWidget,
+      );
+      expect(inDialog(find.text('Cancel')), findsOneWidget);
+      expectNoGerman(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('“Wasser” deleted.'), findsOneWidget);
+    });
+
+    testWidgets('„Add extra“: the dialog, its errors and the message', (
+      tester,
+    ) async {
+      await openDetailInEnglish(tester, fastMock(), 'Wasser');
+      await tapVisible(tester, find.text('Add extra'));
+      for (final text in [
+        'Add extra',
+        'Amount',
+        'Counts towards the amount, not as a scheduled time.',
+        'Cancel',
+      ]) {
+        expect(inDialog(find.text(text)), findsOneWidget, reason: text);
+      }
+      expectNoGerman(tester);
+
+      final field = find.byKey(const ValueKey('extra-amount'));
+      final record = inDialog(find.widgetWithText(FilledButton, 'Record'));
+      for (final (input, error) in [
+        ('much', 'Please enter an amount, e.g. 250 or 0.5.'),
+        ('0', 'The amount must be more than 0 and at most 100,000.'),
+      ]) {
+        await tester.enterText(field, input);
+        await tester.tap(record);
+        await tester.pumpAndSettle();
+        expect(find.text(error), findsOneWidget);
+        expectNoGerman(tester);
+      }
+
+      await tester.enterText(field, '300');
+      await tester.tap(record);
+      await tester.pumpAndSettle();
+      expect(find.text('300 ml added.'), findsOneWidget);
+    });
+
+    testWidgets('edit: the message', (tester) async {
+      await openDetailInEnglish(tester, fastMock(), 'Wasser');
+      await tapVisible(tester, find.text('Edit'));
+      await saveRoutineNamed(tester, 'Water');
+      expect(find.text('Changes saved.'), findsOneWidget);
+    });
+
+    testWidgets('it cannot be loaded', (tester) async {
+      await tester.pumpWidget(
+        localizedApp(
+          RoutineDetailScreen(
+            api: fastMock(),
+            routineId: '6742c0a1b2c3d4e5f6a7b8c9',
+            moduleId: 'health',
+          ),
+          locale: const Locale('en'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Routine'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expectNoGerman(tester);
+    });
+  });
+
   group('reminders', () {
     testWidgets('switched off: the notice and the hint to the settings', (
       tester,
@@ -260,26 +597,10 @@ void main() {
       );
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('routine-name')),
-        'Vitamin D',
-      );
-      final save = find.descendant(
-        of: find.byType(RoutineFormScreen),
-        matching: find.byType(FilledButton),
-      );
-      await tester.ensureVisible(save.last);
-      await tester.tap(save.last);
-      await tester.pumpAndSettle();
+      await saveRoutineNamed(tester, 'Vitamin D');
 
       expect(find.text('“Vitamin D” created.'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text('Reminders'),
-        ),
-        findsOneWidget,
-      );
+      expect(inDialog(find.text('Reminders')), findsOneWidget);
       expect(
         find.text(
           'Lifelog needs your permission to show notifications, so it can '

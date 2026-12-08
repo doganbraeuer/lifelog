@@ -137,6 +137,17 @@
   "@statusRoutinePaused": {
     "description": "Status of a paused routine, on the routine detail screen. Lower case. At most about 15 characters."
   },
+  "statusRoutinePausedUntil": "paused until {date}",
+  "@statusRoutinePausedUntil": {
+    "description": "Status of a routine that is paused up to and including a day, instead of statusRoutinePaused (chip on the routine detail screen). Lower case. At most about 30 characters.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The last day of the pause.",
+        "example": "Nov 10, 2026"
+      }
+    }
+  },
   "statusRoutineEnded": "ended",
   "@statusRoutineEnded": {
     "description": "Status of a routine whose end date has passed, on the routine detail screen. Lower case. At most about 15 characters."
@@ -565,6 +576,43 @@
       }
     }
   },
+  "routineMessagePaused": "“{name}” paused.",
+  "@routineMessagePaused": {
+    "description": "Message at the bottom after a routine was paused.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineMessageResumed": "“{name}” resumed.",
+  "@routineMessageResumed": {
+    "description": "Message at the bottom after a paused routine was resumed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineMessageSaved": "Changes saved.",
+  "@routineMessageSaved": {
+    "description": "Message at the bottom after a routine was changed."
+  },
+  "routineMessageExtra": "{amount} added.",
+  "@routineMessageExtra": {
+    "description": "Message at the bottom after an extra amount was recorded (routineAddExtra).",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The amount with its unit (amountWithUnit).",
+        "example": "250 ml"
+      }
+    }
+  },
   "routineProgressCount": "{done} of {due} done",
   "@routineProgressCount": {
     "description": "How many scheduled times are done (routines list, routine detail), below the amount reached. One line, at most about 35 characters.",
@@ -578,6 +626,255 @@
         "type": "int",
         "description": "How many scheduled times there are in all.",
         "example": "13"
+      }
+    }
+  },
+  "routineProgressCountSkipped": "{done} of {due} done, {skipped} skipped",
+  "@routineProgressCountSkipped": {
+    "description": "Routine detail: like routineProgressCount, if some scheduled times of the period were skipped.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "description": "How many scheduled times are done.",
+        "example": "9"
+      },
+      "due": {
+        "type": "int",
+        "description": "How many scheduled times there are in all.",
+        "example": "28"
+      },
+      "skipped": {
+        "type": "int",
+        "description": "How many scheduled times were skipped, at least 1.",
+        "example": "1"
+      }
+    }
+  },
+  "routineAmount": "Amount",
+  "@routineAmount": {
+    "description": "Label of the field for the amount of a routine. At most about 15 characters."
+  },
+  "routineAmountLine": "Amount: {amount}",
+  "@routineAmountLine": {
+    "description": "Line with the amount planned for each time of a routine (routine detail, occurrence sheet).",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The amount with its unit (amountWithUnit).",
+        "example": "250 ml"
+      }
+    }
+  },
+  "routineStartLine": "Start: {date}",
+  "@routineStartLine": {
+    "description": "Line with the first day of a routine (routine detail).",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The first day.",
+        "example": "Oct 30, 2026"
+      }
+    }
+  },
+  "routineEndLine": "End: {date}",
+  "@routineEndLine": {
+    "description": "Line with the last day of a routine (routine detail).",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The last day.",
+        "example": "Nov 12, 2026"
+      }
+    }
+  },
+  "routineEndNone": "End: none",
+  "@routineEndNone": {
+    "description": "Line instead of routineEndLine for a routine without a last day."
+  },
+  "amountInvalid": "Please enter an amount, e.g. 250 or 0.5.",
+  "@amountInvalid": {
+    "description": "Error below a field for an amount that is not a number. Write the second example with the decimal separator of the language."
+  },
+  "routineDetailTitle": "Routine",
+  "@routineDetailTitle": {
+    "description": "Title of the routine detail screen until the name of the routine is loaded. App bar, at most about 20 characters."
+  },
+  "routineProgressTitle": "Progress",
+  "@routineProgressTitle": {
+    "description": "Heading on the routine detail screen above how much is done today, this week and in the whole period."
+  },
+  "routineDueToday": "Due today",
+  "@routineDueToday": {
+    "description": "Heading on the routine detail screen above the scheduled times of today."
+  },
+  "routineDueTodayNone": "Nothing is due today.",
+  "@routineDueTodayNone": {
+    "description": "Text below routineDueToday if there are none."
+  },
+  "routineComingUp": "Coming up",
+  "@routineComingUp": {
+    "description": "Heading on the routine detail screen above the next scheduled times after today."
+  },
+  "routineComingUpNone": "Nothing else is due in the next 7 days.",
+  "@routineComingUpNone": {
+    "description": "Text below routineComingUp if there are none."
+  },
+  "routineStillToDo": "still to do",
+  "@routineStillToDo": {
+    "description": "Status of a scheduled time that has passed and is neither done nor skipped (routine detail). Lower case, like statusOccurrenceOpen. At most about 15 characters."
+  },
+  "routineRecord": "Record",
+  "@routineRecord": {
+    "description": "Button next to a scheduled time of today: opens the choice between done and skipped. Also the button that saves an extra amount. At most about 15 characters."
+  },
+  "routineTakeBack": "Undo",
+  "@routineTakeBack": {
+    "description": "Button next to a scheduled time that is done or skipped: makes it open again. Also the button of the dialog routineTakeBackTitle. At most about 15 characters."
+  },
+  "routineTakeBackTitle": "Undo this?",
+  "@routineTakeBackTitle": {
+    "description": "Title of the dialog after routineTakeBack. Its buttons are commonCancel and routineTakeBack."
+  },
+  "routineTakeBackText": "Then {time} will be to do again.",
+  "@routineTakeBackText": {
+    "description": "Text of the dialog routineTakeBackTitle: what happens to the scheduled time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routineAddExtra": "Add extra",
+  "@routineAddExtra": {
+    "description": "Button on the routine detail screen, and title of the dialog it opens: records an amount outside the plan, e.g. an extra glass of water. At most about 25 characters."
+  },
+  "routineExtraHelper": "Counts towards the amount, not as a scheduled time.",
+  "@routineExtraHelper": {
+    "description": "Help text below the amount field in the dialog routineAddExtra."
+  },
+  "routineHistory": "History",
+  "@routineHistory": {
+    "description": "Heading on the routine detail screen above what was done or skipped in the last 30 days."
+  },
+  "routineHistoryNone": "No history in the last 30 days.",
+  "@routineHistoryNone": {
+    "description": "Text below routineHistory if there is nothing."
+  },
+  "routineHistoryLine": "{when} · {status}",
+  "@routineHistoryLine": {
+    "description": "A line of the history: when, and done or skipped.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "description": "Date and time.",
+        "example": "Nov 4, 2026, 08:05"
+      },
+      "status": {
+        "type": "String",
+        "description": "statusOccurrenceDone or statusOccurrenceSkipped.",
+        "example": "done"
+      }
+    }
+  },
+  "routineHistoryLineAmount": "{when} · {status} ({amount})",
+  "@routineHistoryLineAmount": {
+    "description": "A line of the history of a routine with an amount: when, done or skipped, and how much.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "description": "Date and time.",
+        "example": "Nov 4, 2026, 08:05"
+      },
+      "status": {
+        "type": "String",
+        "description": "statusOccurrenceDone or statusOccurrenceSkipped.",
+        "example": "done"
+      },
+      "amount": {
+        "type": "String",
+        "description": "The amount with its unit (amountWithUnit).",
+        "example": "250 ml"
+      }
+    }
+  },
+  "routineHistoryDelete": "Delete history entry",
+  "@routineHistoryDelete": {
+    "description": "Tooltip and screen reader text of the bin next to a line of the history."
+  },
+  "routineHistoryDeleteTitle": "Delete history entry?",
+  "@routineHistoryDeleteTitle": {
+    "description": "Title of the dialog after routineHistoryDelete. Its buttons are commonCancel and commonDelete."
+  },
+  "routineHistoryDeleteText": "The history entry will be deleted.",
+  "@routineHistoryDeleteText": {
+    "description": "Text of the dialog routineHistoryDeleteTitle for an extra amount, which belongs to no scheduled time."
+  },
+  "routineHistoryDeleteReopens": "The history entry will be deleted, and its scheduled time will be to do again.",
+  "@routineHistoryDeleteReopens": {
+    "description": "Text of the dialog routineHistoryDeleteTitle for a scheduled time that was done or skipped."
+  },
+  "routineSourceApp": "in the app",
+  "@routineSourceApp": {
+    "description": "Below a line of the history: it was recorded in the app. Lower case."
+  },
+  "routineSourceExtra": "extra, in the app",
+  "@routineSourceExtra": {
+    "description": "Below a line of the history: an extra amount, recorded in the app (routineAddExtra). Lower case."
+  },
+  "routineSourceReminder": "from the reminder",
+  "@routineSourceReminder": {
+    "description": "Below a line of the history: it was recorded with a button on the reminder. Lower case."
+  },
+  "routineSourceDocument": "from a document",
+  "@routineSourceDocument": {
+    "description": "Below a line of the history: it was taken over from a document of the user. Lower case."
+  },
+  "routineActions": "Actions",
+  "@routineActions": {
+    "description": "Heading on the routine detail screen above the buttons for pausing, editing and deleting."
+  },
+  "routinePause": "Pause",
+  "@routinePause": {
+    "description": "Button on the routine detail screen. A verb. At most about 20 characters."
+  },
+  "routineResume": "Resume",
+  "@routineResume": {
+    "description": "Button on the detail screen of a paused routine. At most about 20 characters."
+  },
+  "routinePauseTitle": "Pause routine",
+  "@routinePauseTitle": {
+    "description": "Title of the dialog after routinePause, with the three choices routinePauseOpen, routinePauseWeek and routinePauseDate."
+  },
+  "routinePauseOpen": "Until I resume",
+  "@routinePauseOpen": {
+    "description": "Choice in the dialog routinePauseTitle: no end; the user resumes the routine with routineResume."
+  },
+  "routinePauseWeek": "For one week",
+  "@routinePauseWeek": {
+    "description": "Choice in the dialog routinePauseTitle."
+  },
+  "routinePauseDate": "Until a date …",
+  "@routinePauseDate": {
+    "description": "Choice in the dialog routinePauseTitle: opens a calendar."
+  },
+  "routinePauseDateHelp": "Pause until",
+  "@routinePauseDateHelp": {
+    "description": "Title of the calendar after routinePauseDate. At most about 25 characters."
+  },
+  "routineDeleteTitle": "Delete routine?",
+  "@routineDeleteTitle": {
+    "description": "Title of the dialog that asks before deleting a routine. Its buttons are commonCancel and commonDelete."
+  },
+  "routineDeleteText": "“{name}” and its whole history will be deleted. This can't be undone.",
+  "@routineDeleteText": {
+    "description": "Text of the dialog routineDeleteTitle.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
       }
     }
   },
@@ -1211,6 +1508,14 @@
   "commonUndo": "Undo",
   "@commonUndo": {
     "description": "Button in a message at the bottom of the screen that takes back what the message reports, e.g. 'Vitamin D done.' At most about 12 characters."
+  },
+  "commonDelete": "Delete",
+  "@commonDelete": {
+    "description": "Button that deletes something, e.g. a routine; also the button of the dialog that asks whether to. Dialog button, at most about 15 characters."
+  },
+  "commonEdit": "Edit",
+  "@commonEdit": {
+    "description": "Button that opens something for changing it, e.g. a routine. At most about 20 characters."
   },
   "loginLogIn": "Log in",
   "@loginLogIn": {

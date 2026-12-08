@@ -272,6 +272,12 @@ abstract class AppLocalizations {
   /// **'paused'**
   String get statusRoutinePaused;
 
+  /// Status of a routine that is paused up to and including a day, instead of statusRoutinePaused (chip on the routine detail screen). Lower case. At most about 30 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'paused until {date}'**
+  String statusRoutinePausedUntil(String date);
+
   /// Status of a routine whose end date has passed, on the routine detail screen. Lower case. At most about 15 characters.
   ///
   /// In en, this message translates to:
@@ -488,11 +494,287 @@ abstract class AppLocalizations {
   /// **'“{name}” deleted.'**
   String routineMessageDeleted(String name);
 
+  /// Message at the bottom after a routine was paused.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” paused.'**
+  String routineMessagePaused(String name);
+
+  /// Message at the bottom after a paused routine was resumed.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” resumed.'**
+  String routineMessageResumed(String name);
+
+  /// Message at the bottom after a routine was changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes saved.'**
+  String get routineMessageSaved;
+
+  /// Message at the bottom after an extra amount was recorded (routineAddExtra).
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} added.'**
+  String routineMessageExtra(String amount);
+
   /// How many scheduled times are done (routines list, routine detail), below the amount reached. One line, at most about 35 characters.
   ///
   /// In en, this message translates to:
   /// **'{done} of {due} done'**
   String routineProgressCount(int done, int due);
+
+  /// Routine detail: like routineProgressCount, if some scheduled times of the period were skipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {due} done, {skipped} skipped'**
+  String routineProgressCountSkipped(int done, int due, int skipped);
+
+  /// Label of the field for the amount of a routine. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get routineAmount;
+
+  /// Line with the amount planned for each time of a routine (routine detail, occurrence sheet).
+  ///
+  /// In en, this message translates to:
+  /// **'Amount: {amount}'**
+  String routineAmountLine(String amount);
+
+  /// Line with the first day of a routine (routine detail).
+  ///
+  /// In en, this message translates to:
+  /// **'Start: {date}'**
+  String routineStartLine(String date);
+
+  /// Line with the last day of a routine (routine detail).
+  ///
+  /// In en, this message translates to:
+  /// **'End: {date}'**
+  String routineEndLine(String date);
+
+  /// Line instead of routineEndLine for a routine without a last day.
+  ///
+  /// In en, this message translates to:
+  /// **'End: none'**
+  String get routineEndNone;
+
+  /// Error below a field for an amount that is not a number. Write the second example with the decimal separator of the language.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter an amount, e.g. 250 or 0.5.'**
+  String get amountInvalid;
+
+  /// Title of the routine detail screen until the name of the routine is loaded. App bar, at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine'**
+  String get routineDetailTitle;
+
+  /// Heading on the routine detail screen above how much is done today, this week and in the whole period.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress'**
+  String get routineProgressTitle;
+
+  /// Heading on the routine detail screen above the scheduled times of today.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get routineDueToday;
+
+  /// Text below routineDueToday if there are none.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is due today.'**
+  String get routineDueTodayNone;
+
+  /// Heading on the routine detail screen above the next scheduled times after today.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming up'**
+  String get routineComingUp;
+
+  /// Text below routineComingUp if there are none.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing else is due in the next 7 days.'**
+  String get routineComingUpNone;
+
+  /// Status of a scheduled time that has passed and is neither done nor skipped (routine detail). Lower case, like statusOccurrenceOpen. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'still to do'**
+  String get routineStillToDo;
+
+  /// Button next to a scheduled time of today: opens the choice between done and skipped. Also the button that saves an extra amount. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get routineRecord;
+
+  /// Button next to a scheduled time that is done or skipped: makes it open again. Also the button of the dialog routineTakeBackTitle. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get routineTakeBack;
+
+  /// Title of the dialog after routineTakeBack. Its buttons are commonCancel and routineTakeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo this?'**
+  String get routineTakeBackTitle;
+
+  /// Text of the dialog routineTakeBackTitle: what happens to the scheduled time.
+  ///
+  /// In en, this message translates to:
+  /// **'Then {time} will be to do again.'**
+  String routineTakeBackText(String time);
+
+  /// Button on the routine detail screen, and title of the dialog it opens: records an amount outside the plan, e.g. an extra glass of water. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Add extra'**
+  String get routineAddExtra;
+
+  /// Help text below the amount field in the dialog routineAddExtra.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts towards the amount, not as a scheduled time.'**
+  String get routineExtraHelper;
+
+  /// Heading on the routine detail screen above what was done or skipped in the last 30 days.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get routineHistory;
+
+  /// Text below routineHistory if there is nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No history in the last 30 days.'**
+  String get routineHistoryNone;
+
+  /// A line of the history: when, and done or skipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{when} · {status}'**
+  String routineHistoryLine(String when, String status);
+
+  /// A line of the history of a routine with an amount: when, done or skipped, and how much.
+  ///
+  /// In en, this message translates to:
+  /// **'{when} · {status} ({amount})'**
+  String routineHistoryLineAmount(String when, String status, String amount);
+
+  /// Tooltip and screen reader text of the bin next to a line of the history.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete history entry'**
+  String get routineHistoryDelete;
+
+  /// Title of the dialog after routineHistoryDelete. Its buttons are commonCancel and commonDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete history entry?'**
+  String get routineHistoryDeleteTitle;
+
+  /// Text of the dialog routineHistoryDeleteTitle for an extra amount, which belongs to no scheduled time.
+  ///
+  /// In en, this message translates to:
+  /// **'The history entry will be deleted.'**
+  String get routineHistoryDeleteText;
+
+  /// Text of the dialog routineHistoryDeleteTitle for a scheduled time that was done or skipped.
+  ///
+  /// In en, this message translates to:
+  /// **'The history entry will be deleted, and its scheduled time will be to do again.'**
+  String get routineHistoryDeleteReopens;
+
+  /// Below a line of the history: it was recorded in the app. Lower case.
+  ///
+  /// In en, this message translates to:
+  /// **'in the app'**
+  String get routineSourceApp;
+
+  /// Below a line of the history: an extra amount, recorded in the app (routineAddExtra). Lower case.
+  ///
+  /// In en, this message translates to:
+  /// **'extra, in the app'**
+  String get routineSourceExtra;
+
+  /// Below a line of the history: it was recorded with a button on the reminder. Lower case.
+  ///
+  /// In en, this message translates to:
+  /// **'from the reminder'**
+  String get routineSourceReminder;
+
+  /// Below a line of the history: it was taken over from a document of the user. Lower case.
+  ///
+  /// In en, this message translates to:
+  /// **'from a document'**
+  String get routineSourceDocument;
+
+  /// Heading on the routine detail screen above the buttons for pausing, editing and deleting.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get routineActions;
+
+  /// Button on the routine detail screen. A verb. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get routinePause;
+
+  /// Button on the detail screen of a paused routine. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get routineResume;
+
+  /// Title of the dialog after routinePause, with the three choices routinePauseOpen, routinePauseWeek and routinePauseDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause routine'**
+  String get routinePauseTitle;
+
+  /// Choice in the dialog routinePauseTitle: no end; the user resumes the routine with routineResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Until I resume'**
+  String get routinePauseOpen;
+
+  /// Choice in the dialog routinePauseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'For one week'**
+  String get routinePauseWeek;
+
+  /// Choice in the dialog routinePauseTitle: opens a calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Until a date …'**
+  String get routinePauseDate;
+
+  /// Title of the calendar after routinePauseDate. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause until'**
+  String get routinePauseDateHelp;
+
+  /// Title of the dialog that asks before deleting a routine. Its buttons are commonCancel and commonDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete routine?'**
+  String get routineDeleteTitle;
+
+  /// Text of the dialog routineDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” and its whole history will be deleted. This can\'t be undone.'**
+  String routineDeleteText(String name);
 
   /// Message at the bottom after a tap on a reminder whose routine was deleted.
   ///
@@ -1285,6 +1567,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Undo'**
   String get commonUndo;
+
+  /// Button that deletes something, e.g. a routine; also the button of the dialog that asks whether to. Dialog button, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get commonDelete;
+
+  /// Button that opens something for changing it, e.g. a routine. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get commonEdit;
 
   /// Login screen: title in the app bar and the button that sends username and password. App bar, at most about 20 characters.
   ///
