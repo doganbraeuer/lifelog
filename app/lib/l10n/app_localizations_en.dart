@@ -719,4 +719,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsLogoutMessage =>
       'Next time you open the app, you will need your username and password again.';
+
+  @override
+  String get modulesComingSoon => 'Coming soon';
+
+  @override
+  String modulesComingSoonLabel(String module) {
+    return '$module, coming soon';
+  }
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navTimeline => 'Timeline';
+
+  @override
+  String get navRoutines => 'Routines';
+
+  @override
+  String get navUpload => 'Upload';
+
+  @override
+  String get navAsk => 'Ask';
 }

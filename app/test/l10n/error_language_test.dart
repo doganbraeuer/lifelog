@@ -33,8 +33,8 @@ class NameRejectingApi extends GuardedApiClient {
       );
 }
 
-/// The app with the phone in English, on [tab] of „Health“ (the tab names
-/// are still German screen texts).
+/// The app with the phone in English, on [tab] of „Health“ (the pages
+/// themselves still have German screen texts).
 Future<void> openInEnglish(
   WidgetTester tester,
   ApiClient api, {
@@ -57,7 +57,7 @@ Future<void> openInEnglish(
 void main() {
   testWidgets('routines: an error of the backend', (tester) async {
     final mock = fastMock();
-    await openInEnglish(tester, mock, tab: 'Routinen');
+    await openInEnglish(tester, mock, tab: 'Routines');
     mock.simulateError = true;
     await tester.tap(inCard('Blutdruck messen', find.text('Ja')));
     await tester.pumpAndSettle();
@@ -125,7 +125,7 @@ void main() {
   testWidgets('upload: the daily limit pauses the queue', (tester) async {
     final chooser = FakeFileChooser()
       ..pdfs = [testPdf('limitreached.pdf'), testPdf('b.pdf')];
-    await openInEnglish(tester, fastMock(), tab: 'Hochladen', chooser: chooser);
+    await openInEnglish(tester, fastMock(), tab: 'Upload', chooser: chooser);
     await uploadPdfs(tester, 2);
 
     final card = find.byKey(const Key('queueCard'));

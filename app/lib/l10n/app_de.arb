@@ -195,5 +195,12 @@
   "settingsDebugOnly": "Nur in der Entwicklerversion",
   "settingsNoReminderLeft": "Heute ist kein Termin mehr offen.",
   "settingsLogoutTitle": "Abmelden?",
-  "settingsLogoutMessage": "Zum nächsten Öffnen brauchst du wieder Benutzername und Passwort."
+  "settingsLogoutMessage": "Zum nächsten Öffnen brauchst du wieder Benutzername und Passwort.",
+  "modulesComingSoon": "Bald verfügbar",
+  "modulesComingSoonLabel": "{module}, bald verfügbar",
+  "navHome": "Übersicht",
+  "navTimeline": "Zeitleiste",
+  "navRoutines": "Routinen",
+  "navUpload": "Hochladen",
+  "navAsk": "Fragen"
 }

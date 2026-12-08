@@ -9,8 +9,10 @@ import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/session/consent_text.dart';
 import 'package:lifelog/session/session_store.dart';
 import 'package:lifelog/widgets/error_view.dart';
+import 'package:lifelog/widgets/navigation.dart';
 
 import '../helpers.dart';
+import '../screens/routines_screen_test.dart' show navItem;
 
 /// The phone in English for the rest of the test.
 void usePhoneInEnglish(WidgetTester tester) {
@@ -477,6 +479,74 @@ void main() {
 
       expect(find.text('Nothing else is due today.'), findsOneWidget);
       expect(find.text('Heute ist kein Termin mehr offen.'), findsNothing);
+    });
+  });
+
+  group('modules screen and module', () {
+    testWidgets('modules that are not ready yet, settings button', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      usePhoneInEnglish(tester);
+      await tester.pumpWidget(testApp(fastMock()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Coming soon'), findsNWidgets(3));
+      for (final module in ['Nutrition', 'Recipes', 'Sport']) {
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('$module, coming soon')),
+          isSemantics(isButton: true, isEnabled: false),
+          reason: module,
+        );
+      }
+      expect(find.byTooltip('Settings'), findsOneWidget);
+
+      expect(find.text('Bald verfügbar'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('bald verfügbar')), findsNothing);
+      expect(find.byTooltip('Einstellungen'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('tab bar, and „Home“ leads back', (tester) async {
+      usePhoneInEnglish(tester);
+      await tester.pumpWidget(testApp(fastMock()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Health'));
+      await tester.pumpAndSettle();
+
+      for (final tab in ['Timeline', 'Routines', 'Upload', 'Ask']) {
+        expect(navItem(tab), findsOneWidget, reason: tab);
+      }
+      // Only in the bar: the pages themselves come in a later step.
+      for (final tab in ['Zeitleiste', 'Routinen', 'Hochladen', 'Fragen']) {
+        expect(navItem(tab), findsNothing, reason: tab);
+      }
+
+      for (final (index, tab) in ['Routines', 'Upload', 'Ask'].indexed) {
+        await tester.tap(navItem(tab));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<NavigationBar>(find.byType(NavigationBar))
+              .selectedIndex,
+          index + 1,
+          reason: tab,
+        );
+        // The button is on every page.
+        expect(
+          find.descendant(
+            of: find.byType(ModulesButton),
+            matching: find.text('Home'),
+          ),
+          findsOneWidget,
+          reason: tab,
+        );
+        expect(find.text('Übersicht'), findsNothing, reason: tab);
+      }
+
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      expect(find.text('Coming soon'), findsNWidgets(3));
     });
   });
 

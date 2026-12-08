@@ -736,4 +736,27 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get settingsLogoutMessage =>
       'Zum nächsten Öffnen brauchst du wieder Benutzername und Passwort.';
+
+  @override
+  String get modulesComingSoon => 'Bald verfügbar';
+
+  @override
+  String modulesComingSoonLabel(String module) {
+    return '$module, bald verfügbar';
+  }
+
+  @override
+  String get navHome => 'Übersicht';
+
+  @override
+  String get navTimeline => 'Zeitleiste';
+
+  @override
+  String get navRoutines => 'Routinen';
+
+  @override
+  String get navUpload => 'Hochladen';
+
+  @override
+  String get navAsk => 'Fragen';
 }

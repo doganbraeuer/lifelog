@@ -1273,6 +1273,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next time you open the app, you will need your username and password again.'**
   String get settingsLogoutMessage;
+
+  /// Home screen: small label on the tile of a module that cannot be used yet. One line, at most about 18 characters; longer texts are cut off.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming soon'**
+  String get modulesComingSoon;
+
+  /// Home screen: screen reader text of the tile of a module that cannot be used yet.
+  ///
+  /// In en, this message translates to:
+  /// **'{module}, coming soon'**
+  String modulesComingSoonLabel(String module);
+
+  /// Large button with an arrow on the left in the app bar of a module, back to the home screen with all modules. At most about 8 characters; longer texts get smaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHome;
+
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the list of all entries by date.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get navTimeline;
+
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the routines with their reminders.
+  ///
+  /// In en, this message translates to:
+  /// **'Routines'**
+  String get navRoutines;
+
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the page for adding photos, PDFs, text and voice notes. A verb.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get navUpload;
+
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the page for questions about the user's documents. A verb.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask'**
+  String get navAsk;
 }
 
 class _AppLocalizationsDelegate

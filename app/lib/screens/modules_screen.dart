@@ -243,7 +243,7 @@ class _ModuleTileState extends State<_ModuleTile> {
     return Semantics(
       button: true,
       enabled: active,
-      label: active ? name : '$name, bald verfügbar',
+      label: active ? name : context.l10n.modulesComingSoonLabel(name),
       excludeSemantics: true,
       child: AnimatedScale(
         key: ValueKey('press-${module.id}'),
@@ -321,7 +321,7 @@ class _ModuleTileState extends State<_ModuleTile> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          'Bald verfügbar',
+                          context.l10n.modulesComingSoon,
                           // One line, so that the tile does not overflow even with
                           // large text or on narrow devices.
                           maxLines: 1,

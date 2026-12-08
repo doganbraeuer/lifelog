@@ -91,6 +91,16 @@ void main() {
     );
   });
 
+  test('modules screen and navigation', () {
+    expect(de.modulesComingSoon, 'Bald verfügbar');
+    expect(de.modulesComingSoonLabel('Sport'), 'Sport, bald verfügbar');
+    expect(de.navHome, 'Übersicht');
+    expect(de.navTimeline, 'Zeitleiste');
+    expect(de.navRoutines, 'Routinen');
+    expect(de.navUpload, 'Hochladen');
+    expect(de.navAsk, 'Fragen');
+  });
+
   test('mock badge', () {
     expect(de.mockBadge, 'Mock');
     expect(

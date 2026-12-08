@@ -950,5 +950,40 @@
   "settingsLogoutMessage": "Next time you open the app, you will need your username and password again.",
   "@settingsLogoutMessage": {
     "description": "Text of the 'Log out?' dialog. Its buttons are commonCancel and commonLogOut."
+  },
+  "modulesComingSoon": "Coming soon",
+  "@modulesComingSoon": {
+    "description": "Home screen: small label on the tile of a module that cannot be used yet. One line, at most about 18 characters; longer texts are cut off."
+  },
+  "modulesComingSoonLabel": "{module}, coming soon",
+  "@modulesComingSoonLabel": {
+    "description": "Home screen: screen reader text of the tile of a module that cannot be used yet.",
+    "placeholders": {
+      "module": {
+        "type": "String",
+        "description": "Name of the module in the app's language, e.g. moduleSport.",
+        "example": "Sport"
+      }
+    }
+  },
+  "navHome": "Home",
+  "@navHome": {
+    "description": "Large button with an arrow on the left in the app bar of a module, back to the home screen with all modules. At most about 8 characters; longer texts get smaller."
+  },
+  "navTimeline": "Timeline",
+  "@navTimeline": {
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the list of all entries by date."
+  },
+  "navRoutines": "Routines",
+  "@navRoutines": {
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the routines with their reminders."
+  },
+  "navUpload": "Upload",
+  "@navUpload": {
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the page for adding photos, PDFs, text and voice notes. A verb."
+  },
+  "navAsk": "Ask",
+  "@navAsk": {
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the page for questions about the user's documents. A verb."
   }
 }
