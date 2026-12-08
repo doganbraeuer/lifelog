@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/l10n/formats.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
-import 'package:lifelog/model/routine_texts.dart';
 
 import 'german_reference.dart';
 
@@ -202,6 +201,16 @@ void main() {
       expect(formatLocalizedAmount(2, en), '2');
       expect(formatLocalizedAmount(1234567.891, en), '1,234,567.891');
       expect(formatLocalizedAmount(-1.5, en), '-1.5');
+    });
+
+    test('amounts without a thousands separator', () {
+      expect(formatPlainAmount(1500, de), '1500');
+      expect(formatPlainAmount(1500, en), '1500');
+      expect(formatPlainAmount(100000, de), '100000');
+      expect(formatPlainAmount(1250.5, de), '1250,5');
+      expect(formatPlainAmount(1250.5, en), '1250.5');
+      expect(formatPlainAmount(0.5, de), '0,5');
+      expect(formatPlainAmount(2, en), '2');
     });
 
     test('reading amounts: „1,5“ and „1.5“ in both languages', () {

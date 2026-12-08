@@ -9,7 +9,6 @@ import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../model/entry.dart';
-import '../model/routine_texts.dart' show formatAmount;
 import '../model/server_status.dart';
 import '../platform/file_chooser.dart';
 import '../platform/voice_recorder.dart';
@@ -668,8 +667,8 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   /// The counter under „Dokumentinhalt“: only from 90 % of the limit on,
-  /// with thousands dots („95.000 / 100.000“). Below that it said nothing
-  /// useful and drew the eye away from the text.
+  /// with thousands separators („95.000 / 100.000“). Below that it said
+  /// nothing useful and drew the eye away from the text.
   Widget? _textCounter(
     BuildContext context, {
     required int currentLength,
@@ -681,8 +680,8 @@ class _UploadScreenState extends State<UploadScreen> {
     // A custom counter gets no style from the field; this is the style of
     // the default one.
     return Text(
-      '${formatAmount(currentLength.toDouble())} / '
-      '${formatAmount(maxLength.toDouble())}',
+      '${formatLocalizedAmount(currentLength.toDouble(), context.appLocale)} / '
+      '${formatLocalizedAmount(maxLength.toDouble(), context.appLocale)}',
       style: theme.textTheme.bodySmall?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
       ),

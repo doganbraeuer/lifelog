@@ -14,9 +14,9 @@ import 'app_language.dart';
 // background isolate and tests format alike. Screens pass
 // `context.appLocale` (lib/l10n/l10n.dart). For German every result equals
 // the function the screens used before (PlainDate.display, the former
-// formatLocalTimestamp, formatLocalTime, formatSize and monthNames,
-// weekdayLabels, formatAmount, parseAmount), so the switch changes nothing
-// visible; test/l10n/formats_test.dart compares them.
+// formatLocalTimestamp, formatLocalTime, formatSize, monthNames,
+// weekdayLabels, formatAmount and parseAmount), so the switch changes
+// nothing visible; test/l10n/formats_test.dart compares them.
 //
 // Below the MaterialApp flutter_localizations loads the date data; code
 // without widgets (background isolate, unit tests) calls
@@ -107,21 +107,29 @@ String formatFileSize(int bytes, Locale locale) {
 /// An amount with the separators of the language: de `1.250` and `0,5`, en
 /// `1,250` and `0.5`; `2` without decimals. At most 6 decimal places, like
 /// the backend's rounding.
-String formatLocalizedAmount(double value, Locale locale) {
-  final symbols = _numberSymbols(locale);
+String formatLocalizedAmount(double value, Locale locale) =>
+    _formatAmount(value, locale, _numberSymbols(locale).GROUP_SEP);
+
+/// An amount without a thousands separator: 1500 → `1500`, 0.5 → de `0,5`,
+/// en `0.5`. For showing how a typed amount was read, where „1.500“ would
+/// leave open whether it means 1500 or 1.5.
+String formatPlainAmount(double value, Locale locale) =>
+    _formatAmount(value, locale, '');
+
+String _formatAmount(double value, Locale locale, String groupSeparator) {
   final fixed = value.abs().toStringAsFixed(6);
   final point = fixed.indexOf('.');
   final whole = fixed.substring(0, point);
   final fraction = fixed.substring(point + 1).replaceFirst(RegExp(r'0+$'), '');
   final grouped = StringBuffer();
   for (var i = 0; i < whole.length; i++) {
-    if (i > 0 && (whole.length - i) % 3 == 0) grouped.write(symbols.GROUP_SEP);
+    if (i > 0 && (whole.length - i) % 3 == 0) grouped.write(groupSeparator);
     grouped.write(whole[i]);
   }
   final sign = value < 0 && (whole != '0' || fraction.isNotEmpty) ? '-' : '';
   return fraction.isEmpty
       ? '$sign$grouped'
-      : '$sign$grouped${symbols.DECIMAL_SEP}$fraction';
+      : '$sign$grouped${_numberSymbols(locale).DECIMAL_SEP}$fraction';
 }
 
 /// Reads an amount as typed: the separators of the language, and in any
