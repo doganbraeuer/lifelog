@@ -3,7 +3,9 @@
 // A file of its own, so that no other test has loaded intl's data before.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/l10n/app_language.dart';
 import 'package:lifelog/l10n/formats.dart';
+import 'package:lifelog/l10n/routine_texts.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
 
@@ -24,5 +26,8 @@ void main() {
     expect(formatMonthYear(2026, 3, de), 'März 2026');
     expect(formatWeekdayShort(Weekday.mon, de), 'Mo');
     expect(formatWeekdayShort(Weekday.mon, en), 'Mon');
+    final friday = PlainDate(2026, 11, 27);
+    expect(weekdayDate(appLocalizationsFor(de), friday), 'Fr, 27.11.');
+    expect(weekdayDate(appLocalizationsFor(en), friday), 'Fri, Nov 27');
   });
 }

@@ -5,7 +5,9 @@ import '../api/api_exception.dart';
 import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
+import '../l10n/language_rules.dart';
 import '../l10n/routine_labels.dart';
+import '../l10n/routine_texts.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
@@ -269,7 +271,9 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         ),
       );
       if (mounted) {
-        _show('${amountWithUnit(amount, routine.unit)} eingetragen.');
+        _show(
+          '${amountWithUnit(context.l10n, amount, routine.unit)} eingetragen.',
+        );
       }
     });
   }
@@ -341,12 +345,14 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    capitalize(describeSchedule(routine.schedule)),
+                    capitalize(
+                      describeSchedule(context.l10n, routine.schedule),
+                    ),
                     style: theme.textTheme.titleMedium,
                   ),
                   if (routine.amount != null)
                     Text(
-                      'Menge: ${amountWithUnit(routine.amount!, routine.unit)}',
+                      'Menge: ${amountWithUnit(context.l10n, routine.amount!, routine.unit)}',
                       style: theme.textTheme.bodyLarge,
                     ),
                   Text(
@@ -370,15 +376,19 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final (label, counts) in [
-                    ('heute', progress.today),
-                    ('Woche', progress.week),
-                  ]) ...[
-                    Text(
-                      amountText(label, counts, routine.unit) ??
-                          countText(label, counts),
-                      style: theme.textTheme.titleMedium,
+                  for (final (text, counts) in [
+                    (
+                      amountToday(context.l10n, progress.today, routine.unit) ??
+                          progressToday(context.l10n, progress.today),
+                      progress.today,
                     ),
+                    (
+                      amountWeek(context.l10n, progress.week, routine.unit) ??
+                          progressWeek(context.l10n, progress.week),
+                      progress.week,
+                    ),
+                  ]) ...[
+                    Text(text, style: theme.textTheme.titleMedium),
                     if (counts.amountDone != null)
                       Text(
                         '${counts.done} von ${counts.due} Terminen erledigt',
@@ -388,7 +398,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                   ],
                   if (period != null) ...[
                     Text(
-                      periodDayText(period),
+                      periodDayText(context.l10n, period),
                       style: theme.textTheme.titleMedium,
                     ),
                     Text(
@@ -469,7 +479,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                       title: Text(
                         '${formatDateTime(log.takenAt, context.appLocale)} · '
                         '${log.status == LogStatus.done ? 'erledigt' : 'ausgelassen'}'
-                        '${log.amount != null && routine.hasAmount ? ' (${amountWithUnit(log.amount!, routine.unit)})' : ''}',
+                        '${log.amount != null && routine.hasAmount ? ' (${amountWithUnit(context.l10n, log.amount!, routine.unit)})' : ''}',
                         style: theme.textTheme.bodyLarge,
                       ),
                       subtitle: Text(switch (log.source) {
@@ -565,7 +575,10 @@ class _OccurrenceRow extends StatelessWidget {
     final canLog = o.isOpen && o.date.compareTo(today) <= 0;
     return ListTile(
       leading: Icon(icon, color: color, size: 32),
-      title: Text(occurrenceWhen(o, today), style: theme.textTheme.titleMedium),
+      title: Text(
+        occurrenceWhen(context.l10n, o, today),
+        style: theme.textTheme.titleMedium,
+      ),
       subtitle: Text(
         o.isOpen && overdue ? 'noch offen' : o.status.label(context.l10n),
       ),

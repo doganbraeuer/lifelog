@@ -38,6 +38,34 @@
   "routineIntervalHourly": "{interval, plural, =1{jede Stunde} other{alle {interval} Stunden}}",
   "routineIntervalDaily": "{interval, plural, =1{jeden Tag} other{jeden {interval}. Tag}}",
   "routineIntervalWeekly": "{interval, plural, =1{jede Woche} other{jede {interval}. Woche}}",
+  "listTwo": "{first} und {second}",
+  "listStart": "{first}, {second}",
+  "listMiddle": "{first}, {second}",
+  "listEnd": "{first} und {second}",
+  "amountWithUnit": "{amount} {unit}",
+  "routineScheduleHourly": "{interval, plural, =1{stündlich von {start} bis {end}} other{alle {interval} Stunden von {start} bis {end}}}",
+  "routineScheduleDaily": "{interval, plural, =1{täglich um {times}} other{jeden {interval}. Tag um {times}}}",
+  "routineScheduleWeekly": "{interval, plural, =1{wöchentlich am {days} um {times}} other{jede {interval}. Woche am {days} um {times}}}",
+  "routinePlanFrom": "{plan}, ab {date}",
+  "routinePlanUntil": "{plan}, bis {date}",
+  "routinePlanFromUntil": "{plan}, ab {start}, bis {end}",
+  "routineProgressToday": "heute {done} von {total}",
+  "routineProgressTodayAmount": "heute {done} von {target}",
+  "routineProgressWeek": "Woche {done} von {total}",
+  "routineProgressWeekAmount": "Woche {done} von {target}",
+  "routineProgressDay": "Tag {day} von {days}",
+  "routineWeekdayDate": "{date}",
+  "@routineWeekdayDate": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "ccc, dd.MM.",
+        "isCustomDateFormat": "true"
+      }
+    }
+  },
+  "routineWhenTomorrow": "morgen, {time}",
+  "routineWhenDate": "{date}, {time}",
   "errorGeneric": "Da ist etwas schiefgegangen ({code}). Bitte versuche es noch einmal.",
   "errorInvalidId": "Diese ID ist ungültig.",
   "errorFileMissing": "Es wurde nichts mitgeschickt. Bitte versuche es noch einmal.",

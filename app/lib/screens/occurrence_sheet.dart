@@ -5,6 +5,7 @@ import '../api/api_exception.dart';
 import '../l10n/error_texts.dart';
 import '../l10n/l10n.dart';
 import '../l10n/routine_labels.dart';
+import '../l10n/routine_texts.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
@@ -146,13 +147,13 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
           Text(routine.name, style: theme.textTheme.headlineSmall),
           const SizedBox(height: 4),
           Text(
-            'Termin: ${occurrenceWhen(occurrence, widget.today)}'
+            'Termin: ${occurrenceWhen(context.l10n, occurrence, widget.today)}'
             '${open && overdue ? ' (noch offen)' : ''}',
             style: theme.textTheme.titleMedium,
           ),
           if (routine.amount != null)
             Text(
-              'Menge: ${amountWithUnit(routine.amount!, routine.unit)}',
+              'Menge: ${amountWithUnit(context.l10n, routine.amount!, routine.unit)}',
               style: theme.textTheme.bodyLarge,
             ),
           const SizedBox(height: 20),

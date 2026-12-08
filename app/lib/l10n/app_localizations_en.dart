@@ -161,6 +161,125 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String listTwo(String first, String second) {
+    return '$first and $second';
+  }
+
+  @override
+  String listStart(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listEnd(String first, String second) {
+    return '$first, and $second';
+  }
+
+  @override
+  String amountWithUnit(String amount, String unit) {
+    return '$amount $unit';
+  }
+
+  @override
+  String routineScheduleHourly(int interval, String start, String end) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'every $interval hours from $start to $end',
+      one: 'hourly from $start to $end',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routineScheduleDaily(int interval, String times) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'every $interval days at $times',
+      one: 'daily at $times',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routineScheduleWeekly(int interval, String days, String times) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'every $interval weeks on $days at $times',
+      one: 'weekly on $days at $times',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routinePlanFrom(String plan, String date) {
+    return '$plan, from $date';
+  }
+
+  @override
+  String routinePlanUntil(String plan, String date) {
+    return '$plan, until $date';
+  }
+
+  @override
+  String routinePlanFromUntil(String plan, String start, String end) {
+    return '$plan, from $start until $end';
+  }
+
+  @override
+  String routineProgressToday(int done, int total) {
+    return 'Today: $done of $total';
+  }
+
+  @override
+  String routineProgressTodayAmount(String done, String target) {
+    return 'Today: $done of $target';
+  }
+
+  @override
+  String routineProgressWeek(int done, int total) {
+    return 'This week: $done of $total';
+  }
+
+  @override
+  String routineProgressWeekAmount(String done, String target) {
+    return 'This week: $done of $target';
+  }
+
+  @override
+  String routineProgressDay(int day, int days) {
+    return 'Day $day of $days';
+  }
+
+  @override
+  String routineWeekdayDate(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat(
+      'EEE, MMM d',
+      localeName,
+    );
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
+  }
+
+  @override
+  String routineWhenTomorrow(String time) {
+    return 'tomorrow, $time';
+  }
+
+  @override
+  String routineWhenDate(String date, String time) {
+    return '$date, $time';
+  }
+
+  @override
   String errorGeneric(String code) {
     return 'Something went wrong ($code). Please try again.';
   }

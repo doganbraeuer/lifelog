@@ -5,9 +5,10 @@ import '../api/api_exception.dart';
 import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
+import '../l10n/language_rules.dart';
+import '../l10n/routine_texts.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
-import '../model/routine_texts.dart';
 import '../platform/reminders.dart';
 import '../reminders/reminder_plan.dart';
 import '../reminders/routine_sync.dart';
@@ -573,7 +574,7 @@ class _TodayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final today = routine.progress.today;
-    final amount = amountText('heute', today, routine.unit);
+    final amount = amountToday(context.l10n, today, routine.unit);
     final next = occurrences.where((o) => o.isOpen).firstOrNull;
     final overdue = next != null && next.isOverdue(DateTime.now().toUtc());
     final fraction = switch ((today.amountDone, today.amountTarget)) {
@@ -603,12 +604,12 @@ class _TodayCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                amount ?? countText('heute', today),
+                amount ?? progressToday(context.l10n, today),
                 style: theme.textTheme.titleMedium,
               ),
               if (amount != null)
                 Text(
-                  '${countText('', today).trim()} Terminen erledigt',
+                  '${today.done} von ${today.due} Terminen erledigt',
                   style: theme.textTheme.bodyMedium,
                 ),
               const SizedBox(height: 8),
@@ -696,7 +697,8 @@ class _OtherRoutineTile extends StatelessWidget {
   /// Tap: the routine's detail.
   final VoidCallback onOpen;
 
-  String _state(Locale locale) {
+  String _state(BuildContext context) {
+    final locale = context.appLocale;
     switch (routine.status) {
       case RoutineStatus.paused:
         final until = routine.pauseOn(today)?.until;
@@ -712,7 +714,7 @@ class _OtherRoutineTile extends StatelessWidget {
         final next = this.next;
         return next == null
             ? 'kein Termin in den nächsten 7 Tagen'
-            : 'Nächster Termin: ${occurrenceWhen(next, today)}';
+            : 'Nächster Termin: ${occurrenceWhen(context.l10n, next, today)}';
     }
   }
 
@@ -725,8 +727,8 @@ class _OtherRoutineTile extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         title: Text(routine.name, style: theme.textTheme.titleLarge),
         subtitle: Text(
-          '${_state(context.appLocale)}\n'
-          '${capitalize(describeSchedule(routine.schedule))}',
+          '${_state(context)}\n'
+          '${capitalize(describeSchedule(context.l10n, routine.schedule))}',
           style: theme.textTheme.bodyLarge,
         ),
         isThreeLine: true,

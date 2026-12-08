@@ -326,6 +326,120 @@ abstract class AppLocalizations {
   /// **'{interval, plural, =1{every week} other{every {interval} weeks}}'**
   String routineIntervalWeekly(int interval);
 
+  /// A list of exactly two parts in a sentence, e.g. the times or days of a routine: '08:00 and 20:00'. CLDR list pattern 'two'.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {second}'**
+  String listTwo(String first, String second);
+
+  /// The beginning of a list of three or more parts: joins the first part with the rest, e.g. 'Mon, ' in 'Mon, Wed, and Sun'. CLDR list pattern 'start'.
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, {second}'**
+  String listStart(String first, String second);
+
+  /// The middle of a list of four or more parts: joins one part with the rest after it. CLDR list pattern 'middle'.
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, {second}'**
+  String listMiddle(String first, String second);
+
+  /// The end of a list of three or more parts: joins the last two, e.g. 'Wed, and Sun' in 'Mon, Wed, and Sun'. CLDR list pattern 'end'.
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, and {second}'**
+  String listEnd(String first, String second);
+
+  /// An amount with its unit, e.g. '250 ml' or '2 tablets'. Used on every screen of the routines and in the reminders. Keep both placeholders; change only their order or what stands between them.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} {unit}'**
+  String amountWithUnit(String amount, String unit);
+
+  /// The plan of an hourly routine in one line (routines list, routine detail, preview in the form). Starts in lower case; the app capitalizes the first letter.
+  ///
+  /// In en, this message translates to:
+  /// **'{interval, plural, =1{hourly from {start} to {end}} other{every {interval} hours from {start} to {end}}}'**
+  String routineScheduleHourly(int interval, String start, String end);
+
+  /// The plan of a daily routine in one line (routines list, routine detail, preview in the form). Starts in lower case; the app capitalizes the first letter.
+  ///
+  /// In en, this message translates to:
+  /// **'{interval, plural, =1{daily at {times}} other{every {interval} days at {times}}}'**
+  String routineScheduleDaily(int interval, String times);
+
+  /// The plan of a weekly routine in one line (routines list, routine detail, preview in the form). Starts in lower case; the app capitalizes the first letter.
+  ///
+  /// In en, this message translates to:
+  /// **'{interval, plural, =1{weekly on {days} at {times}} other{every {interval} weeks on {days} at {times}}}'**
+  String routineScheduleWeekly(int interval, String days, String times);
+
+  /// Preview in the routine form: the plan of a routine that starts on another day than today and has no end.
+  ///
+  /// In en, this message translates to:
+  /// **'{plan}, from {date}'**
+  String routinePlanFrom(String plan, String date);
+
+  /// Preview in the routine form: the plan of a routine that starts today and has an end.
+  ///
+  /// In en, this message translates to:
+  /// **'{plan}, until {date}'**
+  String routinePlanUntil(String plan, String date);
+
+  /// Preview in the routine form: the plan of a routine that starts on another day than today and has an end.
+  ///
+  /// In en, this message translates to:
+  /// **'{plan}, from {start} until {end}'**
+  String routinePlanFromUntil(String plan, String start, String end);
+
+  /// Progress of a routine without an amount today (routines list, routine detail). One line, at most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Today: {done} of {total}'**
+  String routineProgressToday(int done, int total);
+
+  /// Progress of a routine with an amount today (routines list, routine detail), e.g. 'Today: 1,250 of 3,250 ml'.
+  ///
+  /// In en, this message translates to:
+  /// **'Today: {done} of {target}'**
+  String routineProgressTodayAmount(String done, String target);
+
+  /// Progress of a routine without an amount in this week (routine detail). One line, at most about 30 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'This week: {done} of {total}'**
+  String routineProgressWeek(int done, int total);
+
+  /// Progress of a routine with an amount in this week (routine detail), e.g. 'This week: 6 of 7 tablets'.
+  ///
+  /// In en, this message translates to:
+  /// **'This week: {done} of {target}'**
+  String routineProgressWeekAmount(String done, String target);
+
+  /// Routine detail: which day of its period a routine with an end date has reached. One line, at most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day} of {days}'**
+  String routineProgressDay(int day, int days);
+
+  /// A short date with its weekday and without the year, e.g. 'Fri, Nov 27' for a scheduled time within the next days. Every language sets its own pattern as 'format' in its own file (see app_de.arb); without one it gets the English pattern. 'ccc' or 'EEE' is the short weekday, 'MMM d' or 'dd.MM.' the day.
+  ///
+  /// In en, this message translates to:
+  /// **'{date}'**
+  String routineWeekdayDate(DateTime date);
+
+  /// When a scheduled time is: tomorrow. Stands alone or after a colon ('Next: tomorrow, 08:00'). Lower case.
+  ///
+  /// In en, this message translates to:
+  /// **'tomorrow, {time}'**
+  String routineWhenTomorrow(String time);
+
+  /// When a scheduled time is: on a day after tomorrow. Stands alone or after a colon ('Next: Fri, Nov 27, 08:00').
+  ///
+  /// In en, this message translates to:
+  /// **'{date}, {time}'**
+  String routineWhenDate(String date, String time);
+
   /// Error message for an error the app has no own text for (an unknown error code, or a request the server refused as a whole). Shown in a snack bar or an error card.
   ///
   /// In en, this message translates to:

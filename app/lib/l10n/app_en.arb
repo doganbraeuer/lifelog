@@ -194,6 +194,317 @@
       }
     }
   },
+  "listTwo": "{first} and {second}",
+  "@listTwo": {
+    "description": "A list of exactly two parts in a sentence, e.g. the times or days of a routine: '08:00 and 20:00'. CLDR list pattern 'two'.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "description": "The first part.",
+        "example": "08:00"
+      },
+      "second": {
+        "type": "String",
+        "description": "The second part.",
+        "example": "20:00"
+      }
+    }
+  },
+  "listStart": "{first}, {second}",
+  "@listStart": {
+    "description": "The beginning of a list of three or more parts: joins the first part with the rest, e.g. 'Mon, ' in 'Mon, Wed, and Sun'. CLDR list pattern 'start'.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "description": "The first part of the list.",
+        "example": "Mon"
+      },
+      "second": {
+        "type": "String",
+        "description": "The rest of the list, already joined.",
+        "example": "Wed, and Sun"
+      }
+    }
+  },
+  "listMiddle": "{first}, {second}",
+  "@listMiddle": {
+    "description": "The middle of a list of four or more parts: joins one part with the rest after it. CLDR list pattern 'middle'.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "description": "One part in the middle of the list.",
+        "example": "Tue"
+      },
+      "second": {
+        "type": "String",
+        "description": "The rest of the list after it, already joined.",
+        "example": "Wed, and Sun"
+      }
+    }
+  },
+  "listEnd": "{first}, and {second}",
+  "@listEnd": {
+    "description": "The end of a list of three or more parts: joins the last two, e.g. 'Wed, and Sun' in 'Mon, Wed, and Sun'. CLDR list pattern 'end'.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "description": "The last but one part.",
+        "example": "Wed"
+      },
+      "second": {
+        "type": "String",
+        "description": "The last part.",
+        "example": "Sun"
+      }
+    }
+  },
+  "amountWithUnit": "{amount} {unit}",
+  "@amountWithUnit": {
+    "description": "An amount with its unit, e.g. '250 ml' or '2 tablets'. Used on every screen of the routines and in the reminders. Keep both placeholders; change only their order or what stands between them.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The number in the app's language.",
+        "example": "1,250"
+      },
+      "unit": {
+        "type": "String",
+        "description": "The unit as the user typed it, never translated.",
+        "example": "ml"
+      }
+    }
+  },
+  "routineScheduleHourly": "{interval, plural, =1{hourly from {start} to {end}} other{every {interval} hours from {start} to {end}}}",
+  "@routineScheduleHourly": {
+    "description": "The plan of an hourly routine in one line (routines list, routine detail, preview in the form). Starts in lower case; the app capitalizes the first letter.",
+    "placeholders": {
+      "interval": {
+        "type": "int",
+        "description": "Number of hours between two scheduled times, 1 to 23.",
+        "example": "3"
+      },
+      "start": {
+        "type": "String",
+        "description": "Start of the time window, 24 hours.",
+        "example": "08:00"
+      },
+      "end": {
+        "type": "String",
+        "description": "End of the time window, 24 hours.",
+        "example": "20:00"
+      }
+    }
+  },
+  "routineScheduleDaily": "{interval, plural, =1{daily at {times}} other{every {interval} days at {times}}}",
+  "@routineScheduleDaily": {
+    "description": "The plan of a daily routine in one line (routines list, routine detail, preview in the form). Starts in lower case; the app capitalizes the first letter.",
+    "placeholders": {
+      "interval": {
+        "type": "int",
+        "description": "Number of days between two scheduled days, 1 to 365.",
+        "example": "2"
+      },
+      "times": {
+        "type": "String",
+        "description": "One or more times, 24 hours, joined with the list texts.",
+        "example": "08:00 and 20:00"
+      }
+    }
+  },
+  "routineScheduleWeekly": "{interval, plural, =1{weekly on {days} at {times}} other{every {interval} weeks on {days} at {times}}}",
+  "@routineScheduleWeekly": {
+    "description": "The plan of a weekly routine in one line (routines list, routine detail, preview in the form). Starts in lower case; the app capitalizes the first letter.",
+    "placeholders": {
+      "interval": {
+        "type": "int",
+        "description": "Number of weeks between two scheduled weeks, 1 to 52.",
+        "example": "2"
+      },
+      "days": {
+        "type": "String",
+        "description": "One or more short weekdays, joined with the list texts.",
+        "example": "Tue and Fri"
+      },
+      "times": {
+        "type": "String",
+        "description": "One or more times, 24 hours, joined with the list texts.",
+        "example": "07:00"
+      }
+    }
+  },
+  "routinePlanFrom": "{plan}, from {date}",
+  "@routinePlanFrom": {
+    "description": "Preview in the routine form: the plan of a routine that starts on another day than today and has no end.",
+    "placeholders": {
+      "plan": {
+        "type": "String",
+        "description": "The plan in one line, see routineScheduleDaily.",
+        "example": "Daily at 08:00"
+      },
+      "date": {
+        "type": "String",
+        "description": "The first day.",
+        "example": "Nov 25, 2026"
+      }
+    }
+  },
+  "routinePlanUntil": "{plan}, until {date}",
+  "@routinePlanUntil": {
+    "description": "Preview in the routine form: the plan of a routine that starts today and has an end.",
+    "placeholders": {
+      "plan": {
+        "type": "String",
+        "description": "The plan in one line, see routineScheduleDaily.",
+        "example": "Daily at 08:00"
+      },
+      "date": {
+        "type": "String",
+        "description": "The last day.",
+        "example": "Dec 1, 2026"
+      }
+    }
+  },
+  "routinePlanFromUntil": "{plan}, from {start} until {end}",
+  "@routinePlanFromUntil": {
+    "description": "Preview in the routine form: the plan of a routine that starts on another day than today and has an end.",
+    "placeholders": {
+      "plan": {
+        "type": "String",
+        "description": "The plan in one line, see routineScheduleDaily.",
+        "example": "Daily at 08:00"
+      },
+      "start": {
+        "type": "String",
+        "description": "The first day.",
+        "example": "Nov 25, 2026"
+      },
+      "end": {
+        "type": "String",
+        "description": "The last day.",
+        "example": "Dec 1, 2026"
+      }
+    }
+  },
+  "routineProgressToday": "Today: {done} of {total}",
+  "@routineProgressToday": {
+    "description": "Progress of a routine without an amount today (routines list, routine detail). One line, at most about 25 characters.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "description": "How many scheduled times of today are done.",
+        "example": "1"
+      },
+      "total": {
+        "type": "int",
+        "description": "How many scheduled times today has.",
+        "example": "2"
+      }
+    }
+  },
+  "routineProgressTodayAmount": "Today: {done} of {target}",
+  "@routineProgressTodayAmount": {
+    "description": "Progress of a routine with an amount today (routines list, routine detail), e.g. 'Today: 1,250 of 3,250 ml'.",
+    "placeholders": {
+      "done": {
+        "type": "String",
+        "description": "The amount so far, without a unit.",
+        "example": "1,250"
+      },
+      "target": {
+        "type": "String",
+        "description": "The amount planned for today, with the unit the user typed (amountWithUnit).",
+        "example": "3,250 ml"
+      }
+    }
+  },
+  "routineProgressWeek": "This week: {done} of {total}",
+  "@routineProgressWeek": {
+    "description": "Progress of a routine without an amount in this week (routine detail). One line, at most about 30 characters.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "description": "How many scheduled times of this week are done.",
+        "example": "5"
+      },
+      "total": {
+        "type": "int",
+        "description": "How many scheduled times this week has.",
+        "example": "7"
+      }
+    }
+  },
+  "routineProgressWeekAmount": "This week: {done} of {target}",
+  "@routineProgressWeekAmount": {
+    "description": "Progress of a routine with an amount in this week (routine detail), e.g. 'This week: 6 of 7 tablets'.",
+    "placeholders": {
+      "done": {
+        "type": "String",
+        "description": "The amount so far, without a unit.",
+        "example": "6"
+      },
+      "target": {
+        "type": "String",
+        "description": "The amount planned for the week, with the unit the user typed (amountWithUnit).",
+        "example": "7 tablets"
+      }
+    }
+  },
+  "routineProgressDay": "Day {day} of {days}",
+  "@routineProgressDay": {
+    "description": "Routine detail: which day of its period a routine with an end date has reached. One line, at most about 25 characters.",
+    "placeholders": {
+      "day": {
+        "type": "int",
+        "description": "The day reached, starting with 1.",
+        "example": "6"
+      },
+      "days": {
+        "type": "int",
+        "description": "How many days the whole period has.",
+        "example": "14"
+      }
+    }
+  },
+  "routineWeekdayDate": "{date}",
+  "@routineWeekdayDate": {
+    "description": "A short date with its weekday and without the year, e.g. 'Fri, Nov 27' for a scheduled time within the next days. Every language sets its own pattern as 'format' in its own file (see app_de.arb); without one it gets the English pattern. 'ccc' or 'EEE' is the short weekday, 'MMM d' or 'dd.MM.' the day.",
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "EEE, MMM d",
+        "isCustomDateFormat": "true",
+        "description": "The day.",
+        "example": "Fri, Nov 27"
+      }
+    }
+  },
+  "routineWhenTomorrow": "tomorrow, {time}",
+  "@routineWhenTomorrow": {
+    "description": "When a scheduled time is: tomorrow. Stands alone or after a colon ('Next: tomorrow, 08:00'). Lower case.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routineWhenDate": "{date}, {time}",
+  "@routineWhenDate": {
+    "description": "When a scheduled time is: on a day after tomorrow. Stands alone or after a colon ('Next: Fri, Nov 27, 08:00').",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The day, see routineWeekdayDate.",
+        "example": "Fri, Nov 27"
+      },
+      "time": {
+        "type": "String",
+        "description": "The time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
   "errorGeneric": "Something went wrong ({code}). Please try again.",
   "@errorGeneric": {
     "description": "Error message for an error the app has no own text for (an unknown error code, or a request the server refused as a whole). Shown in a snack bar or an error card.",

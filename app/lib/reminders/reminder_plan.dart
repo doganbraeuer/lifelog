@@ -1,9 +1,10 @@
 import 'dart:convert';
 
+import '../l10n/app_localizations_de.dart';
+import '../l10n/routine_texts.dart';
 import '../model/json_helpers.dart' show formatTimestamp;
 import '../model/plain_date.dart';
 import '../model/routine.dart';
-import '../model/routine_texts.dart';
 
 // Which reminders the phone plans, as a pure function (docs/API.md 3.16,
 // "Reminders in the app"). The platform part is in platform/reminders.dart.
@@ -207,7 +208,10 @@ PlannedReminder _reminder(Occurrence o, Routine routine, int id, bool isIOS) {
         ? 'Zeit für deine Routine · ${o.time}'
         : amount == null
         ? '${o.time} – erledigt?'
-        : '${o.time} · ${amountWithUnit(amount, routine.unit)} – erledigt?',
+        // German like the rest of the reminder until part D of i18n PR 4.
+        : '${o.time} · '
+              '${amountWithUnit(AppLocalizationsDe(), amount, routine.unit)}'
+              ' – erledigt?',
     withAmountButton: amount != null,
   );
 }

@@ -6,6 +6,7 @@ import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../l10n/routine_labels.dart';
+import '../l10n/routine_texts.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
@@ -451,7 +452,10 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                 children: [
                   for (final day in Weekday.values)
                     FilterChip(
-                      label: Text(weekdayLabels[day]!, style: bigText),
+                      label: Text(
+                        formatWeekdayShort(day, context.appLocale),
+                        style: bigText,
+                      ),
                       selected: _weekdays.contains(day),
                       onSelected: _busy
                           ? null
@@ -553,6 +557,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 describeRoutinePlan(
+                  context.l10n,
                   _schedule,
                   _start,
                   _end,
