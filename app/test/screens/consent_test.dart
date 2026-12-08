@@ -16,7 +16,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(consentTitle), findsOneWidget);
+    expect(find.text('Bevor du startest'), findsOneWidget);
     expect(find.byType(Scrollable), findsWidgets);
     await tester.scrollUntilVisible(find.text('Version $consentVersion'), 200);
     expect(find.textContaining('dylan.mueller@stud.plus.ac.at'), findsOne);
@@ -61,7 +61,7 @@ void main() {
     await logIn(tester, 'admin', MockApiClient.mockAdminPassword);
 
     // After the login the notice comes again, with the new paragraph.
-    expect(find.text(consentTitle), findsOneWidget);
+    expect(find.text('Bevor du startest'), findsOneWidget);
     expect(find.text('Gesundheit'), findsNothing);
     expect(find.textContaining('netcup in Deutschland'), findsOneWidget);
     expect(find.textContaining('Routinen und Erinnerungen'), findsOneWidget);
@@ -80,7 +80,7 @@ void main() {
     await tester.pumpWidget(testApp(mock, store: store));
     await tester.pumpAndSettle();
 
-    expect(find.text(consentTitle), findsOneWidget);
+    expect(find.text('Bevor du startest'), findsOneWidget);
     expect(find.text('Gesundheit'), findsNothing);
   });
 }

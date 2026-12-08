@@ -53,6 +53,15 @@ void main() {
     // The errors of the app's own check: password_rules_test.
   });
 
+  test('consent screen', () {
+    expect(de.consentTitle, 'Bevor du startest');
+    expect(de.consentPrivacyNotice, 'Hinweis zum Datenschutz');
+    expect(de.consentNotNow, 'Nicht jetzt');
+    expect(de.consentAgree, 'Zustimmen');
+    expect(de.consentVersionLabel('2026-11-26'), 'Version 2026-11-26');
+    // The seven paragraphs: consent_text_test.
+  });
+
   test('mock badge', () {
     expect(de.mockBadge, 'Mock');
     expect(

@@ -1123,6 +1123,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The two new passwords do not match.'**
   String get passwordErrorMismatch;
+
+  /// Consent screen before the app can be used: title in the app bar. Also the heading above the text when it is opened from the settings. App bar, at most about 20 characters; longer titles are cut off. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Before you start'**
+  String get consentTitle;
+
+  /// The consent notice opened from the settings, only for reading: title in the app bar; also the list tile in the settings that opens it. App bar, at most about 25 characters. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy notice'**
+  String get consentPrivacyNotice;
+
+  /// Consent screen: left button; the user does not agree and is logged out. Two buttons share one row, at most about 12 characters. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get consentNotNow;
+
+  /// Consent screen: right button; the user agrees to the notice. consentP7 quotes this text. Two buttons share one row, at most about 12 characters. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree'**
+  String get consentAgree;
+
+  /// Consent notice: small line below the text. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String consentVersionLabel(String version);
+
+  /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 1 of 7. No colon with a space within the first 40 characters, otherwise the beginning would be shown in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Lifelog is a test version from a software practical course at the University of Salzburg (Dylan Müller and Dogan Bräuer, supervised by Prof. Pree). There may be errors. The AI\'s answers can be wrong and are not medical advice.'**
+  String get consentP1;
+
+  /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 2 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Keep the product names. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany and stored in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.'**
+  String get consentP2;
+
+  /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 3 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Keep the product names. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Routines and reminders: Your routines and what you log for them (done, skipped, amounts) are also stored at MongoDB Atlas in Frankfurt. They are not sent to Google Gemini. Reminders are planned by the app on your phone only; a routine\'s name can appear in the notification there.'**
+  String get consentP3;
+
+  /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 4 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Who can see your data: Your documents and routines are visible only to you; other users have no access. Only the people responsible for running Lifelog and the providers named above have access to the server and the database. We only look at your content if it is needed to fix a problem and you have agreed beforehand.'**
+  String get consentP4;
+
+  /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 5 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'How long: After the test phase we delete everything, unless you want to keep your account. There is no backup copy. Data can be lost if a technical error occurs.'**
+  String get consentP5;
+
+  /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 6 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdrawing consent: You can withdraw your consent at any time. Write to {email} and we will delete your account with all your data.'**
+  String consentP6(String email);
+
+  /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 7 of 7. No colon with a space within the first 40 characters, otherwise the beginning would be shown in bold. Must quote the button exactly as in consentAgree. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Health data is specially protected. By tapping “Agree”, you explicitly consent to us processing it in this way for this test.'**
+  String get consentP7;
 }
 
 class _AppLocalizationsDelegate

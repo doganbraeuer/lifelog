@@ -628,4 +628,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passwordErrorMismatch => 'The two new passwords do not match.';
+
+  @override
+  String get consentTitle => 'Before you start';
+
+  @override
+  String get consentPrivacyNotice => 'Privacy notice';
+
+  @override
+  String get consentNotNow => 'Not now';
+
+  @override
+  String get consentAgree => 'Agree';
+
+  @override
+  String consentVersionLabel(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get consentP1 =>
+      'Lifelog is a test version from a software practical course at the University of Salzburg (Dylan Müller and Dogan Bräuer, supervised by Prof. Pree). There may be errors. The AI\'s answers can be wrong and are not medical advice.';
+
+  @override
+  String get consentP2 =>
+      'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany and stored in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.';
+
+  @override
+  String get consentP3 =>
+      'Routines and reminders: Your routines and what you log for them (done, skipped, amounts) are also stored at MongoDB Atlas in Frankfurt. They are not sent to Google Gemini. Reminders are planned by the app on your phone only; a routine\'s name can appear in the notification there.';
+
+  @override
+  String get consentP4 =>
+      'Who can see your data: Your documents and routines are visible only to you; other users have no access. Only the people responsible for running Lifelog and the providers named above have access to the server and the database. We only look at your content if it is needed to fix a problem and you have agreed beforehand.';
+
+  @override
+  String get consentP5 =>
+      'How long: After the test phase we delete everything, unless you want to keep your account. There is no backup copy. Data can be lost if a technical error occurs.';
+
+  @override
+  String consentP6(String email) {
+    return 'Withdrawing consent: You can withdraw your consent at any time. Write to $email and we will delete your account with all your data.';
+  }
+
+  @override
+  String get consentP7 =>
+      'Health data is specially protected. By tapping “Agree”, you explicitly consent to us processing it in this way for this test.';
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/session/consent_text.dart';
 import 'package:lifelog/session/session_store.dart';
 import 'package:lifelog/widgets/error_view.dart';
 
@@ -270,6 +271,79 @@ void main() {
         find.text('Passwort geändert. Andere Geräte wurden abgemeldet.'),
         findsNothing,
       );
+    });
+  });
+
+  group('consent', () {
+    Finder inAppBar(String text) =>
+        find.descendant(of: find.byType(AppBar), matching: find.text(text));
+
+    /// The seven paragraphs and the version in English, nothing in German.
+    void expectEnglishNotice(WidgetTester tester) {
+      final english = consentParagraphs(en);
+      expect(english, hasLength(7));
+      for (final text in [...english, 'Version 2026-11-26']) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      for (final text in [
+        ...consentParagraphs(de),
+        'Bevor du startest',
+        'Hinweis zum Datenschutz',
+        'Nicht jetzt',
+        'Zustimmen',
+      ]) {
+        expect(find.text(text), findsNothing, reason: text);
+      }
+      // The lead-in is bold in English too.
+      final withdrawing = tester.widget<Text>(
+        find.textContaining('Withdrawing consent:'),
+      );
+      final leadIn = (withdrawing.textSpan! as TextSpan).children!.first;
+      expect(leadIn.toPlainText(), 'Withdrawing consent:');
+      expect(leadIn.style?.fontWeight, FontWeight.w600);
+    }
+
+    testWidgets('before the app: title, text, version and buttons', (
+      tester,
+    ) async {
+      usePhoneInEnglish(tester);
+      final mock = fastMock();
+      await tester.pumpWidget(
+        testApp(mock, store: signedInStore(mock, consent: false)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(inAppBar('Before you start'), findsOneWidget);
+      expectEnglishNotice(tester);
+      expect(find.widgetWithText(OutlinedButton, 'Not now'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Agree'));
+      await tester.pumpAndSettle();
+
+      // The same version as in German.
+      expect(mock.userForTest('admin').consentVersion, '2026-11-26');
+      expect(find.text('Before you start'), findsNothing);
+    });
+
+    testWidgets('from the settings: the same text without buttons', (
+      tester,
+    ) async {
+      usePhoneInEnglish(tester);
+      await tester.pumpWidget(testApp(fastMock()));
+      await tester.pumpAndSettle();
+      // Neutral finders: the settings are translated in a later step.
+      await tester.tap(find.byKey(const ValueKey('settings-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.privacy_tip_outlined));
+      await tester.pumpAndSettle();
+
+      expect(inAppBar('Privacy notice'), findsOneWidget);
+      expect(inAppBar('Before you start'), findsNothing);
+      // The heading above the text.
+      expect(find.text('Before you start'), findsOneWidget);
+      expectEnglishNotice(tester);
+      expect(find.text('Not now'), findsNothing);
+      expect(find.text('Agree'), findsNothing);
     });
   });
 
