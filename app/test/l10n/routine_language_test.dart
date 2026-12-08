@@ -1,6 +1,6 @@
 // The routines in English: the English texts are there and no German is
 // left. German stays as before (routines_screen_test, routine_detail_test,
-// reminders_test). The names and units of the routines are what the user
+// routine_form_test, reminders_test). The names and units of the routines are what the user
 // typed and stay German.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,11 +29,12 @@ const _typed = ['Blutdruck messen', 'Wasser', 'Stück'];
 final _german = RegExp(
   '[äöüßÄÖÜ„]|'
   r'\b(abbrechen|aktionen|andere|bearbeiten|beginn|bis|bitte|das|der|diese|'
-  r'diesen|einschalten|eintrag|eintragen|ende|erinnerungen|erledigt|'
-  r'ausgelassen|fehlt|fortsetzen|fortschritt|heute|ist|ja|kein|keine|keinen|'
-  r'menge|morgen|nein|neue|nicht|noch|offen|ohne|pausieren|pausiert|'
-  r'routinen|schon|stunde|termin|termine|terminen|uhrzeit|um|und|verlauf|von|'
-  r'weiter|weitere|wird|woche|zeitraum)\b',
+  r'diesen|einheit|einschalten|eintrag|eintragen|ende|entfernen|'
+  r'erinnerungen|erledigt|ausgelassen|fehlt|fortsetzen|fortschritt|heute|'
+  r'intervall|ist|ja|kein|keine|keinen|menge|mit|morgen|nein|neue|nicht|noch|'
+  r'offen|ohne|pausieren|pausiert|rhythmus|routinen|schon|speichern|stunde|'
+  r'termin|termine|terminen|tropfen|uhrzeit|uhrzeiten|um|und|verlauf|von|'
+  r'weiter|weitere|wird|woche|wochentage|zeitfenster|zeitraum)\b',
   caseSensitive: false,
 );
 
@@ -116,7 +117,14 @@ Future<Routine> createRoutine(
 
 void main() {
   test('expectNoGerman finds German', () {
-    for (final text in ['Für heute erledigt', 'Ja', 'bis 20:00', '„Tee“']) {
+    for (final text in [
+      'Für heute erledigt',
+      'Ja',
+      'bis 20:00',
+      '„Tee“',
+      'Mit Menge',
+      'Intervall kleiner',
+    ]) {
       expect(text, contains(_german), reason: text);
     }
     for (final text in ['Today: 0 of 3,250 ml', 'Yes', 'New routine']) {
@@ -561,6 +569,199 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.widgetWithText(AppBar, 'Routine'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
+      expectNoGerman(tester);
+    });
+  });
+
+  group('form', () {
+    final name = find.byKey(const ValueKey('routine-name'));
+    final amount = find.byKey(const ValueKey('routine-amount'));
+    final unit = find.byKey(const ValueKey('routine-unit'));
+    InputDecoration decoration(WidgetTester tester, Finder field) =>
+        tester.widget<TextField>(field).decoration!;
+    String textOf(WidgetTester tester, Finder field) =>
+        tester.widget<TextField>(field).controller!.text;
+
+    /// The form for a new routine, on a screen that shows all of it.
+    Future<void> openNew(WidgetTester tester) async {
+      await openRoutinesInEnglish(tester, fastMock(withSampleData: false));
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(RoutineFormScreen), findsOneWidget);
+    }
+
+    Future<void> tapText(WidgetTester tester, String text) async {
+      await tapVisible(tester, find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    /// Opens the calendar behind the button [text] and takes [day].
+    Future<void> pickDay(WidgetTester tester, String text, String day) async {
+      await tapText(tester, text);
+      expectNoGerman(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.text(day),
+        ),
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    void expectTexts(List<String> texts) {
+      for (final text in texts) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+    }
+
+    testWidgets('new: name, amount, schedule and period', (tester) async {
+      await openNew(tester);
+      expectTexts([
+        'New routine',
+        'Name',
+        'With amount',
+        'e.g. 2 tablets or 250 ml each time',
+        'Schedule',
+        'hourly',
+        'daily',
+        'weekly',
+        'every day',
+        'Times',
+        'Add time',
+        'Period',
+        'Start: Nov 4, 2026',
+        'End: none',
+        'Daily at 08:00',
+        'Save',
+      ]);
+      expect(decoration(tester, name).hintText, 'e.g. Vitamin D');
+      expect(find.byTooltip('Shorter interval'), findsOneWidget);
+      expectNoGerman(tester);
+
+      await tester.tap(find.byTooltip('Longer interval'));
+      await tester.pumpAndSettle();
+      expectTexts(['every 2 days', 'Every 2 days at 08:00']);
+
+      await tapText(tester, 'With amount');
+      expectTexts(['Amount', 'Unit']);
+      expect(decoration(tester, unit).hintText, 'e.g. tablets');
+      expectNoGerman(tester);
+      for (final suggestion in ['pieces', 'ml', 'g', 'mg', 'drops']) {
+        await tester.tap(find.widgetWithText(ActionChip, suggestion));
+        await tester.pumpAndSettle();
+        expect(textOf(tester, unit), suggestion);
+      }
+    });
+
+    testWidgets('hourly: the time window', (tester) async {
+      await openNew(tester);
+      await tapText(tester, 'hourly');
+      expectTexts([
+        'every hour',
+        'Time window',
+        'from 08:00',
+        'to 20:00',
+        'Hourly from 08:00 to 20:00',
+      ]);
+      expect(find.text('Times'), findsNothing);
+      expectNoGerman(tester);
+    });
+
+    testWidgets('weekly: days, two times, start and end', (tester) async {
+      await openNew(tester);
+      await tapText(tester, 'weekly');
+      expectTexts(['every week', 'Days', 'Mon', 'Wed', 'Sun', 'Times']);
+      expectNoGerman(tester);
+
+      await tapText(tester, 'Add time');
+      expectNoGerman(tester);
+      await tester.enterText(find.byKey(const ValueKey('time-hour')), '20');
+      await tapText(tester, 'OK');
+      expect(find.byTooltip('Remove 08:00'), findsOneWidget);
+      expect(find.byTooltip('Remove 20:00'), findsOneWidget);
+
+      await pickDay(tester, 'End: none', '18');
+      await pickDay(tester, 'Start: Nov 4, 2026', '6');
+      expectTexts([
+        'Start: Nov 6, 2026',
+        'End: Nov 18, 2026',
+        'Weekly on Wed at 08:00 and 20:00, from Nov 6, 2026 until '
+            'Nov 18, 2026',
+      ]);
+      expectNoGerman(tester);
+
+      await tapText(tester, 'No end');
+      expectTexts(['End: none']);
+    });
+
+    testWidgets('errors before anything is sent', (tester) async {
+      await openNew(tester);
+      await tapText(tester, 'With amount');
+      await tester.enterText(amount, 'much');
+      await tester.enterText(unit, 'u' * 21);
+      await tapText(tester, 'weekly');
+      await tester.tap(find.widgetWithText(FilterChip, 'Wed'));
+      await pickDay(tester, 'End: none', '18');
+      await pickDay(tester, 'Start: Nov 4, 2026', '20');
+      await tapText(tester, 'Save');
+      expectTexts([
+        'The name must be 1 to 60 characters long.',
+        'Please enter an amount, e.g. 250 or 0.5.',
+        'The unit can have at most 20 characters.',
+        'Please choose at least one day.',
+        "The end date can't be before the start date.",
+      ]);
+      expectNoGerman(tester);
+
+      await tester.enterText(amount, '0');
+      await tapText(tester, 'hourly');
+      await tapText(tester, 'to 20:00');
+      await tester.enterText(find.byKey(const ValueKey('time-hour')), '07');
+      await tapText(tester, 'OK');
+      await tapText(tester, 'Save');
+      expectTexts([
+        'The amount must be more than 0 and at most 100,000.',
+        'The time window must end after it starts.',
+      ]);
+      expectNoGerman(tester);
+    });
+
+    testWidgets('edit: the title, and what the user typed stays', (
+      tester,
+    ) async {
+      await openDetailInEnglish(tester, fastMock(), 'Vitamin D');
+      await tapVisible(tester, find.text('Edit'));
+      expectTexts(['Edit routine']);
+      expect(textOf(tester, name), 'Vitamin D');
+      expect(textOf(tester, unit), 'Stück');
+      expectNoGerman(tester);
+    });
+
+    testWidgets('another language while the form is open: the errors too', (
+      tester,
+    ) async {
+      useLargeScreen(tester);
+      Future<void> show(String language) async {
+        await tester.pumpWidget(
+          localizedApp(
+            RoutineFormScreen(
+              api: fastMock(withSampleData: false),
+              moduleId: 'health',
+              today: PlainDate(2026, 11, 4),
+            ),
+            locale: Locale(language),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await show('de');
+      await tapText(tester, 'Speichern');
+      expectTexts(['Der Name muss 1 bis 60 Zeichen lang sein.']);
+
+      await show('en');
+      expectTexts(['New routine', 'The name must be 1 to 60 characters long.']);
       expectNoGerman(tester);
     });
   });

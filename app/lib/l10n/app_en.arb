@@ -667,7 +667,7 @@
   },
   "routineStartLine": "Start: {date}",
   "@routineStartLine": {
-    "description": "Line with the first day of a routine (routine detail).",
+    "description": "Line with the first day of a routine (routine detail), and the button that changes it (routine form).",
     "placeholders": {
       "date": {
         "type": "String",
@@ -678,7 +678,7 @@
   },
   "routineEndLine": "End: {date}",
   "@routineEndLine": {
-    "description": "Line with the last day of a routine (routine detail).",
+    "description": "Line with the last day of a routine (routine detail), and the button that changes it (routine form).",
     "placeholders": {
       "date": {
         "type": "String",
@@ -694,6 +694,17 @@
   "amountInvalid": "Please enter an amount, e.g. 250 or 0.5.",
   "@amountInvalid": {
     "description": "Error below a field for an amount that is not a number. Write the second example with the decimal separator of the language."
+  },
+  "amountReading": "= {amount}",
+  "@amountReading": {
+    "description": "Help text below a field for an amount while a number with '.' or ',' is typed: how the app reads it, e.g. '= 1500 ml' after typing '1,500'. Short, the field is narrow.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The number without a thousands separator, with its unit if there is one.",
+        "example": "1500 ml"
+      }
+    }
   },
   "routineDetailTitle": "Routine",
   "@routineDetailTitle": {
@@ -877,6 +888,135 @@
         "example": "Vitamin D"
       }
     }
+  },
+  "routineFormEditTitle": "Edit routine",
+  "@routineFormEditTitle": {
+    "description": "Title of the form that changes a routine; the form for a new one is called routineNew. App bar, at most about 20 characters."
+  },
+  "routineFormName": "Name",
+  "@routineFormName": {
+    "description": "Label of the field for the name of a routine in the routine form."
+  },
+  "routineFormNameHint": "e.g. Vitamin D",
+  "@routineFormNameHint": {
+    "description": "Example in the empty field routineFormName."
+  },
+  "routineFormWithAmount": "With amount",
+  "@routineFormWithAmount": {
+    "description": "Switch in the routine form: the routine has an amount for each time. At most about 25 characters."
+  },
+  "routineFormWithAmountHint": "e.g. 2 tablets or 250 ml each time",
+  "@routineFormWithAmountHint": {
+    "description": "Explanation below the switch routineFormWithAmount: what an amount can be."
+  },
+  "routineUnit": "Unit",
+  "@routineUnit": {
+    "description": "Label of the field for the unit of the amount in the routine form. At most about 15 characters."
+  },
+  "routineUnitHint": "e.g. tablets",
+  "@routineUnitHint": {
+    "description": "Example in the empty field routineUnit. The field is narrow, at most about 15 characters."
+  },
+  "routineUnitPieces": "pieces",
+  "@routineUnitPieces": {
+    "description": "Suggestion for the unit in the routine form. A tap puts it into the field routineUnit; from then on it is the text of the user and is never translated. Plural. At most about 10 characters."
+  },
+  "routineUnitMl": "ml",
+  "@routineUnitMl": {
+    "description": "Like routineUnitPieces: milliliters, abbreviated."
+  },
+  "routineUnitG": "g",
+  "@routineUnitG": {
+    "description": "Like routineUnitPieces: grams, abbreviated."
+  },
+  "routineUnitMg": "mg",
+  "@routineUnitMg": {
+    "description": "Like routineUnitPieces: milligrams, abbreviated."
+  },
+  "routineUnitDrops": "drops",
+  "@routineUnitDrops": {
+    "description": "Like routineUnitPieces: drops of a medicine."
+  },
+  "routineSchedule": "Schedule",
+  "@routineSchedule": {
+    "description": "Heading in the routine form above how often the routine takes place."
+  },
+  "routineFrequencyHourly": "hourly",
+  "@routineFrequencyHourly": {
+    "description": "One of three choices side by side in the routine form: several times a day, every few hours. Lower case. At most about 12 characters, longer ones are drawn smaller."
+  },
+  "routineFrequencyDaily": "daily",
+  "@routineFrequencyDaily": {
+    "description": "Like routineFrequencyHourly: every day, or every few days."
+  },
+  "routineFrequencyWeekly": "weekly",
+  "@routineFrequencyWeekly": {
+    "description": "Like routineFrequencyHourly: on certain days of the week."
+  },
+  "routineIntervalLess": "Shorter interval",
+  "@routineIntervalLess": {
+    "description": "Tooltip and screen reader text of the minus button next to the interval, e.g. from 'every 3 days' to 'every 2 days'."
+  },
+  "routineIntervalMore": "Longer interval",
+  "@routineIntervalMore": {
+    "description": "Tooltip and screen reader text of the plus button next to the interval, e.g. from 'every 2 days' to 'every 3 days'."
+  },
+  "routineWindow": "Time window",
+  "@routineWindow": {
+    "description": "Heading in the routine form above routineWindowFrom and routineWindowTo: between which times of the day an hourly routine takes place."
+  },
+  "routineWindowFrom": "from {time}",
+  "@routineWindowFrom": {
+    "description": "Button with the first time of the time window (routineWindow). At most about 10 characters.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The first time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routineWindowTo": "to {time}",
+  "@routineWindowTo": {
+    "description": "Button with the last time of the time window (routineWindow). At most about 10 characters.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The last time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routineDays": "Days",
+  "@routineDays": {
+    "description": "Heading in the routine form above the days of the week of a weekly routine."
+  },
+  "routineTimes": "Times",
+  "@routineTimes": {
+    "description": "Heading in the routine form above the times of the day."
+  },
+  "routineTimeRemove": "Remove {time}",
+  "@routineTimeRemove": {
+    "description": "Tooltip and screen reader text of the cross that removes a time from the routine form.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routineTimeAdd": "Add time",
+  "@routineTimeAdd": {
+    "description": "Button in the routine form that adds a time of the day. At most about 20 characters."
+  },
+  "routinePeriod": "Period",
+  "@routinePeriod": {
+    "description": "Heading in the routine form above the first and the last day of the routine (routineStartLine, routineEndLine)."
+  },
+  "routineNoEnd": "No end",
+  "@routineNoEnd": {
+    "description": "Button next to the last day in the routine form: removes it, so that the routine goes on until it is deleted. At most about 15 characters."
   },
   "routinesGone": "This routine no longer exists.",
   "@routinesGone": {
@@ -1559,7 +1699,7 @@
   },
   "commonSave": "Save",
   "@commonSave": {
-    "description": "Button in dialogs that saves the input, e.g. 'Change name' in the settings. Dialog button, at most about 15 characters."
+    "description": "Button in dialogs that saves the input, e.g. 'Change name' in the settings, and below the routine form. Dialog button, at most about 15 characters."
   },
   "commonTryAgain": "Try again",
   "@commonTryAgain": {

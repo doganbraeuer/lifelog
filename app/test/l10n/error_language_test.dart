@@ -108,8 +108,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('routine-name')), 'Tee');
-    await tester.ensureVisible(find.text('Speichern'));
-    await tester.tap(find.text('Speichern'));
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     expect(

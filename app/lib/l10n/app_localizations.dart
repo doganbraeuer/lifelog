@@ -542,13 +542,13 @@ abstract class AppLocalizations {
   /// **'Amount: {amount}'**
   String routineAmountLine(String amount);
 
-  /// Line with the first day of a routine (routine detail).
+  /// Line with the first day of a routine (routine detail), and the button that changes it (routine form).
   ///
   /// In en, this message translates to:
   /// **'Start: {date}'**
   String routineStartLine(String date);
 
-  /// Line with the last day of a routine (routine detail).
+  /// Line with the last day of a routine (routine detail), and the button that changes it (routine form).
   ///
   /// In en, this message translates to:
   /// **'End: {date}'**
@@ -565,6 +565,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please enter an amount, e.g. 250 or 0.5.'**
   String get amountInvalid;
+
+  /// Help text below a field for an amount while a number with '.' or ',' is typed: how the app reads it, e.g. '= 1500 ml' after typing '1,500'. Short, the field is narrow.
+  ///
+  /// In en, this message translates to:
+  /// **'= {amount}'**
+  String amountReading(String amount);
 
   /// Title of the routine detail screen until the name of the routine is loaded. App bar, at most about 20 characters.
   ///
@@ -775,6 +781,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'“{name}” and its whole history will be deleted. This can\'t be undone.'**
   String routineDeleteText(String name);
+
+  /// Title of the form that changes a routine; the form for a new one is called routineNew. App bar, at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit routine'**
+  String get routineFormEditTitle;
+
+  /// Label of the field for the name of a routine in the routine form.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get routineFormName;
+
+  /// Example in the empty field routineFormName.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Vitamin D'**
+  String get routineFormNameHint;
+
+  /// Switch in the routine form: the routine has an amount for each time. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'With amount'**
+  String get routineFormWithAmount;
+
+  /// Explanation below the switch routineFormWithAmount: what an amount can be.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. 2 tablets or 250 ml each time'**
+  String get routineFormWithAmountHint;
+
+  /// Label of the field for the unit of the amount in the routine form. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit'**
+  String get routineUnit;
+
+  /// Example in the empty field routineUnit. The field is narrow, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. tablets'**
+  String get routineUnitHint;
+
+  /// Suggestion for the unit in the routine form. A tap puts it into the field routineUnit; from then on it is the text of the user and is never translated. Plural. At most about 10 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'pieces'**
+  String get routineUnitPieces;
+
+  /// Like routineUnitPieces: milliliters, abbreviated.
+  ///
+  /// In en, this message translates to:
+  /// **'ml'**
+  String get routineUnitMl;
+
+  /// Like routineUnitPieces: grams, abbreviated.
+  ///
+  /// In en, this message translates to:
+  /// **'g'**
+  String get routineUnitG;
+
+  /// Like routineUnitPieces: milligrams, abbreviated.
+  ///
+  /// In en, this message translates to:
+  /// **'mg'**
+  String get routineUnitMg;
+
+  /// Like routineUnitPieces: drops of a medicine.
+  ///
+  /// In en, this message translates to:
+  /// **'drops'**
+  String get routineUnitDrops;
+
+  /// Heading in the routine form above how often the routine takes place.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get routineSchedule;
+
+  /// One of three choices side by side in the routine form: several times a day, every few hours. Lower case. At most about 12 characters, longer ones are drawn smaller.
+  ///
+  /// In en, this message translates to:
+  /// **'hourly'**
+  String get routineFrequencyHourly;
+
+  /// Like routineFrequencyHourly: every day, or every few days.
+  ///
+  /// In en, this message translates to:
+  /// **'daily'**
+  String get routineFrequencyDaily;
+
+  /// Like routineFrequencyHourly: on certain days of the week.
+  ///
+  /// In en, this message translates to:
+  /// **'weekly'**
+  String get routineFrequencyWeekly;
+
+  /// Tooltip and screen reader text of the minus button next to the interval, e.g. from 'every 3 days' to 'every 2 days'.
+  ///
+  /// In en, this message translates to:
+  /// **'Shorter interval'**
+  String get routineIntervalLess;
+
+  /// Tooltip and screen reader text of the plus button next to the interval, e.g. from 'every 2 days' to 'every 3 days'.
+  ///
+  /// In en, this message translates to:
+  /// **'Longer interval'**
+  String get routineIntervalMore;
+
+  /// Heading in the routine form above routineWindowFrom and routineWindowTo: between which times of the day an hourly routine takes place.
+  ///
+  /// In en, this message translates to:
+  /// **'Time window'**
+  String get routineWindow;
+
+  /// Button with the first time of the time window (routineWindow). At most about 10 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'from {time}'**
+  String routineWindowFrom(String time);
+
+  /// Button with the last time of the time window (routineWindow). At most about 10 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'to {time}'**
+  String routineWindowTo(String time);
+
+  /// Heading in the routine form above the days of the week of a weekly routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get routineDays;
+
+  /// Heading in the routine form above the times of the day.
+  ///
+  /// In en, this message translates to:
+  /// **'Times'**
+  String get routineTimes;
+
+  /// Tooltip and screen reader text of the cross that removes a time from the routine form.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {time}'**
+  String routineTimeRemove(String time);
+
+  /// Button in the routine form that adds a time of the day. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Add time'**
+  String get routineTimeAdd;
+
+  /// Heading in the routine form above the first and the last day of the routine (routineStartLine, routineEndLine).
+  ///
+  /// In en, this message translates to:
+  /// **'Period'**
+  String get routinePeriod;
+
+  /// Button next to the last day in the routine form: removes it, so that the routine goes on until it is deleted. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'No end'**
+  String get routineNoEnd;
 
   /// Message at the bottom after a tap on a reminder whose routine was deleted.
   ///
@@ -1598,7 +1766,7 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get commonCancel;
 
-  /// Button in dialogs that saves the input, e.g. 'Change name' in the settings. Dialog button, at most about 15 characters.
+  /// Button in dialogs that saves the input, e.g. 'Change name' in the settings, and below the routine form. Dialog button, at most about 15 characters.
   ///
   /// In en, this message translates to:
   /// **'Save'**

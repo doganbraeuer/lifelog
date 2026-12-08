@@ -369,6 +369,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get amountInvalid => 'Please enter an amount, e.g. 250 or 0.5.';
 
   @override
+  String amountReading(String amount) {
+    return '= $amount';
+  }
+
+  @override
   String get routineDetailTitle => 'Routine';
 
   @override
@@ -482,6 +487,93 @@ class AppLocalizationsEn extends AppLocalizations {
   String routineDeleteText(String name) {
     return '“$name” and its whole history will be deleted. This can\'t be undone.';
   }
+
+  @override
+  String get routineFormEditTitle => 'Edit routine';
+
+  @override
+  String get routineFormName => 'Name';
+
+  @override
+  String get routineFormNameHint => 'e.g. Vitamin D';
+
+  @override
+  String get routineFormWithAmount => 'With amount';
+
+  @override
+  String get routineFormWithAmountHint => 'e.g. 2 tablets or 250 ml each time';
+
+  @override
+  String get routineUnit => 'Unit';
+
+  @override
+  String get routineUnitHint => 'e.g. tablets';
+
+  @override
+  String get routineUnitPieces => 'pieces';
+
+  @override
+  String get routineUnitMl => 'ml';
+
+  @override
+  String get routineUnitG => 'g';
+
+  @override
+  String get routineUnitMg => 'mg';
+
+  @override
+  String get routineUnitDrops => 'drops';
+
+  @override
+  String get routineSchedule => 'Schedule';
+
+  @override
+  String get routineFrequencyHourly => 'hourly';
+
+  @override
+  String get routineFrequencyDaily => 'daily';
+
+  @override
+  String get routineFrequencyWeekly => 'weekly';
+
+  @override
+  String get routineIntervalLess => 'Shorter interval';
+
+  @override
+  String get routineIntervalMore => 'Longer interval';
+
+  @override
+  String get routineWindow => 'Time window';
+
+  @override
+  String routineWindowFrom(String time) {
+    return 'from $time';
+  }
+
+  @override
+  String routineWindowTo(String time) {
+    return 'to $time';
+  }
+
+  @override
+  String get routineDays => 'Days';
+
+  @override
+  String get routineTimes => 'Times';
+
+  @override
+  String routineTimeRemove(String time) {
+    return 'Remove $time';
+  }
+
+  @override
+  String get routineTimeAdd => 'Add time';
+
+  @override
+  String get routinePeriod => 'Period';
+
+  @override
+  String get routineNoEnd => 'No end';
 
   @override
   String get routinesGone => 'This routine no longer exists.';

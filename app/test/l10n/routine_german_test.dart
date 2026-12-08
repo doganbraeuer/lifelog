@@ -1,9 +1,10 @@
-// The German texts of the routines (list, detail, occurrence sheet, time
-// dialog) are exactly the ones the code had before they moved to
+// The German texts of the routines (list, detail, form, occurrence sheet,
+// time dialog) are exactly the ones the code had before they moved to
 // app_de.arb. Copied word for word from the removed strings, so that a typo
 // in app_de.arb fails here even where no screen test looks. The sentences
 // of routine_texts.dart: routine_texts_test.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/screens/routine_form_screen.dart';
 
 import '../helpers.dart';
 
@@ -182,6 +183,58 @@ void main() {
       de.routineDeleteText('Wasser'),
       '„Wasser“ und der ganze Verlauf werden gelöscht. Das lässt '
       'sich nicht rückgängig machen.',
+    );
+  });
+
+  test('form', () {
+    expect(de.routineNew, 'Neue Routine');
+    expect(de.routineFormEditTitle, 'Routine bearbeiten');
+    expect(de.routineFormName, 'Name');
+    expect(de.routineFormNameHint, 'z. B. Vitamin D');
+    expect(de.routineFormWithAmount, 'Mit Menge');
+    expect(
+      de.routineFormWithAmountHint,
+      'z. B. 2 Stück oder 250 ml pro Termin',
+    );
+    expect(de.routineAmount, 'Menge');
+    expect(de.routineUnit, 'Einheit');
+    expect(de.routineUnitHint, 'z. B. Stück');
+    expect(unitSuggestions(de), ['Stück', 'ml', 'g', 'mg', 'Tropfen']);
+    expect(de.routineSchedule, 'Rhythmus');
+    expect(de.routineFrequencyHourly, 'stündlich');
+    expect(de.routineFrequencyDaily, 'täglich');
+    expect(de.routineFrequencyWeekly, 'wöchentlich');
+    expect(de.routineIntervalLess, 'Intervall kleiner');
+    expect(de.routineIntervalMore, 'Intervall größer');
+    expect(de.routineWindow, 'Zeitfenster');
+    expect(de.routineWindowFrom('08:00'), 'von 08:00');
+    expect(de.routineWindowTo('20:00'), 'bis 20:00');
+    expect(de.routineDays, 'Wochentage');
+    expect(de.routineTimes, 'Uhrzeiten');
+    expect(de.routineTimeRemove('08:00'), '08:00 entfernen');
+    expect(de.routineTimeAdd, 'Uhrzeit hinzufügen');
+    expect(de.routinePeriod, 'Zeitraum');
+    expect(de.routineNoEnd, 'Kein Ende');
+    expect(de.commonSave, 'Speichern');
+  });
+
+  test('form: errors', () {
+    expect(de.errorFieldName, 'Der Name muss 1 bis 60 Zeichen lang sein.');
+    expect(
+      de.errorFieldUnitLength,
+      'Die Einheit darf höchstens 20 Zeichen lang sein.',
+    );
+    expect(
+      de.errorFieldWeekdaysRequired,
+      'Bitte mindestens einen Wochentag wählen.',
+    );
+    expect(
+      de.errorFieldWindowOrder,
+      'Das Ende des Zeitfensters muss nach dem Beginn liegen.',
+    );
+    expect(
+      de.errorFieldEndBeforeStart,
+      'Das Enddatum darf nicht vor dem Startdatum liegen.',
     );
   });
 }

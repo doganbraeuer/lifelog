@@ -369,6 +369,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get amountInvalid => 'Bitte eine Menge eingeben, z. B. 250 oder 0,5.';
 
   @override
+  String amountReading(String amount) {
+    return '= $amount';
+  }
+
+  @override
   String get routineDetailTitle => 'Routine';
 
   @override
@@ -483,6 +488,94 @@ class AppLocalizationsDe extends AppLocalizations {
   String routineDeleteText(String name) {
     return '„$name“ und der ganze Verlauf werden gelöscht. Das lässt sich nicht rückgängig machen.';
   }
+
+  @override
+  String get routineFormEditTitle => 'Routine bearbeiten';
+
+  @override
+  String get routineFormName => 'Name';
+
+  @override
+  String get routineFormNameHint => 'z. B. Vitamin D';
+
+  @override
+  String get routineFormWithAmount => 'Mit Menge';
+
+  @override
+  String get routineFormWithAmountHint =>
+      'z. B. 2 Stück oder 250 ml pro Termin';
+
+  @override
+  String get routineUnit => 'Einheit';
+
+  @override
+  String get routineUnitHint => 'z. B. Stück';
+
+  @override
+  String get routineUnitPieces => 'Stück';
+
+  @override
+  String get routineUnitMl => 'ml';
+
+  @override
+  String get routineUnitG => 'g';
+
+  @override
+  String get routineUnitMg => 'mg';
+
+  @override
+  String get routineUnitDrops => 'Tropfen';
+
+  @override
+  String get routineSchedule => 'Rhythmus';
+
+  @override
+  String get routineFrequencyHourly => 'stündlich';
+
+  @override
+  String get routineFrequencyDaily => 'täglich';
+
+  @override
+  String get routineFrequencyWeekly => 'wöchentlich';
+
+  @override
+  String get routineIntervalLess => 'Intervall kleiner';
+
+  @override
+  String get routineIntervalMore => 'Intervall größer';
+
+  @override
+  String get routineWindow => 'Zeitfenster';
+
+  @override
+  String routineWindowFrom(String time) {
+    return 'von $time';
+  }
+
+  @override
+  String routineWindowTo(String time) {
+    return 'bis $time';
+  }
+
+  @override
+  String get routineDays => 'Wochentage';
+
+  @override
+  String get routineTimes => 'Uhrzeiten';
+
+  @override
+  String routineTimeRemove(String time) {
+    return '$time entfernen';
+  }
+
+  @override
+  String get routineTimeAdd => 'Uhrzeit hinzufügen';
+
+  @override
+  String get routinePeriod => 'Zeitraum';
+
+  @override
+  String get routineNoEnd => 'Kein Ende';
 
   @override
   String get routinesGone => 'Diese Routine gibt es nicht mehr.';

@@ -13,8 +13,15 @@ import '../model/routine_texts.dart';
 import '../widgets/time_input_dialog.dart';
 import 'routine_actions.dart';
 
-/// Unit suggestions under the amount (only a help; any unit is allowed).
-const unitSuggestions = ['Stück', 'ml', 'g', 'mg', 'Tropfen'];
+/// Unit suggestions under the amount, in the app's language (only a help;
+/// any unit is allowed). Once chosen, a unit is the user's own text.
+List<String> unitSuggestions(AppLocalizations l) => [
+  l.routineUnitPieces,
+  l.routineUnitMl,
+  l.routineUnitG,
+  l.routineUnitMg,
+  l.routineUnitDrops,
+];
 
 /// Largest interval per frequency (docs/API.md 3.16 "Schedule").
 const maxIntervals = {
@@ -76,7 +83,8 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
   late var _start = _old?.startDate ?? widget.today;
   late var _end = _old?.endDate;
 
-  final _errors = <_Part, String>{};
+  /// Looked up when shown, so that they follow a change of the language.
+  final _errors = <_Part, String Function(AppLocalizations)>{};
   var _busy = false;
 
   static Weekday _weekdayOf(PlainDate date) =>
@@ -118,36 +126,32 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
     if (name.isEmpty ||
         name.runes.length > 60 ||
         RegExp(r'\p{Cc}', unicode: true).hasMatch(name)) {
-      _errors[_Part.name] = 'Der Name muss 1 bis 60 Zeichen lang sein.';
+      _errors[_Part.name] = (l) => l.errorFieldName;
     }
     double? amount;
     String? unit;
     if (_withAmount) {
       amount = parseAmount(_amount.text);
       if (amount == null) {
-        _errors[_Part.amount] =
-            'Bitte eine Menge eingeben, z. B. 250 oder 0,5.';
+        _errors[_Part.amount] = (l) => l.amountInvalid;
       } else if (!(amount > 0) || amount > 100000) {
-        _errors[_Part.amount] =
-            'Die Menge muss größer als 0 und höchstens 100.000 sein.';
+        _errors[_Part.amount] = (l) => l.errorFieldAmount;
       }
       final text = _unit.text.trim();
       unit = text.isEmpty ? null : text;
       if (text.runes.length > 20) {
-        _errors[_Part.unit] =
-            'Die Einheit darf höchstens 20 Zeichen lang sein.';
+        _errors[_Part.unit] = (l) => l.errorFieldUnitLength;
       }
     }
     if (_frequency == Frequency.weekly && _weekdays.isEmpty) {
-      _errors[_Part.schedule] = 'Bitte mindestens einen Wochentag wählen.';
+      _errors[_Part.schedule] = (l) => l.errorFieldWeekdaysRequired;
     }
     if (_frequency == Frequency.hourly &&
         _windowEnd.compareTo(_windowStart) <= 0) {
-      _errors[_Part.schedule] =
-          'Das Ende des Zeitfensters muss nach dem Beginn liegen.';
+      _errors[_Part.schedule] = (l) => l.errorFieldWindowOrder;
     }
     if (_end != null && _end!.compareTo(_start) < 0) {
-      _errors[_Part.end] = 'Das Enddatum darf nicht vor dem Startdatum liegen.';
+      _errors[_Part.end] = (l) => l.errorFieldEndBeforeStart;
     }
     if (_errors.isNotEmpty) return null;
     return NewRoutine(
@@ -186,7 +190,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _errors[_partOf(e)] = errorText(context.l10n, e);
+        _errors[_partOf(e)] = (l) => errorText(l, e);
       });
     }
   }
@@ -247,26 +251,29 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final bigText = theme.textTheme.titleMedium;
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.only(top: 24, bottom: 8),
       child: Text(text, style: theme.textTheme.titleLarge),
     );
-    Widget? error(_Part part) => _errors[part] == null
-        ? null
-        : Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              _errors[part]!,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: theme.colorScheme.error,
-              ),
-            ),
-          );
+    String? errorOf(_Part part) => _errors[part]?.call(l10n);
+    Widget? error(_Part part) => switch (errorOf(part)) {
+      null => null,
+      final text => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          text,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: theme.colorScheme.error,
+          ),
+        ),
+      ),
+    };
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_old == null ? 'Neue Routine' : 'Routine bearbeiten'),
+        title: Text(_old == null ? l10n.routineNew : l10n.routineFormEditTitle),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -279,18 +286,18 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
             maxLength: 60,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-              labelText: 'Name',
-              hintText: 'z. B. Vitamin D',
+              labelText: l10n.routineFormName,
+              hintText: l10n.routineFormNameHint,
               border: const OutlineInputBorder(),
-              errorText: _errors[_Part.name],
+              errorText: errorOf(_Part.name),
               errorMaxLines: 2,
             ),
             onChanged: (_) => setState(() => _errors.remove(_Part.name)),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text('Mit Menge', style: bigText),
-            subtitle: const Text('z. B. 2 Stück oder 250 ml pro Termin'),
+            title: Text(l10n.routineFormWithAmount, style: bigText),
+            subtitle: Text(l10n.routineFormWithAmountHint),
             value: _withAmount,
             onChanged: _busy ? null : (v) => setState(() => _withAmount = v),
           ),
@@ -309,9 +316,9 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                       decimal: true,
                     ),
                     decoration: InputDecoration(
-                      labelText: 'Menge',
+                      labelText: l10n.routineAmount,
                       border: const OutlineInputBorder(),
-                      errorText: _errors[_Part.amount],
+                      errorText: errorOf(_Part.amount),
                       errorMaxLines: 3,
                     ),
                   ),
@@ -325,10 +332,10 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                     enabled: !_busy,
                     style: theme.textTheme.titleLarge,
                     decoration: InputDecoration(
-                      labelText: 'Einheit',
-                      hintText: 'z. B. Stück',
+                      labelText: l10n.routineUnit,
+                      hintText: l10n.routineUnitHint,
                       border: const OutlineInputBorder(),
-                      errorText: _errors[_Part.unit],
+                      errorText: errorOf(_Part.unit),
                       errorMaxLines: 3,
                     ),
                   ),
@@ -340,7 +347,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final unit in unitSuggestions)
+                for (final unit in unitSuggestions(l10n))
                   ActionChip(
                     label: Text(unit, style: bigText),
                     onPressed: _busy
@@ -350,25 +357,29 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
               ],
             ),
           ],
-          heading('Rhythmus'),
+          heading(l10n.routineSchedule),
           SegmentedButton<Frequency>(
             style: SegmentedButton.styleFrom(
               minimumSize: largeButtonSize,
               textStyle: bigText,
-              // Less than the default 12, so „wöchentlich“ keeps its size on
-              // more phones before _OneLine has to shrink it.
+              // Less than the default 12, so a long label („wöchentlich“)
+              // keeps its size on more phones before _OneLine has to shrink
+              // it.
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
             showSelectedIcon: false,
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: Frequency.hourly,
-                label: _OneLine('stündlich'),
+                label: _OneLine(l10n.routineFrequencyHourly),
               ),
-              ButtonSegment(value: Frequency.daily, label: _OneLine('täglich')),
+              ButtonSegment(
+                value: Frequency.daily,
+                label: _OneLine(l10n.routineFrequencyDaily),
+              ),
               ButtonSegment(
                 value: Frequency.weekly,
-                label: _OneLine('wöchentlich'),
+                label: _OneLine(l10n.routineFrequencyWeekly),
               ),
             ],
             selected: {_frequency},
@@ -379,7 +390,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
             children: [
               IconButton.outlined(
                 iconSize: 32,
-                tooltip: 'Intervall kleiner',
+                tooltip: l10n.routineIntervalLess,
                 icon: const Icon(Icons.remove),
                 onPressed: _busy || _interval <= 1
                     ? null
@@ -387,14 +398,14 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
               ),
               Expanded(
                 child: Text(
-                  intervalLabel(context.l10n, _frequency, _interval),
+                  intervalLabel(l10n, _frequency, _interval),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleLarge,
                 ),
               ),
               IconButton.outlined(
                 iconSize: 32,
-                tooltip: 'Intervall größer',
+                tooltip: l10n.routineIntervalMore,
                 icon: const Icon(Icons.add),
                 onPressed: _busy || _interval >= maxIntervals[_frequency]!
                     ? null
@@ -403,7 +414,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
             ],
           ),
           if (_frequency == Frequency.hourly) ...[
-            heading('Zeitfenster'),
+            heading(l10n.routineWindow),
             Row(
               children: [
                 Expanded(
@@ -420,7 +431,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                               });
                             }
                           },
-                    child: Text('von $_windowStart'),
+                    child: Text(l10n.routineWindowFrom(_windowStart)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -438,14 +449,14 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                               });
                             }
                           },
-                    child: Text('bis $_windowEnd'),
+                    child: Text(l10n.routineWindowTo(_windowEnd)),
                   ),
                 ),
               ],
             ),
           ] else ...[
             if (_frequency == Frequency.weekly) ...[
-              heading('Wochentage'),
+              heading(l10n.routineDays),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -469,7 +480,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                 ],
               ),
             ],
-            heading('Uhrzeiten'),
+            heading(l10n.routineTimes),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -483,19 +494,19 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                         : () => setState(
                             () => _times = [..._times]..remove(time),
                           ),
-                    deleteButtonTooltipMessage: '$time entfernen',
+                    deleteButtonTooltipMessage: l10n.routineTimeRemove(time),
                   ),
                 if (_times.length < 24)
                   ActionChip(
                     avatar: const Icon(Icons.add),
-                    label: Text('Uhrzeit hinzufügen', style: bigText),
+                    label: Text(l10n.routineTimeAdd, style: bigText),
                     onPressed: _busy ? null : _addTime,
                   ),
               ],
             ),
           ],
           ?error(_Part.schedule),
-          heading('Zeitraum'),
+          heading(l10n.routinePeriod),
           OutlinedButton(
             style: largeOutlined(context),
             onPressed: _busy
@@ -509,7 +520,9 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                       });
                     }
                   },
-            child: Text('Beginn: ${formatDate(_start, context.appLocale)}'),
+            child: Text(
+              l10n.routineStartLine(formatDate(_start, context.appLocale)),
+            ),
           ),
           ?error(_Part.start),
           const SizedBox(height: 12),
@@ -536,8 +549,10 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                         },
                   child: Text(
                     _end == null
-                        ? 'Ende: ohne'
-                        : 'Ende: ${formatDate(_end!, context.appLocale)}',
+                        ? l10n.routineEndNone
+                        : l10n.routineEndLine(
+                            formatDate(_end!, context.appLocale),
+                          ),
                   ),
                 ),
               ),
@@ -545,7 +560,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: _busy ? null : () => setState(() => _end = null),
-                  child: const Text('Kein Ende'),
+                  child: Text(l10n.routineNoEnd),
                 ),
               ],
             ],
@@ -557,7 +572,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
               padding: const EdgeInsets.all(16),
               child: Text(
                 describeRoutinePlan(
-                  context.l10n,
+                  l10n,
                   _schedule,
                   _start,
                   _end,
@@ -579,7 +594,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                     height: 24,
                     child: CircularProgressIndicator(strokeWidth: 3),
                   )
-                : const Text('Speichern'),
+                : Text(l10n.commonSave),
           ),
         ],
       ),
@@ -588,8 +603,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
 }
 
 /// A label that never wraps: on a narrow phone or with a large font setting
-/// it is shrunk to fit its segment instead of breaking „wöchentlich“ into two
-/// lines.
+/// it is shrunk to fit its segment instead of breaking into two lines.
 class _OneLine extends StatelessWidget {
   const _OneLine(this.text);
 
