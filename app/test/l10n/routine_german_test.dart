@@ -1,5 +1,5 @@
 // The German texts of the routines (list, detail, form, occurrence sheet,
-// time dialog) are exactly the ones the code had before they moved to
+// time dialog, reminders) are exactly the ones the code had before they moved to
 // app_de.arb. Copied word for word from the removed strings, so that a typo
 // in app_de.arb fails here even where no screen test looks. The sentences
 // of routine_texts.dart: routine_texts_test.
@@ -235,6 +235,21 @@ void main() {
     expect(
       de.errorFieldEndBeforeStart,
       'Das Enddatum darf nicht vor dem Startdatum liegen.',
+    );
+  });
+
+  test('reminders', () {
+    expect(de.reminderText('08:00'), '08:00 – erledigt?');
+    expect(
+      de.reminderTextAmount('08:00', '2 Stück'),
+      '08:00 · 2 Stück – erledigt?',
+    );
+    expect(de.reminderPrivateTitle, 'Lifelog: Erinnerung');
+    expect(de.reminderPrivateText('08:00'), 'Zeit für deine Routine · 08:00');
+    expect(de.reminderChannelName, 'Erinnerungen an Routinen');
+    expect(
+      de.reminderChannelDescription,
+      'Erinnert an die Termine deiner Routinen.',
     );
   });
 }

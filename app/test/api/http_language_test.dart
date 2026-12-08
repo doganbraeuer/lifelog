@@ -126,19 +126,16 @@ void main() {
       required List<Locale> deviceLocales,
     }) async {
       final recorder = _Recorder();
-      final createApi = await backgroundApiFactory(
+      final logged = await logInBackground(
+        tap,
         baseUrl: testBase,
-        store: displayStore,
+        displayStore: displayStore,
         deviceLocales: deviceLocales,
         client: recorder.client,
-      );
-      final logged = await logFromReminderButton(
-        tap,
         store: FakeSessionStore(
           StoredSession(token: dummyToken, expiresAt: farFuture),
         ),
-        createApi: createApi,
-        reminders: FakeReminders(),
+        createReminders: (_) => FakeReminders(),
         modules: const ['health'],
         now: mockNow,
         isIOS: false,

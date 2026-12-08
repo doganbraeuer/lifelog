@@ -647,6 +647,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routinesNothingSoon => 'Nothing due in the next 7 days';
 
   @override
+  String reminderText(String time) {
+    return '$time – done?';
+  }
+
+  @override
+  String reminderTextAmount(String time, String amount) {
+    return '$time · $amount – done?';
+  }
+
+  @override
+  String get reminderPrivateTitle => 'Lifelog: Reminder';
+
+  @override
+  String reminderPrivateText(String time) {
+    return 'Time for your routine · $time';
+  }
+
+  @override
+  String get reminderChannelName => 'Routine reminders';
+
+  @override
+  String get reminderChannelDescription =>
+      'Reminds you when your routines are due.';
+
+  @override
   String occurrenceDue(String when) {
     return 'Due: $when';
   }

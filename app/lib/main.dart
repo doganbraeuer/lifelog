@@ -49,6 +49,7 @@ Future<void> main() async {
       // Reminder buttons in the background need the real backend; the mock
       // lives only in this isolate's memory.
       reminders: PluginReminders(
+        texts: () => appLocalizationsFor(currentAppLocale(displaySettings)),
         backgroundButtons: api.isMock ? null : reminderButtonInBackground,
       ),
       queueStorage: FileQueueStorage(),
@@ -125,6 +126,7 @@ class _LifelogAppState extends State<LifelogApp> {
     session: _session,
     deviceTimeZone: widget.deviceTimeZone,
     reminders: widget.reminders,
+    texts: () => appLocalizationsFor(currentAppLocale(_display)),
     modules: widget.catalog.activeIds,
     clock: widget.clock,
   );

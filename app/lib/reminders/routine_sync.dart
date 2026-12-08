@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../api/api_exception.dart';
+import '../l10n/app_localizations.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../platform/device_time_zone.dart';
@@ -19,8 +20,9 @@ import 'replan_reminders.dart';
 ///   If loading fails (no network), the planned reminders stay as they are.
 ///
 /// [refresh] runs at the start of a session, when the app comes back to the
-/// foreground and after every change of a routine. Calls never overlap: a
-/// call while one is running makes it run once more afterwards.
+/// foreground, after every change of a routine and after a change of the
+/// app's language. Calls never overlap: a call while one is running makes it
+/// run once more afterwards.
 ///
 /// Taps on reminders wait in [pendingTap] until the routines tab of the
 /// module handles them.
@@ -29,6 +31,7 @@ class RoutineSync extends ChangeNotifier {
     required this.session,
     required this.deviceTimeZone,
     required this.reminders,
+    required this.texts,
     required this.modules,
     DateTime Function()? clock,
     bool? isIOS,
@@ -38,6 +41,10 @@ class RoutineSync extends ChangeNotifier {
   final SessionController session;
   final DeviceTimeZone deviceTimeZone;
   final Reminders reminders;
+
+  /// The app's texts in the language it uses right now, for the reminders.
+  /// After a change of the language, [refresh] plans them in the new one.
+  final AppLocalizations Function() texts;
 
   /// The active modules; each has its own routines.
   final List<String> modules;
@@ -147,6 +154,7 @@ class RoutineSync extends ChangeNotifier {
       api: session.api,
       modules: modules,
       reminders: reminders,
+      l10n: texts(),
       now: _clock(),
       isIOS: _isIOS,
       lastKnown: _lastKnown,
@@ -199,6 +207,7 @@ class RoutineSync extends ChangeNotifier {
       today = list.from; // without `from` in the request: the user's today
     }
     final reminder = reminderForToday(
+      l10n: texts(),
       occurrences: occurrences,
       routines: routines,
       today: today,

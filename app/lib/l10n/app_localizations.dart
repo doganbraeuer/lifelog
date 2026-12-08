@@ -1058,6 +1058,42 @@ abstract class AppLocalizations {
   /// **'Nothing due in the next 7 days'**
   String get routinesNothingSoon;
 
+  /// Notification that reminds of a routine: the text below the routine's name. The buttons routineYes and routineNo answer the question. Short, one line.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} – done?'**
+  String reminderText(String time);
+
+  /// Like reminderText, for a routine with an amount; it also has the button routineOtherAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} · {amount} – done?'**
+  String reminderTextAmount(String time, String amount);
+
+  /// Notification that reminds of a routine on the iPhone: the title. It must not name the routine, because it can be seen on the locked phone. Lifelog is the app's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Lifelog: Reminder'**
+  String get reminderPrivateTitle;
+
+  /// Text below reminderPrivateTitle. It must not name the routine either.
+  ///
+  /// In en, this message translates to:
+  /// **'Time for your routine · {time}'**
+  String reminderPrivateText(String time);
+
+  /// Name of the app's only kind of notification in the notification settings of Android. At most about 40 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine reminders'**
+  String get reminderChannelName;
+
+  /// Explanation of reminderChannelName in the notification settings of Android. One sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminds you when your routines are due.'**
+  String get reminderChannelDescription;
+
   /// Occurrence sheet (opened by a reminder or from the routine detail): when the routine is due.
   ///
   /// In en, this message translates to:

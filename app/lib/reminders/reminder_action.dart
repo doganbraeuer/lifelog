@@ -10,6 +10,7 @@ import '../api/api_client_factory.dart';
 import '../api/api_exception.dart';
 import '../api/http_api_client.dart';
 import '../l10n/app_language.dart';
+import '../l10n/app_localizations.dart';
 import '../model/routine.dart';
 import '../module/module_catalog.dart';
 import '../platform/reminders.dart';
@@ -30,10 +31,10 @@ import 'replan_reminders.dart';
 /// removes the reminder. Returns `true` on success.
 ///
 /// After a success it plans the reminders of [modules] anew with the same
-/// token ([replanReminders]): the app plans only seven days ahead, and
-/// someone who answers only reminders and never opens the app would get
-/// none after a week. If that fails, the old plan stays and the result is
-/// still `true`.
+/// token and the texts of [l10n] ([replanReminders]): the app plans only
+/// seven days ahead, and someone who answers only reminders and never opens
+/// the app would get none after a week. If that fails, the old plan stays
+/// and the result is still `true`.
 ///
 /// On any other outcome (no token, expired, no network, an error of the
 /// backend) nothing is changed: the reminder stays, and a tap on it opens
@@ -43,6 +44,7 @@ Future<bool> logFromReminderButton(
   required SessionStore store,
   required ApiClient Function() createApi,
   required Reminders reminders,
+  required AppLocalizations l10n,
   required List<String> modules,
   required DateTime now,
   required bool isIOS,
@@ -75,6 +77,7 @@ Future<bool> logFromReminderButton(
         api: api,
         modules: modules,
         reminders: reminders,
+        l10n: l10n,
         now: now,
         isIOS: isIOS,
       );
@@ -91,22 +94,43 @@ Future<bool> logFromReminderButton(
 /// a reminder button logged something (dart:ui IsolateNameServer).
 const reminderPortName = 'lifelog_reminder_logged';
 
-/// The clients of the background isolate, which has no running app: the
-/// language for `Accept-Language` is read once from the stored setting
-/// ([store]) and the phone's languages ([deviceLocales]), as the app would
-/// resolve it ([loadAppLocale]). [client] only exists for tests.
-Future<ApiClient Function()> backgroundApiFactory({
+/// [logFromReminderButton] in the background isolate, which has no running
+/// app: the app's language is read once from the stored setting
+/// ([displayStore]) and the phone's languages ([deviceLocales]), as the app
+/// would resolve it ([loadAppLocale]). It counts for the header
+/// `Accept-Language` and for the reminders planned anew, so that they read
+/// as if the app had planned them.
+///
+/// [displayStore], [deviceLocales] and [client] only exist for tests.
+Future<bool> logInBackground(
+  ReminderTap tap, {
   required String baseUrl,
-  DisplaySettingsStore? store,
+  required SessionStore store,
+  required Reminders Function(AppLocalizations l10n) createReminders,
+  required List<String> modules,
+  required DateTime now,
+  required bool isIOS,
+  DisplaySettingsStore? displayStore,
   List<Locale>? deviceLocales,
   http.Client? client,
 }) async {
-  final tag = (await loadAppLocale(
-    store: store,
+  final locale = await loadAppLocale(
+    store: displayStore,
     deviceLocales: deviceLocales,
-  )).toLanguageTag();
-  return () =>
-      HttpApiClient(baseUrl: baseUrl, client: client, language: () => tag);
+  );
+  final tag = locale.toLanguageTag();
+  final l10n = appLocalizationsFor(locale);
+  return logFromReminderButton(
+    tap,
+    store: store,
+    createApi: () =>
+        HttpApiClient(baseUrl: baseUrl, client: client, language: () => tag),
+    reminders: createReminders(l10n),
+    l10n: l10n,
+    modules: modules,
+    now: now,
+    isIOS: isIOS,
+  );
 }
 
 /// Entry point of the reminder buttons in the background. Top level and
@@ -125,15 +149,16 @@ void reminderButtonInBackground(NotificationResponse response) {
 }
 
 Future<void> _logInBackground(ReminderTap tap) async {
-  final logged = await logFromReminderButton(
+  final logged = await logInBackground(
     tap,
+    baseUrl: apiBaseUrl,
     store: SecureSessionStore(),
-    // With the app's language, as in the app; if the setting cannot be
-    // read here, the phone's language.
-    createApi: await backgroundApiFactory(baseUrl: apiBaseUrl),
     // With this handler, so that the reminders planned anew here also
     // send „Ja“ and „Nein“ in the background (path A), as in the app.
-    reminders: PluginReminders(backgroundButtons: reminderButtonInBackground),
+    createReminders: (l10n) => PluginReminders(
+      texts: () => l10n,
+      backgroundButtons: reminderButtonInBackground,
+    ),
     modules: ModuleCatalog.defaults().activeIds,
     now: DateTime.now().toUtc(),
     isIOS: defaultTargetPlatform == TargetPlatform.iOS,

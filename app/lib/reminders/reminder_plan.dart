@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../l10n/app_localizations_de.dart';
+import '../l10n/app_localizations.dart';
 import '../l10n/routine_texts.dart';
 import '../model/json_helpers.dart' show formatTimestamp;
 import '../model/plain_date.dart';
@@ -135,8 +135,11 @@ int reminderId(String key) {
 /// - Android: the routine's name as title and „08:00 · 2 Stück –
 ///   erledigt?“ as text, hidden on a locked screen by `visibility: private`;
 ///   iOS: no name at all („Zeit für deine Routine · 08:00“), because iOS
-///   shows previews on the lock screen depending on the user's setting.
+///   shows previews on the lock screen depending on the user's setting;
+/// - the texts are those of [l10n]. The phone stores them with the planned
+///   reminder, so a new language needs a new plan.
 List<PlannedReminder> planReminders({
+  required AppLocalizations l10n,
   required List<Occurrence> occurrences,
   required List<Routine> routines,
   required DateTime now,
@@ -155,7 +158,7 @@ List<PlannedReminder> planReminders({
     while (!used.add(id)) {
       id = (id + 1) & 0x7fffffff; // collision: the next free one
     }
-    plan.add(_reminder(o, byId[o.routineId]!, id, isIOS));
+    plan.add(_reminder(l10n, o, byId[o.routineId]!, id, isIOS));
   }
   return plan;
 }
@@ -171,6 +174,7 @@ List<PlannedReminder> planReminders({
 /// [today] is the user's today as the server reports it (`from` of
 /// `GET /routines/occurrences`), compared with each occurrence's `date`.
 PlannedReminder? reminderForToday({
+  required AppLocalizations l10n,
   required List<Occurrence> occurrences,
   required List<Routine> routines,
   required PlainDate today,
@@ -188,7 +192,7 @@ PlannedReminder? reminderForToday({
     orElse: () => candidates.last,
   );
   final id = reminderId(occurrenceKey(o.routineId, o.dueAt));
-  return _reminder(o, byId[o.routineId]!, id, isIOS);
+  return _reminder(l10n, o, byId[o.routineId]!, id, isIOS);
 }
 
 int _byTimeThenRoutine(Occurrence a, Occurrence b) {
@@ -196,22 +200,28 @@ int _byTimeThenRoutine(Occurrence a, Occurrence b) {
   return byTime != 0 ? byTime : a.routineId.compareTo(b.routineId);
 }
 
-PlannedReminder _reminder(Occurrence o, Routine routine, int id, bool isIOS) {
+PlannedReminder _reminder(
+  AppLocalizations l10n,
+  Occurrence o,
+  Routine routine,
+  int id,
+  bool isIOS,
+) {
   final amount = routine.amount;
   return PlannedReminder(
     id: id,
     dueAt: o.dueAt,
     module: routine.module,
     routineId: routine.id,
-    title: isIOS ? 'Lifelog: Erinnerung' : routine.name,
+    title: isIOS ? l10n.reminderPrivateTitle : routine.name,
     body: isIOS
-        ? 'Zeit für deine Routine · ${o.time}'
+        ? l10n.reminderPrivateText(o.time)
         : amount == null
-        ? '${o.time} – erledigt?'
-        // German like the rest of the reminder until part D of i18n PR 4.
-        : '${o.time} · '
-              '${amountWithUnit(AppLocalizationsDe(), amount, routine.unit)}'
-              ' – erledigt?',
+        ? l10n.reminderText(o.time)
+        : l10n.reminderTextAmount(
+            o.time,
+            amountWithUnit(l10n, amount, routine.unit),
+          ),
     withAmountButton: amount != null,
   );
 }

@@ -1129,6 +1129,56 @@
   "@routinesNothingSoon": {
     "description": "Routines list, below the name of a routine that is active but not due soon."
   },
+  "reminderText": "{time} – done?",
+  "@reminderText": {
+    "description": "Notification that reminds of a routine: the text below the routine's name. The buttons routineYes and routineNo answer the question. Short, one line.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "When the routine is due, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "reminderTextAmount": "{time} · {amount} – done?",
+  "@reminderTextAmount": {
+    "description": "Like reminderText, for a routine with an amount; it also has the button routineOtherAmount.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "When the routine is due, 24 hours.",
+        "example": "08:00"
+      },
+      "amount": {
+        "type": "String",
+        "description": "The amount with its unit, if it has one.",
+        "example": "250 ml"
+      }
+    }
+  },
+  "reminderPrivateTitle": "Lifelog: Reminder",
+  "@reminderPrivateTitle": {
+    "description": "Notification that reminds of a routine on the iPhone: the title. It must not name the routine, because it can be seen on the locked phone. Lifelog is the app's name."
+  },
+  "reminderPrivateText": "Time for your routine · {time}",
+  "@reminderPrivateText": {
+    "description": "Text below reminderPrivateTitle. It must not name the routine either.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "When the routine is due, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "reminderChannelName": "Routine reminders",
+  "@reminderChannelName": {
+    "description": "Name of the app's only kind of notification in the notification settings of Android. At most about 40 characters."
+  },
+  "reminderChannelDescription": "Reminds you when your routines are due.",
+  "@reminderChannelDescription": {
+    "description": "Explanation of reminderChannelName in the notification settings of Android. One sentence."
+  },
   "occurrenceDue": "Due: {when}",
   "@occurrenceDue": {
     "description": "Occurrence sheet (opened by a reminder or from the routine detail): when the routine is due.",

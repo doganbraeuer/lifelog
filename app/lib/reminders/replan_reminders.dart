@@ -1,5 +1,6 @@
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/app_localizations.dart';
 import '../model/routine.dart';
 import '../platform/reminders.dart';
 import 'reminder_plan.dart';
@@ -7,7 +8,8 @@ import 'reminder_plan.dart';
 /// Plans the reminders anew from the server (docs/API.md 3.16, "Reminders
 /// in the app", points 1–2): loads the routines and the occurrences of today
 /// and the next six days of [modules] with [api], and replaces the planned
-/// reminders by those of the open occurrences ([planReminders]).
+/// reminders by those of the open occurrences ([planReminders]), with the
+/// texts of [l10n].
 ///
 /// Shown reminders are removed if their occurrence is no longer open
 /// (logged, skipped, paused), or if their routine is in [lastKnown] (the
@@ -26,6 +28,7 @@ Future<Map<int, String>?> replanReminders({
   required ApiClient api,
   required List<String> modules,
   required Reminders reminders,
+  required AppLocalizations l10n,
   required DateTime now,
   required bool isIOS,
   Map<int, String> lastKnown = const {},
@@ -45,6 +48,7 @@ Future<Map<int, String>?> replanReminders({
   }
   if (proceed != null && !proceed()) return null;
   final plan = planReminders(
+    l10n: l10n,
     occurrences: occurrences,
     routines: routines,
     now: now,
