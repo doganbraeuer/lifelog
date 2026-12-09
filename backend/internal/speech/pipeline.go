@@ -46,7 +46,10 @@ func (p *Pipeline) Transcribe(ctx context.Context, audio []byte, mimeType string
 		return core.Transcript{}, fmt.Errorf("%.2f s above the silence threshold: %w", sound, ErrNoSpeech)
 	}
 
-	segments, err := p.Engine.Recognize(ctx, core.WAV(samples))
+	// The language of the request (Accept-Language) is the hint for the
+	// engine (API.md 3.9).
+	lang := core.LanguageOf(ctx)
+	segments, err := p.Engine.Recognize(ctx, core.WAV(samples), lang)
 	if err != nil {
 		return core.Transcript{}, err
 	}
@@ -57,7 +60,7 @@ func (p *Pipeline) Transcribe(ctx context.Context, audio []byte, mimeType string
 	return core.Transcript{
 		Text:            text,
 		DurationSeconds: math.Round(seconds*10) / 10,
-		Language:        core.TranscriptLanguage,
+		Language:        lang,
 		Engine:          p.Engine.Name(),
 	}, nil
 }

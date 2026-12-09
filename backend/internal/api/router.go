@@ -105,6 +105,8 @@ func NewRouter(deps Dependencies) http.Handler {
 
 	// Order: logging outermost, so recovered panics and refused requests
 	// also appear in the log (method, path, status; never headers or body).
-	// withAuth innermost around the mux, so it sees the routing decision.
-	return withLogging(withRecover(withAuth(mux, deps.Accounts)))
+	// withLanguage before withAuth, so every handler finds the language in
+	// the context (core.LanguageOf). withAuth innermost around the mux, so
+	// it sees the routing decision.
+	return withLogging(withRecover(withLanguage(withAuth(mux, deps.Accounts))))
 }

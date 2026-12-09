@@ -47,15 +47,15 @@ func TestTypes(t *testing.T) {
 func TestTypeName_EveryTypeHasAName(t *testing.T) {
 	for _, module := range Modules() {
 		for _, typ := range AllowedTypes(module) {
-			if name := TypeName(module, typ); name == typ || name == "" {
+			if name := TypeName(module, typ, LanguageGerman); name == typ || name == "" {
 				t.Errorf("type %s in %s has no display name", typ, module)
 			}
 		}
 	}
-	if TypeName("health", "lab_report") != "Laborbefund" {
+	if TypeName("health", "lab_report", "de") != "Laborbefund" || TypeName("health", "lab_report", "en") != "Lab report" || TypeName("health", "lab_report", "fr") != "Lab report" {
 		t.Error("lab_report must be called Laborbefund, as in the app")
 	}
-	if TypeName("health", "x_ray") != "x_ray" {
+	if TypeName("health", "x_ray", "de") != "x_ray" {
 		t.Error("unknown types keep their code")
 	}
 }

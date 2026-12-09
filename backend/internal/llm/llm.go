@@ -44,22 +44,25 @@ type Embedder interface {
 	EmbedQuestion(ctx context.Context, question string) ([]float32, error)
 }
 
-// Answerer answers a question only from the given sources. It sets
+// Answerer answers a question only from the given sources, in the language
+// lang ("de", "en"; docs/API.md, "Language of a request"). It sets
 // references like [1] that refer to Source.Number, and answers with
-// core.NotFoundAnswer if the sources do not answer the question. Whether the
-// answer really contains references is checked afterwards by
+// core.NotFoundText(lang) if the sources do not answer the question.
+// Whether the answer really contains references is checked afterwards by
 // core.BuildAnswer.
 type Answerer interface {
-	Answer(ctx context.Context, question string, sources []core.Source) (string, error)
+	Answer(ctx context.Context, question string, sources []core.Source, lang string) (string, error)
 }
 
 // AudioTranscriber writes down the speech in a recording (docs/API.md,
 // 3.9), with SPEECH_ENGINE=gemini. wav is 16 kHz mono 16-bit PCM in a WAV
 // file. The result is the spoken words, word for word, without summary or
 // correction; "" if nobody speaks. vocabulary lists spellings the recording
-// may contain: a hint, never text to insert.
+// may contain: a hint, never text to insert. lang is the language the
+// recording is probably in ("de", "en"), also only a hint: the text stays
+// in the spoken language, never translated.
 type AudioTranscriber interface {
-	TranscribeAudio(ctx context.Context, wav []byte, vocabulary string) (string, error)
+	TranscribeAudio(ctx context.Context, wav []byte, vocabulary, lang string) (string, error)
 }
 
 // Kinds of errors. Every implementation translates its own errors into

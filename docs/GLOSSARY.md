@@ -65,7 +65,7 @@ user-visible terms is in [UI terms](#ui-terms-2026-12-04).
 | Fundstelle (zitierte Quelle) | source | `Source` |
 | Auszug | excerpt | |
 | Treffer (Vektorsuche) | hit | `Hit` |
-| fester Satz | not-found answer | `NotFoundAnswer` |
+| fester Satz | not-found answer | `core.NotFoundText(lang)`, `core.NoHit(lang)` |
 | Schwelle | threshold | `MinScore` (unchanged) |
 | Zeitleiste | timeline | |
 | Hochladen / Text-Import | upload / text import | |
@@ -182,7 +182,7 @@ docs/API.md, section 1 "Language of a request".
 | German | English |
 |---|---|
 | Sprache der Anfrage (Sprache der App) | request language; header `Accept-Language` (base language, e.g. `de`, `en`; without the header `de`, unknown `en`, `de-AT` → `de`) |
-| Antwortsprache, fester Satz in der Sprache der Anfrage | answer language; `answer` of `POST /questions`, `NotFoundAnswer` per language |
+| Antwortsprache, fester Satz in der Sprache der Anfrage | answer language; `answer` of `POST /questions`, `core.NotFoundText` per language |
 | Sprachhinweis der Transkription | language hint; Whisper parameter `language`, a hint in the Gemini prompt; response field `language` of `POST /transcriptions` (the hint used) |
 
 ### Error format
@@ -715,7 +715,7 @@ text import (docs/API.md, 3.9).
 | Aufnahme | recording | form field `audio` |
 | erkannter Text | text | `text`, `core.Transcript` |
 | Dauer der Aufnahme | duration | `durationSeconds` |
-| Sprachhinweis (welche Sprache die Erkennung erwarten soll; nie eine Übersetzung) | language hint | `language` (response); today `core.TranscriptLanguage` (`de`); proposed, i18n, 2026-12-04: from `Accept-Language` |
+| Sprachhinweis (welche Sprache die Erkennung erwarten soll; nie eine Übersetzung) | language hint | `language` (response); from `Accept-Language` (`core.LanguageOf`), without the header `de` |
 | Abschnitt der Erkennung (mit Start und Ende) | segment | `core.Segment` |
 | Umwandeln in 16 kHz mono PCM | convert | `speech.Converter` (ffmpeg) |
 | Spracherkennungsprogramm (whisper.cpp) | engine | `speech.Engine`, `Recognize` |

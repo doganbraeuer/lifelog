@@ -49,7 +49,7 @@ func TestRecognize(t *testing.T) {
 
 	wav := core.WAV(make([]int16, 1600))
 	w := New(srv.URL + "/")
-	segs, err := w.Recognize(context.Background(), wav)
+	segs, err := w.Recognize(context.Background(), wav, "de")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,11 +69,20 @@ func TestRecognize(t *testing.T) {
 
 	// Without a prompt the field is not sent at all.
 	w.Prompt = ""
-	if _, err := w.Recognize(context.Background(), wav); err != nil {
+	if _, err := w.Recognize(context.Background(), wav, "de"); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := fields["prompt"]; ok {
 		t.Error("empty prompt sent")
+	}
+	// English: language "en" and no German prompt, which would pull
+	// Whisper towards German.
+	w.Prompt = Vocabulary
+	if _, err := w.Recognize(context.Background(), wav, "en"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := fields["prompt"]; ok || fields["language"] != "en" {
+		t.Errorf("en: language %q, prompt sent %v", fields["language"], ok)
 	}
 	if fileName != "audio.wav" || fileSize != len(wav) {
 		t.Errorf("file %q (%d bytes), want audio.wav (%d)", fileName, fileSize, len(wav))
@@ -106,7 +115,7 @@ func TestRecognize_ServerErrors(t *testing.T) {
 		http.Error(w, `{"error":"busy"}`, http.StatusInternalServerError)
 	}))
 	defer srv.Close()
-	if _, err := New(srv.URL).Recognize(context.Background(), []byte("RIFF")); !errors.Is(err, speech.ErrUnavailable) {
+	if _, err := New(srv.URL).Recognize(context.Background(), []byte("RIFF"), "de"); !errors.Is(err, speech.ErrUnavailable) {
 		t.Errorf("500: %v", err)
 	}
 
@@ -122,7 +131,7 @@ func TestRecognize_ServerErrors(t *testing.T) {
 		conn.Close()
 	}))
 	defer dying.Close()
-	if _, err := New(dying.URL).Recognize(context.Background(), []byte("RIFF")); !errors.Is(err, speech.ErrUnavailable) {
+	if _, err := New(dying.URL).Recognize(context.Background(), []byte("RIFF"), "de"); !errors.Is(err, speech.ErrUnavailable) {
 		t.Errorf("connection closed: %v", err)
 	}
 
@@ -131,7 +140,7 @@ func TestRecognize_ServerErrors(t *testing.T) {
 	url := closed.URL
 	closed.Close()
 	w := New(url)
-	if _, err := w.Recognize(context.Background(), []byte("RIFF")); !errors.Is(err, speech.ErrUnavailable) {
+	if _, err := w.Recognize(context.Background(), []byte("RIFF"), "de"); !errors.Is(err, speech.ErrUnavailable) {
 		t.Errorf("refused: %v", err)
 	}
 	if err := w.Ping(context.Background()); !errors.Is(err, speech.ErrUnavailable) {
@@ -148,7 +157,7 @@ func TestRecognize_TimeLimit(t *testing.T) {
 	defer close(release)
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	if _, err := New(srv.URL).Recognize(ctx, []byte("RIFF")); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := New(srv.URL).Recognize(ctx, []byte("RIFF"), "de"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("error %v, want deadline exceeded", err)
 	}
 }
@@ -180,7 +189,7 @@ func TestLive_Silence(t *testing.T) {
 		t.Skipf("whisper-server not running: %v", err)
 	}
 	// 5 s of silence must give no text at all (voice activity detection).
-	segs, err := w.Recognize(context.Background(), core.WAV(make([]int16, 5*core.SpeechSampleRate)))
+	segs, err := w.Recognize(context.Background(), core.WAV(make([]int16, 5*core.SpeechSampleRate)), "de")
 	if err != nil {
 		t.Fatal(err)
 	}
