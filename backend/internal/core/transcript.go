@@ -17,12 +17,9 @@ type Segment struct {
 type Transcript struct {
 	Text            string
 	DurationSeconds float64
-	Language        string // always "de"
+	Language        string // the language hint that was used, e.g. "de"
 	Engine          string // e.g. "whisper.cpp large-v3-turbo"
 }
-
-// TranscriptLanguage: recordings are always German.
-const TranscriptLanguage = "de"
 
 // hallucinationPrefixes are sentences Whisper is known to invent in silence
 // or noise: it was trained on subtitled videos, whose credits end up in the

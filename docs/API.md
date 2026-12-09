@@ -22,8 +22,9 @@ uploads)".
 **Multilingual app, proposal of 2026-12-04:** the app sends its language as
 `Accept-Language` and shows its own text for every error code
 ([language of a request](#language-of-a-request),
-[error format](#error-format), 3.6, 3.9). The backend does not evaluate the
-header yet; every part of it is marked "(proposal, i18n, 2026-12-04)".
+[error format](#error-format), 3.6, 3.9). Every part of it is marked
+"(proposal, i18n, 2026-12-04)". The backend evaluates the header since
+2026-12-09 (answer, fixed sentence, transcription hint).
 
 This document defines the interface between the Flutter app (`app/`) and the
 Go backend (`backend/`). Both sides build against this contract. Changes to
@@ -209,9 +210,10 @@ Fallbacks:
 - Only the base language counts: `de-AT` → `de`, `en-GB` → `en`. With a
   list (`de-AT,de;q=0.9,en;q=0.8`) the first supported base language wins.
 
-The app sends the header from its next release on. The backend does not
-evaluate it yet: until it does, every answer, fixed sentence and
-transcription stays German, exactly as without the header (see
+The backend evaluates the header since 2026-12-09 at one place
+(`api.LanguageFrom`, put into the context of every request). The supported
+languages are `de` and `en`. Without the header everything stays German,
+exactly as before (see
 [section 4](#language-and-translation-proposal-i18n-2026-12-04)).
 
 ### Error format
@@ -1785,8 +1787,7 @@ always literally:
 of `answer`. With `found: false` it may show its own sentence in the
 language of the app instead of `answer`. `answer` is the fixed sentence in
 the language of the request; without the header it is the German sentence
-above. Until the backend evaluates the header, it is always the German
-sentence.
+above, with `en` "I can't find anything about that in your documents."
 
 **Errors**
 
@@ -1957,8 +1958,8 @@ Limits:
   Whisper the parameter `language`. It only tells the speech recognition
   which language to expect: the text is never translated, and a recording
   in another language is written down as spoken (as well as the model can
-  with the wrong hint). Until the backend evaluates the header, the hint is
-  always German, as before. Whisper is not asked to detect the language.
+  with the wrong hint). Without the header the hint is German, as before.
+  Whisper is not asked to detect the language.
 
 The call is **synchronous** and can take up to about 120 seconds (time
 limit of the backend). The app sets its HTTP timeout for this call to at
@@ -1979,7 +1980,7 @@ least 130 seconds and shows a loading indicator.
 |---|---|---|
 | `text` | String | Recognized text, never empty (no speech → `422 NO_SPEECH`). Sentences separated by a space; how numbers and units are written ("400 Milligramm" or "400 mg") depends on the model. |
 | `durationSeconds` | Number | Length of the recording in seconds, one decimal |
-| `language` | String | The language hint used, as a base language (e.g. `de`, `en`); not detected from the recording. (Proposal, i18n, 2026-12-04; until the backend evaluates `Accept-Language`, always `de`.) |
+| `language` | String | The language hint used, as a base language (e.g. `de`, `en`); not detected from the recording. (Proposal, i18n, 2026-12-04; from `Accept-Language`, without the header `de`.) |
 | `engine` | String | Program and model, for display and support |
 
 **Errors**
@@ -2010,10 +2011,10 @@ least 130 seconds and shows a loading indicator.
    silence ("Untertitel im Auftrag des ZDF").
 4. Whisper (whisper.cpp, model large-v3-turbo, running locally as its own
    server) with voice activity detection (only parts with speech are
-   decoded), language fixed to German (today `core.TranscriptLanguage`;
-   later the hint from `Accept-Language`, see above), temperature 0, and
-   a list of general medical terms as prompt (`whisper.Vocabulary`, since
-   2026-11-12; see docs/speech/README.md).
+   decoded), language from the hint of `Accept-Language` (see above),
+   temperature 0, and for German a list of general medical terms as prompt
+   (`whisper.Vocabulary`, since 2026-11-12; see docs/speech/README.md; it
+   is German sample text and would pull other languages towards German).
    With `SPEECH_ENGINE=gemini` (since 2026-11-20, for servers without a
    GPU, where Whisper needs about 40 s per 30-second window) the read
    model (`GEMINI_MODEL`, paid tier) writes the text instead, word for
@@ -4068,8 +4069,8 @@ keys in `details`.
    sends `Accept-Language`; it controls the answer language and the fixed
    sentence (3.6) and the transcription hint (3.9), never `message`,
    codes, document content or stored data. No header → `de`, unknown →
-   `en`, only the base language counts. The backend does not evaluate it
-   yet.
+   `en`, only the base language counts. The backend evaluates it since
+   2026-12-09.
 2. **Error format** ([section 1](#error-format)): the app shows its own text
    per `code`; `message` is a German fallback and stays German while older
    APKs are in use.

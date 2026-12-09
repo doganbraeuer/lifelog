@@ -78,7 +78,7 @@ func TestParseCitations(t *testing.T) {
 		{"Unbekannte Nummer [7] und [0].", 3, []int{}},
 		{"Teils gültig [2] [9].", 3, []int{2}},
 		{"Kein Verweis.", 3, []int{}},
-		{NotFoundAnswer, 3, []int{}},
+		{NotFoundText("de"), 3, []int{}},
 		{"Wert [1a] oder [ 1 ] oder (1).", 3, []int{}},
 		{"[12] bei zwölf Fundstellen", 12, []int{12}},
 	}
@@ -97,7 +97,7 @@ func TestBuildAnswer(t *testing.T) {
 		{Number: 3, EntryID: "a", Excerpt: "CRP <0,5"},
 	}
 
-	a := BuildAnswer("  Laut Befund: Hämoglobin 14,2 g/dl [1], CRP <0,5 [3].  ", sources)
+	a := BuildAnswer("  Laut Befund: Hämoglobin 14,2 g/dl [1], CRP <0,5 [3].  ", sources, "de")
 	if !a.Found || a.Text != "Laut Befund: Hämoglobin 14,2 g/dl [1], CRP <0,5 [3]." {
 		t.Errorf("answer = %+v", a)
 	}
@@ -110,10 +110,17 @@ func TestBuildAnswer(t *testing.T) {
 	}
 
 	// Without a valid reference: fixed sentence, even if the model wrote something else.
-	for _, text := range []string{NotFoundAnswer, "Der Wert ist 14,2.", "Siehe [9].", ""} {
-		a := BuildAnswer(text, sources)
-		if a.Found || a.Text != NotFoundAnswer || a.Sources == nil || len(a.Sources) != 0 {
-			t.Errorf("%q → %+v, want NoHit", text, a)
+	// The fixed sentence comes in the language of the request.
+	for _, lang := range []string{"de", "en"} {
+		for _, text := range []string{NotFoundText(lang), "Der Wert ist 14,2.", "Siehe [9].", ""} {
+			a := BuildAnswer(text, sources, lang)
+			if a.Found || a.Text != NotFoundText(lang) || a.Sources == nil || len(a.Sources) != 0 {
+				t.Errorf("%s: %q → %+v, want NoHit", lang, text, a)
+			}
 		}
+	}
+	// An answer with references stays as the model wrote it, in any language.
+	if a := BuildAnswer("Your haemoglobin was 14.2 g/dl [1].", sources, "en"); !a.Found || len(a.Sources) != 1 {
+		t.Errorf("en answer = %+v", a)
 	}
 }

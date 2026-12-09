@@ -8,11 +8,6 @@ import (
 	"unicode/utf8"
 )
 
-// NotFoundAnswer is the answer when the documents contain nothing about the
-// question (CLAUDE.md, API.md 3.6). Verbatim and German: the app may compare
-// against it.
-const NotFoundAnswer = "Dazu finde ich nichts in deinen Dokumenten."
-
 // MaxQuestionChars: longest allowed question (API.md 3.6), in characters.
 const MaxQuestionChars = 500
 
@@ -27,7 +22,7 @@ const MaxHits = 5
 //
 // The threshold is deliberately only a coarse filter. The second layer is
 // the language model: if the chunks do not answer the question, it answers
-// with NotFoundAnswer.
+// with the fixed sentence (NotFoundText).
 //
 // Calibration of 2026-11-04 (go run ./cmd/calibrate; gemini-embedding-2,
 // 768 dim.; 4 test entries with one chunk each; 18 fixed questions):
@@ -111,9 +106,11 @@ type Answer struct {
 	Sources []Source
 }
 
-// NoHit is the answer when nothing matching was found.
-func NoHit() Answer {
-	return Answer{Text: NotFoundAnswer, Found: false, Sources: []Source{}}
+// NoHit is the answer when nothing matching was found: the fixed sentence
+// in the language of the request (NotFoundText). The app recognizes it by
+// Found == false, never by the text.
+func NoHit(lang string) Answer {
+	return Answer{Text: NotFoundText(lang), Found: false, Sources: []Source{}}
 }
 
 // citation finds references like [1], [12] and also [1, 3] or [1,3].
@@ -142,14 +139,14 @@ func ParseCitations(text string, count int) []int {
 // BuildAnswer turns the language model's text into the answer for the app.
 //
 // Rule (CLAUDE.md: "always with sources"): if the text refers to none of the
-// sources, it counts as "nothing found", and the app gets NotFoundAnswer.
+// sources, it counts as "nothing found", and the app gets NoHit(lang).
 // This also covers the case where the model writes the fixed sentence
 // itself. Otherwise Sources contains exactly the cited sources, in the order
 // of their numbers.
-func BuildAnswer(text string, sources []Source) Answer {
+func BuildAnswer(text string, sources []Source, lang string) Answer {
 	cited := ParseCitations(text, len(sources))
 	if len(cited) == 0 {
-		return NoHit()
+		return NoHit(lang)
 	}
 	isCited := map[int]bool{}
 	for _, n := range cited {

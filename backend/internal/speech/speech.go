@@ -42,9 +42,12 @@ type Converter interface {
 	ToPCM(ctx context.Context, audio []byte, limitSeconds float64) ([]int16, error)
 }
 
-// Engine recognizes the speech in a 16 kHz mono WAV file.
+// Engine recognizes the speech in a 16 kHz mono WAV file. lang is the
+// language hint ("de", "en"): the language the recording is probably in.
+// An engine never translates; somebody who speaks German with an English
+// app gets German text.
 type Engine interface {
-	Recognize(ctx context.Context, wav []byte) ([]core.Segment, error)
+	Recognize(ctx context.Context, wav []byte, lang string) ([]core.Segment, error)
 	// Ping checks whether the engine answers.
 	Ping(ctx context.Context) error
 	// Name is program and model, e.g. "whisper.cpp large-v3-turbo".

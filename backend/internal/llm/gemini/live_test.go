@@ -186,7 +186,7 @@ func TestLive_Answer(t *testing.T) {
 		DocumentDate: p("2026-10-14"), Issuer: p("Labor Muster GmbH, Salzburg"),
 		Excerpt: "Hämoglobin 14,2 g/dl (Ref. 13,5-17,5)\nLeukozyten 6,8 G/l (Ref. 4,0-10,0)"}}
 
-	text, err := g.Answer(context.Background(), "Welchen Hämoglobinwert hatte ich im Oktober?", excerpts)
+	text, err := g.Answer(context.Background(), "Welchen Hämoglobinwert hatte ich im Oktober?", excerpts, "de")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,13 +209,52 @@ func TestLive_Answer(t *testing.T) {
 		}
 	}
 
-	text, err = g.Answer(context.Background(), "Welche Allergien habe ich?", excerpts)
+	text, err = g.Answer(context.Background(), "Welche Allergien habe ich?", excerpts, "de")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("answer: %s", text)
-	if strings.TrimSpace(text) != core.NotFoundAnswer {
+	if strings.TrimSpace(text) != core.NotFoundText("de") {
 		t.Errorf("want the fixed sentence verbatim, got %q", text)
+	}
+}
+
+// TestLive_AnswerEnglish: an English app asks about a German document. The
+// answer is English, the value stays as in the document ("14,2"), the type
+// is named as in the English app, and "nothing found" has no references
+// (core.BuildAnswer then gives the English fixed sentence).
+func TestLive_AnswerEnglish(t *testing.T) {
+	g := liveGemini(t)
+	p := func(s string) *string { return &s }
+	excerpts := []core.Source{{Number: 1, EntryID: "a", Module: "health", Type: "lab_report",
+		DocumentDate: p("2026-10-14"), Issuer: p("Labor Muster GmbH, Salzburg"),
+		Excerpt: "Hämoglobin 14,2 g/dl (Ref. 13,5-17,5)\nLeukozyten 6,8 G/l (Ref. 4,0-10,0)"}}
+
+	text, err := g.Answer(context.Background(), "What was my haemoglobin in October?", excerpts, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("answer: %s", text)
+	if !strings.Contains(text, "14,2") || !strings.Contains(text, "[1]") {
+		t.Error("answer must name 14,2 as in the document, with reference [1]")
+	}
+	lower := strings.ToLower(text)
+	if !strings.Contains(lower, "your") && !strings.Contains(lower, "you") {
+		t.Error("answer does not address the person in English")
+	}
+	for _, word := range []string{" dein", " deine", " war ", "Laborbefund", "Laborbericht", "14.10.2026"} {
+		if strings.Contains(text, word) {
+			t.Errorf("answer contains %q: German", word)
+		}
+	}
+
+	text, err = g.Answer(context.Background(), "Which allergies do I have?", excerpts, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("answer: %s", text)
+	if a := core.BuildAnswer(text, excerpts, "en"); a.Found || a.Text != core.NotFoundText("en") {
+		t.Errorf("want nothing found, got %q", text)
 	}
 }
 

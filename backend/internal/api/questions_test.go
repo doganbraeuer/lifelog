@@ -17,11 +17,13 @@ type fakeAsker struct {
 	answer           core.Answer
 	err              error
 	question, module string
+	lang             string
 	called           bool
 }
 
-func (a *fakeAsker) Ask(_ context.Context, _ string, question, module string) (core.Answer, error) {
+func (a *fakeAsker) Ask(ctx context.Context, _ string, question, module string) (core.Answer, error) {
 	a.called, a.question, a.module = true, question, module
+	a.lang = core.LanguageOf(ctx)
 	return a.answer, a.err
 }
 
@@ -60,9 +62,30 @@ func TestQuestions_Hit(t *testing.T) {
 	}
 }
 
+// The router puts the language of Accept-Language into the context of the
+// request; without the header the service gets German (older APKs).
+func TestQuestions_Language(t *testing.T) {
+	router := func(a *fakeAsker) http.Handler {
+		return NewRouter(withTestUser(Dependencies{DB: fakePinger{}, Asker: a}))
+	}
+	for header, want := range map[string]string{"": "de", "en-GB,en;q=0.9": "en", "de-AT": "de", "fr": "en"} {
+		a := &fakeAsker{answer: core.NoHit(want)}
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/questions", strings.NewReader(`{"question": "Hb?"}`))
+		r.Header.Set("Content-Type", "application/json")
+		if header != "" {
+			r.Header.Set("Accept-Language", header)
+		}
+		rec := httptest.NewRecorder()
+		router(a).ServeHTTP(rec, authorized(r))
+		if rec.Code != http.StatusOK || a.lang != want {
+			t.Errorf("%q: status %d, service got %q, want %q", header, rec.Code, a.lang, want)
+		}
+	}
+}
+
 func TestQuestions_NoHitIsEmptyList(t *testing.T) {
 	// The app sends no module; that is allowed (default health).
-	a := &fakeAsker{answer: core.Answer{Text: core.NotFoundAnswer, Sources: nil}}
+	a := &fakeAsker{answer: core.Answer{Text: core.NotFoundText("de"), Sources: nil}}
 	rec := ask(t, a, `{"question": "Wie wird das Wetter?"}`)
 
 	want := `{"answer":"Dazu finde ich nichts in deinen Dokumenten.","found":false,"sources":[]}`

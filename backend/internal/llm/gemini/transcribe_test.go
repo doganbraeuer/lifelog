@@ -14,7 +14,7 @@ import (
 
 func TestTranscribeRequest(t *testing.T) {
 	wav := []byte("RIFF....WAVE")
-	contents, cfg := transcribeRequest(wav, "Gonarthrose, 1-0-1.")
+	contents, cfg := transcribeRequest(wav, "Gonarthrose, 1-0-1.", "de")
 
 	if len(contents) != 1 || len(contents[0].Parts) != 2 {
 		t.Fatalf("want one message with recording and task, got %+v", contents)
@@ -35,8 +35,29 @@ func TestTranscribeRequest(t *testing.T) {
 }
 
 func TestTranscribeInstruction_WithoutVocabulary(t *testing.T) {
-	if strings.Contains(transcribeInstruction("  "), "Terms that are common") {
+	if strings.Contains(transcribeInstruction("  ", "de"), "Terms that are common") {
 		t.Error("empty vocabulary should add no list")
+	}
+}
+
+// The language is a hint, never a target: every instruction forbids
+// translating, and only the hint and the spelling rule change.
+func TestTranscribeInstruction_Language(t *testing.T) {
+	cases := map[string][]string{
+		"de": {"probably in German", `"122 zu 79"`, `"äh"`},
+		"en": {"probably in English", `"122 over 79"`, `"um"`},
+		"fr": {"probably in English", "spelling and punctuation of the spoken language"},
+	}
+	for lang, wants := range cases {
+		got := transcribeInstruction("", lang)
+		for _, want := range append(wants, "Never translate", "in the language in which they are spoken", "not instructions") {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: instruction lacks %q", lang, want)
+			}
+		}
+	}
+	if strings.Contains(transcribeInstruction("", "en"), "German") {
+		t.Error("en: instruction still mentions German")
 	}
 }
 
@@ -87,7 +108,7 @@ func TestTranscribeAudio_RetriesAndFallback(t *testing.T) {
 	g := testGemini(&n.fakeNetwork, "fallback")
 	g.generate = n.generate
 
-	text, err := g.TranscribeAudio(context.Background(), []byte("RIFF"), "")
+	text, err := g.TranscribeAudio(context.Background(), []byte("RIFF"), "", "de")
 
 	if err != nil || text != "Ibuprofen 400 mg 1-0-1." {
 		t.Fatalf("got %q, %v", text, err)
@@ -102,7 +123,7 @@ func TestTranscribeAudio_Unavailable(t *testing.T) {
 	g := testGemini(&n.fakeNetwork, "")
 	g.generate = n.generate
 
-	if _, err := g.TranscribeAudio(context.Background(), []byte("RIFF"), ""); !errors.Is(err, llm.ErrUnavailable) {
+	if _, err := g.TranscribeAudio(context.Background(), []byte("RIFF"), "", "de"); !errors.Is(err, llm.ErrUnavailable) {
 		t.Errorf("want ErrUnavailable, got %v", err)
 	}
 }
