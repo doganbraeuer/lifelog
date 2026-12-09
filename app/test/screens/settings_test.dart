@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
-import 'package:lifelog/screens/change_password_screen.dart';
 import 'package:lifelog/screens/settings_screen.dart';
 
 import '../helpers.dart';
@@ -33,6 +32,28 @@ Future<FakeSessionStore> openSettings(
 }
 
 void main() {
+  group('isValidDisplayName', () {
+    test('1 to 50 characters after trimming', () {
+      expect(isValidDisplayName(''), isFalse);
+      expect(isValidDisplayName('   '), isFalse);
+      expect(isValidDisplayName(' E '), isTrue);
+      expect(isValidDisplayName('x' * 50), isTrue);
+      expect(isValidDisplayName('  ${'x' * 50}  '), isTrue);
+      expect(isValidDisplayName('x' * 51), isFalse);
+    });
+
+    test('an emoji counts as one character', () {
+      expect(isValidDisplayName('😀' * 50), isTrue);
+      expect(isValidDisplayName('😀' * 51), isFalse);
+    });
+
+    test('no control characters inside', () {
+      expect(isValidDisplayName('Erika\tMuster'), isFalse);
+      expect(isValidDisplayName('Erika\nMuster'), isFalse);
+      expect(isValidDisplayName('Erika Muster\n'), isTrue);
+    });
+  });
+
   testWidgets('large, visible settings icon on the „Bereiche“ screen', (
     tester,
   ) async {
@@ -106,7 +127,10 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Passwort speichern'));
     await tester.pumpAndSettle();
 
-    expect(find.text(passwordChangedMessage), findsOneWidget);
+    expect(
+      find.text('Passwort geändert. Andere Geräte wurden abgemeldet.'),
+      findsOneWidget,
+    );
     // Back in the settings, still logged in.
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.text('Angemeldet als admin (admin)'), findsOneWidget);

@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../model/verification.dart';
 import '../platform/pdf_viewer.dart';
@@ -23,9 +24,6 @@ import '../widgets/location_overlay.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 import 'original_file_screen.dart';
-
-/// Tooltip of the button that opens the whole original.
-const openWholeOriginalLabel = 'Ganzes Original öffnen';
 
 /// Shows the locations of one value of an entry in the original.
 class OriginalLocationScreen extends StatefulWidget {
@@ -133,7 +131,7 @@ class _OriginalLocationScreenState extends State<OriginalLocationScreen> {
           MockBanner(visible: widget.api.isMock),
           IconButton(
             icon: const Icon(Icons.open_in_full),
-            tooltip: openWholeOriginalLabel,
+            tooltip: context.l10n.originalOpenWhole,
             onPressed: _openWhole,
           ),
         ],
@@ -143,7 +141,7 @@ class _OriginalLocationScreenState extends State<OriginalLocationScreen> {
           Expanded(
             child: Semantics(
               container: true,
-              label: 'Stelle im Original: ${widget.value}',
+              label: context.l10n.originalLocationLabel(widget.value),
               child: switch (current) {
                 TextLocation() => TextLocationView(
                   fullText: widget.entry.fullText,
@@ -279,7 +277,7 @@ class _PhotoLocationViewState extends State<PhotoLocationView> {
   Widget build(BuildContext context) {
     if (_failed) {
       return _Unavailable(
-        text: 'Das Bild kann auf diesem Gerät nicht angezeigt werden.',
+        text: context.l10n.originalImageUnavailable,
         onOpen: widget.onOpen,
       );
     }
@@ -449,10 +447,12 @@ class _LocationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final l = context.l10n;
     final several = count > 1;
+    final page = this.page;
     final text = [
-      if (several) 'Fundstelle ${index + 1} von $count',
-      if (page != null) 'Seite $page',
+      if (several) l.originalMatch(index + 1, count),
+      if (page != null) l.originalPage(page),
     ].join(' · ');
     return Material(
       color: colors.surfaceContainerHigh,
@@ -465,14 +465,14 @@ class _LocationBar extends StatelessWidget {
               if (several)
                 IconButton(
                   icon: const Icon(Icons.chevron_left),
-                  tooltip: 'Vorherige Fundstelle',
+                  tooltip: l.originalPreviousMatch,
                   onPressed: index > 0 ? () => onChanged(index - 1) : null,
                 ),
               Expanded(child: Text(text, textAlign: TextAlign.center)),
               if (several)
                 IconButton(
                   icon: const Icon(Icons.chevron_right),
-                  tooltip: 'Nächste Fundstelle',
+                  tooltip: l.originalNextMatch,
                   onPressed: index < count - 1
                       ? () => onChanged(index + 1)
                       : null,
@@ -488,28 +488,30 @@ class _LocationBar extends StatelessWidget {
 /// The location cannot be shown (page missing, rendering failed, unknown
 /// file type); the whole original can still be opened.
 class _Unavailable extends StatelessWidget {
-  const _Unavailable({
-    this.text = 'Diese Stelle kann nicht angezeigt werden.',
-    required this.onOpen,
-  });
+  const _Unavailable({this.text, required this.onOpen});
 
-  final String text;
+  /// Why nothing is shown; `null`: the place can't be shown.
+  final String? text;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(text, textAlign: TextAlign.center),
+            Text(
+              text ?? l.originalLocationUnavailable,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 16),
             FilledButton.tonalIcon(
               onPressed: onOpen,
               icon: const Icon(Icons.open_in_full),
-              label: const Text(openWholeOriginalLabel),
+              label: Text(l.originalOpenWhole),
             ),
           ],
         ),

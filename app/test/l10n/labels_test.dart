@@ -156,7 +156,7 @@ void main() {
     useLargeScreen(tester);
     await tester.pumpWidget(testApp(fastMock()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Einstellungen'));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
 
     for (final text in [

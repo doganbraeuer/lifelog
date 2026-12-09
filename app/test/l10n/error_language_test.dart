@@ -15,8 +15,9 @@ import 'package:lifelog/session/guarded_api_client.dart';
 import '../helpers.dart';
 import '../screens/routines_screen_test.dart' show inCard, navItem;
 
-/// Refuses every new routine the way the mock refuses an invalid name:
-/// `400 INVALID_REQUEST` with `details.field` and without `details.reason`.
+/// Refuses every new routine the way an older backend refuses an invalid
+/// name: `400 INVALID_REQUEST` with `details.field` and without
+/// `details.reason`.
 /// The form checks the name itself, so the mock's own check never comes
 /// into play there.
 class NameRejectingApi extends GuardedApiClient {
@@ -33,8 +34,7 @@ class NameRejectingApi extends GuardedApiClient {
       );
 }
 
-/// The app with the phone in English, on [tab] of „Health“ (the tab names
-/// are still German screen texts).
+/// The app with the phone in English, on [tab] of „Health“.
 Future<void> openInEnglish(
   WidgetTester tester,
   ApiClient api, {
@@ -57,9 +57,9 @@ Future<void> openInEnglish(
 void main() {
   testWidgets('routines: an error of the backend', (tester) async {
     final mock = fastMock();
-    await openInEnglish(tester, mock, tab: 'Routinen');
+    await openInEnglish(tester, mock, tab: 'Routines');
     mock.simulateError = true;
-    await tester.tap(inCard('Blutdruck messen', find.text('Ja')));
+    await tester.tap(inCard('Blutdruck messen', find.text('Yes')));
     await tester.pumpAndSettle();
 
     expect(
@@ -108,8 +108,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('routine-name')), 'Tee');
-    await tester.ensureVisible(find.text('Speichern'));
-    await tester.tap(find.text('Speichern'));
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     expect(
@@ -125,8 +125,15 @@ void main() {
   testWidgets('upload: the daily limit pauses the queue', (tester) async {
     final chooser = FakeFileChooser()
       ..pdfs = [testPdf('limitreached.pdf'), testPdf('b.pdf')];
-    await openInEnglish(tester, fastMock(), tab: 'Hochladen', chooser: chooser);
-    await uploadPdfs(tester, 2);
+    await openInEnglish(tester, fastMock(), tab: 'Upload', chooser: chooser);
+    // The upload page is English since i18n PR 6.
+    await tester.tap(find.text('Choose PDFs'));
+    await tester.pumpAndSettle();
+    final upload = find.widgetWithText(FilledButton, 'Upload (2)');
+    await tester.ensureVisible(upload);
+    await tester.pumpAndSettle();
+    await tester.tap(upload);
+    await tester.pumpAndSettle();
 
     final card = find.byKey(const Key('queueCard'));
     expect(

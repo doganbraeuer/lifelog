@@ -1,0 +1,92 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/l10n/app_language.dart';
+import 'package:lifelog/l10n/app_localizations.dart';
+import 'package:lifelog/session/consent_text.dart';
+
+import '../helpers.dart';
+
+/// The German notice as it was in the code before it moved to app_de.arb,
+/// copied from there. The users agreed to this text as version 2026-11-26.
+const _version20261126 = [
+  'Lifelog ist eine Testversion aus einem Softwarepraktikum an der '
+      'Universität Salzburg (Dylan Müller und Dogan Bräuer, betreut von '
+      'Prof. Pree). Es kann Fehler geben. Die Antworten der KI können falsch '
+      'sein und sind kein ärztlicher Rat.',
+  'Was mit deinen Dokumenten passiert: Was du hochlädst, eintippst oder '
+      'einsprichst, wird auf unserem Server beim Anbieter netcup in '
+      'Deutschland verarbeitet und in einer Datenbank bei MongoDB Atlas in '
+      'Frankfurt gespeichert. Zum Auslesen und für Antworten schicken wir den '
+      'Inhalt an Google Gemini, bei Sprachnotizen auch die Tonaufnahme '
+      'selbst, damit sie in Text umgewandelt wird; die Aufnahme speichern wir '
+      'nicht. Wir nutzen die bezahlte Version: Google verwendet die Inhalte '
+      'dort nicht zum Verbessern seiner Produkte, speichert sie aber für '
+      'begrenzte Zeit.',
+  'Routinen und Erinnerungen: Deine Routinen und was du dazu einträgst '
+      '(erledigt, ausgelassen, Mengen) speichern wir ebenfalls bei MongoDB '
+      'Atlas in Frankfurt. Sie gehen nicht an Google Gemini. Erinnerungen '
+      'plant die App nur auf deinem Handy; dort kann der Name einer Routine in '
+      'der Mitteilung stehen.',
+  'Wer deine Daten sehen kann: Deine Dokumente und Routinen sind nur für '
+      'dich sichtbar, andere Nutzer haben keinen Zugriff. Auf Server und '
+      'Datenbank haben nur '
+      'die für den Betrieb Verantwortlichen und die genannten Dienstleister '
+      'Zugriff. Deine Inhalte sehen wir uns nur an, wenn es zur Fehlerbehebung '
+      'nötig ist und du vorher zugestimmt hast.',
+  'Wie lange: Nach der Testphase löschen wir alles, außer du möchtest dein '
+      'Konto behalten. Es gibt keine Sicherungskopie. Bei einem technischen '
+      'Fehler können Daten verloren gehen.',
+  'Widerruf: Du kannst jederzeit widerrufen. Schreib an '
+      'dylan.mueller@stud.plus.ac.at, dann löschen wir dein Konto mit allen '
+      'Daten.',
+  'Gesundheitsdaten sind besonders geschützt. Mit „Zustimmen“ willigst du '
+      'ausdrücklich ein, dass wir sie für diesen Test so verarbeiten.',
+];
+
+void main() {
+  group('consentParagraphs', () {
+    test('German: exactly the text of version 2026-11-26', () {
+      expect(consentVersion, '2026-11-26');
+      expect(consentParagraphs(de), _version20261126);
+    });
+
+    // A translation must keep the structure of the notice. The bold
+    // lead-ins depend on it, and P7 refers to the button.
+    for (final locale in AppLocalizations.supportedLocales) {
+      group(locale.toLanguageTag(), () {
+        final l = appLocalizationsFor(locale);
+        final paragraphs = consentParagraphs(l);
+
+        test('paragraphs 2 to 6 have a lead-in, 1 and 7 do not', () {
+          expect(
+            [for (final p in paragraphs) consentLeadIn(p) != null],
+            [false, true, true, true, true, true, false],
+          );
+        });
+
+        test('paragraph 6 names the address to write to', () {
+          expect(paragraphs[5], contains(consentContactEmail));
+        });
+
+        test('paragraph 7 quotes the button', () {
+          expect(paragraphs[6], contains(l.consentAgree));
+        });
+      });
+    }
+  });
+
+  group('consentLeadIn', () {
+    test('up to and with the first colon before a space', () {
+      expect(consentLeadIn('Widerruf: Du kannst: ja.'), 'Widerruf:');
+    });
+
+    test('no colon, or none before a space', () {
+      expect(consentLeadIn('Es kann Fehler geben.'), isNull);
+      expect(consentLeadIn('Um 10:30 geht es los.'), isNull);
+    });
+
+    test('at most 40 characters before the colon', () {
+      expect(consentLeadIn('${'x' * 40}: Text'), '${'x' * 40}:');
+      expect(consentLeadIn('${'x' * 41}: Text'), isNull);
+    });
+  });
+}

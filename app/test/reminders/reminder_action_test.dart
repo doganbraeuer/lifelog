@@ -74,6 +74,7 @@ void main() {
         store: store,
         createApi: () => mock,
         reminders: reminders,
+        l10n: de,
         modules: const ['health'],
         now: mockNow,
         isIOS: false,
@@ -143,6 +144,7 @@ void main() {
 
     mock.useToken(store.session!.token);
     final expected = planReminders(
+      l10n: de,
       occurrences: (await mock.listOccurrences(module: 'health')).occurrences,
       routines: await mock.listRoutines(module: 'health'),
       now: mockNow,

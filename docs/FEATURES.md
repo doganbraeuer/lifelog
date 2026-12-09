@@ -758,7 +758,9 @@ value is kept and stays visible.
 
 1. Tap the pencil next to the value.
 2. Change it in the dialog:
-   - **Typ:** pick from the types of the module.
+   - **Typ:** pick from the types of the module; the one recognized at
+     first says „(erkannt)“. With large text the field shows one line,
+     shortened if needed, and the open list each type in full.
    - **Dokumentdatum:** „Datum wählen“ (date picker), „Datum entfernen“, or
      „Erkanntes Datum wiederherstellen“.
    - **Quelle:** edit the text; an empty field removes the issuer.
@@ -822,6 +824,8 @@ Tab „Zeitleiste“ (first tab of a module).
 - Sort menu: „Nach Dokumentdatum“ or „Nach Importdatum“. With the import
   date, the row also shows „Importiert: …“.
 - The order button switches between „Neueste zuerst“ and „Älteste zuerst“.
+- A line below the app bar says both, e.g. „Dokumentdatum · neueste
+  zuerst“. With large text it wraps, and the bar grows with it.
 - Pull down to reload.
 - Entries without a document date are collected under „Ohne Datum“ at the
   end.
@@ -1071,7 +1075,8 @@ stored words of the original.
 
 Answers a question about the user's own documents, only from what is in
 them, always with the sources. If nothing matches, the answer is always
-„Dazu finde ich nichts in deinen Dokumenten.“
+„Dazu finde ich nichts in deinen Dokumenten.“ (in English „I can't find
+anything about that in your documents.“), in the app's language.
 
 ### Where
 
@@ -1169,6 +1174,13 @@ Tab „Fragen“.
 - `sources` only lists the chunks the answer cites; the numbers match the
   references (they can have gaps, e.g. 1 and 3). Date and issuer of a source
   show the current, corrected values.
+- **Nothing found in the app:** with `found: false` the app shows its own
+  sentence from the ARB file (`questionNotFound`) in the app's language,
+  whatever the server's `answer` says, and no sources, even if some came
+  along (since i18n PR 6, 2026-12-09). So an English app never shows the
+  backend's German sentence. The quotation marks around the question and
+  the excerpt are part of the ARB text too („…“ in German, “…” in
+  English).
 - The threshold 0.82 was calibrated with `cmd/calibrate` on the demo data
   (45 questions): relevant questions scored 0.830–0.902, unrelated ones up
   to 0.808 ([docs/calibration](calibration/)).
@@ -1341,8 +1353,9 @@ new version. Read-only under „Einstellungen“ → „Hinweis zum Datenschutz�
 
 #### Behind the scenes
 
-- The text and its version (`consentVersion = "2026-11-26"`) are constants
-  in `app/lib/session/consent_text.dart`.
+- The text is in the ARB files (`app/lib/l10n/app_<language>.arb`,
+  `consentP1` to `consentP7`), its version (`consentVersion =
+  "2026-11-26"`) in `app/lib/session/consent_text.dart`.
 - Version 2026-11-26 (until then 2026-11-23) adds [routines](#16-routines)
   (API.md §5, 2026-11-23, point 13): routines and their logs (done,
   skipped, amounts) are stored in MongoDB Atlas in Frankfurt and do not go
@@ -1393,8 +1406,12 @@ overview.
   English if the app does not have it) or one of the app's languages, each
   named in itself; a language no native speaker has reviewed yet shows
   „(Entwurf)“. Applies at once; documents and what you type are never
-  translated. So far only this setting itself is translated; the other
-  screens follow.
+  translated. Every screen of the app is translated (since i18n PR 6,
+  2026-12-09): login, password, consent, settings, modules screen, tab
+  bar, routines with their reminders, timeline, entry with its
+  verification, correction dialogs, upload with the upload queue and the
+  voice note, questions and the original. Texts the backend sends
+  (answers, its `message`) follow in PR 7.
 - „Abmelden“ → „Abmelden?“ → „Abmelden“.
 - Only in debug builds („Nur in der Entwicklerversion“): „Nächste
   Erinnerung jetzt zeigen“ shows the reminder of a routine at once: the
@@ -1414,6 +1431,8 @@ overview.
   a session ends (`401`, „Nicht jetzt“ on the consent notice).
 - Icon size and language are stored on the device (`display_settings.json`,
   read before the first frame) and stay after logout.
+- A new language plans the [reminders](#16-routines) again, because the
+  phone keeps their text.
 - Every request carries `Accept-Language` with the app's language (`de`,
   `en`), also from the reminder buttons in the background; the backend does
   not evaluate it yet (docs/API.md, "Language of a request").
@@ -1462,7 +1481,10 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
 2. „Name“, e.g. „Vitamin D“ (1 to 60 characters, unique in the module).
 3. Optional „Mit Menge“: „Menge“ per occurrence (e.g. 2 or 0,5) and
    „Einheit“ (suggestions „Stück“, „ml“, „g“, „mg“, „Tropfen“; any unit
-   up to 20 characters). Common units are shown in singular or plural to
+   up to 20 characters). The number is read in the app's language: „1.500“
+   is 1500 in German and 1.5 in English. While it contains a „.“ or „,“,
+   the field shows how it is read („= 1500 ml“), also in „Andere Menge“ and
+   „Zusätzlich eintragen“. Common units are shown in singular or plural to
    fit the amount, whichever form was typed: „1 Tablette“, „2 Tabletten“;
    in the progress the target decides („heute 6 von 7 Tabletten“, „heute
    1 von 1 Tablette“). Other units stay as typed.
@@ -1575,8 +1597,9 @@ Benachrichtigungen.“
     asks for no exact alarms.
   - Planned again at the start of a session, on every return to the
     foreground, after every log, pause, resume, change, deletion or new
-    routine, after a new time zone, and after every answer to a reminder
-    („Ja“, „Nein“), also in the background with the app closed. If loading
+    routine, after a new time zone or a new language of the app, and after
+    every answer to a reminder („Ja“, „Nein“), also in the background with
+    the app closed. If loading
     fails (no network), the planned reminders stay as they are. Runs in
     the app never overlap; logging out waits for a run under way, so that
     it cannot plan on after the reminders were removed.
@@ -1598,6 +1621,12 @@ Benachrichtigungen.“
   - After a restart the package's boot receiver plans the last list again
     without opening the app (`RECEIVE_BOOT_COMPLETED`); the next start of
     the app plans anew anyway.
+  - Text, buttons and the name of the channel are in the app's language,
+    the same from the app and from the background: the isolate reads the
+    stored setting and the phone's languages once. A new language (in the
+    settings, or on the phone with „Wie am Handy“) plans again and renames
+    the channel under its old ID. iOS takes the words on the buttons at the
+    next start of the app.
   - Android: channel „Erinnerungen an Routinen“ (`routine_reminders`), high
     importance, category reminder, `visibility: private`, own icon
     `ic_stat_lifelog`. iOS (prepared, not built): no name at all, title
@@ -1634,6 +1663,8 @@ Benachrichtigungen.“
   answers a reminder for 7 days gets no reminders after that. A later
   solution is a periodic background job (e.g. WorkManager) that plans
   anew.
+- After a change of the language, reminders already shown keep theirs; so
+  do the planned ones without network, until the app loads them again.
 - The lock screen hides a routine's name only if the phone is set to hide
   sensitive content; the package has no `publicVersion` for a neutral text
   (API.md 3.16, reminders, point 7). Not checked on a phone yet (see the

@@ -10,84 +10,74 @@
 
 import 'package:flutter/material.dart';
 
+import '../l10n/app_language.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../model/verification.dart';
 
-/// Meaning of a value without a mark (explanation sheet).
-const foundLabel = 'Ohne Markierung: im Original gefunden';
-
-/// What tapping a value with a location does; read out by screen readers.
-const showInOriginalHint = 'Im Original zeigen';
-
 /// Red line under an unconfirmed value.
 String notFoundLabel(AppLocalizations l) => l.statusNotFoundInOriginal;
-
-/// Tooltip of the info button.
-const explanationTooltip = 'Was bedeutet die Prüfung?';
 
 /// Headline of the summary, e.g. „5 von 6 Werten im Original gefunden
 /// (83 %)“. The percentage is `matchPercent` from the backend, not computed
 /// here; without it (`null`) only the sentence is shown.
-String verificationTitle(Verification verification) {
-  if (!verification.isChecked) return 'Nicht geprüft';
+String verificationTitle(AppLocalizations l, Verification verification) {
+  if (!verification.isChecked) return l.verificationNotChecked;
   final total = verification.total;
-  if (total == 0) return 'Keine Werte zum Prüfen';
-  if (verification.confirmed == total) {
-    return total == 1
-        ? 'Der Wert wurde im Original gefunden'
-        : 'Alle $total Werte im Original gefunden';
-  }
-  final values = total == 1 ? 'Wert' : 'Werten';
-  final sentence =
-      '${verification.confirmed} von $total $values im Original gefunden';
-  final percent = verification.matchPercent;
-  // A no-break space, so „83“ and „%“ never end up on different lines.
-  return percent == null ? sentence : '$sentence ($percent %)';
+  if (total == 0) return l.verificationNoValues;
+  if (verification.confirmed == total) return l.verificationAllFound(total);
+  final sentence = l.verificationSomeFound(verification.confirmed, total);
+  return switch (verification.matchPercent) {
+    final percent? => l.verificationWithPercent(
+      sentence,
+      formatPercent(percent, l.locale),
+    ),
+    null => sentence,
+  };
 }
 
 /// Second line of the summary: what was compared against (plus the number
 /// of corrected values), or why the entry was not checked.
-String verificationDetail(Verification verification, File file) {
-  if (!verification.isChecked) return reasonText(verification.reason);
+String verificationDetail(
+  AppLocalizations l,
+  Verification verification,
+  File file,
+) {
+  if (!verification.isChecked) return reasonText(l, verification.reason);
+  final source = sourceText(l, verification.source, file);
   final corrected = verification.corrected;
-  return [
-    sourceText(verification.source, file),
-    if (corrected > 0)
-      '$corrected ${corrected == 1 ? 'Wert' : 'Werte'} korrigiert',
-  ].join(' · ');
+  return corrected > 0
+      ? l.verificationSourceCorrected(source, corrected)
+      : source;
 }
 
-/// What the values were compared against, in plain German.
-String sourceText(VerificationSource? source, File file) => switch (source) {
-  VerificationSource.pdfText => 'Abgleich mit der Textebene des PDF',
-  VerificationSource.ocr when file.isPdf =>
-    'Abgleich per Texterkennung im gescannten PDF',
-  VerificationSource.ocr when file.isImage =>
-    'Abgleich per Texterkennung im Foto',
-  VerificationSource.ocr => 'Abgleich per Texterkennung',
-  VerificationSource.text => 'Abgleich mit dem eingegebenen Text',
-  VerificationSource.mixed => 'Abgleich mit Textebene und Texterkennung im PDF',
-  VerificationSource.unknown || null => 'Abgleich mit dem Original',
-};
+/// What the values were compared against, in plain words.
+String sourceText(AppLocalizations l, VerificationSource? source, File file) =>
+    switch (source) {
+      VerificationSource.pdfText => l.verificationSourcePdfText,
+      VerificationSource.ocr when file.isPdf => l.verificationSourceOcrPdf,
+      VerificationSource.ocr when file.isImage => l.verificationSourceOcrPhoto,
+      VerificationSource.ocr => l.verificationSourceOcr,
+      VerificationSource.text => l.verificationSourceText,
+      VerificationSource.mixed => l.verificationSourceMixed,
+      VerificationSource.unknown || null => l.verificationSourceUnknown,
+    };
 
 /// Why an entry was not checked. Neutral, not an error.
-String reasonText(VerificationReason? reason) => switch (reason) {
-  VerificationReason.ocrUnavailable =>
-    'Die Prüfung ist auf diesem Server nicht eingerichtet.',
-  VerificationReason.ocrFailed =>
-    'Das Original konnte beim Prüfen nicht gelesen werden.',
-  VerificationReason.unsupportedFileType =>
-    'Dieser Dateityp kann nicht geprüft werden.',
-  VerificationReason.tooManyPages =>
-    'Das PDF hat mehr als 10 Seiten und wird deshalb nicht geprüft.',
-  VerificationReason.imageTooLarge => 'Das Bild ist zu groß, um es zu prüfen.',
-  VerificationReason.noText => 'Im Original wurde kein lesbarer Text gefunden.',
-  VerificationReason.notRun ||
-  VerificationReason.unknown ||
-  null => 'Dieser Eintrag wurde noch nicht geprüft.',
-};
+String reasonText(AppLocalizations l, VerificationReason? reason) =>
+    switch (reason) {
+      VerificationReason.ocrUnavailable => l.verificationReasonOcrUnavailable,
+      VerificationReason.ocrFailed => l.verificationReasonOcrFailed,
+      VerificationReason.unsupportedFileType =>
+        l.verificationReasonUnsupportedFileType,
+      VerificationReason.tooManyPages => l.verificationReasonTooManyPages,
+      VerificationReason.imageTooLarge => l.verificationReasonImageTooLarge,
+      VerificationReason.noText => l.verificationReasonNoText,
+      VerificationReason.notRun ||
+      VerificationReason.unknown ||
+      null => l.verificationReasonNotRun,
+    };
 
 /// Summary at the top of the entry, with the info button for the
 /// explanation.
@@ -104,6 +94,7 @@ class VerificationSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final l = context.l10n;
     final checked = verification.isChecked;
     // Something to check: red, like the lines under those values.
     final open = checked && verification.confirmed < verification.total;
@@ -125,11 +116,11 @@ class VerificationSummary extends StatelessWidget {
               ? colors.error
               : colors.primary,
         ),
-        title: Text(verificationTitle(verification)),
-        subtitle: Text(verificationDetail(verification, file)),
+        title: Text(verificationTitle(l, verification)),
+        subtitle: Text(verificationDetail(l, verification, file)),
         trailing: IconButton(
           icon: const Icon(Icons.info_outline),
-          tooltip: explanationTooltip,
+          tooltip: l.verificationExplanationTooltip,
           onPressed: () => showVerificationExplanation(context, verification),
         ),
       ),
@@ -148,11 +139,21 @@ Future<void> showVerificationExplanation(
     isScrollControlled: true,
     builder: (sheet) {
       final theme = Theme.of(sheet);
+      final l = sheet.l10n;
       final small = theme.textTheme.bodySmall?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
       );
       final engine = verification.engine;
-      final checkedAt = verification.checkedAt;
+      final checkedAt = switch (verification.checkedAt) {
+        final at? => formatDateTime(at, sheet.appLocale),
+        null => null,
+      };
+      final program = switch ((engine, checkedAt)) {
+        (final engine?, final at?) => l.verificationEngineCheckedAt(engine, at),
+        (final engine?, null) => l.verificationEngine(engine),
+        (null, final at?) => l.verificationCheckedAt(at),
+        (null, null) => null,
+      };
       return SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -161,55 +162,31 @@ Future<void> showVerificationExplanation(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'So prüft Lifelog die Werte',
+                l.verificationExplanationTitle,
                 style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Lifelog liest das Original ein zweites Mal, unabhängig von '
-                'der Auswertung: bei PDFs die Textebene, bei Fotos und Scans '
-                'mit Texterkennung, bei eingegebenem Text den Text selbst. '
-                'Dann sucht es Dokumentdatum, Quelle und jede erkannte Angabe '
-                'darin.',
-              ),
+              Text(l.verificationExplanationIntro),
               const SizedBox(height: 16),
               _Meaning(
                 icon: Icons.check_circle_outline,
                 color: theme.colorScheme.primary,
-                title: foundLabel,
-                text: 'Der Wert steht so im Original.',
+                title: l.verificationFoundLabel,
+                text: l.verificationFoundText,
               ),
               _Meaning(
                 icon: Icons.error_outline,
                 color: theme.colorScheme.error,
-                title: notFoundLabel(context.l10n),
-                text:
-                    'Der Wert ließ sich im Original nicht wiederfinden. Das '
-                    'heißt nicht, dass er falsch ist, zum Beispiel bei einem '
-                    'unscharfen Foto oder einer anders gelesenen Einheit. '
-                    'Vergleiche ihn mit dem Original und korrigiere ihn bei '
-                    'Bedarf.',
+                title: notFoundLabel(l),
+                text: l.verificationNotFoundText,
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Nach einer Korrektur wird der neue Wert im Original gesucht. '
-                'Typ und Importdatum werden nicht geprüft.',
-              ),
+              Text(l.verificationAfterCorrection),
               const SizedBox(height: 8),
-              const Text(
-                'Die Prüfung sagt nichts darüber aus, ob ein Wert medizinisch '
-                'in Ordnung ist.',
-              ),
-              if (engine != null || checkedAt != null) ...[
+              Text(l.verificationNotMedical),
+              if (program != null) ...[
                 const SizedBox(height: 16),
-                Text(
-                  [
-                    if (engine != null) 'Programm: $engine',
-                    if (checkedAt != null)
-                      'Geprüft: ${formatDateTime(checkedAt, context.appLocale)}',
-                  ].join(' · '),
-                  style: small,
-                ),
+                Text(program, style: small),
               ],
             ],
           ),

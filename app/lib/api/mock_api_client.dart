@@ -282,6 +282,10 @@ class MockApiClient implements ApiClient {
 
   /// Checks the module for upload, text import and question: an unknown one
   /// results in `400 INVALID_REQUEST`. Returns the valid module ID.
+  ///
+  /// This error and the one of [_checkImportModule] have no
+  /// `details.reason`: with `unknown_value` the app would show the backend's
+  /// sentence instead, „Unbekanntes Modul. Im Prototyp gibt es nur health.“
   String _checkModule(String module) {
     if (!_isKnownModule(module)) {
       throw ApiException(
@@ -919,7 +923,10 @@ class MockApiClient implements ApiClient {
         throw _notCorrectableError(field);
       }
       if (!_correctable.contains(field)) {
-        throw _invalid('Unbekanntes Feld: $field.', {'field': field});
+        throw _invalid('Unbekanntes Feld: $field.', {
+          'field': field,
+          'reason': 'unknown_field',
+        });
       }
     }
 
@@ -934,7 +941,10 @@ class MockApiClient implements ApiClient {
       if (type is! String || !allowed.contains(type)) {
         throw _invalid('Unbekannter Typ. Erlaubt sind ${allowed.join(', ')}.', {
           'field': 'type',
-          'value': type,
+          // For anything but a text the backend says „Der Typ muss ein Text
+          // sein.“; its reasons would show that instead.
+          if (type is String) 'reason': 'unknown_value',
+          'value': ?type,
         });
       }
       result.add(('type', type));
@@ -949,12 +959,17 @@ class MockApiClient implements ApiClient {
       } else if (value is String && PlainDate.format.hasMatch(value)) {
         throw _invalid('Das Dokumentdatum ist kein gültiges Kalenderdatum.', {
           'field': 'documentDate',
+          'reason': 'invalid_format',
           'value': value,
         });
       } else {
         throw _invalid(
           'Das Dokumentdatum muss im Format JJJJ-MM-TT angegeben werden.',
-          {'field': 'documentDate', 'value': value},
+          {
+            'field': 'documentDate',
+            'reason': value is String ? 'invalid_format' : 'wrong_type',
+            'value': value,
+          },
         );
       }
     }
@@ -964,6 +979,7 @@ class MockApiClient implements ApiClient {
       if (value != null && value is! String) {
         throw _invalid('Die Quelle muss ein Text oder null sein.', {
           'field': 'issuer',
+          'reason': 'wrong_type',
           'value': value,
         });
       }
@@ -974,7 +990,10 @@ class MockApiClient implements ApiClient {
     if (body.containsKey('facts')) {
       final facts = body['facts'];
       if (facts is! List) {
-        throw _invalid('"facts" muss eine Liste sein.', {'field': 'facts'});
+        throw _invalid('"facts" muss eine Liste sein.', {
+          'field': 'facts',
+          'reason': 'wrong_type',
+        });
       }
       final existingIds = {
         for (final fact in json['facts'] as List) (fact as Map)['id'],
@@ -982,14 +1001,24 @@ class MockApiClient implements ApiClient {
       final seen = <String>{};
       for (final element in facts) {
         if (element is! Map<String, dynamic>) {
-          throw _invalid('Jede Info muss ein Objekt sein.');
+          throw _invalid('Jede Info muss ein Objekt sein.', {
+            'field': 'facts',
+            'reason': 'wrong_type',
+          });
         }
         final id = element['id'];
         if (id is! String || id.isEmpty) {
-          throw _invalid('Jede Info braucht eine id.', {'field': 'facts'});
+          throw _invalid('Jede Info braucht eine id.', {
+            'field': 'facts',
+            'reason': 'required',
+          });
         }
         if (!seen.add(id)) {
-          throw _invalid('Die Info $id kommt mehrfach vor.', {'factId': id});
+          throw _invalid('Die Info $id kommt mehrfach vor.', {
+            'field': 'facts',
+            'reason': 'duplicate',
+            'factId': id,
+          });
         }
         for (final key in element.keys) {
           if (key == 'name') {
@@ -998,11 +1027,14 @@ class MockApiClient implements ApiClient {
           if (!{'id', 'value', 'unit'}.contains(key)) {
             throw _invalid('Unbekanntes Feld: facts.$id.$key.', {
               'field': 'facts.$id.$key',
+              'reason': 'unknown_field',
             });
           }
         }
         if (!element.containsKey('value') && !element.containsKey('unit')) {
           throw _invalid('Die Info $id enthält keine Änderung.', {
+            'field': 'facts',
+            'reason': 'no_change',
             'factId': id,
           });
         }
@@ -1019,13 +1051,15 @@ class MockApiClient implements ApiClient {
           if (value is! String) {
             throw _invalid('Der Wert muss ein Text sein.', {
               'field': 'facts.$id.value',
-              'value': value,
+              'reason': value == null ? 'required' : 'wrong_type',
+              'value': ?value,
             });
           }
           // A fact always has a value: empty is an error (3.5).
           if (value.trim().isEmpty) {
             throw _invalid('Der Wert darf nicht leer sein.', {
               'field': 'facts.$id.value',
+              'reason': 'required',
               'value': value,
             });
           }
@@ -1036,6 +1070,7 @@ class MockApiClient implements ApiClient {
           if (unit != null && unit is! String) {
             throw _invalid('Die Einheit muss ein Text oder null sein.', {
               'field': 'facts.$id.unit',
+              'reason': 'wrong_type',
               'value': unit,
             });
           }
@@ -1432,14 +1467,26 @@ class MockApiClient implements ApiClient {
   Future<User> updateDisplayName(String displayName) async {
     final user = (await _wait(delay))!;
     final trimmed = displayName.trim();
-    final length = trimmed.runes.length;
-    if (length < 1 || length > 50 || _controlCharacter.hasMatch(trimmed)) {
-      throw _invalid('Der Anzeigename muss 1 bis 50 Zeichen lang sein.', {
-        'field': 'displayName',
-      });
-    }
+    _checkText(
+      trimmed,
+      50,
+      'displayName',
+      'Der Anzeigename muss 1 bis 50 Zeichen lang sein.',
+    );
     user.displayName = trimmed;
     return user.toUser();
+  }
+
+  /// A short text (display name, consent version): 1 to [maxChars]
+  /// characters, no control characters.
+  void _checkText(String trimmed, int maxChars, String field, String message) {
+    final reason = trimmed.isEmpty ? 'required' : textReason(trimmed, maxChars);
+    if (reason == null) return;
+    throw _invalid(message, {
+      'field': field,
+      'reason': reason,
+      if (reason == 'too_long') 'max': maxChars,
+    });
   }
 
   /// bcrypt's limit in the backend (3.14).
@@ -1461,20 +1508,30 @@ class MockApiClient implements ApiClient {
         message: 'Das bisherige Passwort stimmt nicht.',
       );
     }
-    final weak = newPassword.runes.length < 10
-        ? 'Das neue Passwort muss mindestens 10 Zeichen lang sein.'
-        : utf8.encode(newPassword).length > maxPasswordBytes
-        ? 'Das neue Passwort ist zu lang. Erlaubt sind höchstens 72 Byte, '
-              'Umlaute zählen doppelt.'
-        : newPassword == currentPassword
-        ? 'Das neue Passwort muss sich vom bisherigen unterscheiden.'
-        : null;
-    if (weak != null) {
-      throw ApiException(
-        httpStatus: 400,
-        code: ErrorCode.weakPassword,
-        message: weak,
+    ApiException weak(String message, Map<String, dynamic> rule) =>
+        ApiException(
+          httpStatus: 400,
+          code: ErrorCode.weakPassword,
+          message: message,
+          details: {'field': 'newPassword', ...rule},
+        );
+    if (newPassword.runes.length < 10) {
+      throw weak('Das neue Passwort muss mindestens 10 Zeichen lang sein.', {
+        'reason': 'too_short',
+        'min': 10,
+      });
+    }
+    if (utf8.encode(newPassword).length > maxPasswordBytes) {
+      throw weak(
+        'Das neue Passwort ist zu lang. Erlaubt sind höchstens 72 Byte, '
+        'Umlaute zählen doppelt.',
+        {'reason': 'too_long', 'max': maxPasswordBytes},
       );
+    }
+    if (newPassword == currentPassword) {
+      throw weak('Das neue Passwort muss sich vom bisherigen unterscheiden.', {
+        'reason': 'no_change',
+      });
     }
     user
       ..password = newPassword
@@ -1487,16 +1544,14 @@ class MockApiClient implements ApiClient {
   Future<void> recordConsent(String version) async {
     final user = (await _wait(delay))!;
     final trimmed = version.trim();
-    final length = trimmed.runes.length;
-    if (length < 1 || length > 100 || _controlCharacter.hasMatch(trimmed)) {
-      throw _invalid('Bitte die Version des Hinweises schicken.', {
-        'field': 'version',
-      });
-    }
+    _checkText(
+      trimmed,
+      100,
+      'version',
+      'Bitte die Version des Hinweises schicken.',
+    );
     user.consentVersion = trimmed;
   }
-
-  static final _controlCharacter = RegExp(r'\p{Cc}', unicode: true);
 
   @override
   Future<User> updateTimeZone(String timeZone) async {
@@ -1504,6 +1559,7 @@ class MockApiClient implements ApiClient {
     if (!isAcceptedTimeZone(timeZone)) {
       throw _invalid('Unbekannte Zeitzone.', {
         'field': 'timeZone',
+        'reason': timeZone.trim().isEmpty ? 'required' : 'unknown_value',
         'value': timeZone,
       });
     }

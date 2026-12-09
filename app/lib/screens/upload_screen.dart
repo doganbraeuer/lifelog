@@ -9,7 +9,6 @@ import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../model/entry.dart';
-import '../model/routine_texts.dart' show formatAmount;
 import '../model/server_status.dart';
 import '../platform/file_chooser.dart';
 import '../platform/voice_recorder.dart';
@@ -21,14 +20,6 @@ import '../widgets/navigation.dart';
 import '../widgets/quantity_highlight.dart';
 import '../widgets/scan_animation.dart';
 import 'voice_note_view.dart';
-
-/// Privacy notice, always at the top of the screen. Matches the consent
-/// text (session/consent_text.dart): what goes where, without forbidding
-/// real documents, which the consent allows.
-const cloudNotice =
-    'Dokumente und Sprachnotizen werden zur Auswertung an Google Gemini '
-    'gesendet (bezahlte Version). Mehr dazu in der Einwilligung unter '
-    'Einstellungen.';
 
 /// From this many files the selection shows how long reading will take.
 const longBatch = 50;
@@ -232,7 +223,8 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   /// Adds [files] to the selection. Files over 10 MB do not get into it;
-  /// a message names them. The backend still checks and reports 413.
+  /// a message names them (`details.fileNames`, errorFilesTooLarge). The
+  /// backend still checks and reports 413.
   Future<void> _addToSelection(List<PickedFile> files) async {
     final accepted = <_Selected>[];
     final tooLarge = <String>[];
@@ -257,6 +249,7 @@ class _UploadScreenState extends State<UploadScreen> {
                         'übernommen.'
                   : '${tooLarge.length} Dateien sind größer als 10 MB und '
                         'wurden nicht übernommen: ${tooLarge.join(', ')}.',
+              details: {'fileNames': tooLarge},
             );
     });
   }
@@ -379,7 +372,7 @@ class _UploadScreenState extends State<UploadScreen> {
     return Scaffold(
       appBar: moduleAppBar(
         context,
-        title: 'Hochladen',
+        title: context.l10n.navUpload,
         actions: [MockBanner(visible: widget.api.isMock)],
       ),
       body: Column(
@@ -406,8 +399,8 @@ class _UploadScreenState extends State<UploadScreen> {
                 ),
                 // The error card appears and disappears softly; the height
                 // glides along instead of the content below jumping.
-                AnimatedSize(
-                  duration: motionDuration(context, Durations.medium2),
+                GlidingSize(
+                  duration: Durations.medium2,
                   curve: Easing.emphasizedDecelerate,
                   alignment: Alignment.topCenter,
                   child: FadeThroughSwitcher(
@@ -456,6 +449,7 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   Widget _textActions() {
+    final l10n = context.l10n;
     final error = _error;
     final retry = error != null && _retryable.contains(error.code);
     return Material(
@@ -471,8 +465,8 @@ class _UploadScreenState extends State<UploadScreen> {
               Expanded(
                 child: TextButton(
                   onPressed: _cancelText,
-                  child: const Text(
-                    'Abbrechen',
+                  child: Text(
+                    l10n.commonCancel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -486,10 +480,10 @@ class _UploadScreenState extends State<UploadScreen> {
                   icon: Icon(retry ? Icons.refresh : Icons.cloud_upload),
                   label: Text(
                     retry
-                        ? 'Erneut versuchen'
+                        ? l10n.commonTryAgain
                         : _textFromSpeech
-                        ? 'Speichern'
-                        : 'Importieren',
+                        ? l10n.commonSave
+                        : l10n.uploadImport,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -503,6 +497,7 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   Widget _chooserButtons() {
+    final l10n = context.l10n;
     // Locked while a picker is open.
     final locked = _picking;
     return Column(
@@ -511,25 +506,25 @@ class _UploadScreenState extends State<UploadScreen> {
         FilledButton.icon(
           onPressed: locked ? null : _takePhoto,
           icon: const Icon(Icons.photo_camera_outlined),
-          label: const Text('Foto aufnehmen'),
+          label: Text(l10n.uploadTakePhoto),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: locked ? null : _pickImages,
           icon: const Icon(Icons.photo_library_outlined),
-          label: const Text('Bilder auswählen'),
+          label: Text(l10n.uploadChoosePhotos),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: locked ? null : _pickPdfs,
           icon: const Icon(Icons.picture_as_pdf_outlined),
-          label: const Text('PDFs auswählen'),
+          label: Text(l10n.uploadChoosePdfs),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: locked ? null : _openText,
           icon: const Icon(Icons.notes),
-          label: const Text('Text eingeben'),
+          label: Text(l10n.uploadTypeText),
         ),
         if (_preparingImages) ...[
           const SizedBox(height: 16),
@@ -540,11 +535,8 @@ class _UploadScreenState extends State<UploadScreen> {
           // Only promise dictation when it works right now. The microphone
           // is in the text screen, not here.
           _speech == SpeechStatus.ok
-              ? 'Erlaubt sind JPEG, PNG, HEIC, WebP und PDF bis 10 MB oder '
-                    'Text bis 100 000 Zeichen. Unter „Text eingeben“ kannst '
-                    'du den Text auch diktieren (bis 5 Minuten).'
-              : 'Erlaubt sind JPEG, PNG, HEIC, WebP und PDF bis 10 MB '
-                    'oder Text bis 100 000 Zeichen.',
+              ? l10n.uploadAllowedWithDictation
+              : l10n.uploadAllowed,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall,
         ),
@@ -560,7 +552,7 @@ class _UploadScreenState extends State<UploadScreen> {
         children: [
           Expanded(
             child: Text(
-              'Sprachnotizen sind gerade nicht verfügbar.',
+              context.l10n.uploadSpeechUnavailable,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -568,7 +560,7 @@ class _UploadScreenState extends State<UploadScreen> {
           ),
           TextButton(
             onPressed: _checkSpeechAgain,
-            child: const Text('Erneut prüfen'),
+            child: Text(context.l10n.uploadCheckAgain),
           ),
         ],
       ),
@@ -617,6 +609,7 @@ class _UploadScreenState extends State<UploadScreen> {
   /// button in the middle of the six lines; so the button lies over the
   /// field, and an empty suffixIcon keeps the text clear of it.
   Widget _textField() {
+    final l10n = context.l10n;
     // Switched off on the server: no microphone at all. Otherwise only
     // usable when /status says the speech recognition answers.
     final microphone = _speech != SpeechStatus.off;
@@ -639,10 +632,10 @@ class _UploadScreenState extends State<UploadScreen> {
               buildCounter: _textCounter,
               keyboardType: TextInputType.multiline,
               decoration: InputDecoration(
-                labelText: 'Dokumentinhalt',
+                labelText: l10n.uploadTextLabel,
                 hintText: canRecord
-                    ? 'Text des Dokuments eingeben, einfügen oder diktieren'
-                    : 'Text des Dokuments eingeben oder einfügen',
+                    ? l10n.uploadTextHintDictation
+                    : l10n.uploadTextHint,
                 alignLabelWithHint: true,
                 border: const OutlineInputBorder(),
                 // Empty room for the microphone on top of it. Not a wider
@@ -657,7 +650,7 @@ class _UploadScreenState extends State<UploadScreen> {
                 child: IconButton(
                   onPressed: canRecord ? _openVoice : null,
                   icon: const Icon(Icons.mic_none),
-                  tooltip: 'Sprachnotiz aufnehmen',
+                  tooltip: l10n.uploadRecordVoiceNote,
                 ),
               ),
           ],
@@ -668,8 +661,8 @@ class _UploadScreenState extends State<UploadScreen> {
   }
 
   /// The counter under „Dokumentinhalt“: only from 90 % of the limit on,
-  /// with thousands dots („95.000 / 100.000“). Below that it said nothing
-  /// useful and drew the eye away from the text.
+  /// with thousands separators („95.000 / 100.000“). Below that it said
+  /// nothing useful and drew the eye away from the text.
   Widget? _textCounter(
     BuildContext context, {
     required int currentLength,
@@ -681,8 +674,8 @@ class _UploadScreenState extends State<UploadScreen> {
     // A custom counter gets no style from the field; this is the style of
     // the default one.
     return Text(
-      '${formatAmount(currentLength.toDouble())} / '
-      '${formatAmount(maxLength.toDouble())}',
+      '${formatLocalizedAmount(currentLength.toDouble(), context.appLocale)} / '
+      '${formatLocalizedAmount(maxLength.toDouble(), context.appLocale)}',
       style: theme.textTheme.bodySmall?.copyWith(
         color: theme.colorScheme.onSurfaceVariant,
       ),
@@ -693,6 +686,7 @@ class _UploadScreenState extends State<UploadScreen> {
   /// „Weiteres Foto“, „Bilder hinzufügen“, „PDFs hinzufügen“, „Hochladen
   /// (n)“ and „Auswahl verwerfen“.
   Widget _selectionList() {
+    final l10n = context.l10n;
     final count = _selection.length;
     final locked = _picking;
     return Column(
@@ -717,7 +711,7 @@ class _UploadScreenState extends State<UploadScreen> {
                   trailing: IconButton(
                     onPressed: () => _removeFromSelection(selected),
                     icon: const Icon(Icons.close),
-                    tooltip: 'Datei entfernen',
+                    tooltip: l10n.uploadRemoveFile,
                   ),
                 ),
             ],
@@ -737,17 +731,17 @@ class _UploadScreenState extends State<UploadScreen> {
             OutlinedButton.icon(
               onPressed: locked ? null : _takePhoto,
               icon: const Icon(Icons.photo_camera_outlined),
-              label: const Text('Weiteres Foto'),
+              label: Text(l10n.uploadAnotherPhoto),
             ),
             OutlinedButton.icon(
               onPressed: locked ? null : _pickImages,
               icon: const Icon(Icons.photo_library_outlined),
-              label: const Text('Bilder hinzufügen'),
+              label: Text(l10n.uploadAddPhotos),
             ),
             OutlinedButton.icon(
               onPressed: locked ? null : _pickPdfs,
               icon: const Icon(Icons.picture_as_pdf_outlined),
-              label: const Text('PDFs hinzufügen'),
+              label: Text(l10n.uploadAddPdfs),
             ),
           ],
         ),
@@ -759,13 +753,13 @@ class _UploadScreenState extends State<UploadScreen> {
         FilledButton.icon(
           onPressed: locked ? null : _upload,
           icon: const Icon(Icons.cloud_upload),
-          label: Text('Hochladen ($count)'),
+          label: Text(l10n.uploadSelection(count)),
         ),
         const SizedBox(height: 4),
         // Nothing was sent yet, so no question first.
         TextButton(
           onPressed: locked ? null : _discardSelection,
-          child: const Text('Auswahl verwerfen'),
+          child: Text(l10n.uploadDiscardAll),
         ),
       ],
     );
@@ -839,9 +833,7 @@ class _LongBatchNotice extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                '$count Dateien: Das Lesen dauert etwa $from bis $to Minuten. '
-                'Zum Senden muss die App offen bleiben, das Lesen läuft auf '
-                'dem Server weiter.',
+                context.l10n.uploadLongBatch(count, from, to),
                 style: TextStyle(color: colors.onTertiaryContainer),
               ),
             ),
@@ -870,7 +862,7 @@ class _Preparing extends StatelessWidget {
               : const CircularProgressIndicator(strokeWidth: 3),
         ),
         const SizedBox(width: 12),
-        const Flexible(child: Text('Bilder werden vorbereitet …')),
+        Flexible(child: Text(context.l10n.uploadPreparingPhotos)),
       ],
     );
   }
@@ -892,6 +884,7 @@ class _QueueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final pause = queue.pause;
@@ -925,25 +918,28 @@ class _QueueCard extends StatelessWidget {
           children: [
             if (!queue.isDone) ...[
               Text(
-                '$finished von $total gesendet',
+                l10n.uploadProgress(finished, total),
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
               LinearProgressIndicator(value: total == 0 ? 0 : finished / total),
             ] else ...[
-              Text(_doneText(queue.sent), style: theme.textTheme.titleMedium),
+              Text(
+                l10n.uploadDone(queue.sent),
+                style: theme.textTheme.titleMedium,
+              ),
               // Fallback A: an older backend read the files at once; nobody
               // would ask to check them otherwise.
               if (queue.legacy && total > 1) ...[
                 const SizedBox(height: 8),
-                const Text('Bitte prüfe die neuen Einträge in der Zeitleiste.'),
+                Text(l10n.uploadCheckNewEntries),
               ],
               if (queue.sent > 0)
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: showTimeline,
-                    child: const Text('Zur Zeitleiste'),
+                    child: Text(l10n.uploadGoToTimeline),
                   ),
                 ),
             ],
@@ -958,14 +954,14 @@ class _QueueCard extends StatelessWidget {
                 child: TextButton.icon(
                   onPressed: queue.resume,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Erneut versuchen'),
+                  label: Text(l10n.commonTryAgain),
                 ),
               ),
             ],
             if (duplicates.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
-                '${duplicates.length} schon vorhanden',
+                l10n.uploadDuplicates(duplicates.length),
                 style: theme.textTheme.titleSmall,
               ),
               for (final notice in duplicates) _noticeLine(context, notice),
@@ -973,7 +969,7 @@ class _QueueCard extends StatelessWidget {
             if (notPossible.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
-                '${notPossible.length} nicht möglich',
+                l10n.uploadNotPossible(notPossible.length),
                 style: theme.textTheme.titleSmall,
               ),
               for (final notice in notPossible) _noticeLine(context, notice),
@@ -997,23 +993,13 @@ class _QueueCard extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: () => openEntry(entryId),
-                child: const Text('Vorhandenen Eintrag öffnen'),
+                child: Text(context.l10n.uploadOpenExisting),
               ),
             ),
         ],
       ),
     );
   }
-
-  static String _doneText(int sent) => switch (sent) {
-    0 => 'Keine neue Datei gesendet.',
-    1 =>
-      '1 Datei gesendet. Sie wird jetzt im Hintergrund gelesen. Den Stand '
-          'siehst du in der Zeitleiste.',
-    _ =>
-      '$sent Dateien gesendet. Sie werden jetzt im Hintergrund gelesen. Den '
-          'Stand siehst du in der Zeitleiste.',
-  };
 }
 
 /// Shown while the backend processes (up to a minute): a calm scan
@@ -1022,19 +1008,18 @@ class _Processing extends StatelessWidget {
   const _Processing();
 
   @override
-  Widget build(BuildContext context) => const Column(
+  Widget build(BuildContext context) => Column(
     children: [
-      ScanAnimation(),
-      SizedBox(height: 12),
-      Text(
-        'Das Dokument wird ausgewertet.\n'
-        'Das kann bis zu einer Minute dauern.',
-        textAlign: TextAlign.center,
-      ),
+      const ScanAnimation(),
+      const SizedBox(height: 12),
+      Text(context.l10n.uploadProcessing, textAlign: TextAlign.center),
     ],
   );
 }
 
+/// Privacy notice, always at the top of the screen. Matches the consent
+/// text (session/consent_text.dart): what goes where, without forbidding
+/// real documents, which the consent allows.
 class _Notice extends StatelessWidget {
   const _Notice();
 
@@ -1051,7 +1036,7 @@ class _Notice extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                cloudNotice,
+                context.l10n.uploadCloudNotice,
                 style: TextStyle(color: colors.onSecondaryContainer),
               ),
             ),
@@ -1084,15 +1069,10 @@ class _TranscriptNotice extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Erkannter Text aus deiner Sprachnotiz. Bitte prüfen und '
-                    'bei Bedarf korrigieren, bevor du speicherst.',
-                    style: style,
-                  ),
+                  Text(context.l10n.uploadTranscriptNotice, style: style),
                   const SizedBox(height: 8),
                   Text(
-                    'Zahlen und Einheiten sind markiert. Bitte besonders '
-                    'genau prüfen.',
+                    context.l10n.uploadTranscriptNumbers,
                     style: style.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -1141,7 +1121,7 @@ class _ErrorCard extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () => openEntry(existingId),
-                  child: const Text('Vorhandenen Eintrag öffnen'),
+                  child: Text(context.l10n.uploadOpenExisting),
                 ),
               ),
           ],

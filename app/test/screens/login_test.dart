@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/model/user.dart';
-import 'package:lifelog/session/session_controller.dart';
 import 'package:lifelog/session/session_store.dart';
 
 import '../helpers.dart';
@@ -151,7 +150,7 @@ void main() {
 
       expect(store.session, isNull);
       expect(usernameField(), findsOneWidget);
-      expect(find.text(reloginNotice), findsOneWidget);
+      expect(find.text('Bitte melde dich erneut an.'), findsOneWidget);
     });
 
     testWidgets('no network at /me: token kept, „Erneut versuchen“', (
@@ -185,7 +184,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(store.session, isNull);
-      expect(find.text(reloginNotice), findsOneWidget);
+      expect(find.text('Bitte melde dich erneut an.'), findsOneWidget);
     });
   });
 }

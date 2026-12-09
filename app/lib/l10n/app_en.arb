@@ -137,6 +137,17 @@
   "@statusRoutinePaused": {
     "description": "Status of a paused routine, on the routine detail screen. Lower case. At most about 15 characters."
   },
+  "statusRoutinePausedUntil": "paused until {date}",
+  "@statusRoutinePausedUntil": {
+    "description": "Status of a routine that is paused up to and including a day, instead of statusRoutinePaused (chip on the routine detail screen). Lower case. At most about 30 characters.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The last day of the pause.",
+        "example": "Nov 10, 2026"
+      }
+    }
+  },
   "statusRoutineEnded": "ended",
   "@statusRoutineEnded": {
     "description": "Status of a routine whose end date has passed, on the routine detail screen. Lower case. At most about 15 characters."
@@ -191,6 +202,1052 @@
         "type": "int",
         "description": "Number of weeks between two scheduled weeks, 1 to 52.",
         "example": "2"
+      }
+    }
+  },
+  "listTwo": "{first} and {second}",
+  "@listTwo": {
+    "description": "A list of exactly two parts in a sentence, e.g. the times or days of a routine: '08:00 and 20:00'. CLDR list pattern 'two'.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "description": "The first part.",
+        "example": "08:00"
+      },
+      "second": {
+        "type": "String",
+        "description": "The second part.",
+        "example": "20:00"
+      }
+    }
+  },
+  "listStart": "{first}, {second}",
+  "@listStart": {
+    "description": "The beginning of a list of three or more parts: joins the first part with the rest, e.g. 'Mon, ' in 'Mon, Wed, and Sun'. CLDR list pattern 'start'.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "description": "The first part of the list.",
+        "example": "Mon"
+      },
+      "second": {
+        "type": "String",
+        "description": "The rest of the list, already joined.",
+        "example": "Wed, and Sun"
+      }
+    }
+  },
+  "listMiddle": "{first}, {second}",
+  "@listMiddle": {
+    "description": "The middle of a list of four or more parts: joins one part with the rest after it. CLDR list pattern 'middle'.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "description": "One part in the middle of the list.",
+        "example": "Tue"
+      },
+      "second": {
+        "type": "String",
+        "description": "The rest of the list after it, already joined.",
+        "example": "Wed, and Sun"
+      }
+    }
+  },
+  "listEnd": "{first}, and {second}",
+  "@listEnd": {
+    "description": "The end of a list of three or more parts: joins the last two, e.g. 'Wed, and Sun' in 'Mon, Wed, and Sun'. CLDR list pattern 'end'.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "description": "The last but one part.",
+        "example": "Wed"
+      },
+      "second": {
+        "type": "String",
+        "description": "The last part.",
+        "example": "Sun"
+      }
+    }
+  },
+  "amountWithUnit": "{amount} {unit}",
+  "@amountWithUnit": {
+    "description": "An amount with its unit, e.g. '250 ml' or '2 tablets'. Used on every screen of the routines and in the reminders. Keep both placeholders; change only their order or what stands between them.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The number in the app's language.",
+        "example": "1,250"
+      },
+      "unit": {
+        "type": "String",
+        "description": "The unit as the user typed it, never translated.",
+        "example": "ml"
+      }
+    }
+  },
+  "routineScheduleHourly": "{interval, plural, =1{hourly from {start} to {end}} other{every {interval} hours from {start} to {end}}}",
+  "@routineScheduleHourly": {
+    "description": "The plan of an hourly routine in one line (routines list, routine detail, preview in the form). Starts in lower case; the app capitalizes the first letter.",
+    "placeholders": {
+      "interval": {
+        "type": "int",
+        "description": "Number of hours between two scheduled times, 1 to 23.",
+        "example": "3"
+      },
+      "start": {
+        "type": "String",
+        "description": "Start of the time window, 24 hours.",
+        "example": "08:00"
+      },
+      "end": {
+        "type": "String",
+        "description": "End of the time window, 24 hours.",
+        "example": "20:00"
+      }
+    }
+  },
+  "routineScheduleDaily": "{interval, plural, =1{daily at {times}} other{every {interval} days at {times}}}",
+  "@routineScheduleDaily": {
+    "description": "The plan of a daily routine in one line (routines list, routine detail, preview in the form). Starts in lower case; the app capitalizes the first letter.",
+    "placeholders": {
+      "interval": {
+        "type": "int",
+        "description": "Number of days between two scheduled days, 1 to 365.",
+        "example": "2"
+      },
+      "times": {
+        "type": "String",
+        "description": "One or more times, 24 hours, joined with the list texts.",
+        "example": "08:00 and 20:00"
+      }
+    }
+  },
+  "routineScheduleWeekly": "{interval, plural, =1{weekly on {days} at {times}} other{every {interval} weeks on {days} at {times}}}",
+  "@routineScheduleWeekly": {
+    "description": "The plan of a weekly routine in one line (routines list, routine detail, preview in the form). Starts in lower case; the app capitalizes the first letter.",
+    "placeholders": {
+      "interval": {
+        "type": "int",
+        "description": "Number of weeks between two scheduled weeks, 1 to 52.",
+        "example": "2"
+      },
+      "days": {
+        "type": "String",
+        "description": "One or more short weekdays, joined with the list texts.",
+        "example": "Tue and Fri"
+      },
+      "times": {
+        "type": "String",
+        "description": "One or more times, 24 hours, joined with the list texts.",
+        "example": "07:00"
+      }
+    }
+  },
+  "routinePlanFrom": "{plan}, from {date}",
+  "@routinePlanFrom": {
+    "description": "Preview in the routine form: the plan of a routine that starts on another day than today and has no end.",
+    "placeholders": {
+      "plan": {
+        "type": "String",
+        "description": "The plan in one line, see routineScheduleDaily.",
+        "example": "Daily at 08:00"
+      },
+      "date": {
+        "type": "String",
+        "description": "The first day.",
+        "example": "Nov 25, 2026"
+      }
+    }
+  },
+  "routinePlanUntil": "{plan}, until {date}",
+  "@routinePlanUntil": {
+    "description": "Preview in the routine form: the plan of a routine that starts today and has an end.",
+    "placeholders": {
+      "plan": {
+        "type": "String",
+        "description": "The plan in one line, see routineScheduleDaily.",
+        "example": "Daily at 08:00"
+      },
+      "date": {
+        "type": "String",
+        "description": "The last day.",
+        "example": "Dec 1, 2026"
+      }
+    }
+  },
+  "routinePlanFromUntil": "{plan}, from {start} until {end}",
+  "@routinePlanFromUntil": {
+    "description": "Preview in the routine form: the plan of a routine that starts on another day than today and has an end.",
+    "placeholders": {
+      "plan": {
+        "type": "String",
+        "description": "The plan in one line, see routineScheduleDaily.",
+        "example": "Daily at 08:00"
+      },
+      "start": {
+        "type": "String",
+        "description": "The first day.",
+        "example": "Nov 25, 2026"
+      },
+      "end": {
+        "type": "String",
+        "description": "The last day.",
+        "example": "Dec 1, 2026"
+      }
+    }
+  },
+  "routineProgressToday": "Today: {done} of {total}",
+  "@routineProgressToday": {
+    "description": "Progress of a routine without an amount today (routines list, routine detail). One line, at most about 25 characters.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "description": "How many scheduled times of today are done.",
+        "example": "1"
+      },
+      "total": {
+        "type": "int",
+        "description": "How many scheduled times today has.",
+        "example": "2"
+      }
+    }
+  },
+  "routineProgressTodayAmount": "Today: {done} of {target}",
+  "@routineProgressTodayAmount": {
+    "description": "Progress of a routine with an amount today (routines list, routine detail), e.g. 'Today: 1,250 of 3,250 ml'.",
+    "placeholders": {
+      "done": {
+        "type": "String",
+        "description": "The amount so far, without a unit.",
+        "example": "1,250"
+      },
+      "target": {
+        "type": "String",
+        "description": "The amount planned for today, with the unit the user typed (amountWithUnit).",
+        "example": "3,250 ml"
+      }
+    }
+  },
+  "routineProgressWeek": "This week: {done} of {total}",
+  "@routineProgressWeek": {
+    "description": "Progress of a routine without an amount in this week (routine detail). One line, at most about 30 characters.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "description": "How many scheduled times of this week are done.",
+        "example": "5"
+      },
+      "total": {
+        "type": "int",
+        "description": "How many scheduled times this week has.",
+        "example": "7"
+      }
+    }
+  },
+  "routineProgressWeekAmount": "This week: {done} of {target}",
+  "@routineProgressWeekAmount": {
+    "description": "Progress of a routine with an amount in this week (routine detail), e.g. 'This week: 6 of 7 tablets'.",
+    "placeholders": {
+      "done": {
+        "type": "String",
+        "description": "The amount so far, without a unit.",
+        "example": "6"
+      },
+      "target": {
+        "type": "String",
+        "description": "The amount planned for the week, with the unit the user typed (amountWithUnit).",
+        "example": "7 tablets"
+      }
+    }
+  },
+  "routineProgressDay": "Day {day} of {days}",
+  "@routineProgressDay": {
+    "description": "Routine detail: which day of its period a routine with an end date has reached. One line, at most about 25 characters.",
+    "placeholders": {
+      "day": {
+        "type": "int",
+        "description": "The day reached, starting with 1.",
+        "example": "6"
+      },
+      "days": {
+        "type": "int",
+        "description": "How many days the whole period has.",
+        "example": "14"
+      }
+    }
+  },
+  "routineWeekdayDate": "{date}",
+  "@routineWeekdayDate": {
+    "description": "A short date with its weekday and without the year, e.g. 'Fri, Nov 27' for a scheduled time within the next days. Every language sets its own pattern as 'format' in its own file (see app_de.arb); without one it gets the English pattern. 'ccc' or 'EEE' is the short weekday, 'MMM d' or 'dd.MM.' the day.",
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "EEE, MMM d",
+        "isCustomDateFormat": "true",
+        "description": "The day.",
+        "example": "Fri, Nov 27"
+      }
+    }
+  },
+  "routineWhenTomorrow": "tomorrow, {time}",
+  "@routineWhenTomorrow": {
+    "description": "When a scheduled time is: tomorrow. Stands alone or after a colon ('Next: tomorrow, 08:00'). Lower case.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routineWhenDate": "{date}, {time}",
+  "@routineWhenDate": {
+    "description": "When a scheduled time is: on a day after tomorrow. Stands alone or after a colon ('Next: Fri, Nov 27, 08:00').",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The day, see routineWeekdayDate.",
+        "example": "Fri, Nov 27"
+      },
+      "time": {
+        "type": "String",
+        "description": "The time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routineNew": "New routine",
+  "@routineNew": {
+    "description": "Large button at the bottom of the routines list, and title of the form it opens. App bar, at most about 20 characters."
+  },
+  "routineYes": "Yes",
+  "@routineYes": {
+    "description": "Button on a routine's card and on its reminder: the routine is done. Very short; it stands next to routineNo and routineOtherAmount."
+  },
+  "routineNo": "No",
+  "@routineNo": {
+    "description": "Button on a routine's card and on its reminder: the routine is skipped this time. Very short."
+  },
+  "routineOtherAmount": "Other amount",
+  "@routineOtherAmount": {
+    "description": "Button on a routine's card and on its reminder: done, but with another amount than planned. Also the label of the field for that amount. Very short, at most about 15 characters."
+  },
+  "routineMessageDone": "“{name}” done.",
+  "@routineMessageDone": {
+    "description": "Message at the bottom after a routine was marked as done, with the button commonUndo.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineMessageSkipped": "“{name}” skipped.",
+  "@routineMessageSkipped": {
+    "description": "Message at the bottom after a routine was marked as skipped, with the button commonUndo.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineMessageCreated": "“{name}” created.",
+  "@routineMessageCreated": {
+    "description": "Message at the bottom after a new routine was saved.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineMessageDeleted": "“{name}” deleted.",
+  "@routineMessageDeleted": {
+    "description": "Message at the bottom after a routine was deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineMessagePaused": "“{name}” paused.",
+  "@routineMessagePaused": {
+    "description": "Message at the bottom after a routine was paused.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineMessageResumed": "“{name}” resumed.",
+  "@routineMessageResumed": {
+    "description": "Message at the bottom after a paused routine was resumed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineMessageSaved": "Changes saved.",
+  "@routineMessageSaved": {
+    "description": "Message at the bottom after a routine was changed."
+  },
+  "routineMessageExtra": "{amount} added.",
+  "@routineMessageExtra": {
+    "description": "Message at the bottom after an extra amount was recorded (routineAddExtra).",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The amount with its unit (amountWithUnit).",
+        "example": "250 ml"
+      }
+    }
+  },
+  "routineProgressCount": "{done} of {due} done",
+  "@routineProgressCount": {
+    "description": "How many scheduled times are done (routines list, routine detail), below the amount reached. One line, at most about 35 characters.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "description": "How many scheduled times are done.",
+        "example": "4"
+      },
+      "due": {
+        "type": "int",
+        "description": "How many scheduled times there are in all.",
+        "example": "13"
+      }
+    }
+  },
+  "routineProgressCountSkipped": "{done} of {due} done, {skipped} skipped",
+  "@routineProgressCountSkipped": {
+    "description": "Routine detail: like routineProgressCount, if some scheduled times of the period were skipped.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "description": "How many scheduled times are done.",
+        "example": "9"
+      },
+      "due": {
+        "type": "int",
+        "description": "How many scheduled times there are in all.",
+        "example": "28"
+      },
+      "skipped": {
+        "type": "int",
+        "description": "How many scheduled times were skipped, at least 1.",
+        "example": "1"
+      }
+    }
+  },
+  "routineAmount": "Amount",
+  "@routineAmount": {
+    "description": "Label of the field for the amount of a routine. At most about 15 characters."
+  },
+  "routineAmountLine": "Amount: {amount}",
+  "@routineAmountLine": {
+    "description": "Line with the amount planned for each time of a routine (routine detail, occurrence sheet).",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The amount with its unit (amountWithUnit).",
+        "example": "250 ml"
+      }
+    }
+  },
+  "routineStartLine": "Start: {date}",
+  "@routineStartLine": {
+    "description": "Line with the first day of a routine (routine detail), and the button that changes it (routine form).",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The first day.",
+        "example": "Oct 30, 2026"
+      }
+    }
+  },
+  "routineEndLine": "End: {date}",
+  "@routineEndLine": {
+    "description": "Line with the last day of a routine (routine detail), and the button that changes it (routine form).",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The last day.",
+        "example": "Nov 12, 2026"
+      }
+    }
+  },
+  "routineEndNone": "End: none",
+  "@routineEndNone": {
+    "description": "Line instead of routineEndLine for a routine without a last day."
+  },
+  "amountInvalid": "Please enter an amount, e.g. 250 or 0.5.",
+  "@amountInvalid": {
+    "description": "Error below a field for an amount that is not a number. Write the second example with the decimal separator of the language."
+  },
+  "amountReading": "= {amount}",
+  "@amountReading": {
+    "description": "Help text below a field for an amount while a number with '.' or ',' is typed: how the app reads it, e.g. '= 1500 ml' after typing '1,500'. Short, the field is narrow.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "description": "The number without a thousands separator, with its unit if there is one.",
+        "example": "1500 ml"
+      }
+    }
+  },
+  "routineDetailTitle": "Routine",
+  "@routineDetailTitle": {
+    "description": "Title of the routine detail screen until the name of the routine is loaded. App bar, at most about 20 characters."
+  },
+  "routineProgressTitle": "Progress",
+  "@routineProgressTitle": {
+    "description": "Heading on the routine detail screen above how much is done today, this week and in the whole period."
+  },
+  "routineDueToday": "Due today",
+  "@routineDueToday": {
+    "description": "Heading on the routine detail screen above the scheduled times of today."
+  },
+  "routineDueTodayNone": "Nothing is due today.",
+  "@routineDueTodayNone": {
+    "description": "Text below routineDueToday if there are none."
+  },
+  "routineComingUp": "Coming up",
+  "@routineComingUp": {
+    "description": "Heading on the routine detail screen above the next scheduled times after today."
+  },
+  "routineComingUpNone": "Nothing else is due in the next 7 days.",
+  "@routineComingUpNone": {
+    "description": "Text below routineComingUp if there are none."
+  },
+  "routineStillToDo": "still to do",
+  "@routineStillToDo": {
+    "description": "Status of a scheduled time that has passed and is neither done nor skipped (routine detail). Lower case, like statusOccurrenceOpen. At most about 15 characters."
+  },
+  "routineRecord": "Record",
+  "@routineRecord": {
+    "description": "Button next to a scheduled time of today: opens the choice between done and skipped. Also the button that saves an extra amount. At most about 15 characters."
+  },
+  "routineTakeBack": "Undo",
+  "@routineTakeBack": {
+    "description": "Button next to a scheduled time that is done or skipped: makes it open again. Also the button of the dialog routineTakeBackTitle. At most about 15 characters."
+  },
+  "routineTakeBackTitle": "Undo this?",
+  "@routineTakeBackTitle": {
+    "description": "Title of the dialog after routineTakeBack. Its buttons are commonCancel and routineTakeBack."
+  },
+  "routineTakeBackText": "Then {time} will be to do again.",
+  "@routineTakeBackText": {
+    "description": "Text of the dialog routineTakeBackTitle: what happens to the scheduled time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routineAddExtra": "Add extra",
+  "@routineAddExtra": {
+    "description": "Button on the routine detail screen, and title of the dialog it opens: records an amount outside the plan, e.g. an extra glass of water. At most about 25 characters."
+  },
+  "routineExtraHelper": "Counts towards the amount, not as a scheduled time.",
+  "@routineExtraHelper": {
+    "description": "Help text below the amount field in the dialog routineAddExtra."
+  },
+  "routineHistory": "History",
+  "@routineHistory": {
+    "description": "Heading on the routine detail screen above what was done or skipped in the last 30 days."
+  },
+  "routineHistoryNone": "No history in the last 30 days.",
+  "@routineHistoryNone": {
+    "description": "Text below routineHistory if there is nothing."
+  },
+  "routineHistoryLine": "{when} · {status}",
+  "@routineHistoryLine": {
+    "description": "A line of the history: when, and done or skipped.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "description": "Date and time.",
+        "example": "Nov 4, 2026, 08:05"
+      },
+      "status": {
+        "type": "String",
+        "description": "statusOccurrenceDone or statusOccurrenceSkipped.",
+        "example": "done"
+      }
+    }
+  },
+  "routineHistoryLineAmount": "{when} · {status} ({amount})",
+  "@routineHistoryLineAmount": {
+    "description": "A line of the history of a routine with an amount: when, done or skipped, and how much.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "description": "Date and time.",
+        "example": "Nov 4, 2026, 08:05"
+      },
+      "status": {
+        "type": "String",
+        "description": "statusOccurrenceDone or statusOccurrenceSkipped.",
+        "example": "done"
+      },
+      "amount": {
+        "type": "String",
+        "description": "The amount with its unit (amountWithUnit).",
+        "example": "250 ml"
+      }
+    }
+  },
+  "routineHistoryDelete": "Delete history entry",
+  "@routineHistoryDelete": {
+    "description": "Tooltip and screen reader text of the bin next to a line of the history."
+  },
+  "routineHistoryDeleteTitle": "Delete history entry?",
+  "@routineHistoryDeleteTitle": {
+    "description": "Title of the dialog after routineHistoryDelete. Its buttons are commonCancel and commonDelete."
+  },
+  "routineHistoryDeleteText": "The history entry will be deleted.",
+  "@routineHistoryDeleteText": {
+    "description": "Text of the dialog routineHistoryDeleteTitle for an extra amount, which belongs to no scheduled time."
+  },
+  "routineHistoryDeleteReopens": "The history entry will be deleted, and its scheduled time will be to do again.",
+  "@routineHistoryDeleteReopens": {
+    "description": "Text of the dialog routineHistoryDeleteTitle for a scheduled time that was done or skipped."
+  },
+  "routineSourceApp": "in the app",
+  "@routineSourceApp": {
+    "description": "Below a line of the history: it was recorded in the app. Lower case."
+  },
+  "routineSourceExtra": "extra, in the app",
+  "@routineSourceExtra": {
+    "description": "Below a line of the history: an extra amount, recorded in the app (routineAddExtra). Lower case."
+  },
+  "routineSourceReminder": "from the reminder",
+  "@routineSourceReminder": {
+    "description": "Below a line of the history: it was recorded with a button on the reminder. Lower case."
+  },
+  "routineSourceDocument": "from a document",
+  "@routineSourceDocument": {
+    "description": "Below a line of the history: it was taken over from a document of the user. Lower case."
+  },
+  "routineActions": "Actions",
+  "@routineActions": {
+    "description": "Heading on the routine detail screen above the buttons for pausing, editing and deleting."
+  },
+  "routinePause": "Pause",
+  "@routinePause": {
+    "description": "Button on the routine detail screen. A verb. At most about 20 characters."
+  },
+  "routineResume": "Resume",
+  "@routineResume": {
+    "description": "Button on the detail screen of a paused routine. At most about 20 characters."
+  },
+  "routinePauseTitle": "Pause routine",
+  "@routinePauseTitle": {
+    "description": "Title of the dialog after routinePause, with the three choices routinePauseOpen, routinePauseWeek and routinePauseDate."
+  },
+  "routinePauseOpen": "Until I resume",
+  "@routinePauseOpen": {
+    "description": "Choice in the dialog routinePauseTitle: no end; the user resumes the routine with routineResume."
+  },
+  "routinePauseWeek": "For one week",
+  "@routinePauseWeek": {
+    "description": "Choice in the dialog routinePauseTitle."
+  },
+  "routinePauseDate": "Until a date …",
+  "@routinePauseDate": {
+    "description": "Choice in the dialog routinePauseTitle: opens a calendar."
+  },
+  "routinePauseDateHelp": "Pause until",
+  "@routinePauseDateHelp": {
+    "description": "Title of the calendar after routinePauseDate. At most about 25 characters."
+  },
+  "routineDeleteTitle": "Delete routine?",
+  "@routineDeleteTitle": {
+    "description": "Title of the dialog that asks before deleting a routine. Its buttons are commonCancel and commonDelete."
+  },
+  "routineDeleteText": "“{name}” and its whole history will be deleted. This can't be undone.",
+  "@routineDeleteText": {
+    "description": "Text of the dialog routineDeleteTitle.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the routine as the user typed it, never translated.",
+        "example": "Vitamin D"
+      }
+    }
+  },
+  "routineFormEditTitle": "Edit routine",
+  "@routineFormEditTitle": {
+    "description": "Title of the form that changes a routine; the form for a new one is called routineNew. App bar, at most about 20 characters."
+  },
+  "routineFormName": "Name",
+  "@routineFormName": {
+    "description": "Label of the field for the name of a routine in the routine form."
+  },
+  "routineFormNameHint": "e.g. Vitamin D",
+  "@routineFormNameHint": {
+    "description": "Example in the empty field routineFormName."
+  },
+  "routineFormWithAmount": "With amount",
+  "@routineFormWithAmount": {
+    "description": "Switch in the routine form: the routine has an amount for each time. At most about 25 characters."
+  },
+  "routineFormWithAmountHint": "e.g. 2 tablets or 250 ml each time",
+  "@routineFormWithAmountHint": {
+    "description": "Explanation below the switch routineFormWithAmount: what an amount can be."
+  },
+  "routineUnit": "Unit",
+  "@routineUnit": {
+    "description": "Label of the field for the unit of the amount in the routine form. At most about 15 characters."
+  },
+  "routineUnitHint": "e.g. tablets",
+  "@routineUnitHint": {
+    "description": "Example in the empty field routineUnit. The field is narrow, at most about 15 characters."
+  },
+  "routineUnitPieces": "pieces",
+  "@routineUnitPieces": {
+    "description": "Suggestion for the unit in the routine form. A tap puts it into the field routineUnit; from then on it is the text of the user and is never translated. Plural. At most about 10 characters."
+  },
+  "routineUnitMl": "ml",
+  "@routineUnitMl": {
+    "description": "Like routineUnitPieces: milliliters, abbreviated."
+  },
+  "routineUnitG": "g",
+  "@routineUnitG": {
+    "description": "Like routineUnitPieces: grams, abbreviated."
+  },
+  "routineUnitMg": "mg",
+  "@routineUnitMg": {
+    "description": "Like routineUnitPieces: milligrams, abbreviated."
+  },
+  "routineUnitDrops": "drops",
+  "@routineUnitDrops": {
+    "description": "Like routineUnitPieces: drops of a medicine."
+  },
+  "routineSchedule": "Schedule",
+  "@routineSchedule": {
+    "description": "Heading in the routine form above how often the routine takes place."
+  },
+  "routineFrequencyHourly": "hourly",
+  "@routineFrequencyHourly": {
+    "description": "One of three choices side by side in the routine form: several times a day, every few hours. Lower case. At most about 12 characters, longer ones are drawn smaller."
+  },
+  "routineFrequencyDaily": "daily",
+  "@routineFrequencyDaily": {
+    "description": "Like routineFrequencyHourly: every day, or every few days."
+  },
+  "routineFrequencyWeekly": "weekly",
+  "@routineFrequencyWeekly": {
+    "description": "Like routineFrequencyHourly: on certain days of the week."
+  },
+  "routineIntervalLess": "Shorter interval",
+  "@routineIntervalLess": {
+    "description": "Tooltip and screen reader text of the minus button next to the interval, e.g. from 'every 3 days' to 'every 2 days'."
+  },
+  "routineIntervalMore": "Longer interval",
+  "@routineIntervalMore": {
+    "description": "Tooltip and screen reader text of the plus button next to the interval, e.g. from 'every 2 days' to 'every 3 days'."
+  },
+  "routineWindow": "Time window",
+  "@routineWindow": {
+    "description": "Heading in the routine form above routineWindowFrom and routineWindowTo: between which times of the day an hourly routine takes place."
+  },
+  "routineWindowFrom": "from {time}",
+  "@routineWindowFrom": {
+    "description": "Button with the first time of the time window (routineWindow). At most about 10 characters.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The first time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routineWindowTo": "to {time}",
+  "@routineWindowTo": {
+    "description": "Button with the last time of the time window (routineWindow). At most about 10 characters.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The last time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routineDays": "Days",
+  "@routineDays": {
+    "description": "Heading in the routine form above the days of the week of a weekly routine."
+  },
+  "routineTimes": "Times",
+  "@routineTimes": {
+    "description": "Heading in the routine form above the times of the day."
+  },
+  "routineTimeRemove": "Remove {time}",
+  "@routineTimeRemove": {
+    "description": "Tooltip and screen reader text of the cross that removes a time from the routine form.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routineTimeAdd": "Add time",
+  "@routineTimeAdd": {
+    "description": "Button in the routine form that adds a time of the day. At most about 20 characters."
+  },
+  "routinePeriod": "Period",
+  "@routinePeriod": {
+    "description": "Heading in the routine form above the first and the last day of the routine (routineStartLine, routineEndLine)."
+  },
+  "routineNoEnd": "No end",
+  "@routineNoEnd": {
+    "description": "Button next to the last day in the routine form: removes it, so that the routine goes on until it is deleted. At most about 15 characters."
+  },
+  "routinesGone": "This routine no longer exists.",
+  "@routinesGone": {
+    "description": "Message at the bottom after a tap on a reminder whose routine was deleted."
+  },
+  "routinesOccurrenceGone": "This scheduled time no longer exists.",
+  "@routinesOccurrenceGone": {
+    "description": "Message at the bottom after a tap on a reminder whose time is no longer part of the routine's plan."
+  },
+  "routinesPermissionTitle": "Reminders",
+  "@routinesPermissionTitle": {
+    "description": "Title of the dialog after the first routine, before the phone asks for the permission to show notifications."
+  },
+  "routinesPermissionText": "Lifelog needs your permission to show notifications, so it can remind you of your routines.",
+  "@routinesPermissionText": {
+    "description": "Text of the dialog routinesPermissionTitle. Its buttons are commonLater and commonContinue."
+  },
+  "routinesRemindersOff": "Reminders are off. You can still record your routines.",
+  "@routinesRemindersOff": {
+    "description": "Card at the top of the routines list when the app may not show notifications. Below it stands the button routinesTurnOn."
+  },
+  "routinesTurnOn": "Turn on",
+  "@routinesTurnOn": {
+    "description": "Button below routinesRemindersOff: asks for the permission to show notifications. At most about 20 characters."
+  },
+  "routinesAllowHint": "Please allow notifications under Settings › Apps › Lifelog › Notifications.",
+  "@routinesAllowHint": {
+    "description": "Message at the bottom when the phone no longer asks for the permission and the app opens the phone's settings instead. Use the words of the phone's own settings in this language."
+  },
+  "routinesToday": "Today",
+  "@routinesToday": {
+    "description": "Heading in the routines list above the routines that are due today."
+  },
+  "routinesOther": "Other routines",
+  "@routinesOther": {
+    "description": "Heading in the routines list above the routines that are not due today."
+  },
+  "routinesEmptyTitle": "No routines yet",
+  "@routinesEmptyTitle": {
+    "description": "Title on the routines tab when there are no routines."
+  },
+  "routinesEmptyText": "A routine reminds you of something you want to do regularly, for example taking vitamin D every morning. Tap “New routine” below.",
+  "@routinesEmptyText": {
+    "description": "Explanation below routinesEmptyTitle. The words in quotation marks are the button routineNew."
+  },
+  "routinesDoneToday": "Done for today",
+  "@routinesDoneToday": {
+    "description": "Card of a routine whose scheduled times of today are all done or skipped. One line, at most about 25 characters."
+  },
+  "routinesOverdue": "Due at {time} – still to do",
+  "@routinesOverdue": {
+    "description": "Card of a routine: a scheduled time of today has passed and is neither done nor skipped. Red.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The time, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "routinesNext": "Next: {when}",
+  "@routinesNext": {
+    "description": "Routines list: when the routine is due next.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "description": "The time of today ('20:00'), or with the day (routineWhenTomorrow, routineWhenDate).",
+        "example": "tomorrow, 08:00"
+      }
+    }
+  },
+  "routinesPaused": "Paused",
+  "@routinesPaused": {
+    "description": "Routines list, below the name of a routine that is paused until the user resumes it."
+  },
+  "routinesPausedUntil": "Paused until {date}",
+  "@routinesPausedUntil": {
+    "description": "Routines list, below the name of a routine that is paused up to and including a day.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The last day of the pause.",
+        "example": "Nov 10, 2026"
+      }
+    }
+  },
+  "routinesStartsOn": "Starts on {date}",
+  "@routinesStartsOn": {
+    "description": "Routines list, below the name of a routine that has not started yet.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The first day of the routine.",
+        "example": "Nov 10, 2026"
+      }
+    }
+  },
+  "routinesEndedOn": "Ended on {date}",
+  "@routinesEndedOn": {
+    "description": "Routines list, below the name of a routine that is over.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The last day of the routine.",
+        "example": "Nov 10, 2026"
+      }
+    }
+  },
+  "routinesNothingSoon": "Nothing due in the next 7 days",
+  "@routinesNothingSoon": {
+    "description": "Routines list, below the name of a routine that is active but not due soon."
+  },
+  "reminderText": "{time} – done?",
+  "@reminderText": {
+    "description": "Notification that reminds of a routine: the text below the routine's name. The buttons routineYes and routineNo answer the question. Short, one line.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "When the routine is due, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "reminderTextAmount": "{time} · {amount} – done?",
+  "@reminderTextAmount": {
+    "description": "Like reminderText, for a routine with an amount; it also has the button routineOtherAmount.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "When the routine is due, 24 hours.",
+        "example": "08:00"
+      },
+      "amount": {
+        "type": "String",
+        "description": "The amount with its unit, if it has one.",
+        "example": "250 ml"
+      }
+    }
+  },
+  "reminderPrivateTitle": "Lifelog: Reminder",
+  "@reminderPrivateTitle": {
+    "description": "Notification that reminds of a routine on the iPhone: the title. It must not name the routine, because it can be seen on the locked phone. Lifelog is the app's name."
+  },
+  "reminderPrivateText": "Time for your routine · {time}",
+  "@reminderPrivateText": {
+    "description": "Text below reminderPrivateTitle. It must not name the routine either.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "When the routine is due, 24 hours.",
+        "example": "08:00"
+      }
+    }
+  },
+  "reminderChannelName": "Routine reminders",
+  "@reminderChannelName": {
+    "description": "Name of the app's only kind of notification in the notification settings of Android. At most about 40 characters."
+  },
+  "reminderChannelDescription": "Reminds you when your routines are due.",
+  "@reminderChannelDescription": {
+    "description": "Explanation of reminderChannelName in the notification settings of Android. One sentence."
+  },
+  "occurrenceDue": "Due: {when}",
+  "@occurrenceDue": {
+    "description": "Occurrence sheet (opened by a reminder or from the routine detail): when the routine is due.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "description": "The time of today ('08:00'), or with the day (routineWhenTomorrow, routineWhenDate).",
+        "example": "08:00"
+      }
+    }
+  },
+  "occurrenceDueOpen": "Due: {when} (still to do)",
+  "@occurrenceDueOpen": {
+    "description": "Occurrence sheet, instead of occurrenceDue if the time has passed and is neither done nor skipped.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "description": "The time of today ('08:00'), or with the day (routineWhenTomorrow, routineWhenDate).",
+        "example": "08:00"
+      }
+    }
+  },
+  "occurrenceAlreadyRecorded": "Already recorded: {status}.",
+  "@occurrenceAlreadyRecorded": {
+    "description": "Occurrence sheet, instead of the buttons if the scheduled time is no longer open.",
+    "placeholders": {
+      "status": {
+        "type": "String",
+        "description": "statusOccurrenceDone, statusOccurrenceSkipped or statusOccurrencePaused.",
+        "example": "done"
+      }
+    }
+  },
+  "occurrenceSaveAmount": "Save amount",
+  "@occurrenceSaveAmount": {
+    "description": "Button in the occurrence sheet below the field for another amount. At most about 25 characters."
+  },
+  "occurrenceYesDone": "Yes, done",
+  "@occurrenceYesDone": {
+    "description": "Large button in the occurrence sheet: done, with the planned amount. At most about 25 characters."
+  },
+  "occurrenceNoSkipped": "No, skipped",
+  "@occurrenceNoSkipped": {
+    "description": "Large button in the occurrence sheet: skipped this time. At most about 25 characters."
+  },
+  "timeTitle": "Time",
+  "@timeTitle": {
+    "description": "Title of the dialog for a time of day, e.g. of a routine."
+  },
+  "timeHour": "Hour",
+  "@timeHour": {
+    "description": "Label of the field for the hour in the dialog timeTitle. The field is narrow, at most about 10 characters."
+  },
+  "timeMinute": "Minute",
+  "@timeMinute": {
+    "description": "Label of the field for the minute in the dialog timeTitle. The field is narrow, at most about 10 characters."
+  },
+  "timeMissing": "missing",
+  "@timeMissing": {
+    "description": "Error below the field for the hour or the minute: it is empty. The field is narrow, at most about 10 characters."
+  },
+  "timeRange": "00 to {max}",
+  "@timeRange": {
+    "description": "Error below the field for the hour or the minute: the number is too large. The field is narrow, at most about 10 characters.",
+    "placeholders": {
+      "max": {
+        "type": "int",
+        "description": "The largest number allowed: 23 or 59.",
+        "example": "23"
       }
     }
   },
@@ -406,6 +1463,22 @@
   "@errorPickFailed": {
     "description": "Error message on the upload screen: taking a photo or choosing a file failed for another reason."
   },
+  "errorFilesTooLarge": "{count, plural, =1{{fileNames} is larger than 10 MB and was not added.} other{{count} files are larger than 10 MB and were not added: {fileNames}.}}",
+  "@errorFilesTooLarge": {
+    "description": "Error message on the upload screen: chosen photos or PDFs over 10 MB were not put into the list of files to upload; the others were. One file: its name starts the sentence. Several: how many, then their names. '10 MB' is the limit of the server; keep the number as it is.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many chosen files are too large, 1 or more.",
+        "example": "2"
+      },
+      "fileNames": {
+        "type": "String",
+        "description": "The names of the files as on the phone, never translated; several are separated by commas.",
+        "example": "scan_1.jpg, scan_2.jpg"
+      }
+    }
+  },
   "errorMicrophoneDenied": "No access to the microphone. Please allow it in the phone's settings.",
   "@errorMicrophoneDenied": {
     "description": "Error message on the upload screen: the phone does not allow the app to use the microphone for a voice note."
@@ -520,7 +1593,7 @@
   },
   "errorFieldDisplayName": "Your name must be 1 to 50 characters long.",
   "@errorFieldDisplayName": {
-    "description": "Error message in 'Change name' (the display name) in the settings."
+    "description": "Error message in 'Change name' (the display name) in the settings, from the server or the app's own check before sending. The number must stay the app's maximum (maxDisplayNameLength, a test checks it)."
   },
   "errorFieldTimeZone": "Unknown time zone.",
   "@errorFieldTimeZone": {
@@ -532,15 +1605,15 @@
   },
   "errorFieldPasswordTooShort": "The new password must have at least 10 characters.",
   "@errorFieldPasswordTooShort": {
-    "description": "Error message on the password screen."
+    "description": "Error message on the password screen, from the server or the app's own check before sending. The number must stay the app's minimum (minPasswordLength, a test checks it)."
   },
   "errorFieldPasswordTooLong": "The new password is too long. It can have at most 72 bytes; letters like ä count twice.",
   "@errorFieldPasswordTooLong": {
-    "description": "Error message on the password screen. The limit is in bytes: letters outside A–Z (like ä) take two bytes."
+    "description": "Error message on the password screen, from the server or the app's own check before sending. The limit is in bytes: letters outside A–Z (like ä) take two bytes. The number must stay the app's maximum (maxPasswordBytes, a test checks it)."
   },
   "errorFieldPasswordNoChange": "The new password must be different from the current one.",
   "@errorFieldPasswordNoChange": {
-    "description": "Error message on the password screen."
+    "description": "Error message on the password screen, from the server or the app's own check before sending."
   },
   "errorFieldPassword": "Please choose a different new password.",
   "@errorFieldPassword": {
@@ -685,5 +1758,1512 @@
   "errorFieldFutureTakenAt": "The time can't be in the future.",
   "@errorFieldFutureTakenAt": {
     "description": "Error message when recording with a point in time in the future."
+  },
+  "commonCancel": "Cancel",
+  "@commonCancel": {
+    "description": "Button in dialogs that closes them without changing anything, e.g. 'Change name' and 'Log out?' in the settings, or 'Delete entry?'. Dialog button, at most about 15 characters."
+  },
+  "commonSave": "Save",
+  "@commonSave": {
+    "description": "Button in dialogs that saves the input, e.g. 'Change name' in the settings, and below the routine form. Also the button at the bottom of an entry right after an upload that keeps it (next to entryDiscard, half the width of the screen). Dialog button, at most about 15 characters."
+  },
+  "commonTryAgain": "Try again",
+  "@commonTryAgain": {
+    "description": "Button below an error message that repeats what failed, e.g. loading a screen or reaching the server at the start; also on an entry whose reading failed, where it sends the document to be read again. At most about 20 characters."
+  },
+  "commonLogOut": "Log out",
+  "@commonLogOut": {
+    "description": "Ends the login on this phone: list tile in the settings, button in the 'Log out?' dialog, and the button below 'Choose your password'. Dialog button, at most about 15 characters."
+  },
+  "commonContinue": "Continue",
+  "@commonContinue": {
+    "description": "Button in a dialog that explains something and goes on to the next step, e.g. before the phone asks for the permission for reminders. Dialog button, at most about 15 characters."
+  },
+  "commonLater": "Later",
+  "@commonLater": {
+    "description": "Button in a dialog that closes it without doing anything now, next to commonContinue. Dialog button, at most about 15 characters."
+  },
+  "commonUndo": "Undo",
+  "@commonUndo": {
+    "description": "Button in a message at the bottom of the screen that takes back what the message reports, e.g. 'Vitamin D done.' At most about 12 characters."
+  },
+  "commonDelete": "Delete",
+  "@commonDelete": {
+    "description": "Button that deletes something, e.g. a routine or an entry whose reading failed; also the button of the dialog that asks whether to. Dialog button, at most about 15 characters."
+  },
+  "commonEdit": "Edit",
+  "@commonEdit": {
+    "description": "Button that opens something for changing it, e.g. a routine. At most about 20 characters."
+  },
+  "commonClose": "Close",
+  "@commonClose": {
+    "description": "Button that closes a page or a sheet without changing anything. At most about 15 characters."
+  },
+  "commonOk": "OK",
+  "@commonOk": {
+    "description": "Button that confirms the input of a dialog, e.g. a time. Dialog button, at most about 15 characters."
+  },
+  "commonLoading": "Loading",
+  "@commonLoading": {
+    "description": "Screen reader only: grey placeholder shapes while a screen loads for the first time, e.g. the timeline or an answer. Never shown as text."
+  },
+  "loginLogIn": "Log in",
+  "@loginLogIn": {
+    "description": "Login screen: title in the app bar and the button that sends username and password. App bar, at most about 20 characters."
+  },
+  "loginWelcome": "Welcome to Lifelog",
+  "@loginWelcome": {
+    "description": "Login screen: heading above the fields. 'Lifelog' is the name of the app; never translate it. At most about 30 characters."
+  },
+  "loginUsername": "Username",
+  "@loginUsername": {
+    "description": "Login screen: label of the field for the username (the account name we give out, lowercase letters and digits). At most about 20 characters."
+  },
+  "loginPassword": "Password",
+  "@loginPassword": {
+    "description": "Login screen: label of the password field. At most about 20 characters."
+  },
+  "loginMissingFields": "Please enter your username and password.",
+  "@loginMissingFields": {
+    "description": "Login screen: error below the fields when the username or the password is empty."
+  },
+  "loginForgotPassword": "Forgot your password? Get in touch with us.",
+  "@loginForgotPassword": {
+    "description": "Login screen: small hint below the button. There is no reset in the app; users contact the team, who give out the accounts. One or two lines."
+  },
+  "loginNoticeRelogin": "Please log in again.",
+  "@loginNoticeRelogin": {
+    "description": "Login screen: notice above the fields after the login ended without 'Log out' (it expired, or the server no longer accepts it)."
+  },
+  "loginMockAccounts": "Mock accounts: tester01 / {start} or admin / {admin}",
+  "@loginMockAccounts": {
+    "description": "Login screen, only while the app runs with sample data (mock) instead of a server: the test accounts to log in with. 'tester01' and 'admin' are usernames; never translate them.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "description": "Start password of tester01 in the mock; never translated.",
+        "example": "Startpasswort1"
+      },
+      "admin": {
+        "type": "String",
+        "description": "Password of admin in the mock; never translated.",
+        "example": "Adminpasswort1"
+      }
+    }
+  },
+  "mockBadge": "Mock",
+  "@mockBadge": {
+    "description": "Small badge in the app bar while the app shows sample data instead of a server ('mock' as in a test double). Very little room: at most about 6 characters."
+  },
+  "mockTooltip": "The app shows sample data, no backend connected.",
+  "@mockTooltip": {
+    "description": "Tooltip of the 'Mock' badge in the app bar: the data on the screens are samples, not from a server."
+  },
+  "passwordShow": "Show password",
+  "@passwordShow": {
+    "description": "Tooltip and screen reader text of the eye icon in a password field (login and password screen) while the password is hidden."
+  },
+  "passwordHide": "Hide password",
+  "@passwordHide": {
+    "description": "Tooltip and screen reader text of the eye icon in a password field while the password is visible."
+  },
+  "passwordChooseTitle": "Choose your password",
+  "@passwordChooseTitle": {
+    "description": "Password screen after the first login with a start password (the app cannot be used before): title in the app bar. App bar, at most about 20 characters; longer titles are cut off."
+  },
+  "passwordChangeTitle": "Change password",
+  "@passwordChangeTitle": {
+    "description": "Password screen opened from the settings: title in the app bar; also the list tile in the settings that opens it. App bar, at most about 20 characters."
+  },
+  "passwordMandatoryIntro": "You logged in with a start password. Please choose your own password now.",
+  "@passwordMandatoryIntro": {
+    "description": "Password screen after the first login: text above the fields. A start password is the one we gave out with the account."
+  },
+  "passwordCurrent": "Current password",
+  "@passwordCurrent": {
+    "description": "Password screen: label of the field for the password used so far (for a new account the start password). At most about 25 characters."
+  },
+  "passwordNew": "New password",
+  "@passwordNew": {
+    "description": "Password screen: label of the field for the new password. At most about 25 characters."
+  },
+  "passwordNewHelper": "At least {min} characters, at most {max} bytes (letters like ä count twice).",
+  "@passwordNewHelper": {
+    "description": "Password screen: help text below 'New password'. The upper limit is in bytes: letters outside A–Z (like ä) take two bytes. At most two lines.",
+    "placeholders": {
+      "min": {
+        "type": "int",
+        "description": "Smallest number of characters.",
+        "example": "10"
+      },
+      "max": {
+        "type": "int",
+        "description": "Largest number of bytes in UTF-8.",
+        "example": "72"
+      }
+    }
+  },
+  "passwordRepeat": "Repeat new password",
+  "@passwordRepeat": {
+    "description": "Password screen: label of the field where the new password is typed a second time. At most about 25 characters."
+  },
+  "passwordSave": "Save password",
+  "@passwordSave": {
+    "description": "Password screen: button that sends the new password. At most about 25 characters."
+  },
+  "passwordChanged": "Password changed. Other devices have been logged out.",
+  "@passwordChanged": {
+    "description": "Snack bar after the new password was saved. The login on every other phone of this account has ended; this phone stays logged in."
+  },
+  "passwordErrorCurrentMissing": "Please enter your current password.",
+  "@passwordErrorCurrentMissing": {
+    "description": "Password screen: error below the fields when 'Current password' is empty (the app's own check before sending)."
+  },
+  "passwordErrorMismatch": "The two new passwords do not match.",
+  "@passwordErrorMismatch": {
+    "description": "Password screen: error below the fields when 'New password' and 'Repeat new password' differ (the app's own check before sending)."
+  },
+  "consentTitle": "Before you start",
+  "@consentTitle": {
+    "description": "Consent screen before the app can be used: title in the app bar. Also the heading above the text when it is opened from the settings. App bar, at most about 20 characters; longer titles are cut off. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion."
+  },
+  "consentPrivacyNotice": "Privacy notice",
+  "@consentPrivacyNotice": {
+    "description": "The consent notice opened from the settings, only for reading: title in the app bar; also the list tile in the settings that opens it. App bar, at most about 25 characters. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion."
+  },
+  "consentNotNow": "Not now",
+  "@consentNotNow": {
+    "description": "Consent screen: left button; the user does not agree and is logged out. Two buttons share one row, at most about 12 characters. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion."
+  },
+  "consentAgree": "Agree",
+  "@consentAgree": {
+    "description": "Consent screen: right button; the user agrees to the notice. consentP7 quotes this text. Two buttons share one row, at most about 12 characters. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion."
+  },
+  "consentVersionLabel": "Version {version}",
+  "@consentVersionLabel": {
+    "description": "Consent notice: small line below the text. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "description": "Version of the consent notice, a date in the form YYYY-MM-DD; never reformatted.",
+        "example": "2026-11-26"
+      }
+    }
+  },
+  "consentP1": "Lifelog is a test version from a software practical course at the University of Salzburg (Dylan Müller and Dogan Bräuer, supervised by Prof. Pree). There may be errors. The AI's answers can be wrong and are not medical advice.",
+  "@consentP1": {
+    "description": "Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 1 of 7. No colon with a space within the first 40 characters, otherwise the beginning would be shown in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion."
+  },
+  "consentP2": "What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany and stored in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.",
+  "@consentP2": {
+    "description": "Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 2 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Keep the product names. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion."
+  },
+  "consentP3": "Routines and reminders: Your routines and what you log for them (done, skipped, amounts) are also stored at MongoDB Atlas in Frankfurt. They are not sent to Google Gemini. Reminders are planned by the app on your phone only; a routine's name can appear in the notification there.",
+  "@consentP3": {
+    "description": "Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 3 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Keep the product names. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion."
+  },
+  "consentP4": "Who can see your data: Your documents and routines are visible only to you; other users have no access. Only the people responsible for running Lifelog and the providers named above have access to the server and the database. We only look at your content if it is needed to fix a problem and you have agreed beforehand.",
+  "@consentP4": {
+    "description": "Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 4 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion."
+  },
+  "consentP5": "How long: After the test phase we delete everything, unless you want to keep your account. There is no backup copy. Data can be lost if a technical error occurs.",
+  "@consentP5": {
+    "description": "Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 5 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion."
+  },
+  "consentP6": "Withdrawing consent: You can withdraw your consent at any time. Write to {email} and we will delete your account with all your data.",
+  "@consentP6": {
+    "description": "Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 6 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "description": "Email address of the person responsible.",
+        "example": "name@example.com"
+      }
+    }
+  },
+  "consentP7": "Health data is specially protected. By tapping “Agree”, you explicitly consent to us processing it in this way for this test.",
+  "@consentP7": {
+    "description": "Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 7 of 7. No colon with a space within the first 40 characters, otherwise the beginning would be shown in bold. Must quote the button exactly as in consentAgree. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion."
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Settings screen: title in the app bar; also the tooltip and screen reader text of the large gear button on the home screen that opens it. App bar, at most about 20 characters."
+  },
+  "settingsLoggedInAs": "Logged in as {name} ({username})",
+  "@settingsLoggedInAs": {
+    "description": "Settings screen: first line, who is logged in on this phone.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The display name the user chose.",
+        "example": "Erika"
+      },
+      "username": {
+        "type": "String",
+        "description": "The username for the login.",
+        "example": "tester01"
+      }
+    }
+  },
+  "settingsChangeName": "Change name",
+  "@settingsChangeName": {
+    "description": "Settings screen: list tile that opens the dialog for the display name; also the title of that dialog. At most about 25 characters."
+  },
+  "settingsNameLabel": "Your name",
+  "@settingsNameLabel": {
+    "description": "'Change name' dialog: label of the text field, the name the app shows for the user (not the username for the login). At most about 25 characters."
+  },
+  "settingsNameHelper": "1 to {max} characters",
+  "@settingsNameHelper": {
+    "description": "'Change name' dialog: help text below the field. At most about 30 characters.",
+    "placeholders": {
+      "max": {
+        "type": "int",
+        "description": "Largest number of characters.",
+        "example": "50"
+      }
+    }
+  },
+  "settingsNameChanged": "Name changed.",
+  "@settingsNameChanged": {
+    "description": "Snack bar after the new display name was saved."
+  },
+  "settingsIconSizeTitle": "Icon size",
+  "@settingsIconSizeTitle": {
+    "description": "Settings screen: heading of the choice Normal, Large or Extra large for the status icons. At most about 25 characters."
+  },
+  "settingsIconSizeSubtitle": "For the status icons in the timeline and in entries.",
+  "@settingsIconSizeSubtitle": {
+    "description": "Settings screen: explanation below 'Icon size'. At most two lines."
+  },
+  "settingsShowNextReminder": "Show next reminder now",
+  "@settingsShowNextReminder": {
+    "description": "Settings screen, only in debug builds: list tile that shows the next reminder of today at once, for trying it out. At most about 35 characters."
+  },
+  "settingsDebugOnly": "Developer version only",
+  "@settingsDebugOnly": {
+    "description": "Settings screen, only in debug builds: second line of 'Show next reminder now'. At most about 35 characters."
+  },
+  "settingsNoReminderLeft": "Nothing else is due today.",
+  "@settingsNoReminderLeft": {
+    "description": "Snack bar after 'Show next reminder now' (only in debug builds) when no routine is due today anymore."
+  },
+  "settingsLogoutTitle": "Log out?",
+  "@settingsLogoutTitle": {
+    "description": "Title of the dialog that asks before logging out. At most about 20 characters."
+  },
+  "settingsLogoutMessage": "Next time you open the app, you will need your username and password again.",
+  "@settingsLogoutMessage": {
+    "description": "Text of the 'Log out?' dialog. Its buttons are commonCancel and commonLogOut."
+  },
+  "modulesComingSoon": "Coming soon",
+  "@modulesComingSoon": {
+    "description": "Home screen: small label on the tile of a module that cannot be used yet. One line, at most about 18 characters; longer texts are cut off."
+  },
+  "modulesComingSoonLabel": "{module}, coming soon",
+  "@modulesComingSoonLabel": {
+    "description": "Home screen: screen reader text of the tile of a module that cannot be used yet.",
+    "placeholders": {
+      "module": {
+        "type": "String",
+        "description": "Name of the module in the app's language, e.g. moduleSport.",
+        "example": "Sport"
+      }
+    }
+  },
+  "navHome": "Home",
+  "@navHome": {
+    "description": "Large button with an arrow on the left in the app bar of a module, back to the home screen with all modules. At most about 8 characters; longer texts get smaller."
+  },
+  "navTimeline": "Timeline",
+  "@navTimeline": {
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the list of all entries by date. Four tabs share one row, at most about 10 characters."
+  },
+  "navRoutines": "Routines",
+  "@navRoutines": {
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the routines with their reminders. Four tabs share one row, at most about 10 characters."
+  },
+  "navUpload": "Upload",
+  "@navUpload": {
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for adding photos, PDFs, text and voice notes. Four tabs share one row, at most about 10 characters. A verb."
+  },
+  "navAsk": "Ask",
+  "@navAsk": {
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for questions about the user's documents. Four tabs share one row, at most about 10 characters. A verb."
+  },
+  "timelineSortBy": "Sort by",
+  "@timelineSortBy": {
+    "description": "Timeline: tooltip and screen reader text of the sort button in the app bar. It opens a menu with timelineSortDocumentDate and timelineSortImportedAt. At most about 20 characters."
+  },
+  "timelineSortDocumentDate": "By document date",
+  "@timelineSortDocumentDate": {
+    "description": "Timeline, menu of the sort button: sort the entries by the date written on the document. Menu item, at most about 25 characters."
+  },
+  "timelineSortImportedAt": "By date added",
+  "@timelineSortImportedAt": {
+    "description": "Timeline, menu of the sort button: sort the entries by the day and time they were added to the app (uploaded, typed or spoken). Menu item, at most about 25 characters."
+  },
+  "timelineOrderDescTooltip": "Newest first (tap: oldest first)",
+  "@timelineOrderDescTooltip": {
+    "description": "Timeline: tooltip and screen reader text of the arrow button in the app bar while the newest entries come first. In brackets what a tap does. At most about 40 characters."
+  },
+  "timelineOrderAscTooltip": "Oldest first (tap: newest first)",
+  "@timelineOrderAscTooltip": {
+    "description": "Timeline: tooltip and screen reader text of the arrow button in the app bar while the oldest entries come first. In brackets what a tap does. At most about 40 characters."
+  },
+  "timelineSortLine": "{sort, select, documentDate{Document date} other{Date added}} · {order, select, desc{newest first} other{oldest first}}",
+  "@timelineSortLine": {
+    "description": "Timeline: small line below the title in the app bar that says how the entries are sorted, e.g. 'Document date · newest first'. Wraps with large text; should fit in one line of about 35 characters.",
+    "placeholders": {
+      "sort": {
+        "type": "String",
+        "description": "The sort: documentDate (the date on the document) or importedAt (when the entry was added to the app).",
+        "example": "documentDate"
+      },
+      "order": {
+        "type": "String",
+        "description": "The order: desc (newest first) or asc (oldest first).",
+        "example": "desc"
+      }
+    }
+  },
+  "timelineReviewAll": "Check all ({count})",
+  "@timelineReviewAll": {
+    "description": "Timeline: button above the list. Opens the entries whose details the user should still check, one after another. Button, at most about 20 characters plus the number.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many entries ask to be checked, 1 or more.",
+        "example": "3"
+      }
+    }
+  },
+  "timelineRetryAll": "Try all again ({count})",
+  "@timelineRetryAll": {
+    "description": "Timeline: button above the list, shown from 2 entries whose reading failed. Sends all of them to be read again. Button, at most about 25 characters plus the number.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many entries failed, 2 or more.",
+        "example": "2"
+      }
+    }
+  },
+  "timelineRetried": "{count, plural, =1{1 entry is being processed again.} other{{count} entries are being processed again.}}",
+  "@timelineRetried": {
+    "description": "Timeline: message at the bottom after timelineRetryAll: how many failed entries are being read again.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many entries were sent again.",
+        "example": "2"
+      }
+    }
+  },
+  "timelineRetriedStopped": "{count, plural, =1{1 entry is being processed again.} other{{count} entries are being processed again.}} {error}",
+  "@timelineRetriedStopped": {
+    "description": "Timeline: like timelineRetried, if sending them again stopped early, e.g. at the daily limit. The message of the error follows.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many entries were sent again before it stopped; can be 0.",
+        "example": "1"
+      },
+      "error": {
+        "type": "String",
+        "description": "The error message that stopped it, one or two full sentences, e.g. errorLimitReached.",
+        "example": "You've reached your daily limit. You can continue tomorrow."
+      }
+    }
+  },
+  "timelineFailedFallback": "Reading didn't work.",
+  "@timelineFailedFallback": {
+    "description": "Timeline: line below the title of an entry whose reading failed, if the server gives no reason (older server). Red, at most two lines."
+  },
+  "timelineIssuerUnknown": "Issuer unknown",
+  "@timelineIssuerUnknown": {
+    "description": "Timeline: line below the title of a read entry if no issuer (doctor, lab, hospital) was found on the document. At most about 25 characters."
+  },
+  "timelineImportedAt": "Added: {dateTime}",
+  "@timelineImportedAt": {
+    "description": "Timeline, when sorted by date added: line below the issuer with the day and time the entry was added to the app.",
+    "placeholders": {
+      "dateTime": {
+        "type": "String",
+        "description": "Date and time, already in the app's language.",
+        "example": "Nov 3, 2026, 19:42"
+      }
+    }
+  },
+  "timelineNoDate": "no date",
+  "@timelineNoDate": {
+    "description": "Timeline: in place of the date of a read entry without a document date, in italics on the right of its title. Lower case, at most about 12 characters."
+  },
+  "timelineGroupNotReady": "Not ready yet",
+  "@timelineGroupNotReady": {
+    "description": "Timeline: header of the group at the top with the entries that are still being read or whose reading failed. At most about 25 characters."
+  },
+  "timelineGroupNoDate": "No date",
+  "@timelineGroupNoDate": {
+    "description": "Timeline, sorted by document date: header of the group at the end with the entries without a document date. At most about 25 characters."
+  },
+  "timelineEmptyTitle": "No documents yet.",
+  "@timelineEmptyTitle": {
+    "description": "Timeline: title below a large icon when the module has no entries yet."
+  },
+  "timelineEmptyText": "Upload a photo, a PDF or a text. It will then show up here in the timeline.",
+  "@timelineEmptyText": {
+    "description": "Timeline: explanation below timelineEmptyTitle."
+  },
+  "timelineEmptyUpload": "Upload document",
+  "@timelineEmptyUpload": {
+    "description": "Timeline: button below timelineEmptyText that opens the upload page. Button, at most about 25 characters."
+  },
+  "entryLoadingTitle": "Entry",
+  "@entryLoadingTitle": {
+    "description": "Entry view: title in the app bar while the entry is loading. App bar, at most about 20 characters."
+  },
+  "entrySeriesPosition": "{number} of {count}",
+  "@entrySeriesPosition": {
+    "description": "Entry view in the series of timelineReviewAll: small line below the title, which entry of how many it is.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "description": "The place of this entry in the series, from 1.",
+        "example": "2"
+      },
+      "count": {
+        "type": "int",
+        "description": "How many entries the series has.",
+        "example": "5"
+      }
+    }
+  },
+  "entryDelete": "Delete entry",
+  "@entryDelete": {
+    "description": "Entry view: tooltip and screen reader text of the bin icon in the app bar. At most about 20 characters."
+  },
+  "entryDeleteTitle": "Delete entry?",
+  "@entryDeleteTitle": {
+    "description": "Title of the dialog that asks before an entry is deleted, with the buttons commonCancel and commonDelete. At most about 25 characters."
+  },
+  "entryDeleteText": "The entry, its original file and its search data will be deleted for good.",
+  "@entryDeleteText": {
+    "description": "Text of the dialog entryDeleteTitle: what deleting removes. 'Search data' are the sections of the text that questions are answered from."
+  },
+  "entryMessageCorrected": "Change saved.",
+  "@entryMessageCorrected": {
+    "description": "Entry view: message at the bottom after a changed value (type, date, issuer or a detail) was saved."
+  },
+  "entryMessageDeleted": "Entry deleted.",
+  "@entryMessageDeleted": {
+    "description": "Message at the bottom of the timeline after an entry was deleted."
+  },
+  "entryMessageSaved": "Saved.",
+  "@entryMessageSaved": {
+    "description": "Message at the bottom of the timeline after commonSave kept a new entry right after its upload."
+  },
+  "entryMessageSavedNotReviewed": "Saved, but not marked as checked: {error}",
+  "@entryMessageSavedNotReviewed": {
+    "description": "Like entryMessageSaved, if marking the entry as checked at the same time failed. The message of the error follows.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "description": "The error message, a full sentence, e.g. errorNetworkOffline.",
+        "example": "No connection to the server. Please check your internet connection."
+      }
+    }
+  },
+  "entryMessageDiscarded": "Discarded.",
+  "@entryMessageDiscarded": {
+    "description": "Message at the bottom of the timeline after entryDiscard deleted a new entry right after its upload."
+  },
+  "entryMessageRetrying": "Processing again.",
+  "@entryMessageRetrying": {
+    "description": "Entry view: message at the bottom after commonTryAgain sent an entry whose reading failed to be read again."
+  },
+  "entryMessageReviewed": "Marked as checked.",
+  "@entryMessageReviewed": {
+    "description": "Entry view: message at the bottom after entryMarkReviewed."
+  },
+  "entryMarkReviewed": "Checked",
+  "@entryMarkReviewed": {
+    "description": "Entry view: button in the bar at the bottom of an entry whose details the user should check; the user says they have checked them. In the series of timelineReviewAll next to entrySkip, half the width of the screen. Button, at most about 15 characters."
+  },
+  "entrySkip": "Skip",
+  "@entrySkip": {
+    "description": "Entry view in the series of timelineReviewAll: button at the bottom that goes on to the next entry without marking this one. Half the width of the screen, at most about 15 characters."
+  },
+  "entryDiscard": "Discard",
+  "@entryDiscard": {
+    "description": "Entry view right after an upload: button at the bottom next to commonSave that deletes the new entry at once. Half the width of the screen, at most about 15 characters."
+  },
+  "entryReviewNotice": "Please check the details found and change them with the pencil if needed. Then save or discard.",
+  "@entryReviewNotice": {
+    "description": "Entry view right after an upload: note at the top. The pencil is the edit button next to each value; save and discard are the buttons commonSave and entryDiscard at the bottom."
+  },
+  "entryProcessingText": "Reading takes about 20 to 60 seconds. You can close the app.",
+  "@entryProcessingText": {
+    "description": "Entry view of an entry that is still being read: text below statusEntryProcessing."
+  },
+  "entryFailedFallback": "The document couldn't be read.",
+  "@entryFailedFallback": {
+    "description": "Entry view of an entry whose reading failed, if the server gives no reason (older server)."
+  },
+  "entrySectionDocument": "Document",
+  "@entrySectionDocument": {
+    "description": "Entry view: header of the first section with type, document date, issuer and when it was added. At most about 25 characters."
+  },
+  "entrySectionFacts": "Details found",
+  "@entrySectionFacts": {
+    "description": "Entry view: header of the section with the details read from the document (name, value, unit, e.g. a lab value). At most about 25 characters."
+  },
+  "entrySectionFullText": "Full text",
+  "@entrySectionFullText": {
+    "description": "Entry view: header of the section with the whole text of the document. At most about 25 characters."
+  },
+  "entryFieldType": "Type",
+  "@entryFieldType": {
+    "description": "Entry view: name of the field with the kind of document (e.g. Lab report); also the label of the field in the dialog correctionType. At most about 20 characters."
+  },
+  "entryFieldDocumentDate": "Document date",
+  "@entryFieldDocumentDate": {
+    "description": "Entry view: name of the field with the date written on the document; also the title of the view that shows it in the original. At most about 20 characters."
+  },
+  "entryFieldIssuer": "Issued by",
+  "@entryFieldIssuer": {
+    "description": "Entry view: name of the field with who issued the document (doctor, lab, hospital); also the label of the field in the dialog correctionIssuer and the title of the view that shows it in the original. At most about 20 characters."
+  },
+  "entryFieldImportedAt": "Added",
+  "@entryFieldImportedAt": {
+    "description": "Entry view: name of the field with the day and time the entry was added to the app (uploaded, typed or spoken). Cannot be changed. At most about 20 characters."
+  },
+  "entryNotDetected": "not detected",
+  "@entryNotDetected": {
+    "description": "Entry view: value of the document date or the issuer if none was found on the document. Lower case, at most about 20 characters."
+  },
+  "entryImportDateValue": "{date} (date added)",
+  "@entryImportDateValue": {
+    "description": "Entry view: value of the document date of a typed or spoken text without a date; the app took the day it was added.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The day the entry was added, already in the app's language.",
+        "example": "Nov 23, 2026"
+      }
+    }
+  },
+  "entryImportDateNote": "The text had no date. Added at {time}.",
+  "@entryImportDateNote": {
+    "description": "Entry view: grey note below entryImportDateValue.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The time of day it was added, already in the app's language.",
+        "example": "10:46"
+      }
+    }
+  },
+  "entryNoFacts": "No details found.",
+  "@entryNoFacts": {
+    "description": "Entry view: in the section entrySectionFacts if no details were found on the document."
+  },
+  "entryFullTextNote": "The full text can't be changed in the prototype.",
+  "@entryFullTextNote": {
+    "description": "Entry view: small note below the full text. The prototype is this test version of the app."
+  },
+  "entryCorrected": "{field, select, value{Value changed (detected: {recognized})} unit{Unit changed (detected: {recognized})} other{Changed (detected: {recognized})}}",
+  "@entryCorrected": {
+    "description": "Entry view: note below a value the user changed, with what Lifelog detected at first.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "description": "Which part was changed: value or unit of a detail, other for type, document date and issuer.",
+        "example": "value"
+      },
+      "recognized": {
+        "type": "String",
+        "description": "What Lifelog detected at first, as on the document (never translated); a date or type in the app's language.",
+        "example": "6,3"
+      }
+    }
+  },
+  "entryCorrectedNothing": "{field, select, value{Value changed (nothing detected)} unit{Unit changed (nothing detected)} other{Changed (nothing detected)}}",
+  "@entryCorrectedNothing": {
+    "description": "Entry view: like entryCorrected, if Lifelog detected nothing there at first.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "description": "Which part was changed: value or unit of a detail, other for type, document date and issuer.",
+        "example": "unit"
+      }
+    }
+  },
+  "entryCorrectedFound": "{hint} · found in original",
+  "@entryCorrectedFound": {
+    "description": "Entry view: entryCorrected or entryCorrectedNothing when the changed value was found in the original file.",
+    "placeholders": {
+      "hint": {
+        "type": "String",
+        "description": "The note entryCorrected or entryCorrectedNothing; for a detail with changed value and unit both, on two lines.",
+        "example": "Value changed (detected: 6,3)"
+      }
+    }
+  },
+  "entryCorrectedNotFound": "{hint} · not found in original",
+  "@entryCorrectedNotFound": {
+    "description": "Entry view: entryCorrected or entryCorrectedNothing when the changed value could not be found in the original file. Like statusNotFoundInOriginal, careful: not found does not mean wrong.",
+    "placeholders": {
+      "hint": {
+        "type": "String",
+        "description": "The note entryCorrected or entryCorrectedNothing; for a detail with changed value and unit both, on two lines.",
+        "example": "Value changed (detected: 2)"
+      }
+    }
+  },
+  "correctionType": "Change type",
+  "@correctionType": {
+    "description": "Entry view: tooltip and screen reader text of the pencil next to entryFieldType; also the title of the dialog that changes it. At most about 25 characters."
+  },
+  "correctionDocumentDate": "Change document date",
+  "@correctionDocumentDate": {
+    "description": "Entry view: tooltip and screen reader text of the pencil next to entryFieldDocumentDate. At most about 30 characters."
+  },
+  "correctionIssuer": "Change issuer",
+  "@correctionIssuer": {
+    "description": "Entry view: tooltip and screen reader text of the pencil next to entryFieldIssuer; also the title of the dialog that changes it. At most about 25 characters."
+  },
+  "correctionFact": "Change {name}",
+  "@correctionFact": {
+    "description": "Entry view: tooltip and screen reader text of the pencil next to a detail; also the title of the dialog that changes its value and unit.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the detail as on the document, never translated.",
+        "example": "Hämoglobin"
+      }
+    }
+  },
+  "entryFileKindPdf": "PDF",
+  "@entryFileKindPdf": {
+    "description": "Entry view, card of the original file: the kind of file, after its size ('340 KB · PDF'). At most about 10 characters."
+  },
+  "entryFileKindText": "Text",
+  "@entryFileKindText": {
+    "description": "Entry view, card of the original file: the kind of file of a typed or spoken text, after its size. At most about 10 characters."
+  },
+  "entryFileKindImage": "Photo",
+  "@entryFileKindImage": {
+    "description": "Entry view, card of the original file: the kind of file of a photo or other image, after its size. At most about 10 characters."
+  },
+  "entryFileLine": "{size} · {kind}",
+  "@entryFileLine": {
+    "description": "Entry view, card of the original file: the line below the file name.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "description": "The size of the file, already in the app's language, e.g. commonFileSizeBytes or '2.4 MB'.",
+        "example": "340 KB"
+      },
+      "kind": {
+        "type": "String",
+        "description": "entryFileKindPdf, entryFileKindText or entryFileKindImage.",
+        "example": "PDF"
+      }
+    }
+  },
+  "entryFileLoadFailed": "The original file couldn't be loaded.",
+  "@entryFileLoadFailed": {
+    "description": "Entry view, card of the original file: in place of the preview of a photo that could not be loaded."
+  },
+  "entryOpenOriginal": "Open original",
+  "@entryOpenOriginal": {
+    "description": "Entry view, card of the original file: button that shows the original file (photo, PDF or text) on its own page. Button, at most about 25 characters."
+  },
+  "verificationNotChecked": "Not checked",
+  "@verificationNotChecked": {
+    "description": "Entry view, summary of the check at the top: Lifelog has not compared the values with the original (the reason is in the line below). Neutral, not an error."
+  },
+  "verificationNoValues": "No values to check",
+  "@verificationNoValues": {
+    "description": "Entry view, summary of the check: the entry has no date, issuer or details found that could be looked for in the original."
+  },
+  "verificationAllFound": "{total, plural, =1{The value was found in the original} other{All {total} values found in the original}}",
+  "@verificationAllFound": {
+    "description": "Entry view, summary of the check: every value (document date, issuer, details found) was found in the original file.",
+    "placeholders": {
+      "total": {
+        "type": "int",
+        "description": "How many values were looked for.",
+        "example": "6"
+      }
+    }
+  },
+  "verificationSomeFound": "{total, plural, =1{{found} of {total} value found in the original} other{{found} of {total} values found in the original}}",
+  "@verificationSomeFound": {
+    "description": "Entry view, summary of the check: some values were not found in the original file. Careful wording: not found does not mean wrong.",
+    "placeholders": {
+      "found": {
+        "type": "int",
+        "description": "How many values were found.",
+        "example": "5"
+      },
+      "total": {
+        "type": "int",
+        "description": "How many values were looked for.",
+        "example": "6"
+      }
+    }
+  },
+  "verificationWithPercent": "{sentence} ({percent})",
+  "@verificationWithPercent": {
+    "description": "Entry view, summary of the check: verificationSomeFound with the share the backend computed.",
+    "placeholders": {
+      "sentence": {
+        "type": "String",
+        "description": "The text of verificationSomeFound.",
+        "example": "5 of 6 values found in the original"
+      },
+      "percent": {
+        "type": "String",
+        "description": "The share in the app's language, with the percent sign.",
+        "example": "83%"
+      }
+    }
+  },
+  "verificationSourceCorrected": "{source} · {count, plural, =1{1 value changed} other{{count} values changed}}",
+  "@verificationSourceCorrected": {
+    "description": "Entry view, second line of the summary of the check: what Lifelog compared against, and how many values the user changed.",
+    "placeholders": {
+      "source": {
+        "type": "String",
+        "description": "One of the verificationSource texts.",
+        "example": "Check against the PDF's text layer"
+      },
+      "count": {
+        "type": "int",
+        "description": "How many values the user changed.",
+        "example": "1"
+      }
+    }
+  },
+  "verificationSourcePdfText": "Check against the PDF's text layer",
+  "@verificationSourcePdfText": {
+    "description": "Entry view, second line of the summary of the check: the values were looked for in the text stored inside the PDF."
+  },
+  "verificationSourceOcrPdf": "Check by text recognition in the scanned PDF",
+  "@verificationSourceOcrPdf": {
+    "description": "Entry view, second line of the summary of the check: the PDF is a scan; its text was read with text recognition (OCR)."
+  },
+  "verificationSourceOcrPhoto": "Check by text recognition in the photo",
+  "@verificationSourceOcrPhoto": {
+    "description": "Entry view, second line of the summary of the check: the text of the photo was read with text recognition (OCR)."
+  },
+  "verificationSourceOcr": "Check by text recognition",
+  "@verificationSourceOcr": {
+    "description": "Entry view, second line of the summary of the check: text recognition (OCR) for a file that is neither PDF nor photo."
+  },
+  "verificationSourceText": "Check against the typed text",
+  "@verificationSourceText": {
+    "description": "Entry view, second line of the summary of the check: the entry is a typed or spoken text, and the values were looked for in it."
+  },
+  "verificationSourceMixed": "Check against text layer and text recognition in the PDF",
+  "@verificationSourceMixed": {
+    "description": "Entry view, second line of the summary of the check: some pages of the PDF had a text layer, others were read with text recognition."
+  },
+  "verificationSourceUnknown": "Check against original",
+  "@verificationSourceUnknown": {
+    "description": "Entry view, second line of the summary of the check: the backend did not say how it read the original."
+  },
+  "verificationReasonOcrUnavailable": "Checking isn't set up on this server.",
+  "@verificationReasonOcrUnavailable": {
+    "description": "Entry view, second line of verificationNotChecked: the server has no text recognition. Neutral, not an error."
+  },
+  "verificationReasonOcrFailed": "The original couldn't be read for the check.",
+  "@verificationReasonOcrFailed": {
+    "description": "Entry view, second line of verificationNotChecked: reading the original for the check failed."
+  },
+  "verificationReasonUnsupportedFileType": "This file type can't be checked.",
+  "@verificationReasonUnsupportedFileType": {
+    "description": "Entry view, second line of verificationNotChecked: the check cannot read this kind of file."
+  },
+  "verificationReasonTooManyPages": "The PDF has more than 10 pages, so it isn't checked.",
+  "@verificationReasonTooManyPages": {
+    "description": "Entry view, second line of verificationNotChecked: long PDFs are not checked."
+  },
+  "verificationReasonImageTooLarge": "The image is too large to check.",
+  "@verificationReasonImageTooLarge": {
+    "description": "Entry view, second line of verificationNotChecked: the photo is too large for text recognition."
+  },
+  "verificationReasonNoText": "No readable text was found in the original.",
+  "@verificationReasonNoText": {
+    "description": "Entry view, second line of verificationNotChecked: the original has no text that could be read, e.g. a photo of a vaccination card."
+  },
+  "verificationReasonNotRun": "This entry hasn't been checked yet.",
+  "@verificationReasonNotRun": {
+    "description": "Entry view, second line of verificationNotChecked: the check has not run, or the backend gave a reason the app does not know."
+  },
+  "verificationExplanationTooltip": "What does the check mean?",
+  "@verificationExplanationTooltip": {
+    "description": "Entry view: tooltip and screen reader label of the info button next to the summary of the check; it opens the explanation."
+  },
+  "verificationExplanationTitle": "How Lifelog checks the values",
+  "@verificationExplanationTitle": {
+    "description": "Explanation of the check (bottom sheet): title."
+  },
+  "verificationExplanationIntro": "Lifelog reads the original a second time, separately from the analysis: the text layer of a PDF, text recognition for photos and scans, and typed text as it is. Then it looks for the document date, the issuer and each detail found in it.",
+  "@verificationExplanationIntro": {
+    "description": "Explanation of the check: how the second reading works."
+  },
+  "verificationFoundLabel": "No mark: found in original",
+  "@verificationFoundLabel": {
+    "description": "Explanation of the check: what a value without a mark means. Title of a short paragraph."
+  },
+  "verificationFoundText": "The value is in the original just like this.",
+  "@verificationFoundText": {
+    "description": "Explanation of the check: text below verificationFoundLabel."
+  },
+  "verificationNotFoundText": "The value couldn't be found in the original. That doesn't mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.",
+  "@verificationNotFoundText": {
+    "description": "Explanation of the check: text below statusNotFoundInOriginal. Careful wording: not found does not mean wrong."
+  },
+  "verificationAfterCorrection": "After a change, Lifelog looks for the new value in the original. Type and date added are not checked.",
+  "@verificationAfterCorrection": {
+    "description": "Explanation of the check: what happens after the user changes a value."
+  },
+  "verificationNotMedical": "The check says nothing about whether a value is medically fine.",
+  "@verificationNotMedical": {
+    "description": "Explanation of the check: the app gives no medical assessment."
+  },
+  "verificationShowInOriginal": "Show in original",
+  "@verificationShowInOriginal": {
+    "description": "Entry view: screen reader hint of a value with a known place in the original file; a double tap shows that place."
+  },
+  "verificationEngine": "Program: {engine}",
+  "@verificationEngine": {
+    "description": "Explanation of the check, small line at the end: the program that read the original.",
+    "placeholders": {
+      "engine": {
+        "type": "String",
+        "description": "Name and version of the program, from the backend; never translated.",
+        "example": "pdftotext 26.11.0"
+      }
+    }
+  },
+  "verificationCheckedAt": "Checked: {dateTime}",
+  "@verificationCheckedAt": {
+    "description": "Explanation of the check, small line at the end: when the check ran.",
+    "placeholders": {
+      "dateTime": {
+        "type": "String",
+        "description": "Date and time in the app's language.",
+        "example": "Nov 3, 2026, 19:42"
+      }
+    }
+  },
+  "verificationEngineCheckedAt": "Program: {engine} · Checked: {dateTime}",
+  "@verificationEngineCheckedAt": {
+    "description": "Explanation of the check, small line at the end: verificationEngine and verificationCheckedAt together.",
+    "placeholders": {
+      "engine": {
+        "type": "String",
+        "description": "Name and version of the program, from the backend; never translated.",
+        "example": "pdftotext 26.11.0"
+      },
+      "dateTime": {
+        "type": "String",
+        "description": "Date and time in the app's language.",
+        "example": "Nov 3, 2026, 19:42"
+      }
+    }
+  },
+  "correctionDetected": "{type} (detected)",
+  "@correctionDetected": {
+    "description": "Dialog correctionType: the type in the list that Lifelog detected at first, if the user changed the type before.",
+    "placeholders": {
+      "type": {
+        "type": "String",
+        "description": "Name of the type in the app's language.",
+        "example": "Lab report"
+      }
+    }
+  },
+  "correctionPickDate": "Choose date",
+  "@correctionPickDate": {
+    "description": "Choice after correctionDocumentDate (bottom sheet): opens the date picker."
+  },
+  "correctionRemoveDate": "Remove date",
+  "@correctionRemoveDate": {
+    "description": "Choice after correctionDocumentDate: the entry gets no document date."
+  },
+  "correctionRestoreDate": "Restore detected date: {date}",
+  "@correctionRestoreDate": {
+    "description": "Choice after correctionDocumentDate: back to the date Lifelog detected at first.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The detected date in the app's language.",
+        "example": "Oct 14, 2026"
+      }
+    }
+  },
+  "correctionRestoreNoDate": "Restore detected date: no date",
+  "@correctionRestoreNoDate": {
+    "description": "Choice after correctionDocumentDate: like correctionRestoreDate, if Lifelog detected no date at first."
+  },
+  "correctionPickDocumentDate": "Choose document date",
+  "@correctionPickDocumentDate": {
+    "description": "Date picker after correctionPickDate: its title."
+  },
+  "correctionIssuerHelp": "Leave empty to remove the issuer.",
+  "@correctionIssuerHelp": {
+    "description": "Dialog correctionIssuer: help below the text field."
+  },
+  "correctionValue": "Value",
+  "@correctionValue": {
+    "description": "Dialog correctionFact: label of the text field for the value of a detail found."
+  },
+  "correctionUnit": "Unit",
+  "@correctionUnit": {
+    "description": "Dialog correctionFact: label of the text field for the unit of a detail found."
+  },
+  "correctionValueHelp": "Exactly as on the document, e.g. “<0.5”.",
+  "@correctionValueHelp": {
+    "description": "Dialog correctionFact: help below the value field. The example is how a value is written on a document in this language."
+  },
+  "correctionUnitHelp": "Leave empty if there is no unit.",
+  "@correctionUnitHelp": {
+    "description": "Dialog correctionFact: help below the unit field."
+  },
+  "correctionClearIssuer": "Clear issuer",
+  "@correctionClearIssuer": {
+    "description": "Dialog correctionIssuer: tooltip of the button that empties the text field."
+  },
+  "correctionClearValue": "Clear value",
+  "@correctionClearValue": {
+    "description": "Dialog correctionFact: tooltip of the button that empties the value field."
+  },
+  "correctionClearUnit": "Clear unit",
+  "@correctionClearUnit": {
+    "description": "Dialog correctionFact: tooltip of the button that empties the unit field."
+  },
+  "correctionUseDetected": "Use detected value: {value}",
+  "@correctionUseDetected": {
+    "description": "Correction dialogs: button below a field the user changed before; puts back what Lifelog detected at first.",
+    "placeholders": {
+      "value": {
+        "type": "String",
+        "description": "What Lifelog detected, as on the document; never translated.",
+        "example": "6,3"
+      }
+    }
+  },
+  "correctionUseDetectedEmpty": "Use detected value: empty",
+  "@correctionUseDetectedEmpty": {
+    "description": "Correction dialogs: like correctionUseDetected, if Lifelog detected nothing there."
+  },
+  "reviewSeriesResult": "{reviewed, plural, =1{1 entry checked} other{{reviewed} entries checked}}, {skipped} skipped.",
+  "@reviewSeriesResult": {
+    "description": "Timeline: message at the bottom after the series of timelineReviewAll ends: how many entries were marked as checked and how many skipped.",
+    "placeholders": {
+      "reviewed": {
+        "type": "int",
+        "description": "How many entries were marked as checked.",
+        "example": "3"
+      },
+      "skipped": {
+        "type": "int",
+        "description": "How many entries were skipped.",
+        "example": "2"
+      }
+    }
+  },
+  "uploadCloudNotice": "Documents and voice notes are sent to Google Gemini (paid version) to be read. More about this in the privacy notice under Settings.",
+  "@uploadCloudNotice": {
+    "description": "Upload page: privacy notice in a card at the top, always shown. Says where documents and voice notes go. 'Google Gemini' is a product name, never translated. The privacy notice is the item consentPrivacyNotice in the settings; Settings is settingsTitle."
+  },
+  "uploadTakePhoto": "Take photo",
+  "@uploadTakePhoto": {
+    "description": "Upload page: first button, opens the camera. Button, at most about 25 characters."
+  },
+  "uploadChoosePhotos": "Choose photos",
+  "@uploadChoosePhotos": {
+    "description": "Upload page: button that opens the phone's photo gallery to choose one or more pictures of documents. Button, at most about 25 characters."
+  },
+  "uploadChoosePdfs": "Choose PDFs",
+  "@uploadChoosePdfs": {
+    "description": "Upload page: button that opens the phone's files to choose one or more PDF files. Button, at most about 25 characters."
+  },
+  "uploadTypeText": "Type text",
+  "@uploadTypeText": {
+    "description": "Upload page: button that opens a field to type, paste or dictate the content of a document instead of a photo. Button, at most about 25 characters. uploadAllowedWithDictation names this button; keep both the same."
+  },
+  "uploadAllowed": "You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to 100,000 characters.",
+  "@uploadAllowed": {
+    "description": "Upload page: small line below the buttons, when voice notes do not work right now. The file types are names, never translated. '10 MB' and '100,000' are limits of the server; keep the numbers, written as numbers are written in this language."
+  },
+  "uploadAllowedWithDictation": "You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to 100,000 characters. Under “Type text” you can also dictate the text (up to 5 minutes).",
+  "@uploadAllowedWithDictation": {
+    "description": "Upload page: like uploadAllowed, when voice notes work: the second sentence says that the text can also be spoken after tapping the button uploadTypeText (quoted with its exact text). '5 minutes' is the longest recording; keep the number."
+  },
+  "uploadPreparingPhotos": "Preparing photos …",
+  "@uploadPreparingPhotos": {
+    "description": "Upload page: next to a spinner while the gallery makes the chosen pictures smaller, which takes a while for many photos."
+  },
+  "uploadTextLabel": "Document text",
+  "@uploadTextLabel": {
+    "description": "Upload page, after uploadTypeText: label of the large text field for the content of a document. At most about 25 characters."
+  },
+  "uploadTextHint": "Type or paste the document's text",
+  "@uploadTextHint": {
+    "description": "Upload page: grey hint inside the empty field uploadTextLabel, when voice notes do not work right now."
+  },
+  "uploadTextHintDictation": "Type, paste or dictate the document's text",
+  "@uploadTextHintDictation": {
+    "description": "Upload page: grey hint inside the empty field uploadTextLabel, when the text can also be spoken (microphone button in the field)."
+  },
+  "uploadRecordVoiceNote": "Record voice note",
+  "@uploadRecordVoiceNote": {
+    "description": "Upload page: tooltip and screen reader text of the microphone button in the text field. Starts a recording that is turned into text."
+  },
+  "uploadSpeechUnavailable": "Voice notes aren't available right now.",
+  "@uploadSpeechUnavailable": {
+    "description": "Upload page: small grey line below the text field when the server can't turn speech into text right now. uploadCheckAgain is next to it."
+  },
+  "uploadCheckAgain": "Check again",
+  "@uploadCheckAgain": {
+    "description": "Upload page: text button next to uploadSpeechUnavailable; asks the server again whether voice notes work. Button, at most about 15 characters."
+  },
+  "uploadImport": "Add",
+  "@uploadImport": {
+    "description": "Upload page: main button in the bar below the text field; sends the typed text, which then opens as a new entry. Button, at most about 15 characters."
+  },
+  "uploadRemoveFile": "Remove file",
+  "@uploadRemoveFile": {
+    "description": "Upload page, list of chosen files: tooltip and screen reader text of the X next to a file; takes it out of the list (nothing was sent yet)."
+  },
+  "uploadAnotherPhoto": "Another photo",
+  "@uploadAnotherPhoto": {
+    "description": "Upload page, below the list of chosen files: button that opens the camera to add one more photo. Three buttons share a row and wrap; at most about 20 characters."
+  },
+  "uploadAddPhotos": "Add photos",
+  "@uploadAddPhotos": {
+    "description": "Upload page, below the list of chosen files: button that opens the gallery to add more pictures. Three buttons share a row and wrap; at most about 20 characters."
+  },
+  "uploadAddPdfs": "Add PDFs",
+  "@uploadAddPdfs": {
+    "description": "Upload page, below the list of chosen files: button that adds more PDF files. Three buttons share a row and wrap; at most about 20 characters."
+  },
+  "uploadSelection": "Upload ({count})",
+  "@uploadSelection": {
+    "description": "Upload page, below the list of chosen files: main button that sends all of them. Button, at most about 20 characters plus the number.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many files are in the list, 1 or more.",
+        "example": "3"
+      }
+    }
+  },
+  "uploadDiscardAll": "Discard all",
+  "@uploadDiscardAll": {
+    "description": "Upload page, below the list of chosen files: text button that empties the list without asking (nothing was sent yet). Button, at most about 20 characters."
+  },
+  "uploadLongBatch": "{count, plural, other{{count} files: Reading takes about {from} to {to} minutes. The app has to stay open while they are sent; reading goes on on the server.}}",
+  "@uploadLongBatch": {
+    "description": "Upload page: card below the list of chosen files from 50 files on. How long the server will take to read them, and that the app must stay open while it sends them (reading on the server goes on without the app). Only one branch, because count is always 50 or more; add branches if this language needs them.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many files are in the list, 50 or more.",
+        "example": "60"
+      },
+      "from": {
+        "type": "int",
+        "description": "The shortest time in minutes, about a third of count.",
+        "example": "20"
+      },
+      "to": {
+        "type": "int",
+        "description": "The longest time in minutes, the same as count.",
+        "example": "60"
+      }
+    }
+  },
+  "uploadProgress": "{sent} of {total} sent",
+  "@uploadProgress": {
+    "description": "Upload page: title of the card while the chosen files are sent one after another, above a progress bar. 'Sent' only: the server reads them later.",
+    "placeholders": {
+      "sent": {
+        "type": "int",
+        "description": "Files done so far, whatever came of them.",
+        "example": "3"
+      },
+      "total": {
+        "type": "int",
+        "description": "Files in this round.",
+        "example": "12"
+      }
+    }
+  },
+  "uploadDone": "{count, plural, =0{No new file sent.} =1{1 file sent. It is now being read in the background. You can follow it in the timeline.} other{{count} files sent. They are now being read in the background. You can follow them in the timeline.}}",
+  "@uploadDone": {
+    "description": "Upload page: title of the card once every chosen file has been sent. 0: none was new or possible (the lines below say why).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many files the server accepted.",
+        "example": "3"
+      }
+    }
+  },
+  "uploadCheckNewEntries": "Please check the new entries in the timeline.",
+  "@uploadCheckNewEntries": {
+    "description": "Upload page, card after sending several files to an older server that read them at once: asks to check what was read."
+  },
+  "uploadGoToTimeline": "Go to timeline",
+  "@uploadGoToTimeline": {
+    "description": "Upload page, card after sending: text button that switches to the timeline. Button, at most about 20 characters."
+  },
+  "uploadDuplicates": "{count} already uploaded",
+  "@uploadDuplicates": {
+    "description": "Upload page, card after sending: small heading above the lines of files that were uploaded before and so were not added again (not an error).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many such files, 1 or more.",
+        "example": "1"
+      }
+    }
+  },
+  "uploadNotPossible": "{count} not possible",
+  "@uploadNotPossible": {
+    "description": "Upload page, card after sending: small heading above the lines of files that could not be uploaded, each with the reason.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many such files, 1 or more.",
+        "example": "1"
+      }
+    }
+  },
+  "uploadOpenExisting": "Open existing entry",
+  "@uploadOpenExisting": {
+    "description": "Upload page: text button below a file or text that was uploaded before; opens the entry that already exists. Button, at most about 25 characters."
+  },
+  "uploadProcessing": "The document is being read.\nThis can take up to a minute.",
+  "@uploadProcessing": {
+    "description": "Upload page: below a calm animation while a typed text is being read on the server. Two lines."
+  },
+  "uploadReadingDocument": "Document is being read",
+  "@uploadReadingDocument": {
+    "description": "Upload page, screen reader only: the calm animation above uploadProcessing while a typed text is being read on the server. Never shown as text."
+  },
+  "uploadTranscriptNotice": "Text recognized from your voice note. Please check it and change it if needed before you save.",
+  "@uploadTranscriptNotice": {
+    "description": "Upload page: card above the text field after a voice note was turned into text. The text is a machine's guess and must be checked before saving."
+  },
+  "uploadTranscriptNumbers": "Numbers and units are marked. Please check them especially carefully.",
+  "@uploadTranscriptNumbers": {
+    "description": "Upload page: bold second line of the card uploadTranscriptNotice; numbers and units are highlighted in the field."
+  },
+  "uploadNoticeNotPossible": "Not possible: {fileName} – {reason}",
+  "@uploadNoticeNotPossible": {
+    "description": "Upload page, card after sending, below uploadNotPossible: one line per file that could not be uploaded, with the reason.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "description": "The name of the file as on the phone, never translated.",
+        "example": "scan_2.jpg"
+      },
+      "reason": {
+        "type": "String",
+        "description": "Why: either a short phrase from the app (uploadReasonFileMissing, uploadReasonTooLarge, uploadReasonNotStored; lower case, no full stop) or an error message of the server (one or two full sentences, e.g. errorUnsupportedFileType).",
+        "example": "larger than 10 MB"
+      }
+    }
+  },
+  "uploadReasonFileMissing": "file no longer there",
+  "@uploadReasonFileMissing": {
+    "description": "Upload page: the reason in uploadNoticeNotPossible when a chosen file was deleted (or the phone cleared the app's copy) before it could be sent. A short phrase, lower case, no full stop."
+  },
+  "uploadReasonTooLarge": "larger than 10 MB",
+  "@uploadReasonTooLarge": {
+    "description": "Upload page: the reason in uploadNoticeNotPossible when a file is larger than the server accepts. A short phrase, lower case, no full stop. '10 MB' is the limit of the server; keep the number."
+  },
+  "uploadReasonNotStored": "couldn't be stored on the phone",
+  "@uploadReasonNotStored": {
+    "description": "Upload page: the reason in uploadNoticeNotPossible when the app could not keep its own copy of the file on the phone until sending (e.g. the phone's storage is full). A short phrase, lower case, no full stop."
+  },
+  "uploadNoticeDuplicate": "{fileName}: already uploaded",
+  "@uploadNoticeDuplicate": {
+    "description": "Upload page, card after sending, below uploadDuplicates: a file that was uploaded before and has been read; uploadOpenExisting follows. Not an error.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "description": "The name of the file as on the phone, never translated.",
+        "example": "lab_report.pdf"
+      }
+    }
+  },
+  "uploadNoticeDuplicateProcessing": "{fileName}: already uploaded, still being processed",
+  "@uploadNoticeDuplicateProcessing": {
+    "description": "Upload page, card after sending, below uploadDuplicates: a file that was uploaded before and is still being read on the server.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "description": "The name of the file as on the phone, never translated.",
+        "example": "lab_report.pdf"
+      }
+    }
+  },
+  "uploadNoticeDuplicateFailed": "{fileName}: already uploaded, failed – try again in the timeline",
+  "@uploadNoticeDuplicateFailed": {
+    "description": "Upload page, card after sending, below uploadDuplicates: a file that was uploaded before but could not be read; it can be sent to be read again from its row in the timeline.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "description": "The name of the file as on the phone, never translated.",
+        "example": "lab_report.pdf"
+      }
+    }
+  },
+  "voiceRecordingLimit": "Recording · at most 5 minutes",
+  "@voiceRecordingLimit": {
+    "description": "Upload page, voice note: one line below the running time while the microphone records. The 5 is the fixed limit of a recording (maxRecordingSeconds in the code); a test checks it. Keep the middle dot or use the separator usual in your language."
+  },
+  "voiceStarting": "Starting recording …",
+  "@voiceStarting": {
+    "description": "Upload page, voice note: the same line as voiceRecordingLimit for the moment before the microphone is ready. Short."
+  },
+  "voiceStop": "Stop",
+  "@voiceStop": {
+    "description": "Upload page, voice note: button that ends the recording and sends it to be turned into text. One short word."
+  },
+  "voiceDiscard": "Discard",
+  "@voiceDiscard": {
+    "description": "Upload page, voice note: button after a failed attempt to turn the recording into text; deletes the recording and closes the voice note. Next to commonTryAgain. One short word."
+  },
+  "voiceTranscribing": "Your voice note is being turned into text.\nThis can take up to two minutes.",
+  "@voiceTranscribing": {
+    "description": "Upload page, voice note: two lines below a progress indicator while the server turns the recording into text. Keep the line break."
+  },
+  "voiceRecording": "Recording",
+  "@voiceRecording": {
+    "description": "Upload page, voice note: screen reader label of the pulsing microphone while it records. Short."
+  },
+  "questionLabel": "Your question",
+  "@questionLabel": {
+    "description": "Ask page: label of the text field for the question. Short."
+  },
+  "questionHint": "e.g. What was my hemoglobin level in October?",
+  "@questionHint": {
+    "description": "Ask page: example inside the empty question field. A typical question about a lab value; one line on a phone if possible."
+  },
+  "questionSend": "Send question",
+  "@questionSend": {
+    "description": "Ask page: tooltip and screen reader text of the send icon at the end of the question field. Short."
+  },
+  "questionIntro": "The answer is based only on the documents you uploaded and names the passages it comes from.",
+  "@questionIntro": {
+    "description": "Ask page: small text below the field before the first question. The app gives no medical advice; it only shows what the documents say."
+  },
+  "questionAsked": "“{question}”",
+  "@questionAsked": {
+    "description": "Ask page: the question asked last, as a title above the answer, in the quotation marks of the language.",
+    "placeholders": {
+      "question": {
+        "type": "String",
+        "description": "The question as the user typed it, never translated.",
+        "example": "What was my blood pressure in October?"
+      }
+    }
+  },
+  "questionSearching": "Searching your documents …",
+  "@questionSearching": {
+    "description": "Ask page: one line above a placeholder of the answer while the server searches and answers. Short."
+  },
+  "questionNotFound": "I can't find anything about that in your documents.",
+  "@questionNotFound": {
+    "description": "Ask page: the whole answer when the server finds nothing that fits the question (found: false). The app's own fixed sentence, shown instead of the server's text, without sources. The assistant speaks in the first person."
+  },
+  "questionSources": "Sources",
+  "@questionSources": {
+    "description": "Ask page: heading above the numbered sources of an answer, the passages of the documents the answer comes from. Not the issuer of a document. One word."
+  },
+  "questionShowSource": "Show source {number}",
+  "@questionShowSource": {
+    "description": "Ask page: screen reader text of a reference like [1] in the answer text; a tap opens the source with that number below the answer.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "description": "The number of the source, as in the answer text.",
+        "example": "2"
+      }
+    }
+  },
+  "questionNoDate": "no date",
+  "@questionNoDate": {
+    "description": "Ask page, a source: in place of the document date when the document has none; after the type, e.g. 'Lab report · no date'. Lower case inside the row."
+  },
+  "questionIssuerUnknown": "Issuer unknown",
+  "@questionIssuerUnknown": {
+    "description": "Ask page, a source: in place of the issuer (who issued the document, e.g. a lab or a practice) when it is not known. Not a source of the answer."
+  },
+  "questionSourceLabel": "Source {number}: {type}, {date}, {issuer}",
+  "@questionSourceLabel": {
+    "description": "Ask page: screen reader text of the row of one source, read instead of its single texts. A double tap opens the entry.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "description": "The number of the source, as in the answer text.",
+        "example": "1"
+      },
+      "type": {
+        "type": "String",
+        "description": "The type of the document, already in the app's language.",
+        "example": "Lab report"
+      },
+      "date": {
+        "type": "String",
+        "description": "The document date, already formatted, or questionNoDate.",
+        "example": "Oct 14, 2026"
+      },
+      "issuer": {
+        "type": "String",
+        "description": "Who issued the document, as written in it and never translated, or questionIssuerUnknown.",
+        "example": "Lab Dr. Berger"
+      }
+    }
+  },
+  "questionOpenEntry": "Open entry",
+  "@questionOpenEntry": {
+    "description": "Ask page: screen reader hint of a source row, what a double tap does: it opens the entry of the document. Short."
+  },
+  "questionShowPassageOf": "Show passage of source {number}",
+  "@questionShowPassageOf": {
+    "description": "Ask page: screen reader text of the arrow button of a source while its text is hidden. Names the number, so that the buttons of several sources differ.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "description": "The number of the source, as in the answer text.",
+        "example": "1"
+      }
+    }
+  },
+  "questionHidePassageOf": "Hide passage of source {number}",
+  "@questionHidePassageOf": {
+    "description": "Ask page: screen reader text of the arrow button of a source while its text is shown.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "description": "The number of the source, as in the answer text.",
+        "example": "1"
+      }
+    }
+  },
+  "questionShowPassage": "Show passage",
+  "@questionShowPassage": {
+    "description": "Ask page: tooltip of the arrow button of a source while its text is hidden. Short."
+  },
+  "questionHidePassage": "Hide passage",
+  "@questionHidePassage": {
+    "description": "Ask page: tooltip of the arrow button of a source while its text is shown. Short."
+  },
+  "questionLoadingText": "Loading text",
+  "@questionLoadingText": {
+    "description": "Ask page: screen reader text of the progress indicator while the full text of a source loads. Short."
+  },
+  "questionExcerpt": "“{excerpt}”",
+  "@questionExcerpt": {
+    "description": "Ask page, an opened source: the passage of the document the answer is based on, in the quotation marks of the language. Shown when the full text can't be loaded or the passage isn't found in it.",
+    "placeholders": {
+      "excerpt": {
+        "type": "String",
+        "description": "Text from the document, never translated.",
+        "example": "Hämoglobin 14,2 g/dl"
+      }
+    }
+  },
+  "questionEntryGone": "This entry no longer exists.",
+  "@questionEntryGone": {
+    "description": "Ask page, an opened source: one small line above the passage when the entry was deleted after the answer. No button follows."
+  },
+  "questionTextUnavailable": "The full text can't be loaded right now.",
+  "@questionTextUnavailable": {
+    "description": "Ask page, an opened source: one small line above the passage when the full text of the entry can't be loaded; commonTryAgain follows on the same row."
+  },
+  "originalImageUnavailable": "This image can't be shown on this device.",
+  "@originalImageUnavailable": {
+    "description": "Original and place in original: shown instead of a photo the phone can't decode (e.g. HEIC on an older phone)."
+  },
+  "originalTypeUnavailable": "This file type ({mimeType}) can't be shown.",
+  "@originalTypeUnavailable": {
+    "description": "Original: shown instead of a file the app can't display.",
+    "placeholders": {
+      "mimeType": {
+        "type": "String",
+        "description": "The technical file type, never translated.",
+        "example": "application/zip"
+      }
+    }
+  },
+  "originalTextEmpty": "The text file is empty.",
+  "@originalTextEmpty": {
+    "description": "Original of a text import: shown when the stored text has no characters."
+  },
+  "originalOpenWhole": "Open full original",
+  "@originalOpenWhole": {
+    "description": "Place in original: tooltip of the icon in the title bar, and button below originalLocationUnavailable or originalImageUnavailable. Opens the whole original file, not only the place of the value. Short."
+  },
+  "originalLocationLabel": "Place in original: {value}",
+  "@originalLocationLabel": {
+    "description": "Place in original: screen reader text of the page or text with the place of a value marked.",
+    "placeholders": {
+      "value": {
+        "type": "String",
+        "description": "The value as the entry shows it, from the document, never translated.",
+        "example": "14,2 g/dl"
+      }
+    }
+  },
+  "originalMatch": "Match {index} of {count}",
+  "@originalMatch": {
+    "description": "Place in original: bar at the bottom when a value was found in several places of the original; between two arrow buttons, followed by ' · ' and originalPage for a PDF. At most about 20 characters.",
+    "placeholders": {
+      "index": {
+        "type": "int",
+        "description": "The place shown, counted from 1.",
+        "example": "1"
+      },
+      "count": {
+        "type": "int",
+        "description": "How many places were found, at least 2.",
+        "example": "2"
+      }
+    }
+  },
+  "originalPage": "Page {page}",
+  "@originalPage": {
+    "description": "Place in original: the page of the PDF in the bar at the bottom, alone or after originalMatch. Short.",
+    "placeholders": {
+      "page": {
+        "type": "int",
+        "description": "The page number, counted from 1.",
+        "example": "3"
+      }
+    }
+  },
+  "originalPreviousMatch": "Previous match",
+  "@originalPreviousMatch": {
+    "description": "Place in original: tooltip of the left arrow in the bar at the bottom; shows the place found before. Short."
+  },
+  "originalNextMatch": "Next match",
+  "@originalNextMatch": {
+    "description": "Place in original: tooltip of the right arrow in the bar at the bottom; shows the next place found. Short."
+  },
+  "originalLocationUnavailable": "This place can't be shown.",
+  "@originalLocationUnavailable": {
+    "description": "Place in original: shown when the page of a value can't be shown (page missing, the PDF can't be drawn, unknown file type); originalOpenWhole follows as a button."
   }
 }

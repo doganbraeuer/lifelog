@@ -5,10 +5,11 @@ import '../api/api_exception.dart';
 import '../l10n/error_texts.dart';
 import '../l10n/l10n.dart';
 import '../l10n/routine_labels.dart';
+import '../l10n/routine_texts.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
-import '../model/routine_texts.dart';
 import '../routines/log_occurrence.dart';
+import '../widgets/amount_field.dart';
 import 'routine_actions.dart';
 
 /// One occurrence („Termin“) in a bottom sheet with large buttons: „Ja,
@@ -70,13 +71,10 @@ class OccurrenceSheet extends StatefulWidget {
 }
 
 class _OccurrenceSheetState extends State<OccurrenceSheet> {
-  late final _amount = TextEditingController(
-    text: widget.routine.amount == null
-        ? ''
-        : formatAmount(widget.routine.amount!),
-  );
+  late final _amount = AmountController(widget.routine.amount);
   var _busy = false;
   String? _error;
+  final _errorKey = GlobalKey();
 
   @override
   void dispose() {
@@ -100,126 +98,129 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
       );
       if (mounted) Navigator.pop(context, result);
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _error = errorText(context.l10n, e);
-      });
+      if (mounted) _showError(errorText(context.l10n, e));
     }
   }
 
+  /// The error is at the end of the sheet: with large text it can be out of
+  /// sight, so the sheet scrolls to it.
+  void _showError(String error) {
+    setState(() {
+      _busy = false;
+      _error = error;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_errorKey.currentContext case final context?) {
+        Scrollable.ensureVisible(context);
+      }
+    });
+  }
+
   void _saveAmount() {
-    final amount = parseAmount(_amount.text);
-    if (amount == null) {
-      setState(() => _error = 'Bitte eine Menge eingeben, z. B. 250 oder 0,5.');
+    if (_amount.problem case final problem?) {
+      _showError(problem.text(context.l10n));
       return;
     }
-    if (!(amount > 0) || amount > 100000) {
-      // The same rule and text as the backend (3.16).
-      setState(
-        () =>
-            _error = 'Die Menge muss größer als 0 und höchstens 100.000 sein.',
-      );
-      return;
-    }
-    _send(LogStatus.done, amount: amount);
+    _send(LogStatus.done, amount: _amount.amount);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final routine = widget.routine;
     final occurrence = widget.occurrence;
     final open = occurrence.isOpen;
     final overdue = occurrence.isOverdue(DateTime.now().toUtc());
+    final when = occurrenceWhen(l10n, occurrence, widget.today);
+    // The keyboard's padding is outside of the scroll view, which therefore
+    // ends above the keyboard and shows the field and every button.
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        24,
-        0,
-        24,
-        24 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(routine.name, style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 4),
-          Text(
-            'Termin: ${occurrenceWhen(occurrence, widget.today)}'
-            '${open && overdue ? ' (noch offen)' : ''}',
-            style: theme.textTheme.titleMedium,
-          ),
-          if (routine.amount != null)
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(routine.name, style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 4),
             Text(
-              'Menge: ${amountWithUnit(routine.amount!, routine.unit)}',
-              style: theme.textTheme.bodyLarge,
-            ),
-          const SizedBox(height: 20),
-          if (!open) ...[
-            Text(
-              'Schon eingetragen: '
-              '${occurrence.status.label(context.l10n)}.',
+              open && overdue
+                  ? l10n.occurrenceDueOpen(when)
+                  : l10n.occurrenceDue(when),
               style: theme.textTheme.titleMedium,
             ),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              style: largeOutlined(context),
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Schließen'),
-            ),
-          ] else ...[
-            if (routine.amount != null) ...[
-              TextField(
-                key: const ValueKey('occurrence-amount'),
-                controller: _amount,
-                autofocus: widget.focusAmount,
-                enabled: !_busy,
-                style: theme.textTheme.titleLarge,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+            if (routine.amount != null)
+              Text(
+                l10n.routineAmountLine(
+                  amountWithUnit(l10n, routine.amount!, routine.unit),
                 ),
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _saveAmount(),
-                decoration: InputDecoration(
-                  labelText: 'Andere Menge',
-                  suffixText: routine.unit,
-                  border: const OutlineInputBorder(),
+                style: theme.textTheme.bodyLarge,
+              ),
+            const SizedBox(height: 20),
+            if (!open) ...[
+              Text(
+                l10n.occurrenceAlreadyRecorded(occurrence.status.label(l10n)),
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                style: largeOutlined(context),
+                onPressed: () => Navigator.pop(context),
+                child: Text(l10n.commonClose),
+              ),
+            ] else ...[
+              if (routine.amount != null) ...[
+                AmountField(
+                  fieldKey: const ValueKey('occurrence-amount'),
+                  controller: _amount,
+                  unit: routine.unit,
+                  autofocus: widget.focusAmount,
+                  enabled: !_busy,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _saveAmount(),
+                  decoration: InputDecoration(
+                    labelText: l10n.routineOtherAmount,
+                    suffixText: routine.unit,
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
+                const SizedBox(height: 12),
+                FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    minimumSize: largeButtonSize,
+                    textStyle: theme.textTheme.titleMedium,
+                  ),
+                  onPressed: _busy ? null : _saveAmount,
+                  child: Text(l10n.occurrenceSaveAmount),
+                ),
+                const SizedBox(height: 20),
+              ],
+              FilledButton(
+                style: largeFilled(context),
+                onPressed: _busy ? null : () => _send(LogStatus.done),
+                child: Text(l10n.occurrenceYesDone),
               ),
               const SizedBox(height: 12),
-              FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                  minimumSize: largeButtonSize,
-                  textStyle: theme.textTheme.titleMedium,
-                ),
-                onPressed: _busy ? null : _saveAmount,
-                child: const Text('Menge speichern'),
+              OutlinedButton(
+                style: largeOutlined(context),
+                onPressed: _busy ? null : () => _send(LogStatus.skipped),
+                child: Text(l10n.occurrenceNoSkipped),
               ),
-              const SizedBox(height: 20),
             ],
-            FilledButton(
-              style: largeFilled(context),
-              onPressed: _busy ? null : () => _send(LogStatus.done),
-              child: const Text('Ja, erledigt'),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              style: largeOutlined(context),
-              onPressed: _busy ? null : () => _send(LogStatus.skipped),
-              child: const Text('Nein, ausgelassen'),
-            ),
-          ],
-          if (_error case final error?) ...[
-            const SizedBox(height: 12),
-            Text(
-              error,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: theme.colorScheme.error,
+            if (_error case final error?) ...[
+              const SizedBox(height: 12),
+              Text(
+                error,
+                key: _errorKey,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../module/module_definition.dart';
 import '../platform/file_chooser.dart';
@@ -187,6 +188,7 @@ class _ModuleShellState extends State<ModuleShell> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       // Swiping left or right changes the page.
       body: PageView(
@@ -231,26 +233,26 @@ class _ModuleShellState extends State<ModuleShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: _showPage,
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.timeline_outlined),
-            selectedIcon: Icon(Icons.timeline),
-            label: 'Zeitleiste',
+            icon: const Icon(Icons.timeline_outlined),
+            selectedIcon: const Icon(Icons.timeline),
+            label: l10n.navTimeline,
           ),
           NavigationDestination(
-            icon: Icon(Icons.alarm_outlined),
-            selectedIcon: Icon(Icons.alarm),
-            label: 'Routinen',
+            icon: const Icon(Icons.alarm_outlined),
+            selectedIcon: const Icon(Icons.alarm),
+            label: l10n.navRoutines,
           ),
           NavigationDestination(
-            icon: Icon(Icons.upload_file_outlined),
-            selectedIcon: Icon(Icons.upload_file),
-            label: 'Hochladen',
+            icon: const Icon(Icons.upload_file_outlined),
+            selectedIcon: const Icon(Icons.upload_file),
+            label: l10n.navUpload,
           ),
           NavigationDestination(
-            icon: Icon(Icons.question_answer_outlined),
-            selectedIcon: Icon(Icons.question_answer),
-            label: 'Fragen',
+            icon: const Icon(Icons.question_answer_outlined),
+            selectedIcon: const Icon(Icons.question_answer),
+            label: l10n.navAsk,
           ),
         ],
       ),

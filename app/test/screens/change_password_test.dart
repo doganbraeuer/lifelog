@@ -2,7 +2,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
-import 'package:lifelog/screens/change_password_screen.dart';
 
 import '../helpers.dart';
 
@@ -93,7 +92,10 @@ void main() {
     final mock = await toMandatoryChange(tester);
     await fillIn(tester, next: newPassword);
 
-    expect(find.text(passwordChangedMessage), findsOneWidget);
+    expect(
+      find.text('Passwort geändert. Andere Geräte wurden abgemeldet.'),
+      findsOneWidget,
+    );
     expect(find.text('Bevor du startest'), findsOneWidget);
     expect(mock.userForTest('tester01').mustChangePassword, isFalse);
   });

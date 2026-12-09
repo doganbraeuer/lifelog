@@ -71,6 +71,12 @@ Locale? shippedLocale(
 AppLocalizations appLocalizationsFor(Locale locale) =>
     lookupAppLocalizations(locale);
 
+extension AppLocalizationsLocale on AppLocalizations {
+  /// The language of these texts, for the functions of `formats.dart` where
+  /// there is no BuildContext: `formatDate(date, l.locale)`.
+  Locale get locale => shippedLocale(localeName)!;
+}
+
 /// The language the app uses right now: the chosen one, otherwise the
 /// phone's. The same as the MaterialApp resolves.
 Locale currentAppLocale(DisplaySettings settings) => resolveAppLocale(

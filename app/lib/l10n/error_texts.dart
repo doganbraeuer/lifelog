@@ -17,19 +17,23 @@
 //   errorGeneric with the code.
 // - Field errors (INVALID_REQUEST with details.field, WEAK_PASSWORD): with
 //   a known details.reason that has exactly one backend text, the ARB text
-//   in every language. Without a reason (the mock until i18n PR 4, an older
-//   backend), with an unknown reason, or with a reason that has several
-//   backend texts: German shows `message`, other languages one text per
-//   field.
+//   in every language. Without a reason (an older backend, or the mock
+//   where its text differs), with an unknown reason, or with a reason that
+//   has several backend texts: German shows `message`, other languages one
+//   text per field.
 // - App-only codes say their case in details.cause (ErrorCause); without a
 //   cause German shows `message`, other languages the code's usual text.
+// - FILE_TOO_LARGE from the app's own check of the chosen files carries
+//   details.fileNames; the names go into its text in every language.
 import '../api/api_exception.dart';
 import '../model/entry.dart';
+import '../session/password_rules.dart';
 import 'app_localizations.dart';
 
 /// The text for [error] in the language of [l].
 String errorText(AppLocalizations l, ApiException error) {
   final details = error.details;
+  final fileNames = _fileNames(details);
   String server(String own) => _server(l, error.message, own);
   String generic() => server(l.errorGeneric(error.code));
   return switch (error.code) {
@@ -71,6 +75,10 @@ String errorText(AppLocalizations l, ApiException error) {
     ErrorCode.entryNotFound => l.errorEntryNotFound,
     ErrorCode.factNotFound => l.errorFactNotFound,
     ErrorCode.duplicate => server(l.errorDuplicate),
+    ErrorCode.fileTooLarge when fileNames != null => l.errorFilesTooLarge(
+      fileNames.length,
+      fileNames.join(', '),
+    ),
     ErrorCode.fileTooLarge when details.containsKey('maxChars') =>
       l.errorTextTooLong,
     ErrorCode.fileTooLarge => server(l.errorFileTooLarge),
@@ -164,6 +172,18 @@ String? fieldErrorText(
   return _server(l, message ?? '', perField);
 }
 
+/// The text of a rule the new password breaks in the app's own check
+/// (`checkNewPassword`). Too short, too long and unchanged are the same
+/// sentences as the server's field errors for `newPassword`.
+String newPasswordProblemText(AppLocalizations l, NewPasswordProblem problem) =>
+    switch (problem) {
+      NewPasswordProblem.currentMissing => l.passwordErrorCurrentMissing,
+      NewPasswordProblem.tooShort => l.errorFieldPasswordTooShort,
+      NewPasswordProblem.tooLong => l.errorFieldPasswordTooLong,
+      NewPasswordProblem.sameAsCurrent => l.errorFieldPasswordNoChange,
+      NewPasswordProblem.mismatch => l.passwordErrorMismatch,
+    };
+
 /// The wait after too many failed attempts, in whole minutes rounded up
 /// and at least 1: „Bitte warte etwa 1 Minute.“, „Bitte warte etwa 3
 /// Minuten.“
@@ -178,6 +198,17 @@ String _server(AppLocalizations l, String message, String own) =>
 /// `message` is German (docs/API.md), so only German may show it.
 bool _isGerman(AppLocalizations l) =>
     l.localeName.split(RegExp('[_-]')).first == 'de';
+
+/// `details.fileNames` of FILE_TOO_LARGE from the app's own check of the
+/// chosen files (upload page; never sent by the backend). `null` if missing
+/// or empty.
+List<String>? _fileNames(Map<String, dynamic> details) =>
+    switch (details['fileNames']) {
+      final List<Object?> names when names.isNotEmpty => [
+        for (final name in names) '$name',
+      ],
+      _ => null,
+    };
 
 String? _reason(Map<String, dynamic> details) => switch (details['reason']) {
   final String reason when reason.isNotEmpty => reason,

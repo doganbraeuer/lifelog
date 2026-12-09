@@ -44,9 +44,12 @@ class _ConsentScreenState extends State<ConsentScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.readOnly ? 'Hinweis zum Datenschutz' : consentTitle),
+        title: Text(
+          widget.readOnly ? l10n.consentPrivacyNotice : l10n.consentTitle,
+        ),
         automaticallyImplyLeading: widget.readOnly,
       ),
       body: SafeArea(
@@ -62,15 +65,18 @@ class _ConsentScreenState extends State<ConsentScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (widget.readOnly) ...[
-                        Text(consentTitle, style: theme.textTheme.titleLarge),
+                        Text(
+                          l10n.consentTitle,
+                          style: theme.textTheme.titleLarge,
+                        ),
                         const SizedBox(height: 16),
                       ],
-                      for (final paragraph in consentParagraphs) ...[
+                      for (final paragraph in consentParagraphs(l10n)) ...[
                         _Paragraph(text: paragraph),
                         const SizedBox(height: 16),
                       ],
                       Text(
-                        'Version $consentVersion',
+                        l10n.consentVersionLabel(consentVersion),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -96,7 +102,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(48),
                         ),
-                        child: const Text('Nicht jetzt'),
+                        child: Text(l10n.consentNotNow),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -106,7 +112,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(48),
                         ),
-                        child: const Text('Zustimmen'),
+                        child: Text(l10n.consentAgree),
                       ),
                     ),
                   ],
@@ -117,8 +123,8 @@ class _ConsentScreenState extends State<ConsentScreen> {
   }
 }
 
-/// A paragraph; a short lead-in up to the first colon („Widerruf:“) is
-/// bold, so the reader finds the topics quickly.
+/// A paragraph; its lead-in ([consentLeadIn], „Widerruf:“) is bold, so the
+/// reader finds the topics quickly.
 class _Paragraph extends StatelessWidget {
   const _Paragraph({required this.text});
 
@@ -127,17 +133,17 @@ class _Paragraph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5);
-    final colon = text.indexOf(': ');
-    if (colon < 0 || colon > 40) return Text(text, style: style);
+    final leadIn = consentLeadIn(text);
+    if (leadIn == null) return Text(text, style: style);
     return Text.rich(
       TextSpan(
         style: style,
         children: [
           TextSpan(
-            text: text.substring(0, colon + 1),
+            text: leadIn,
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
-          TextSpan(text: text.substring(colon + 1)),
+          TextSpan(text: text.substring(leadIn.length)),
         ],
       ),
     );

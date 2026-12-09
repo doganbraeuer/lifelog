@@ -110,6 +110,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusRoutinePaused => 'paused';
 
   @override
+  String statusRoutinePausedUntil(String date) {
+    return 'paused until $date';
+  }
+
+  @override
   String get statusRoutineEnded => 'ended';
 
   @override
@@ -158,6 +163,553 @@ class AppLocalizationsEn extends AppLocalizations {
       one: 'every week',
     );
     return '$_temp0';
+  }
+
+  @override
+  String listTwo(String first, String second) {
+    return '$first and $second';
+  }
+
+  @override
+  String listStart(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listMiddle(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String listEnd(String first, String second) {
+    return '$first, and $second';
+  }
+
+  @override
+  String amountWithUnit(String amount, String unit) {
+    return '$amount $unit';
+  }
+
+  @override
+  String routineScheduleHourly(int interval, String start, String end) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'every $interval hours from $start to $end',
+      one: 'hourly from $start to $end',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routineScheduleDaily(int interval, String times) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'every $interval days at $times',
+      one: 'daily at $times',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routineScheduleWeekly(int interval, String days, String times) {
+    String _temp0 = intl.Intl.pluralLogic(
+      interval,
+      locale: localeName,
+      other: 'every $interval weeks on $days at $times',
+      one: 'weekly on $days at $times',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String routinePlanFrom(String plan, String date) {
+    return '$plan, from $date';
+  }
+
+  @override
+  String routinePlanUntil(String plan, String date) {
+    return '$plan, until $date';
+  }
+
+  @override
+  String routinePlanFromUntil(String plan, String start, String end) {
+    return '$plan, from $start until $end';
+  }
+
+  @override
+  String routineProgressToday(int done, int total) {
+    return 'Today: $done of $total';
+  }
+
+  @override
+  String routineProgressTodayAmount(String done, String target) {
+    return 'Today: $done of $target';
+  }
+
+  @override
+  String routineProgressWeek(int done, int total) {
+    return 'This week: $done of $total';
+  }
+
+  @override
+  String routineProgressWeekAmount(String done, String target) {
+    return 'This week: $done of $target';
+  }
+
+  @override
+  String routineProgressDay(int day, int days) {
+    return 'Day $day of $days';
+  }
+
+  @override
+  String routineWeekdayDate(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat(
+      'EEE, MMM d',
+      localeName,
+    );
+    final String dateString = dateDateFormat.format(date);
+
+    return '$dateString';
+  }
+
+  @override
+  String routineWhenTomorrow(String time) {
+    return 'tomorrow, $time';
+  }
+
+  @override
+  String routineWhenDate(String date, String time) {
+    return '$date, $time';
+  }
+
+  @override
+  String get routineNew => 'New routine';
+
+  @override
+  String get routineYes => 'Yes';
+
+  @override
+  String get routineNo => 'No';
+
+  @override
+  String get routineOtherAmount => 'Other amount';
+
+  @override
+  String routineMessageDone(String name) {
+    return '“$name” done.';
+  }
+
+  @override
+  String routineMessageSkipped(String name) {
+    return '“$name” skipped.';
+  }
+
+  @override
+  String routineMessageCreated(String name) {
+    return '“$name” created.';
+  }
+
+  @override
+  String routineMessageDeleted(String name) {
+    return '“$name” deleted.';
+  }
+
+  @override
+  String routineMessagePaused(String name) {
+    return '“$name” paused.';
+  }
+
+  @override
+  String routineMessageResumed(String name) {
+    return '“$name” resumed.';
+  }
+
+  @override
+  String get routineMessageSaved => 'Changes saved.';
+
+  @override
+  String routineMessageExtra(String amount) {
+    return '$amount added.';
+  }
+
+  @override
+  String routineProgressCount(int done, int due) {
+    return '$done of $due done';
+  }
+
+  @override
+  String routineProgressCountSkipped(int done, int due, int skipped) {
+    return '$done of $due done, $skipped skipped';
+  }
+
+  @override
+  String get routineAmount => 'Amount';
+
+  @override
+  String routineAmountLine(String amount) {
+    return 'Amount: $amount';
+  }
+
+  @override
+  String routineStartLine(String date) {
+    return 'Start: $date';
+  }
+
+  @override
+  String routineEndLine(String date) {
+    return 'End: $date';
+  }
+
+  @override
+  String get routineEndNone => 'End: none';
+
+  @override
+  String get amountInvalid => 'Please enter an amount, e.g. 250 or 0.5.';
+
+  @override
+  String amountReading(String amount) {
+    return '= $amount';
+  }
+
+  @override
+  String get routineDetailTitle => 'Routine';
+
+  @override
+  String get routineProgressTitle => 'Progress';
+
+  @override
+  String get routineDueToday => 'Due today';
+
+  @override
+  String get routineDueTodayNone => 'Nothing is due today.';
+
+  @override
+  String get routineComingUp => 'Coming up';
+
+  @override
+  String get routineComingUpNone => 'Nothing else is due in the next 7 days.';
+
+  @override
+  String get routineStillToDo => 'still to do';
+
+  @override
+  String get routineRecord => 'Record';
+
+  @override
+  String get routineTakeBack => 'Undo';
+
+  @override
+  String get routineTakeBackTitle => 'Undo this?';
+
+  @override
+  String routineTakeBackText(String time) {
+    return 'Then $time will be to do again.';
+  }
+
+  @override
+  String get routineAddExtra => 'Add extra';
+
+  @override
+  String get routineExtraHelper =>
+      'Counts towards the amount, not as a scheduled time.';
+
+  @override
+  String get routineHistory => 'History';
+
+  @override
+  String get routineHistoryNone => 'No history in the last 30 days.';
+
+  @override
+  String routineHistoryLine(String when, String status) {
+    return '$when · $status';
+  }
+
+  @override
+  String routineHistoryLineAmount(String when, String status, String amount) {
+    return '$when · $status ($amount)';
+  }
+
+  @override
+  String get routineHistoryDelete => 'Delete history entry';
+
+  @override
+  String get routineHistoryDeleteTitle => 'Delete history entry?';
+
+  @override
+  String get routineHistoryDeleteText => 'The history entry will be deleted.';
+
+  @override
+  String get routineHistoryDeleteReopens =>
+      'The history entry will be deleted, and its scheduled time will be to do again.';
+
+  @override
+  String get routineSourceApp => 'in the app';
+
+  @override
+  String get routineSourceExtra => 'extra, in the app';
+
+  @override
+  String get routineSourceReminder => 'from the reminder';
+
+  @override
+  String get routineSourceDocument => 'from a document';
+
+  @override
+  String get routineActions => 'Actions';
+
+  @override
+  String get routinePause => 'Pause';
+
+  @override
+  String get routineResume => 'Resume';
+
+  @override
+  String get routinePauseTitle => 'Pause routine';
+
+  @override
+  String get routinePauseOpen => 'Until I resume';
+
+  @override
+  String get routinePauseWeek => 'For one week';
+
+  @override
+  String get routinePauseDate => 'Until a date …';
+
+  @override
+  String get routinePauseDateHelp => 'Pause until';
+
+  @override
+  String get routineDeleteTitle => 'Delete routine?';
+
+  @override
+  String routineDeleteText(String name) {
+    return '“$name” and its whole history will be deleted. This can\'t be undone.';
+  }
+
+  @override
+  String get routineFormEditTitle => 'Edit routine';
+
+  @override
+  String get routineFormName => 'Name';
+
+  @override
+  String get routineFormNameHint => 'e.g. Vitamin D';
+
+  @override
+  String get routineFormWithAmount => 'With amount';
+
+  @override
+  String get routineFormWithAmountHint => 'e.g. 2 tablets or 250 ml each time';
+
+  @override
+  String get routineUnit => 'Unit';
+
+  @override
+  String get routineUnitHint => 'e.g. tablets';
+
+  @override
+  String get routineUnitPieces => 'pieces';
+
+  @override
+  String get routineUnitMl => 'ml';
+
+  @override
+  String get routineUnitG => 'g';
+
+  @override
+  String get routineUnitMg => 'mg';
+
+  @override
+  String get routineUnitDrops => 'drops';
+
+  @override
+  String get routineSchedule => 'Schedule';
+
+  @override
+  String get routineFrequencyHourly => 'hourly';
+
+  @override
+  String get routineFrequencyDaily => 'daily';
+
+  @override
+  String get routineFrequencyWeekly => 'weekly';
+
+  @override
+  String get routineIntervalLess => 'Shorter interval';
+
+  @override
+  String get routineIntervalMore => 'Longer interval';
+
+  @override
+  String get routineWindow => 'Time window';
+
+  @override
+  String routineWindowFrom(String time) {
+    return 'from $time';
+  }
+
+  @override
+  String routineWindowTo(String time) {
+    return 'to $time';
+  }
+
+  @override
+  String get routineDays => 'Days';
+
+  @override
+  String get routineTimes => 'Times';
+
+  @override
+  String routineTimeRemove(String time) {
+    return 'Remove $time';
+  }
+
+  @override
+  String get routineTimeAdd => 'Add time';
+
+  @override
+  String get routinePeriod => 'Period';
+
+  @override
+  String get routineNoEnd => 'No end';
+
+  @override
+  String get routinesGone => 'This routine no longer exists.';
+
+  @override
+  String get routinesOccurrenceGone => 'This scheduled time no longer exists.';
+
+  @override
+  String get routinesPermissionTitle => 'Reminders';
+
+  @override
+  String get routinesPermissionText =>
+      'Lifelog needs your permission to show notifications, so it can remind you of your routines.';
+
+  @override
+  String get routinesRemindersOff =>
+      'Reminders are off. You can still record your routines.';
+
+  @override
+  String get routinesTurnOn => 'Turn on';
+
+  @override
+  String get routinesAllowHint =>
+      'Please allow notifications under Settings › Apps › Lifelog › Notifications.';
+
+  @override
+  String get routinesToday => 'Today';
+
+  @override
+  String get routinesOther => 'Other routines';
+
+  @override
+  String get routinesEmptyTitle => 'No routines yet';
+
+  @override
+  String get routinesEmptyText =>
+      'A routine reminds you of something you want to do regularly, for example taking vitamin D every morning. Tap “New routine” below.';
+
+  @override
+  String get routinesDoneToday => 'Done for today';
+
+  @override
+  String routinesOverdue(String time) {
+    return 'Due at $time – still to do';
+  }
+
+  @override
+  String routinesNext(String when) {
+    return 'Next: $when';
+  }
+
+  @override
+  String get routinesPaused => 'Paused';
+
+  @override
+  String routinesPausedUntil(String date) {
+    return 'Paused until $date';
+  }
+
+  @override
+  String routinesStartsOn(String date) {
+    return 'Starts on $date';
+  }
+
+  @override
+  String routinesEndedOn(String date) {
+    return 'Ended on $date';
+  }
+
+  @override
+  String get routinesNothingSoon => 'Nothing due in the next 7 days';
+
+  @override
+  String reminderText(String time) {
+    return '$time – done?';
+  }
+
+  @override
+  String reminderTextAmount(String time, String amount) {
+    return '$time · $amount – done?';
+  }
+
+  @override
+  String get reminderPrivateTitle => 'Lifelog: Reminder';
+
+  @override
+  String reminderPrivateText(String time) {
+    return 'Time for your routine · $time';
+  }
+
+  @override
+  String get reminderChannelName => 'Routine reminders';
+
+  @override
+  String get reminderChannelDescription =>
+      'Reminds you when your routines are due.';
+
+  @override
+  String occurrenceDue(String when) {
+    return 'Due: $when';
+  }
+
+  @override
+  String occurrenceDueOpen(String when) {
+    return 'Due: $when (still to do)';
+  }
+
+  @override
+  String occurrenceAlreadyRecorded(String status) {
+    return 'Already recorded: $status.';
+  }
+
+  @override
+  String get occurrenceSaveAmount => 'Save amount';
+
+  @override
+  String get occurrenceYesDone => 'Yes, done';
+
+  @override
+  String get occurrenceNoSkipped => 'No, skipped';
+
+  @override
+  String get timeTitle => 'Time';
+
+  @override
+  String get timeHour => 'Hour';
+
+  @override
+  String get timeMinute => 'Minute';
+
+  @override
+  String get timeMissing => 'missing';
+
+  @override
+  String timeRange(int max) {
+    return '00 to $max';
   }
 
   @override
@@ -333,6 +885,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorPickFailed => 'Choosing didn\'t work. Please try again.';
+
+  @override
+  String errorFilesTooLarge(int count, String fileNames) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count files are larger than 10 MB and were not added: $fileNames.',
+      one: '$fileNames is larger than 10 MB and was not added.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get errorMicrophoneDenied =>
@@ -539,4 +1103,998 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorFieldFutureTakenAt => 'The time can\'t be in the future.';
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get commonSave => 'Save';
+
+  @override
+  String get commonTryAgain => 'Try again';
+
+  @override
+  String get commonLogOut => 'Log out';
+
+  @override
+  String get commonContinue => 'Continue';
+
+  @override
+  String get commonLater => 'Later';
+
+  @override
+  String get commonUndo => 'Undo';
+
+  @override
+  String get commonDelete => 'Delete';
+
+  @override
+  String get commonEdit => 'Edit';
+
+  @override
+  String get commonClose => 'Close';
+
+  @override
+  String get commonOk => 'OK';
+
+  @override
+  String get commonLoading => 'Loading';
+
+  @override
+  String get loginLogIn => 'Log in';
+
+  @override
+  String get loginWelcome => 'Welcome to Lifelog';
+
+  @override
+  String get loginUsername => 'Username';
+
+  @override
+  String get loginPassword => 'Password';
+
+  @override
+  String get loginMissingFields => 'Please enter your username and password.';
+
+  @override
+  String get loginForgotPassword =>
+      'Forgot your password? Get in touch with us.';
+
+  @override
+  String get loginNoticeRelogin => 'Please log in again.';
+
+  @override
+  String loginMockAccounts(String start, String admin) {
+    return 'Mock accounts: tester01 / $start or admin / $admin';
+  }
+
+  @override
+  String get mockBadge => 'Mock';
+
+  @override
+  String get mockTooltip => 'The app shows sample data, no backend connected.';
+
+  @override
+  String get passwordShow => 'Show password';
+
+  @override
+  String get passwordHide => 'Hide password';
+
+  @override
+  String get passwordChooseTitle => 'Choose your password';
+
+  @override
+  String get passwordChangeTitle => 'Change password';
+
+  @override
+  String get passwordMandatoryIntro =>
+      'You logged in with a start password. Please choose your own password now.';
+
+  @override
+  String get passwordCurrent => 'Current password';
+
+  @override
+  String get passwordNew => 'New password';
+
+  @override
+  String passwordNewHelper(int min, int max) {
+    return 'At least $min characters, at most $max bytes (letters like ä count twice).';
+  }
+
+  @override
+  String get passwordRepeat => 'Repeat new password';
+
+  @override
+  String get passwordSave => 'Save password';
+
+  @override
+  String get passwordChanged =>
+      'Password changed. Other devices have been logged out.';
+
+  @override
+  String get passwordErrorCurrentMissing =>
+      'Please enter your current password.';
+
+  @override
+  String get passwordErrorMismatch => 'The two new passwords do not match.';
+
+  @override
+  String get consentTitle => 'Before you start';
+
+  @override
+  String get consentPrivacyNotice => 'Privacy notice';
+
+  @override
+  String get consentNotNow => 'Not now';
+
+  @override
+  String get consentAgree => 'Agree';
+
+  @override
+  String consentVersionLabel(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get consentP1 =>
+      'Lifelog is a test version from a software practical course at the University of Salzburg (Dylan Müller and Dogan Bräuer, supervised by Prof. Pree). There may be errors. The AI\'s answers can be wrong and are not medical advice.';
+
+  @override
+  String get consentP2 =>
+      'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany and stored in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.';
+
+  @override
+  String get consentP3 =>
+      'Routines and reminders: Your routines and what you log for them (done, skipped, amounts) are also stored at MongoDB Atlas in Frankfurt. They are not sent to Google Gemini. Reminders are planned by the app on your phone only; a routine\'s name can appear in the notification there.';
+
+  @override
+  String get consentP4 =>
+      'Who can see your data: Your documents and routines are visible only to you; other users have no access. Only the people responsible for running Lifelog and the providers named above have access to the server and the database. We only look at your content if it is needed to fix a problem and you have agreed beforehand.';
+
+  @override
+  String get consentP5 =>
+      'How long: After the test phase we delete everything, unless you want to keep your account. There is no backup copy. Data can be lost if a technical error occurs.';
+
+  @override
+  String consentP6(String email) {
+    return 'Withdrawing consent: You can withdraw your consent at any time. Write to $email and we will delete your account with all your data.';
+  }
+
+  @override
+  String get consentP7 =>
+      'Health data is specially protected. By tapping “Agree”, you explicitly consent to us processing it in this way for this test.';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String settingsLoggedInAs(String name, String username) {
+    return 'Logged in as $name ($username)';
+  }
+
+  @override
+  String get settingsChangeName => 'Change name';
+
+  @override
+  String get settingsNameLabel => 'Your name';
+
+  @override
+  String settingsNameHelper(int max) {
+    return '1 to $max characters';
+  }
+
+  @override
+  String get settingsNameChanged => 'Name changed.';
+
+  @override
+  String get settingsIconSizeTitle => 'Icon size';
+
+  @override
+  String get settingsIconSizeSubtitle =>
+      'For the status icons in the timeline and in entries.';
+
+  @override
+  String get settingsShowNextReminder => 'Show next reminder now';
+
+  @override
+  String get settingsDebugOnly => 'Developer version only';
+
+  @override
+  String get settingsNoReminderLeft => 'Nothing else is due today.';
+
+  @override
+  String get settingsLogoutTitle => 'Log out?';
+
+  @override
+  String get settingsLogoutMessage =>
+      'Next time you open the app, you will need your username and password again.';
+
+  @override
+  String get modulesComingSoon => 'Coming soon';
+
+  @override
+  String modulesComingSoonLabel(String module) {
+    return '$module, coming soon';
+  }
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navTimeline => 'Timeline';
+
+  @override
+  String get navRoutines => 'Routines';
+
+  @override
+  String get navUpload => 'Upload';
+
+  @override
+  String get navAsk => 'Ask';
+
+  @override
+  String get timelineSortBy => 'Sort by';
+
+  @override
+  String get timelineSortDocumentDate => 'By document date';
+
+  @override
+  String get timelineSortImportedAt => 'By date added';
+
+  @override
+  String get timelineOrderDescTooltip => 'Newest first (tap: oldest first)';
+
+  @override
+  String get timelineOrderAscTooltip => 'Oldest first (tap: newest first)';
+
+  @override
+  String timelineSortLine(String sort, String order) {
+    String _temp0 = intl.Intl.selectLogic(sort, {
+      'documentDate': 'Document date',
+      'other': 'Date added',
+    });
+    String _temp1 = intl.Intl.selectLogic(order, {
+      'desc': 'newest first',
+      'other': 'oldest first',
+    });
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String timelineReviewAll(int count) {
+    return 'Check all ($count)';
+  }
+
+  @override
+  String timelineRetryAll(int count) {
+    return 'Try all again ($count)';
+  }
+
+  @override
+  String timelineRetried(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries are being processed again.',
+      one: '1 entry is being processed again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineRetriedStopped(int count, String error) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries are being processed again.',
+      one: '1 entry is being processed again.',
+    );
+    return '$_temp0 $error';
+  }
+
+  @override
+  String get timelineFailedFallback => 'Reading didn\'t work.';
+
+  @override
+  String get timelineIssuerUnknown => 'Issuer unknown';
+
+  @override
+  String timelineImportedAt(String dateTime) {
+    return 'Added: $dateTime';
+  }
+
+  @override
+  String get timelineNoDate => 'no date';
+
+  @override
+  String get timelineGroupNotReady => 'Not ready yet';
+
+  @override
+  String get timelineGroupNoDate => 'No date';
+
+  @override
+  String get timelineEmptyTitle => 'No documents yet.';
+
+  @override
+  String get timelineEmptyText =>
+      'Upload a photo, a PDF or a text. It will then show up here in the timeline.';
+
+  @override
+  String get timelineEmptyUpload => 'Upload document';
+
+  @override
+  String get entryLoadingTitle => 'Entry';
+
+  @override
+  String entrySeriesPosition(int number, int count) {
+    return '$number of $count';
+  }
+
+  @override
+  String get entryDelete => 'Delete entry';
+
+  @override
+  String get entryDeleteTitle => 'Delete entry?';
+
+  @override
+  String get entryDeleteText =>
+      'The entry, its original file and its search data will be deleted for good.';
+
+  @override
+  String get entryMessageCorrected => 'Change saved.';
+
+  @override
+  String get entryMessageDeleted => 'Entry deleted.';
+
+  @override
+  String get entryMessageSaved => 'Saved.';
+
+  @override
+  String entryMessageSavedNotReviewed(String error) {
+    return 'Saved, but not marked as checked: $error';
+  }
+
+  @override
+  String get entryMessageDiscarded => 'Discarded.';
+
+  @override
+  String get entryMessageRetrying => 'Processing again.';
+
+  @override
+  String get entryMessageReviewed => 'Marked as checked.';
+
+  @override
+  String get entryMarkReviewed => 'Checked';
+
+  @override
+  String get entrySkip => 'Skip';
+
+  @override
+  String get entryDiscard => 'Discard';
+
+  @override
+  String get entryReviewNotice =>
+      'Please check the details found and change them with the pencil if needed. Then save or discard.';
+
+  @override
+  String get entryProcessingText =>
+      'Reading takes about 20 to 60 seconds. You can close the app.';
+
+  @override
+  String get entryFailedFallback => 'The document couldn\'t be read.';
+
+  @override
+  String get entrySectionDocument => 'Document';
+
+  @override
+  String get entrySectionFacts => 'Details found';
+
+  @override
+  String get entrySectionFullText => 'Full text';
+
+  @override
+  String get entryFieldType => 'Type';
+
+  @override
+  String get entryFieldDocumentDate => 'Document date';
+
+  @override
+  String get entryFieldIssuer => 'Issued by';
+
+  @override
+  String get entryFieldImportedAt => 'Added';
+
+  @override
+  String get entryNotDetected => 'not detected';
+
+  @override
+  String entryImportDateValue(String date) {
+    return '$date (date added)';
+  }
+
+  @override
+  String entryImportDateNote(String time) {
+    return 'The text had no date. Added at $time.';
+  }
+
+  @override
+  String get entryNoFacts => 'No details found.';
+
+  @override
+  String get entryFullTextNote =>
+      'The full text can\'t be changed in the prototype.';
+
+  @override
+  String entryCorrected(String field, String recognized) {
+    String _temp0 = intl.Intl.selectLogic(field, {
+      'value': 'Value changed (detected: $recognized)',
+      'unit': 'Unit changed (detected: $recognized)',
+      'other': 'Changed (detected: $recognized)',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String entryCorrectedNothing(String field) {
+    String _temp0 = intl.Intl.selectLogic(field, {
+      'value': 'Value changed (nothing detected)',
+      'unit': 'Unit changed (nothing detected)',
+      'other': 'Changed (nothing detected)',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String entryCorrectedFound(String hint) {
+    return '$hint · found in original';
+  }
+
+  @override
+  String entryCorrectedNotFound(String hint) {
+    return '$hint · not found in original';
+  }
+
+  @override
+  String get correctionType => 'Change type';
+
+  @override
+  String get correctionDocumentDate => 'Change document date';
+
+  @override
+  String get correctionIssuer => 'Change issuer';
+
+  @override
+  String correctionFact(String name) {
+    return 'Change $name';
+  }
+
+  @override
+  String get entryFileKindPdf => 'PDF';
+
+  @override
+  String get entryFileKindText => 'Text';
+
+  @override
+  String get entryFileKindImage => 'Photo';
+
+  @override
+  String entryFileLine(String size, String kind) {
+    return '$size · $kind';
+  }
+
+  @override
+  String get entryFileLoadFailed => 'The original file couldn\'t be loaded.';
+
+  @override
+  String get entryOpenOriginal => 'Open original';
+
+  @override
+  String get verificationNotChecked => 'Not checked';
+
+  @override
+  String get verificationNoValues => 'No values to check';
+
+  @override
+  String verificationAllFound(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'All $total values found in the original',
+      one: 'The value was found in the original',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String verificationSomeFound(int found, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$found of $total values found in the original',
+      one: '$found of $total value found in the original',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String verificationWithPercent(String sentence, String percent) {
+    return '$sentence ($percent)';
+  }
+
+  @override
+  String verificationSourceCorrected(String source, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count values changed',
+      one: '1 value changed',
+    );
+    return '$source · $_temp0';
+  }
+
+  @override
+  String get verificationSourcePdfText => 'Check against the PDF\'s text layer';
+
+  @override
+  String get verificationSourceOcrPdf =>
+      'Check by text recognition in the scanned PDF';
+
+  @override
+  String get verificationSourceOcrPhoto =>
+      'Check by text recognition in the photo';
+
+  @override
+  String get verificationSourceOcr => 'Check by text recognition';
+
+  @override
+  String get verificationSourceText => 'Check against the typed text';
+
+  @override
+  String get verificationSourceMixed =>
+      'Check against text layer and text recognition in the PDF';
+
+  @override
+  String get verificationSourceUnknown => 'Check against original';
+
+  @override
+  String get verificationReasonOcrUnavailable =>
+      'Checking isn\'t set up on this server.';
+
+  @override
+  String get verificationReasonOcrFailed =>
+      'The original couldn\'t be read for the check.';
+
+  @override
+  String get verificationReasonUnsupportedFileType =>
+      'This file type can\'t be checked.';
+
+  @override
+  String get verificationReasonTooManyPages =>
+      'The PDF has more than 10 pages, so it isn\'t checked.';
+
+  @override
+  String get verificationReasonImageTooLarge =>
+      'The image is too large to check.';
+
+  @override
+  String get verificationReasonNoText =>
+      'No readable text was found in the original.';
+
+  @override
+  String get verificationReasonNotRun => 'This entry hasn\'t been checked yet.';
+
+  @override
+  String get verificationExplanationTooltip => 'What does the check mean?';
+
+  @override
+  String get verificationExplanationTitle => 'How Lifelog checks the values';
+
+  @override
+  String get verificationExplanationIntro =>
+      'Lifelog reads the original a second time, separately from the analysis: the text layer of a PDF, text recognition for photos and scans, and typed text as it is. Then it looks for the document date, the issuer and each detail found in it.';
+
+  @override
+  String get verificationFoundLabel => 'No mark: found in original';
+
+  @override
+  String get verificationFoundText =>
+      'The value is in the original just like this.';
+
+  @override
+  String get verificationNotFoundText =>
+      'The value couldn\'t be found in the original. That doesn\'t mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.';
+
+  @override
+  String get verificationAfterCorrection =>
+      'After a change, Lifelog looks for the new value in the original. Type and date added are not checked.';
+
+  @override
+  String get verificationNotMedical =>
+      'The check says nothing about whether a value is medically fine.';
+
+  @override
+  String get verificationShowInOriginal => 'Show in original';
+
+  @override
+  String verificationEngine(String engine) {
+    return 'Program: $engine';
+  }
+
+  @override
+  String verificationCheckedAt(String dateTime) {
+    return 'Checked: $dateTime';
+  }
+
+  @override
+  String verificationEngineCheckedAt(String engine, String dateTime) {
+    return 'Program: $engine · Checked: $dateTime';
+  }
+
+  @override
+  String correctionDetected(String type) {
+    return '$type (detected)';
+  }
+
+  @override
+  String get correctionPickDate => 'Choose date';
+
+  @override
+  String get correctionRemoveDate => 'Remove date';
+
+  @override
+  String correctionRestoreDate(String date) {
+    return 'Restore detected date: $date';
+  }
+
+  @override
+  String get correctionRestoreNoDate => 'Restore detected date: no date';
+
+  @override
+  String get correctionPickDocumentDate => 'Choose document date';
+
+  @override
+  String get correctionIssuerHelp => 'Leave empty to remove the issuer.';
+
+  @override
+  String get correctionValue => 'Value';
+
+  @override
+  String get correctionUnit => 'Unit';
+
+  @override
+  String get correctionValueHelp => 'Exactly as on the document, e.g. “<0.5”.';
+
+  @override
+  String get correctionUnitHelp => 'Leave empty if there is no unit.';
+
+  @override
+  String get correctionClearIssuer => 'Clear issuer';
+
+  @override
+  String get correctionClearValue => 'Clear value';
+
+  @override
+  String get correctionClearUnit => 'Clear unit';
+
+  @override
+  String correctionUseDetected(String value) {
+    return 'Use detected value: $value';
+  }
+
+  @override
+  String get correctionUseDetectedEmpty => 'Use detected value: empty';
+
+  @override
+  String reviewSeriesResult(int reviewed, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviewed,
+      locale: localeName,
+      other: '$reviewed entries checked',
+      one: '1 entry checked',
+    );
+    return '$_temp0, $skipped skipped.';
+  }
+
+  @override
+  String get uploadCloudNotice =>
+      'Documents and voice notes are sent to Google Gemini (paid version) to be read. More about this in the privacy notice under Settings.';
+
+  @override
+  String get uploadTakePhoto => 'Take photo';
+
+  @override
+  String get uploadChoosePhotos => 'Choose photos';
+
+  @override
+  String get uploadChoosePdfs => 'Choose PDFs';
+
+  @override
+  String get uploadTypeText => 'Type text';
+
+  @override
+  String get uploadAllowed =>
+      'You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to 100,000 characters.';
+
+  @override
+  String get uploadAllowedWithDictation =>
+      'You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to 100,000 characters. Under “Type text” you can also dictate the text (up to 5 minutes).';
+
+  @override
+  String get uploadPreparingPhotos => 'Preparing photos …';
+
+  @override
+  String get uploadTextLabel => 'Document text';
+
+  @override
+  String get uploadTextHint => 'Type or paste the document\'s text';
+
+  @override
+  String get uploadTextHintDictation =>
+      'Type, paste or dictate the document\'s text';
+
+  @override
+  String get uploadRecordVoiceNote => 'Record voice note';
+
+  @override
+  String get uploadSpeechUnavailable =>
+      'Voice notes aren\'t available right now.';
+
+  @override
+  String get uploadCheckAgain => 'Check again';
+
+  @override
+  String get uploadImport => 'Add';
+
+  @override
+  String get uploadRemoveFile => 'Remove file';
+
+  @override
+  String get uploadAnotherPhoto => 'Another photo';
+
+  @override
+  String get uploadAddPhotos => 'Add photos';
+
+  @override
+  String get uploadAddPdfs => 'Add PDFs';
+
+  @override
+  String uploadSelection(int count) {
+    return 'Upload ($count)';
+  }
+
+  @override
+  String get uploadDiscardAll => 'Discard all';
+
+  @override
+  String uploadLongBatch(int count, int from, int to) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count files: Reading takes about $from to $to minutes. The app has to stay open while they are sent; reading goes on on the server.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String uploadProgress(int sent, int total) {
+    return '$sent of $total sent';
+  }
+
+  @override
+  String uploadDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count files sent. They are now being read in the background. You can follow them in the timeline.',
+      one: '1 file sent. It is now being read in the background. You can follow it in the timeline.',
+      zero: 'No new file sent.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get uploadCheckNewEntries =>
+      'Please check the new entries in the timeline.';
+
+  @override
+  String get uploadGoToTimeline => 'Go to timeline';
+
+  @override
+  String uploadDuplicates(int count) {
+    return '$count already uploaded';
+  }
+
+  @override
+  String uploadNotPossible(int count) {
+    return '$count not possible';
+  }
+
+  @override
+  String get uploadOpenExisting => 'Open existing entry';
+
+  @override
+  String get uploadProcessing =>
+      'The document is being read.\nThis can take up to a minute.';
+
+  @override
+  String get uploadReadingDocument => 'Document is being read';
+
+  @override
+  String get uploadTranscriptNotice =>
+      'Text recognized from your voice note. Please check it and change it if needed before you save.';
+
+  @override
+  String get uploadTranscriptNumbers =>
+      'Numbers and units are marked. Please check them especially carefully.';
+
+  @override
+  String uploadNoticeNotPossible(String fileName, String reason) {
+    return 'Not possible: $fileName – $reason';
+  }
+
+  @override
+  String get uploadReasonFileMissing => 'file no longer there';
+
+  @override
+  String get uploadReasonTooLarge => 'larger than 10 MB';
+
+  @override
+  String get uploadReasonNotStored => 'couldn\'t be stored on the phone';
+
+  @override
+  String uploadNoticeDuplicate(String fileName) {
+    return '$fileName: already uploaded';
+  }
+
+  @override
+  String uploadNoticeDuplicateProcessing(String fileName) {
+    return '$fileName: already uploaded, still being processed';
+  }
+
+  @override
+  String uploadNoticeDuplicateFailed(String fileName) {
+    return '$fileName: already uploaded, failed – try again in the timeline';
+  }
+
+  @override
+  String get voiceRecordingLimit => 'Recording · at most 5 minutes';
+
+  @override
+  String get voiceStarting => 'Starting recording …';
+
+  @override
+  String get voiceStop => 'Stop';
+
+  @override
+  String get voiceDiscard => 'Discard';
+
+  @override
+  String get voiceTranscribing =>
+      'Your voice note is being turned into text.\nThis can take up to two minutes.';
+
+  @override
+  String get voiceRecording => 'Recording';
+
+  @override
+  String get questionLabel => 'Your question';
+
+  @override
+  String get questionHint => 'e.g. What was my hemoglobin level in October?';
+
+  @override
+  String get questionSend => 'Send question';
+
+  @override
+  String get questionIntro =>
+      'The answer is based only on the documents you uploaded and names the passages it comes from.';
+
+  @override
+  String questionAsked(String question) {
+    return '“$question”';
+  }
+
+  @override
+  String get questionSearching => 'Searching your documents …';
+
+  @override
+  String get questionNotFound =>
+      'I can\'t find anything about that in your documents.';
+
+  @override
+  String get questionSources => 'Sources';
+
+  @override
+  String questionShowSource(int number) {
+    return 'Show source $number';
+  }
+
+  @override
+  String get questionNoDate => 'no date';
+
+  @override
+  String get questionIssuerUnknown => 'Issuer unknown';
+
+  @override
+  String questionSourceLabel(
+    int number,
+    String type,
+    String date,
+    String issuer,
+  ) {
+    return 'Source $number: $type, $date, $issuer';
+  }
+
+  @override
+  String get questionOpenEntry => 'Open entry';
+
+  @override
+  String questionShowPassageOf(int number) {
+    return 'Show passage of source $number';
+  }
+
+  @override
+  String questionHidePassageOf(int number) {
+    return 'Hide passage of source $number';
+  }
+
+  @override
+  String get questionShowPassage => 'Show passage';
+
+  @override
+  String get questionHidePassage => 'Hide passage';
+
+  @override
+  String get questionLoadingText => 'Loading text';
+
+  @override
+  String questionExcerpt(String excerpt) {
+    return '“$excerpt”';
+  }
+
+  @override
+  String get questionEntryGone => 'This entry no longer exists.';
+
+  @override
+  String get questionTextUnavailable =>
+      'The full text can\'t be loaded right now.';
+
+  @override
+  String get originalImageUnavailable =>
+      'This image can\'t be shown on this device.';
+
+  @override
+  String originalTypeUnavailable(String mimeType) {
+    return 'This file type ($mimeType) can\'t be shown.';
+  }
+
+  @override
+  String get originalTextEmpty => 'The text file is empty.';
+
+  @override
+  String get originalOpenWhole => 'Open full original';
+
+  @override
+  String originalLocationLabel(String value) {
+    return 'Place in original: $value';
+  }
+
+  @override
+  String originalMatch(int index, int count) {
+    return 'Match $index of $count';
+  }
+
+  @override
+  String originalPage(int page) {
+    return 'Page $page';
+  }
+
+  @override
+  String get originalPreviousMatch => 'Previous match';
+
+  @override
+  String get originalNextMatch => 'Next match';
+
+  @override
+  String get originalLocationUnavailable => 'This place can\'t be shown.';
 }

@@ -14,9 +14,11 @@ import 'app_language.dart';
 // background isolate and tests format alike. Screens pass
 // `context.appLocale` (lib/l10n/l10n.dart). For German every result equals
 // the function the screens used before (PlainDate.display, the former
-// formatLocalTimestamp, formatLocalTime, formatSize and monthNames,
-// weekdayLabels, formatAmount, parseAmount), so the switch changes nothing
-// visible; test/l10n/formats_test.dart compares them.
+// formatLocalTimestamp, formatLocalTime, formatSize, monthNames,
+// weekdayLabels, formatAmount and parseAmount, the date of the timeline
+// joined with the time of the import, and the percentage of the
+// verification), so the switch changes
+// nothing visible; test/l10n/formats_test.dart compares them.
 //
 // Below the MaterialApp flutter_localizations loads the date data; code
 // without widgets (background isolate, unit tests) calls
@@ -65,13 +67,29 @@ String formatDate(PlainDate date, Locale locale) => DateFormat(
 String formatDateTime(DateTime timestamp, Locale locale) {
   final local = timestamp.toLocal();
   final date = DateFormat(_datePattern(locale), _intl(locale)).format(local);
+  return _joinDateTime(date, formatTime(timestamp, locale), locale);
+}
+
+/// A plain date with the time of day of [timestamp] in the device's local
+/// time, joined like [formatDateTime]: de `14.10.2026, 19:42`, en
+/// `Oct 14, 2026, 19:42`. For a document date set from the day of the
+/// import, with the time of the import. The date is never converted into a
+/// time zone.
+String formatDateAndTime(PlainDate date, DateTime timestamp, Locale locale) =>
+    _joinDateTime(
+      formatDate(date, locale),
+      formatTime(timestamp, locale),
+      locale,
+    );
+
+/// Joins a date and a time as the language does it (CLDR date-time pattern
+/// of the medium length).
+String _joinDateTime(String date, String time, Locale locale) {
   final joined = _dateSymbols(locale).DATETIMEFORMATS[2].replaceAllMapped(
     RegExp("'([^']*)'"),
     (match) => match[1]!.isEmpty ? "'" : match[1]!,
   );
-  return joined
-      .replaceAll('{1}', date)
-      .replaceAll('{0}', formatTime(timestamp, locale));
+  return joined.replaceAll('{1}', date).replaceAll('{0}', time);
 }
 
 /// The time of day in the device's local time, always 24 hours: `19:42`.
@@ -104,24 +122,38 @@ String formatFileSize(int bytes, Locale locale) {
   return '${size.replaceAll('.', _numberSymbols(locale).DECIMAL_SEP)} MB';
 }
 
+/// A whole percentage like the backend's `matchPercent`: de `83 %` with a
+/// no-break space, so that number and sign never end up on different
+/// lines; en `83%` (CLDR).
+String formatPercent(int percent, Locale locale) =>
+    NumberFormat.percentPattern(_intl(locale)).format(percent / 100);
+
 /// An amount with the separators of the language: de `1.250` and `0,5`, en
 /// `1,250` and `0.5`; `2` without decimals. At most 6 decimal places, like
 /// the backend's rounding.
-String formatLocalizedAmount(double value, Locale locale) {
-  final symbols = _numberSymbols(locale);
+String formatLocalizedAmount(double value, Locale locale) =>
+    _formatAmount(value, locale, _numberSymbols(locale).GROUP_SEP);
+
+/// An amount without a thousands separator: 1500 → `1500`, 0.5 → de `0,5`,
+/// en `0.5`. For showing how a typed amount was read, where „1.500“ would
+/// leave open whether it means 1500 or 1.5.
+String formatPlainAmount(double value, Locale locale) =>
+    _formatAmount(value, locale, '');
+
+String _formatAmount(double value, Locale locale, String groupSeparator) {
   final fixed = value.abs().toStringAsFixed(6);
   final point = fixed.indexOf('.');
   final whole = fixed.substring(0, point);
   final fraction = fixed.substring(point + 1).replaceFirst(RegExp(r'0+$'), '');
   final grouped = StringBuffer();
   for (var i = 0; i < whole.length; i++) {
-    if (i > 0 && (whole.length - i) % 3 == 0) grouped.write(symbols.GROUP_SEP);
+    if (i > 0 && (whole.length - i) % 3 == 0) grouped.write(groupSeparator);
     grouped.write(whole[i]);
   }
   final sign = value < 0 && (whole != '0' || fraction.isNotEmpty) ? '-' : '';
   return fraction.isEmpty
       ? '$sign$grouped'
-      : '$sign$grouped${symbols.DECIMAL_SEP}$fraction';
+      : '$sign$grouped${_numberSymbols(locale).DECIMAL_SEP}$fraction';
 }
 
 /// Reads an amount as typed: the separators of the language, and in any

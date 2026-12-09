@@ -48,6 +48,59 @@ translated.
   `PICK_FAILED`, `RECORDING_FAILED`) name their case in `details.cause`
   (`ErrorCause`). A new code needs a case there and in
   `test/l10n/error_texts_test.dart`.
+  Where the app itself refuses something, it gives the details the text
+  needs: chosen files over 10 MB carry their names in `details.fileNames`
+  (`errorFilesTooLarge`).
+- Logic returns enums, not sentences: `checkNewPassword` returns a
+  `NewPasswordProblem`, the session a `SessionNotice`, a line of the upload
+  queue a `QueueNotice` with a `QueueNoticeReason` (`textIn(l)` builds the
+  sentence when it is shown; the server's reason goes through
+  `errorText`). The text comes from the screen or from
+  `lib/l10n/error_texts.dart` (`newPasswordProblemText`).
+- Punctuation that differs between languages is part of the ARB text, not
+  the code: the quotation marks around a question or an excerpt
+  (`questionAsked`, `questionExcerpt`: „…“ in German, “…” in English).
+  Only separators without letters stay in the code (` · `, ` / `).
+- Fixed limits in a text („bis 10 MB“, „100 000 Zeichen“, „5 Minuten“)
+  are written out in every ARB file, not formatted by the code;
+  `test/l10n/upload_numbers_test.dart` checks them in every language
+  against `maxFileSize`, `maxTextLength`, `maxRecordingSeconds` and
+  `maxQuestionLength`. A changed limit means changing every `.arb` file.
+- When the server finds nothing for a question (`found: false`), the app
+  shows its own sentence (`questionNotFound`), not the server's `answer`.
+- Routines: the sentences are in `lib/l10n/routine_texts.dart`, rules that
+  are more than a text with placeholders (lists, singular and plural of a
+  unit) in `lib/l10n/language_rules.dart`. A field for an amount is an
+  `AmountField` (`lib/widgets/amount_field.dart`): it writes and reads the
+  number in the app's language.
+- Reminders: the phone keeps the text of a planned reminder, so a new
+  language plans them again (`lib/main.dart`). The reminder buttons run in
+  a background isolate without the app; `logInBackground`
+  (`lib/reminders/reminder_action.dart`) reads the language there with
+  `loadAppLocale`.
+- Whole sentences, not glued words: a number goes into a plural message
+  (`verificationSomeFound`, `timelineRetried`), a choice into a select
+  (`entryCorrected` for value, unit or another field, `timelineSortLine`
+  with two). A tooltip or button that names a field is a key of its own
+  per field, because not every language can put the label in
+  (`correctionIssuer`, `correctionClearValue`); only a detail's name, which
+  is document content, is a placeholder (`correctionFact`). A percentage
+  comes from `formatPercent`.
+- Long words: `frame_overflow_test`, `routine_overflow_test`,
+  `timeline_overflow_test` and `upload_overflow_test` (upload, voice note,
+  questions, original) in `test/screens` lay the screens out in every
+  language on a phone of 360 dp with large text. They run with animations
+  off; an `AnimatedSize` there must be a `GlidingSize`
+  (`lib/widgets/motion.dart`), because one with `Duration.zero` fails in
+  its own layout.
+- German stays word for word: for every screen moved to the ARB files, a
+  `*_german_test` in `test/l10n` compares the German texts with the
+  strings the code had before, and a `*_language_test` checks the screen
+  in English with no German left.
+- The consent notice (`consentP1` to `consentP7`): every change in
+  substance, in any language, needs a new `consentVersion`
+  (`lib/session/consent_text.dart`). The English text is not reviewed yet;
+  it has to be before a real release.
 - The generated `lib/l10n/app_localizations*.dart` are committed. After
   changing an `.arb` file run `flutter gen-l10n` (`flutter pub get` and
   `flutter run` do it too) and commit the result; CI fails if they are

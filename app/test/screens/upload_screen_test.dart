@@ -58,7 +58,14 @@ void main() {
   ) async {
     await goToUpload(tester, fastMock(), FakeFileChooser());
 
-    expect(find.text(cloudNotice), findsOneWidget);
+    expect(
+      find.text(
+        'Dokumente und Sprachnotizen werden zur Auswertung an Google Gemini '
+        'gesendet (bezahlte Version). Mehr dazu in der Einwilligung unter '
+        'Einstellungen.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Foto aufnehmen'), findsOneWidget);
     expect(find.text('Bilder auswählen'), findsOneWidget);
     expect(find.text('PDFs auswählen'), findsOneWidget);

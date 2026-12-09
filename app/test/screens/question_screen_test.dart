@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/model/answer.dart';
 import 'package:lifelog/screens/original_location_screen.dart';
 
 import '../helpers.dart';
@@ -199,6 +200,20 @@ void main() {
     expect(find.text('Quellen'), findsNothing);
   });
 
+  testWidgets('without a hit the app says its own sentence, whatever the '
+      'server wrote, and shows no sources', (tester) async {
+    await goToQuestions(tester, _OwnWordsNotFound());
+    await askQuestion(tester, hit);
+
+    expect(
+      find.text('Dazu finde ich nichts in deinen Dokumenten.'),
+      findsOneWidget,
+    );
+    expect(find.text(_OwnWordsNotFound.text), findsNothing);
+    expect(find.text('Quellen'), findsNothing);
+    expect(find.byTooltip('Textstelle anzeigen'), findsNothing);
+  });
+
   testWidgets('loading indicator during the search', (tester) async {
     final mock = MockApiClient(
       delay: const Duration(seconds: 1),
@@ -250,4 +265,19 @@ void main() {
     expect(find.text('Quellen'), findsNothing);
     expect(find.text('„$hit“'), findsNothing);
   });
+}
+
+/// A server that says „nothing found“ in its own words and still sends the
+/// sources of a hit along.
+class _OwnWordsNotFound extends MockApiClient {
+  _OwnWordsNotFound() : super(delay: Duration.zero, uploadDelay: Duration.zero);
+
+  static const text = 'Keine passenden Abschnitte.';
+
+  @override
+  Future<Answer> ask(String question, {required String module}) async {
+    final hitAnswer = await super.ask(hit, module: module);
+    expect(hitAnswer.sources, isNotEmpty);
+    return Answer(answer: text, found: false, sources: hitAnswer.sources);
+  }
 }

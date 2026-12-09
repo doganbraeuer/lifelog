@@ -1,6 +1,6 @@
 // Status and interval of routines in the app's language, from the ARB files.
-// The other routine texts (schedule in one line, reminders) stay German in
-// model/routine_texts.dart until i18n PR 4.
+// The sentences (schedule in one line, progress, …) are in
+// routine_texts.dart.
 import '../model/routine.dart';
 import 'app_localizations.dart';
 

@@ -65,94 +65,97 @@ void main() {
   group('texts', () {
     test('summary with singular and plural', () {
       expect(
-        verificationTitle(checked()),
+        verificationTitle(de, checked()),
         '5 von 6 Werten im Original gefunden',
       );
       expect(
-        verificationTitle(checked(confirmed: 1, total: 1)),
+        verificationTitle(de, checked(confirmed: 1, total: 1)),
         'Der Wert wurde im Original gefunden',
       );
       expect(
-        verificationTitle(checked(confirmed: 0, total: 1)),
+        verificationTitle(de, checked(confirmed: 0, total: 1)),
         '0 von 1 Wert im Original gefunden',
       );
       expect(
-        verificationTitle(checked(confirmed: 0, total: 0)),
+        verificationTitle(de, checked(confirmed: 0, total: 0)),
         'Keine Werte zum Prüfen',
       );
       expect(
-        verificationTitle(unchecked(VerificationReason.noText)),
+        verificationTitle(de, unchecked(VerificationReason.noText)),
         'Nicht geprüft',
       );
     });
 
     test('summary with matchPercent from the backend', () {
       expect(
-        verificationTitle(checked(matchPercent: 83)),
+        verificationTitle(de, checked(matchPercent: 83)),
         '5 von 6 Werten im Original gefunden (83 %)',
       );
       expect(
-        verificationTitle(checked(confirmed: 6, matchPercent: 100)),
+        verificationTitle(de, checked(confirmed: 6, matchPercent: 100)),
         'Alle 6 Werte im Original gefunden',
       );
       expect(
-        verificationTitle(checked(confirmed: 0, total: 1, matchPercent: 0)),
+        verificationTitle(de, checked(confirmed: 0, total: 1, matchPercent: 0)),
         '0 von 1 Wert im Original gefunden (0 %)',
       );
       // The app shows the backend's number and does not compute its own.
       expect(
-        verificationTitle(checked(confirmed: 2, total: 3, matchPercent: 66)),
+        verificationTitle(
+          de,
+          checked(confirmed: 2, total: 3, matchPercent: 66),
+        ),
         '2 von 3 Werten im Original gefunden (66 %)',
       );
       // matchPercent null (e.g. total 0): only the sentence.
       expect(
-        verificationTitle(checked(confirmed: 0, total: 0)),
+        verificationTitle(de, checked(confirmed: 0, total: 0)),
         'Keine Werte zum Prüfen',
       );
       expect(
-        verificationTitle(checked()),
+        verificationTitle(de, checked()),
         '5 von 6 Werten im Original gefunden',
       );
     });
 
     test('source in plain German, depending on the file', () {
       expect(
-        sourceText(VerificationSource.pdfText, pdf),
+        sourceText(de, VerificationSource.pdfText, pdf),
         'Abgleich mit der Textebene des PDF',
       );
       expect(
-        sourceText(VerificationSource.ocr, photo),
+        sourceText(de, VerificationSource.ocr, photo),
         'Abgleich per Texterkennung im Foto',
       );
       expect(
-        sourceText(VerificationSource.ocr, pdf),
+        sourceText(de, VerificationSource.ocr, pdf),
         'Abgleich per Texterkennung im gescannten PDF',
       );
       expect(
-        sourceText(VerificationSource.text, text),
+        sourceText(de, VerificationSource.text, text),
         'Abgleich mit dem eingegebenen Text',
       );
       expect(
-        sourceText(VerificationSource.mixed, pdf),
+        sourceText(de, VerificationSource.mixed, pdf),
         'Abgleich mit Textebene und Texterkennung im PDF',
       );
       expect(
-        sourceText(VerificationSource.unknown, pdf),
+        sourceText(de, VerificationSource.unknown, pdf),
         'Abgleich mit dem Original',
       );
     });
 
     test('detail names corrected values', () {
       expect(
-        verificationDetail(checked(), pdf),
+        verificationDetail(de, checked(), pdf),
         'Abgleich mit der Textebene des PDF',
       );
       expect(
-        verificationDetail(checked(corrected: 1), pdf),
+        verificationDetail(de, checked(corrected: 1), pdf),
         'Abgleich mit der Textebene des PDF · 1 Wert korrigiert',
       );
       expect(
-        verificationDetail(checked(corrected: 2), pdf),
+        verificationDetail(de, checked(corrected: 2), pdf),
         'Abgleich mit der Textebene des PDF · 2 Werte korrigiert',
       );
     });
@@ -160,7 +163,7 @@ void main() {
     test('one neutral sentence per reason', () {
       final sentences = {
         for (final reason in [...VerificationReason.values, null])
-          reason: reasonText(reason),
+          reason: reasonText(de, reason),
       };
       expect(
         sentences[VerificationReason.ocrUnavailable],
@@ -181,7 +184,7 @@ void main() {
       );
       expect({for (final r in known) sentences[r]}, hasLength(known.length));
       expect(
-        verificationDetail(unchecked(VerificationReason.tooManyPages), pdf),
+        verificationDetail(de, unchecked(VerificationReason.tooManyPages), pdf),
         'Das PDF hat mehr als 10 Seiten und wird deshalb nicht geprüft.',
       );
     });
@@ -269,7 +272,7 @@ void main() {
       await openEntryNamed(tester, fastMock(), labIssuer);
       expect(find.text('So prüft Lifelog die Werte'), findsNothing);
 
-      await tapAndSettle(tester, find.byTooltip(explanationTooltip));
+      await tapAndSettle(tester, find.byTooltip('Was bedeutet die Prüfung?'));
       expect(find.text('So prüft Lifelog die Werte'), findsOneWidget);
       expect(find.textContaining('nicht, dass er falsch ist'), findsOneWidget);
       expect(find.textContaining('medizinisch'), findsOneWidget);

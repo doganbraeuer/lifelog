@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/l10n.dart';
 import '../platform/voice_recorder.dart';
 import '../widgets/motion.dart';
 
@@ -211,7 +212,7 @@ class _VoiceNoteViewState extends State<VoiceNoteView>
         ),
         _Phase.failed => KeyedSubtree(
           key: const ValueKey('failed'),
-          child: _failedView(),
+          child: _failedView(context),
         ),
       },
     );
@@ -219,6 +220,7 @@ class _VoiceNoteViewState extends State<VoiceNoteView>
 
   Widget _recordingView(BuildContext context) {
     final theme = Theme.of(context);
+    final l = context.l10n;
     final recording = _phase == _Phase.recording;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -235,9 +237,7 @@ class _VoiceNoteViewState extends State<VoiceNoteView>
         ),
         const SizedBox(height: 4),
         Text(
-          recording
-              ? 'Aufnahme läuft · höchstens 5 Minuten'
-              : 'Aufnahme startet …',
+          recording ? l.voiceRecordingLimit : l.voiceStarting,
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
@@ -247,24 +247,24 @@ class _VoiceNoteViewState extends State<VoiceNoteView>
         FilledButton.icon(
           onPressed: recording ? _stop : null,
           icon: const Icon(Icons.stop),
-          label: const Text('Stopp'),
+          label: Text(l.voiceStop),
         ),
         const SizedBox(height: 8),
-        TextButton(onPressed: _cancel, child: const Text('Abbrechen')),
+        TextButton(onPressed: _cancel, child: Text(l.commonCancel)),
       ],
     );
   }
 
-  Widget _failedView() => Column(
+  Widget _failedView(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       FilledButton.icon(
         onPressed: _transcribe,
         icon: const Icon(Icons.refresh),
-        label: const Text('Erneut versuchen'),
+        label: Text(context.l10n.commonTryAgain),
       ),
       const SizedBox(height: 8),
-      TextButton(onPressed: _cancel, child: const Text('Verwerfen')),
+      TextButton(onPressed: _cancel, child: Text(context.l10n.voiceDiscard)),
     ],
   );
 }
@@ -325,17 +325,13 @@ class _Transcribing extends StatelessWidget {
   const _Transcribing({super.key});
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 24),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 24),
     child: Column(
       children: [
-        CircularProgressIndicator(),
-        SizedBox(height: 16),
-        Text(
-          'Die Sprachnotiz wird in Text umgewandelt.\n'
-          'Das kann bis zu zwei Minuten dauern.',
-          textAlign: TextAlign.center,
-        ),
+        const CircularProgressIndicator(),
+        const SizedBox(height: 16),
+        Text(context.l10n.voiceTranscribing, textAlign: TextAlign.center),
       ],
     ),
   );
@@ -409,7 +405,7 @@ class _PulsingMicrophoneState extends State<_PulsingMicrophone>
           color: widget.active
               ? colors.onErrorContainer
               : colors.onSurfaceVariant,
-          semanticLabel: widget.active ? 'Aufnahme läuft' : null,
+          semanticLabel: widget.active ? context.l10n.voiceRecording : null,
         ),
       ),
     );

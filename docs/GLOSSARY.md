@@ -206,6 +206,7 @@ docs/API.md, section 1 "Language of a request".
 | – | `details.min` (proposed, i18n, 2026-12-04: the inclusive lower limit of a field error with `details.reason`; none for an exclusive limit such as `amount` > 0) |
 | – | `details.reason` (proposed, i18n, 2026-12-04; only together with `details.field`, for `INVALID_REQUEST` and `WEAK_PASSWORD`): `required`, `wrong_type`, `too_short`, `too_long`, `too_many`, `out_of_range`, `invalid_format`, `unknown_value`, `unknown_field`, `not_allowed`, `duplicate`, `before_start`, `requires_amount`, `control_characters`, `no_change`, `in_future`. Not the `verification.reason` of an entry, and not `details.cause` of the app's own codes |
 | – | `details.cause` (app only, since i18n PR 2, 2026-12-04; never sent by the backend): which case of an app-only code, so that the app picks its text: `NETWORK_ERROR` `timeout`/`offline`, `PICK_FAILED` `access_denied`/`failed`, `RECORDING_FAILED` `microphone_denied`/`start`/`save`; for `UNEXPECTED_RESPONSE` the free debug text of an incomplete answer. Dart: `ErrorCause`, `ApiException.cause` (`api/api_exception.dart`) |
+| – | `details.fileNames` (app only, since i18n PR 6, 2026-12-09; never sent by the backend): for `FILE_TOO_LARGE` from the selection list of the upload page, the names of the chosen files over 10 MB, so that the app names them in its language (ARB key `errorFilesTooLarge`; the German `message` lists them as before) |
 | – | `details.routineId` (since 2026-11-23, for `ROUTINE_NAME_TAKEN`) |
 | – | `details.logId` (since 2026-11-23, for `ROUTINE_LOG_EXISTS`) |
 | – | `details.suggestionId` (proposed, stage 2, for `ROUTINE_SUGGESTION_NOT_FOUND`) |
@@ -350,9 +351,11 @@ Tight places: tab labels about 10 characters, the large button
 | Sortieren nach | Sort by | timeline |
 | Nach Dokumentdatum / Nach Importdatum | By document date / By date added | sort |
 | Neueste zuerst / Älteste zuerst | Newest first / Oldest first | sort order |
+| Dokumentdatum · neueste zuerst | Document date · newest first | line below the timeline's app bar; „Importdatum · älteste zuerst“ → „Date added · oldest first“ |
 | Dokumentdatum | Document date | entry |
-| Importdatum | Date added | entry; „(Importdatum)“ → „(date added)“ |
-| Ohne Datum | No date | timeline group |
+| Importdatum | Date added | entry; „(Importdatum)“ → „(date added)“; „Importiert“ → „Added“, also „Importiert: 03.11.2026, 19:42“ in the timeline |
+| Ohne Datum | No date | timeline group; „ohne Datum“ in a row → „no date“ |
+| Noch keine Dokumente. / Dokument hochladen | No documents yet. / Upload document | empty timeline |
 | Noch nicht fertig | Not ready yet | timeline group |
 | Wird verarbeitet | Processing | entry status, also screen reader |
 | Fehlgeschlagen | Failed | entry status |
@@ -361,53 +364,109 @@ Tight places: tab labels about 10 characters, the large button
 | Geprüft / Nicht geprüft | Checked / Not checked | review button, verification |
 | Alle prüfen (n) | Check all (n) | timeline button |
 | Überspringen | Skip | review series |
+| 2 von 5 | 2 of 5 | title in the review series |
+| 3 geprüft, 2 übersprungen. | 3 entries checked, 2 skipped. | after the review series; English counts entries, „1 entry checked“ |
+| Speichern / Verwerfen | Save / Discard | entry right after an upload; „Gespeichert.“, „Verworfen.“ → „Saved.“, „Discarded.“ |
 | Erneut versuchen | Try again | failed entry, errors |
 | Alle erneut versuchen (n) | Try all again (n) | timeline |
 | 3 von 12 gesendet | 3 of 12 sent | upload progress |
 | Typ | Type | entry |
 | Quelle | Issued by | the `issuer`; not „Quellen“ of an answer |
-| Quelle unbekannt | Issuer unknown | entry |
+| Quelle unbekannt | Issuer unknown | entry; also a source of an answer without an issuer |
 | Volltext | Full text | entry |
-| Erkannte Angaben | Details found | the `facts` |
+| Erkannte Angaben | Details found | the `facts`; „Keine Angaben erkannt.“ → „No details found.“ |
+| Angaben | Document | entry, section with type, document date and issuer |
+| nicht erkannt | not detected | entry, a field without a value |
 | Wert / Einheit | Value / Unit | fact; the value and unit themselves are never translated |
-| Typ korrigieren / Quelle korrigieren | Change type / Change issuer | correction dialogs |
+| Typ korrigieren / Quelle korrigieren | Change type / Change issuer | correction dialogs; a detail: „Hämoglobin korrigieren“ → „Change Hämoglobin“. „korrigieren“ is always „change“, never „correct“ |
+| Korrektur gespeichert. | Change saved. | message after a correction |
+| korrigiert, erkannt: 6,3 | Changed (detected: 6,3) | note below a changed value; „Wert korrigiert …“ / „Einheit korrigiert …“ → „Value changed …“ / „Unit changed …“; „erkannt: nichts“ → „(nothing detected)“ |
+| im Original gefunden / nicht im Original gefunden | found in original / not found in original | after a correction note: „Changed (detected: 6,3) · found in original“ |
+| Bitte prüfen: nicht im Original gefunden | Please check: not found in original | red line below a value |
+| Erkannten Wert übernehmen: 6,3 | Use detected value: 6,3 | correction dialogs; „leer“ → „empty“ |
+| (erkannt) | (detected) | the detected type in the type dialog |
+| Datum wählen / Datum entfernen | Choose date / Remove date | document date; „Erkanntes Datum wiederherstellen“ → „Restore detected date“ |
+| Wert leeren / Einheit leeren / Quelle leeren | Clear value / Clear unit / Clear issuer | button in a text field of a correction dialog |
 | Originaldatei öffnen | Open original | entry |
 | Im Original zeigen | Show in original | verification |
-| Abgleich mit dem Original | Check against original | verification title |
+| Prüfung | check | the second reading of the original: „Was bedeutet die Prüfung?“ → „What does the check mean?“, „So prüft Lifelog die Werte“ → „How Lifelog checks the values“; not the user's review („Geprüft“) |
+| 5 von 6 Werten im Original gefunden (83 %) | 5 of 6 values found in the original (83%) | verification title; „Alle 6 Werte …“ → „All 6 values …“ |
+| Abgleich mit dem Original | Check against original | verification; „Abgleich mit der Textebene des PDF“ → „Check against the PDF's text layer“ |
+| Texterkennung | text recognition | verification: „Abgleich per Texterkennung im Foto“ → „Check by text recognition in the photo“; never „OCR“ in the app |
+| Ohne Markierung: im Original gefunden | No mark: found in original | explanation of the check |
+| Programm: … · Geprüft: … | Program: … · Checked: … | explanation of the check, small line; the program's name is never translated |
 | Eintrag löschen | Delete entry | entry |
+| Eintrag, Originaldatei und Suchabschnitte werden endgültig gelöscht. | The entry, its original file and its search data will be deleted for good. | „Eintrag löschen?“; „Suchabschnitte“ → „search data“, never „chunks“ |
 | Foto aufnehmen | Take photo | upload |
 | Bilder auswählen / PDFs auswählen | Choose photos / Choose PDFs | upload |
 | Text eingeben | Type text | upload |
+| Erlaubt sind … bis 10 MB oder Text bis 100 000 Zeichen. | You can add … up to 10 MB, or text up to 100,000 characters. | upload; the numbers are text in every ARB file, `upload_numbers_test` checks them against the limits |
+| Dokumentinhalt | Document text | label of the text field |
+| Sprachnotiz | voice note | a spoken note turned into text; „Sprachnotizen sind gerade nicht verfügbar.“ → „Voice notes aren't available right now.“ |
 | Sprachnotiz aufnehmen | Record voice note | upload |
-| Aufnahme läuft / Stopp | Recording / Stop | voice note |
+| Aufnahme läuft / Stopp | Recording / Stop | voice note; „Aufnahme läuft · höchstens 5 Minuten“ → „Recording · at most 5 minutes“ |
 | Importieren | Add | saves a typed or spoken text |
 | Hochladen (n) | Upload (n) | selection list |
 | Weiteres Foto / Datei entfernen / Auswahl verwerfen | Another photo / Remove file / Discard all | selection list |
-| schon vorhanden | already added | duplicate in the upload queue |
+| Bilder hinzufügen / PDFs hinzufügen | Add photos / Add PDFs | selection list |
+| 3 von 12 gesendet | 3 of 12 sent | upload queue; „sent“ only, the server reads them later |
+| schon vorhanden | already uploaded | count of duplicates in the upload queue: „1 schon vorhanden“ → „1 already uploaded“ (before i18n PR 6 proposed as „already added“) |
+| schon hochgeladen | already uploaded | a line of the upload queue: „befund.pdf: schon hochgeladen“ → „befund.pdf: already uploaded“ |
+| nicht möglich | not possible | upload queue: „1 nicht möglich“ → „1 not possible“; a line „nicht möglich: befund.pdf – Datei nicht mehr vorhanden“ → „Not possible: befund.pdf – file no longer there“ |
+| Vorhandenen Eintrag öffnen | Open existing entry | duplicate in the upload queue or the text import |
 | Zur Zeitleiste | Go to timeline | after uploading |
+| Dokument wird ausgewertet | Document is being read | screen reader of the animation while a typed text is read; „auswerten“ is „read“, as in „Das Dokument wird ausgewertet.“ → „The document is being read.“ |
 | Deine Frage | Your question | question field |
-| Frage senden | Send | button |
+| Frage senden | Send question | tooltip and screen reader of the send icon (before i18n PR 6 proposed as „Send“) |
+| „…“ um Frage und Textstelle | “…” | question above the answer and an excerpt; the quotation marks are part of the ARB text, so each language uses its own |
+| Suche in deinen Dokumenten … | Searching your documents … | while the answer is prepared |
+| Wird geladen | Loading | screen reader of the grey placeholders while the timeline or an answer loads for the first time |
 | Quellen | Sources | the `sources` of an answer |
+| Quelle 2 anzeigen | Show source 2 | screen reader of a reference [2] in the answer text; „Quelle“ here is a source of the answer, never the issuer |
 | Textstelle anzeigen / ausblenden | Show passage / Hide passage | source |
-| Dazu finde ich nichts in deinen Dokumenten. | I can't find anything about that in your documents. | the app's own sentence for `found: false` |
+| Textstelle von Quelle 1 anzeigen / ausblenden | Show passage of source 1 / Hide passage of source 1 | screen reader of the arrow of a source |
+| Dazu finde ich nichts in deinen Dokumenten. | I can't find anything about that in your documents. | the app's own sentence for `found: false`; the app shows it instead of the server's `answer` (since i18n PR 6) |
+| Stelle im Original | place in original | the place of a value, screen reader: „Stelle im Original: 14,2 g/dl“ → „Place in original: 14,2 g/dl“; „Diese Stelle kann nicht angezeigt werden.“ → „This place can't be shown.“ |
+| Fundstelle 1 von 2 · Seite 1 | Match 1 of 2 · Page 1 | bar of the place in original; „Vorherige / Nächste Fundstelle“ → „Previous / Next match“. In the UI „Fundstelle“ is a match in the original, not the `source` of an answer and not the code name `Location` |
+| Ganzes Original öffnen | Open full original | place in original: the whole file instead of the place |
 | Routine / Neue Routine / Routine bearbeiten | Routine / New routine / Edit routine | routines |
 | Heute / Weitere Routinen | Today / Other routines | routines list |
+| Noch keine Routinen | No routines yet | routines list |
+| Für heute erledigt | Done for today | card of a routine, everything of today recorded |
+| Nächster Termin: 20:00 | Next: 20:00 | card of a routine |
+| noch offen | still to do | a scheduled time that has passed: „Termin um 08:00 – noch offen“ → „Due at 08:00 – still to do“; „offen“ alone is „to do“ |
 | Rhythmus | Schedule | routine form |
 | stündlich / täglich / wöchentlich | hourly / daily / weekly | frequency |
+| jede Stunde / jeden 2. Tag / jede 2. Woche | every hour / every 2 days / every 2 weeks | interval |
 | Uhrzeit / Uhrzeiten / Zeitfenster | Time / Times / Time window | schedule |
+| Uhrzeit hinzufügen | Add time | routine form |
+| Stunde / Minute | Hour / Minute | time dialog; „00 bis 23“ → „00 to 23“, „fehlt“ → „missing“ |
 | Wochentage; Mo Di Mi Do Fr Sa So | Days; Mon Tue Wed Thu Fri Sat Sun | schedule; short forms in chips |
+| Zeitraum | Period | routine form |
 | Beginn / Ende / Kein Ende | Start / End / No end | routine dates |
 | Menge / Einheit | Amount / Unit | routine; suggestions „Stück“, „Tablette“ … are translated, a stored unit is user input |
+| Mit Menge / Menge speichern | With amount / Save amount | routine form, occurrence sheet |
+| Stück / Tropfen | pieces / drops | suggested units („ml“, „g“, „mg“ stay) |
+| = 1500 ml | = 1500 ml | below an amount with „.“ or „,“: how the app reads it |
 | Termin | Scheduled time | an occurrence; „Termin: 08:00“ → „Due: 08:00“ |
 | Termine heute / Nächste Termine | Due today / Coming up | routine detail |
+| Eintragen / Zurücknehmen | Record / Undo | a scheduled time in the routine detail; „Schon eingetragen“ → „Already recorded“ |
 | Erinnerung / Erinnerungen | Reminder / Reminders | notifications |
+| 08:00 · 250 ml – erledigt? | 08:00 · 250 ml – done? | text of a reminder; the title is the routine's name |
+| Lifelog: Erinnerung | Lifelog: Reminder | title of a reminder on the iPhone, with „Zeit für deine Routine · 08:00“ → „Time for your routine · 08:00“; never the routine's name |
+| Erinnerungen an Routinen | Routine reminders | the app's kind of notification in Android's settings |
+| Erinnerungen sind ausgeschaltet / Einschalten | Reminders are off / Turn on | routines list without the permission |
 | offen / erledigt / ausgelassen / pausiert | to do / done / skipped / paused | occurrence status |
 | geplant / aktiv / beendet | planned / active / ended | routine status („pausiert“ as above) |
 | Ja, erledigt / Nein, ausgelassen | Yes, done / No, skipped | occurrence sheet |
-| Ja / Nein / Andere Menge | Yes / No / Other amount | reminder buttons; very short |
+| Ja / Nein / Andere Menge | Yes / No / Other amount | card of a routine and reminder buttons; very short |
+| Aktionen | Actions | routine detail |
 | Pausieren / Fortsetzen | Pause / Resume | routine actions |
+| Bis ich fortsetze / Für eine Woche / Bis zu einem Datum … | Until I resume / For one week / Until a date … | „Pausieren“ |
 | Fortschritt | Progress | routine detail |
+| heute 1 von 2 / Woche 5 von 7 / Tag 6 von 14 | Today: 1 of 2 / This week: 5 of 7 / Day 6 of 14 | progress; „1 von 2 Terminen erledigt“ → „1 of 2 done“ |
 | Verlauf / Verlaufseintrag | History / History entry | routine logs; never „Entry“ |
+| in der App / zusätzlich, in der App / über die Erinnerung / aus einem Dokument | in the app / extra, in the app / from the reminder / from a document | where a history entry comes from |
 | Zusätzlich eintragen | Add extra | log without an occurrence |
 | Rückgängig | Undo | snack bar |
 | Symbolgröße | Icon size | settings |
@@ -416,12 +475,23 @@ Tight places: tab labels about 10 characters, the large button
 | Wie am Handy | Same as phone | language follows the phone; new |
 | (Entwurf) | (draft) | after a language whose texts are not reviewed yet; new |
 | Anzeigename / Anzeigename ändern | Your name / Change name | settings |
+| Angemeldet als … | Logged in as … | settings |
+| Nächste Erinnerung jetzt zeigen | Show next reminder now | settings, debug builds only |
+| Nur in der Entwicklerversion | Developer version only | settings, debug builds only |
+| Willkommen bei Lifelog | Welcome to Lifelog | login |
 | Benutzername / Passwort | Username / Password | login |
+| Passwort vergessen? | Forgot your password? | login |
 | Anmelden / Abmelden | Log in / Log out | login, settings |
+| Startpasswort | start password | the password given out with the account; password screen |
+| Eigenes Passwort festlegen | Choose your password | password screen after a start password |
 | Passwort ändern / Bisheriges Passwort / Neues Passwort | Change password / Current password / New password | password screen |
+| Neues Passwort wiederholen | Repeat new password | password screen |
+| Passwort speichern | Save password | password screen |
 | Passwort anzeigen / Passwort verbergen | Show password / Hide password | eye icon, screen reader |
+| Bevor du startest | Before you start | consent |
 | Hinweis zum Datenschutz | Privacy notice | consent, settings |
 | Zustimmen / Nicht jetzt | Agree / Not now | consent |
+| Mock | Mock | badge in the app bar when no backend is connected |
 | Speichern / Abbrechen / Löschen / Bearbeiten | Save / Cancel / Delete / Edit | buttons |
 | Verwerfen / Schließen / Weiter / Später | Discard / Close / Continue / Later | buttons |
 
@@ -569,7 +639,7 @@ the text layer of a PDF, or OCR for photos and scans.
 | Grund, warum nicht geprüft (App) | verification reason | Dart `VerificationReason` (one value per `reason`, plus `unknown`) |
 | Status eines Felds (App) | field check status | Dart `FieldCheckStatus` (`confirmed`, `unconfirmed`, `correctedConfirmed`, `correctedUnconfirmed`, `unknown`) |
 | Fundstelle in einer Datei / in einem Text-Import (App) | page location / text location | Dart `PageLocation`, `TextLocation` (both a `Location`) |
-| Fundstelle im Original zeigen, Sprung ins Original (App) | show in original | Dart `OriginalLocationScreen`; `app/lib/screens/original_location_screen.dart`; hint `showInOriginalHint` („Im Original zeigen“) |
+| Fundstelle im Original zeigen, Sprung ins Original (App) | show in original | Dart `OriginalLocationScreen`; `app/lib/screens/original_location_screen.dart`; screen reader hint from the ARB key `verificationShowInOriginal` („Im Original zeigen“; before: `showInOriginalHint`); the button and tooltip „Ganzes Original öffnen“ from the ARB key `originalOpenWhole` (before: the constant `openWholeOriginalLabel`) |
 | Foto bzw. Text-Import mit markierter Fundstelle (App) | photo location view / text location view | Dart `PhotoLocationView`, `TextLocationView` |
 | Markierung der Fundstellen auf einer Seite oder einem Foto (App) | location overlay | Dart `LocationOverlay`, `LocationMarksPainter`, `fittedPageRect`, `locationRect`, `focusTransform`; `app/lib/widgets/location_overlay.dart` |
 | als Bild gerenderte PDF-Seite (App) | rendered PDF page | Dart `RenderedPdfPage`, `PdfViewer.renderPage` |
@@ -793,14 +863,14 @@ wording is in [UI terms](#ui-terms-2026-12-04).
 | Anmelden (Bildschirm) | login screen | `LoginScreen`; „Anmelden“ |
 | Eigenes Passwort festlegen / Passwort ändern | change password screen | `ChangePasswordScreen(mandatory: …)` |
 | Einwilligung, Hinweis zum Datenschutz | consent screen | `ConsentScreen(readOnly: …)`; „Bevor du startest“, „Zustimmen“, „Nicht jetzt“ |
-| Text und Version der Einwilligung | consent text, consent version | `consentTitle`, `consentParagraphs`, `consentVersion` (`"2026-11-26"`, with routines; before `"2026-11-23"`, `"2026-11-18"`); `session/consent_text.dart` |
+| Text und Version der Einwilligung | consent text, consent version | `consentParagraphs`, `consentLeadIn`, `consentContactEmail`, `consentVersion` (`"2026-11-26"`, with routines; before `"2026-11-23"`, `"2026-11-18"`); `session/consent_text.dart`; the texts are `consentTitle` and `consentP1` to `consentP7` in the ARB files |
 | Einstellungen | settings screen | `SettingsScreen`; „Einstellungen“, `largeButtonIconSize` (36, shared with „Übersicht“; `widgets/navigation.dart`) |
 | Passwortfeld mit Augen-Symbol | password field | `PasswordField`; `widgets/password_field.dart` |
-| Passwortregeln der App | password rules | `checkNewPassword`, `minPasswordLength` (10), `maxPasswordBytes` (72); `session/password_rules.dart` |
+| Passwortregeln der App | password rules | `checkNewPassword`, `NewPasswordProblem` (`currentMissing`, `tooShort`, `tooLong`, `sameAsCurrent`, `mismatch`), `minPasswordLength` (10), `maxPasswordBytes` (72); `session/password_rules.dart`; the text is `newPasswordProblemText`; `l10n/error_texts.dart` |
 | Wartezeit in Minuten | wait hint | `waitHint` („Bitte warte etwa 1 Minute.“ / „… 3 Minuten.“) |
-| Hinweis nach Ende der Sitzung | relogin notice | `reloginNotice` („Bitte melde dich erneut an.“) |
-| Meldung nach Passwortwechsel | password changed message | `passwordChangedMessage` („Passwort geändert. Andere Geräte wurden abgemeldet.“) |
-| Anzeigename prüfen | check display name | `checkDisplayName`, `maxDisplayNameLength` (50) |
+| Hinweis nach Ende der Sitzung | session notice | `SessionNotice` (`relogin`), `SessionController.notice`; `loginNoticeRelogin` in the ARB files („Bitte melde dich erneut an.“) |
+| Meldung nach Passwortwechsel | password changed message | `passwordChanged` in the ARB files („Passwort geändert. Andere Geräte wurden abgemeldet.“) |
+| Anzeigename prüfen | valid display name | `isValidDisplayName`, `maxDisplayNameLength` (50) |
 | Testkonten des Mocks | mock accounts | `tester01` / `MockApiClient.mockStartPassword`, `admin` / `MockApiClient.mockAdminPassword` |
 | Auslöser Tageslimit im Mock | limit trigger | `limitreached` in file name, text, question or recording name |
 
@@ -891,11 +961,14 @@ app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 | Termin eintragen (Blatt) | occurrence sheet | `OccurrenceSheet`, `showOccurrenceSheet`; „Termin: 08:00“, „Ja, erledigt“, „Nein, ausgelassen“, „Menge speichern“ |
 | Termin eintragen (Anfrage) und Ergebnis | log an occurrence, log result | `logOccurrence`, `LogResult` (`409 ROUTINE_LOG_EXISTS` = already logged, shown as information); `routines/log_occurrence.dart` (no Flutter UI; used by the screens and the reminder buttons in the background) |
 | Meldung unten, mit „Rückgängig“ | routine snack bar | `showRoutineSnackBar`, `undoSnackBarDuration` (8 s); `screens/routine_actions.dart` |
-| Vorschläge für die Einheit | unit suggestions | `unitSuggestions` („Stück“, „ml“, „g“, „mg“, „Tropfen“); `screens/routine_form_screen.dart` |
+| Vorschläge für die Einheit | unit suggestions | `unitSuggestions` („Stück“, „ml“, „g“, „mg“, „Tropfen“, in the app's language); `screens/routine_form_screen.dart` |
 | größtes Intervall pro Häufigkeit | max intervals | `maxIntervals` |
-| Texte zu Routinen | routine texts | `model/routine_texts.dart`: `describeSchedule` („täglich um 08:00“), `describeRoutinePlan`, `formatAmount` and `parseAmount` (German numbers: „1.250“, „0,5“), `amountWithUnit` („2 Stück“), `amountText` and `countText` („heute 1 von 2“), `periodDayText` („Tag 6 von 14“), `occurrenceWhen`, `weekdayDate` („Fr, 27.11.“), `weekdayLabels`. In the app's language since i18n PR 2 (2026-12-04), in `l10n/routine_labels.dart`: `intervalLabel` („jede Stunde“, „jeden 3. Tag“), `RoutineStatus.label` and `OccurrenceStatus.label` (extensions `RoutineStatusLabel`, `OccurrenceStatusLabel`; before: `routineStatusLabel`, `occurrenceStatusLabel`) |
+| Texte zu Routinen | routine texts | in the app's language since i18n PR 4 (2026-12-08; before: `model/routine_texts.dart`, German only). Sentences in `l10n/routine_texts.dart`: `describeSchedule` („täglich um 08:00“), `describeRoutinePlan`, `amountWithUnit` („2 Stück“), `progressToday` and `progressWeek` („heute 1 von 2“, „Woche 5 von 7“; before: `countText`), `amountToday` and `amountWeek` („heute 1.250 von 3.250 ml“; before: `amountText`), `periodDayText` („Tag 6 von 14“), `occurrenceWhen`, `weekdayDate` („Fr, 27.11.“). Status and interval in `l10n/routine_labels.dart`: `intervalLabel` („jede Stunde“, „jeden 3. Tag“), `RoutineStatus.label` and `OccurrenceStatus.label` (extensions `RoutineStatusLabel`, `OccurrenceStatusLabel`) |
+| Sprachregeln | language rules | `joinList` („a, b und c“), `unitFor` („1 Tablette“, „2 Tabletten“), `capitalize`; `l10n/language_rules.dart` |
+| Zahlen und Wochentage in der Sprache der App | formats | `formatLocalizedAmount` („1.250“, „0,5“; before: `formatAmount`), `formatPlainAmount` (without a thousands separator), `parseLocalizedAmount` (before: `parseAmount`), `formatWeekdayShort` („Mo“; before: `weekdayLabels`), `formatDateAndTime` (a plain date with the time of a timestamp, „23.11.2026, 09:46“: a text without a date in the timeline), `formatPercent` („83 %“ with a no-break space, en „83%“: the verification); `l10n/formats.dart` |
+| Feld für eine Menge | amount field | `AmountField`, `AmountController` (`amount`, `problem`, `reading`: „= 1500 ml“), `AmountProblem` (`notANumber`, `outOfRange`), `maxAmount` (100,000); `widgets/amount_field.dart` |
 | Zeitzone des Handys | device time zone | `DeviceTimeZone`, `PluginDeviceTimeZone` (flutter_timezone; other names for UTC such as `GMT`, which the backend refuses, become `UTC` via `normalizeUtcAlias`); `platform/device_time_zone.dart`; `SessionController.updateTimeZone` |
-| Abgleich von Zeitzone und Erinnerungen | routine sync | `RoutineSync`, `RoutineSyncScope`; `reminders/routine_sync.dart`; `refresh`, `clear`, `pendingTap` (a tap on a reminder not yet handled), `dataChanged` (the tab reloads) |
+| Abgleich von Zeitzone und Erinnerungen | routine sync | `RoutineSync`, `RoutineSyncScope`; `reminders/routine_sync.dart`; `refresh`, `clear`, `pendingTap` (a tap on a reminder not yet handled), `dataChanged` (the tab reloads), `texts` (the app's texts in the language of now) |
 | Erinnerungen (Schnittstelle zum Paket) | reminders | `Reminders`, `PluginReminders`, `ReminderPermission` (`granted`, `denied`); `platform/reminders.dart` |
 | Erinnerungsplan | reminder plan | `planReminders`, `PlannedReminder`, `maxPlannedReminders` (60); `reminders/reminder_plan.dart` |
 | neu planen vom Server | replan reminders | `replanReminders` (loads, plans, applies; used by `RoutineSync` and the reminder buttons in the background); `reminders/replan_reminders.dart`; `ModuleCatalog.activeIds` |
@@ -903,9 +976,10 @@ app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 | ID und Inhalt einer Erinnerung | reminder ID, occurrence key, payload | `reminderId` (31-bit FNV-1a), `occurrenceKey` (`"<routineId>\|<dueAt>"`), `reminderPayload` (`{"m": module, "r": routineId, "d": dueAt}`, no name) |
 | Antippen einer Erinnerung oder eines Knopfs | reminder tap | `ReminderTap` |
 | Knöpfe der Erinnerung | reminder actions | `reminderActionDone` (`done`, „Ja“), `reminderActionSkipped` (`skipped`, „Nein“), `reminderActionAmount` (`amount`, „Andere Menge“) |
-| Knöpfe im Hintergrund | reminder button in the background | `reminderButtonInBackground` (entry point of the isolate), `logFromReminderButton`, `reminderPortName` (`lifelog_reminder_logged`); `reminders/reminder_action.dart` |
-| Kanal der Erinnerungen (Android) | notification channel | `routine_reminders`, „Erinnerungen an Routinen“; icon `ic_stat_lifelog` |
-| Kategorien der Knöpfe (iOS) | notification categories | `routine_reminder` („Ja“, „Nein“), `routine_reminder_amount` (also „Andere Menge“) |
+| Knöpfe im Hintergrund | reminder button in the background | `reminderButtonInBackground` (entry point of the isolate), `logInBackground` (with the app's language), `logFromReminderButton`, `reminderPortName` (`lifelog_reminder_logged`); `reminders/reminder_action.dart` |
+| Kanal der Erinnerungen (Android) | notification channel | `reminderChannel`, `reminderChannelId` (`routine_reminders`, never changes), „Erinnerungen an Routinen“ (in the app's language); icon `ic_stat_lifelog`; `platform/reminders.dart` |
+| Aussehen und Knöpfe einer Erinnerung | reminder details | `reminderDetails`; `platform/reminders.dart` |
+| Kategorien der Knöpfe (iOS) | notification categories | `reminderCategories`: `routine_reminder` („Ja“, „Nein“), `routine_reminder_amount` (also „Andere Menge“) |
 | Hinweis ohne Erlaubnis | reminders off notice | „Erinnerungen sind ausgeschaltet. Du kannst Routinen trotzdem eintragen.“, „Einschalten“ |
 | Frage nach der Erlaubnis | permission question | „Erinnerungen“, „Damit Lifelog dich an deine Routinen erinnern kann, braucht es die Erlaubnis für Mitteilungen.“, „Später“, „Weiter“ |
 | Routinen im Mock | mock routines | `MockRoutines`, `expandSchedule`, `addSamples` („Vitamin D“, „Blutdruck messen“, „Wasser“); `api/mock/mock_routines.dart`; `ensureTimeZones`, `isAcceptedTimeZone`, `locationOrNull`; `api/mock/mock_time_zones.dart` |
@@ -936,9 +1010,9 @@ the Dart names below are those in the code.
 | als geprüft markieren, Zeitpunkt der Prüfung | review, reviewed at | `PUT /entries/{id}/review`; `reviewedAt`; Go `Corrector.Review`, store `MarkReviewed`, api `Reviewer` | „Geprüft“ |
 | Status-Symbol in der Zeitleiste | status icon | size from the „Symbolgröße“ (24, 32 or 40 dp; also in the entry screen and the review series since 2026-12-03); Dart `EntryStatusIcon`, `EntryStatusKind` (`.processing`, `.failed`, `.review`, `.ok`), `statusFailedColor`, `statusReviewColor`, `statusOkColor` (`widgets/status_icon.dart`); orange (!) and red (X) in a filled circle (something to do), „In Ordnung“ only a small muted green check without a circle (`okCheckRatio` 2/3 of the space, contrast at least 3:1 to every surface; since 2026-12-03), Ladekreis (with „Animationen entfernen“ a still hourglass) | screen reader texts „In Ordnung“, „Bitte prüfen“, „Fehlgeschlagen“, „Wird verarbeitet“ |
 | Symbolgröße (Einstellung) | icon size | Dart `IconSize` (`.normal` 24, `.large` 32, `.extraLarge` 40; the check of „In Ordnung“ two thirds), `DisplaySettings`, `DisplaySettingsScope` (above the MaterialApp, a change applies at once), `DisplaySettingsStore`, `FileDisplaySettingsStore` (`display_settings.json` in the application support folder, per device, kept after logout); `settings/display_settings.dart`; in the entry screen key `entryStatus` (app bar, read entries) | „Symbolgröße“, „Normal“, „Groß“, „Sehr groß“ |
-| alle offenen Prüfungen nacheinander | review all, review series | Dart `ReviewSeriesScreen`, `ReviewSeriesResult` (`screens/review_series_screen.dart`); `EntryScreen.series` | „Alle prüfen (n)“, „2 von 5“, „Überspringen“, „Geprüft“, „3 geprüft, 2 übersprungen.“ |
+| alle offenen Prüfungen nacheinander | review all, review series | Dart `ReviewSeriesScreen`, `ReviewSeriesResult` (`screens/review_series_screen.dart`; `message(l)`, ARB key `reviewSeriesResult`); `EntryScreen.series` | „Alle prüfen (n)“, „2 von 5“, „Überspringen“, „Geprüft“, „3 geprüft, 2 übersprungen.“ |
 | Fortschritt mehrerer Uploads | upload progress | `UploadQueue.total`, `.finished`, `.sent` | „3 von 12 gesendet“ (since 2026-12-03, Dylan; was „verarbeitet“: the queue only sends, the server reads later) |
-| Gruppe der nicht fertigen Einträge | not ready group | Dart `notReadyTitle` (`model/timeline_groups.dart`; entries with `statusKnown` and a status other than `ready`, at the top for both sorts) | „Noch nicht fertig“ |
+| Gruppe der nicht fertigen Einträge | not ready group | `model/timeline_groups.dart`: entries with `statusKnown` and a status other than `ready`, at the top for both sorts; title from the ARB key `timelineGroupNotReady` (before: `notReadyTitle`), the group without a date `timelineGroupNoDate` (before: `noDateTitle`) | „Noch nicht fertig“ |
 | Status bekannt (das alte Backend sendet keinen) | status known | Dart `EntrySummary.statusKnown` (`false` if `status` is missing or unknown; then no icon); `isProcessing`, `isFailed`, `needsOpenReview` (= status known, `ready`, `needsReview` and no `reviewedAt`) | |
 | Titel eines Eintrags | entry title | Dart `entryTitle(catalog, entry)`: type name, without a type `fileName`, otherwise „Dokument“; shown by `EntryTitleText`, a file name by `FileNameText` (`breakableFileName`: a zero-width space after „_“, „-“ and „.“, the semantics label without it) | |
 | App: Liste, erneut verarbeiten, prüfen | app client | Dart `ListStatus` (`.ready`, `.all`), `ApiClient.listEntries(status:)`, `upload(background:)`, `retryEntry`, `reviewEntry`; `ErrorCode.entryNotReady`, `ErrorCode.entryNotFailed`; `ApiException.entryStatus` (reads `details.status`) | |
@@ -946,5 +1020,5 @@ the Dart names below are those in the code.
 | Abfragen, solange etwas gelesen wird | polling | Dart `pollPauses` (5, 10, 20, 30 s; only in the foreground); the entry view asks every 5 s | „Wird verarbeitet“, „Das Lesen dauert etwa 20 bis 60 Sekunden. Du kannst die App schließen.“, „Wird erneut verarbeitet.“, „Als geprüft markiert.“ |
 | gewählte Datei (Bild oder PDF) | picked file | Dart `PickedFile` (`name`, `path`, `length()`, `readAsBytes()`; read late), `ChosenFile`; `FileChooser.pickImages`, `FileChooser.pickPdfs` (several at once) | „Bilder auswählen“, „PDFs auswählen“, „Bilder werden vorbereitet …“ |
 | Auswahlliste vor dem Hochladen | selection list | (`screens/upload_screen.dart`; from `longBatch` = 50 files a hint how long it takes) | „Hochladen (n)“, „Weiteres Foto“, „Bilder hinzufügen“, „PDFs hinzufügen“, „Datei entfernen“, „Auswahl verwerfen“ |
-| Warteschlange auf dem Handy | upload queue | Dart `UploadQueue` (`uploads/upload_queue.dart`; one file per POST with `mode=background`), `QueueItem`, `QueueNotice` (`QueueNoticeKind.duplicate`, `.notPossible`), `QueuePause` (`QueuePauseReason.limit`, `.connection`), `UploadQueue.onLegacySingleUpload` (an older backend answered `201` without `status` for a single file: it opens for review as before) | „schon vorhanden“, „nicht möglich“, „Datei nicht mehr vorhanden“, „schon hochgeladen“, „schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen“, „schon hochgeladen, wird noch verarbeitet“, „Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es erneut versuchst.“, „Bitte prüfe die neuen Einträge in der Zeitleiste.“, „Zur Zeitleiste“ |
+| Warteschlange auf dem Handy | upload queue | Dart `UploadQueue` (`uploads/upload_queue.dart`; one file per POST with `mode=background`), `QueueItem`, `QueueNotice` (`QueueNoticeKind.duplicate`, `.notPossible`; since i18n PR 6 with a `QueueNoticeReason` instead of a stored German sentence: `fileMissing`, `tooLarge`, `notStored`, `rejected` (with the server's `error`), `duplicate`, `duplicateProcessing`, `duplicateFailed`; the kind follows from the reason, `textIn(l)` builds the line in the app's language), `QueuePause` (`QueuePauseReason.limit`, `.connection`), `UploadQueue.onLegacySingleUpload` (an older backend answered `201` without `status` for a single file: it opens for review as before) | „schon vorhanden“, „nicht möglich“, „Datei nicht mehr vorhanden“, „schon hochgeladen“, „schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen“, „schon hochgeladen, wird noch verarbeitet“, „Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es erneut versuchst.“, „Bitte prüfe die neuen Einträge in der Zeitleiste.“, „Zur Zeitleiste“ |
 | Ablage der Warteschlange | queue storage | Dart `QueueStorage`, `FileQueueStorage` (folder `upload_queue/` with `queue.json`), `QueueBase` (`.applicationSupport`, `.applicationCache`), `queueBaseDirectory` (iOS: cache, not in the iCloud backup; Android: application support) | |

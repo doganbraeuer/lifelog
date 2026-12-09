@@ -1,6 +1,6 @@
 // „Sprache“ under „Einstellungen“: „Wie am Handy“ and every shipped language
-// in its own name. Only the texts of this setting come from the .arb files
-// so far; the rest of the screen stays German in this step.
+// in its own name. The other texts of the screen: settings_test (German) and
+// frame_language_test (English).
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -10,15 +10,17 @@ import 'package:lifelog/screens/settings_screen.dart';
 
 import '../helpers.dart';
 
-/// Starts the app (logged in) with [store] and opens „Einstellungen“.
+/// Starts the app (logged in) with [store] and opens „Einstellungen“;
+/// [tooltip] is the name of its button in the language the app starts in.
 Future<void> openSettings(
   WidgetTester tester,
-  MemoryDisplaySettingsStore store,
-) async {
+  MemoryDisplaySettingsStore store, {
+  String tooltip = 'Einstellungen',
+}) async {
   useLargeScreen(tester);
   await tester.pumpWidget(testApp(fastMock(), displaySettingsStore: store));
   await tester.pumpAndSettle();
-  await tester.tap(find.byTooltip('Einstellungen'));
+  await tester.tap(find.byTooltip(tooltip));
   await tester.pumpAndSettle();
 }
 
@@ -97,8 +99,10 @@ void main() {
     ]);
     expect(chosenValue(tester), 'en');
     expect(jsonDecode(store.json!)['language'], 'en');
-    // Not translated yet in this step.
-    expect(find.text('Symbolgröße'), findsOneWidget);
+    // The rest of the screen too.
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Icon size'), findsOneWidget);
+    expect(find.text('Symbolgröße'), findsNothing);
   });
 
   testWidgets('kept after logout, and a new start is English from the first '
@@ -107,9 +111,9 @@ void main() {
     await openSettings(tester, store);
     await choose(tester, 'language-en');
 
-    await tester.tap(find.text('Abmelden'));
+    await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Abmelden'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(appLocale(tester), const Locale('en'));
@@ -120,7 +124,7 @@ void main() {
     await tester.pumpWidget(testApp(fastMock(), displaySettingsStore: store));
     expect(appLocale(tester), const Locale('en'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Einstellungen'));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Language'), findsOneWidget);
     expect(chosenValue(tester), 'en');
@@ -130,7 +134,11 @@ void main() {
       '(English)“', (tester) async {
     tester.platformDispatcher.localesTestValue = const [Locale('en', 'US')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-    await openSettings(tester, MemoryDisplaySettingsStore());
+    await openSettings(
+      tester,
+      MemoryDisplaySettingsStore(),
+      tooltip: 'Settings',
+    );
 
     expect(find.text('Language'), findsOneWidget);
     expect(languageTitles(tester), [
@@ -147,7 +155,7 @@ void main() {
     tester.platformDispatcher.localesTestValue = const [Locale('en', 'US')];
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     final store = MemoryDisplaySettingsStore();
-    await openSettings(tester, store);
+    await openSettings(tester, store, tooltip: 'Settings');
 
     await choose(tester, 'language-de');
 
@@ -166,7 +174,7 @@ void main() {
     final store = MemoryDisplaySettingsStore(
       jsonEncode({'iconSize': 'normal', 'language': 'en'}),
     );
-    await openSettings(tester, store);
+    await openSettings(tester, store, tooltip: 'Settings');
     expect(find.text('Language'), findsOneWidget);
 
     await choose(tester, 'language-system');

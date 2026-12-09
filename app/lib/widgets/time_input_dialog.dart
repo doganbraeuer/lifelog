@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n.dart';
+
 /// Asks for a time of day in [TimeInputDialog], starting with [initial]
 /// ("HH:MM"). Returns the new time as "HH:MM", or `null` after
 /// „Abbrechen“.
@@ -70,8 +72,8 @@ class _TimeInputDialogState extends State<TimeInputDialog> {
   }
 
   String? _error(String text, int max) {
-    if (text.isEmpty) return _confirmed ? 'fehlt' : null;
-    return _parse(text, max) == null ? '00 bis $max' : null;
+    if (text.isEmpty) return _confirmed ? context.l10n.timeMissing : null;
+    return _parse(text, max) == null ? context.l10n.timeRange(max) : null;
   }
 
   void _hourChanged(String text) {
@@ -136,14 +138,14 @@ class _TimeInputDialogState extends State<TimeInputDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Uhrzeit'),
+      title: Text(context.l10n.timeTitle),
       content: Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _field(
             part: 'hour',
-            label: 'Stunde',
+            label: context.l10n.timeHour,
             controller: _hour,
             focusNode: _hourFocus,
             max: 23,
@@ -155,7 +157,7 @@ class _TimeInputDialogState extends State<TimeInputDialog> {
           ),
           _field(
             part: 'minute',
-            label: 'Minute',
+            label: context.l10n.timeMinute,
             controller: _minute,
             focusNode: _minuteFocus,
             max: 59,
@@ -166,9 +168,9 @@ class _TimeInputDialogState extends State<TimeInputDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Abbrechen'),
+          child: Text(context.l10n.commonCancel),
         ),
-        FilledButton(onPressed: _confirm, child: const Text('OK')),
+        FilledButton(onPressed: _confirm, child: Text(context.l10n.commonOk)),
       ],
     );
   }

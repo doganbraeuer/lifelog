@@ -1,15 +1,9 @@
 import 'dart:ui';
 
 import '../api/api_client.dart';
+import '../l10n/app_language.dart';
 import '../l10n/formats.dart';
 import 'entry.dart';
-
-/// Title of the group for entries without a document date.
-const noDateTitle = 'Ohne Datum';
-
-/// Title of the group at the top for entries that are still being read or
-/// whose reading failed (Dylan, 03.12.).
-const notReadyTitle = 'Noch nicht fertig';
 
 /// A section of the timeline axis, e.g. „Oktober 2026“.
 class TimelineGroup {
@@ -27,18 +21,20 @@ class TimelineGroup {
 ///   the plain date (without time zone), for the import date from local
 ///   time (as it is also displayed).
 /// - Entries without a document date go into their own group
-///   [noDateTitle] at the end.
+///   „Ohne Datum“ (`timelineGroupNoDate`) at the end.
 /// - Entries that are not read yet (`processing`) or failed go into the
-///   group [notReadyTitle] at the top, in the order of the backend, for
-///   both sorts. An entry without a known status (older backend) counts as
-///   read.
-/// - The month titles are in the language [locale] (`formatMonthYear`):
-///   de „Oktober 2026“, en „October 2026“.
+///   group „Noch nicht fertig“ (`timelineGroupNotReady`, Dylan, 03.12.) at
+///   the top, in the order of the backend, for both sorts. An entry without
+///   a known status (older backend) counts as read.
+/// - All titles are in the language [locale]: the months from
+///   `formatMonthYear` (de „Oktober 2026“, en „October 2026“), the two
+///   groups from the ARB files.
 List<TimelineGroup> groupTimeline(
   List<EntrySummary> entries,
   Sort sort,
   Locale locale,
 ) {
+  final l = appLocalizationsFor(locale);
   final groups = <(String, List<EntrySummary>)>[];
   final notReady = <EntrySummary>[];
   final withoutDate = <EntrySummary>[];
@@ -58,11 +54,11 @@ List<TimelineGroup> groupTimeline(
   }
   return [
     if (notReady.isNotEmpty)
-      TimelineGroup(notReadyTitle, List.unmodifiable(notReady)),
+      TimelineGroup(l.timelineGroupNotReady, List.unmodifiable(notReady)),
     for (final (title, list) in groups)
       TimelineGroup(title, List.unmodifiable(list)),
     if (withoutDate.isNotEmpty)
-      TimelineGroup(noDateTitle, List.unmodifiable(withoutDate)),
+      TimelineGroup(l.timelineGroupNoDate, List.unmodifiable(withoutDate)),
   ];
 }
 

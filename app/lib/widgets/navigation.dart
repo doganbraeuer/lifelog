@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../module/module_definition.dart';
 
 /// Color scheme of a module, derived from its base color.
@@ -80,7 +81,7 @@ class ModulesButton extends StatelessWidget {
               textStyle: Theme.of(context).textTheme.titleMedium,
             ),
             icon: const Icon(Icons.arrow_back, size: largeButtonIconSize),
-            label: const Text('Übersicht'),
+            label: Text(context.l10n.navHome),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
         ),

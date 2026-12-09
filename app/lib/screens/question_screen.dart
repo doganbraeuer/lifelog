@@ -114,13 +114,18 @@ class _QuestionScreenState extends State<QuestionScreen> {
     }
   }
 
+  /// The sources shown for [answer]: none if nothing was found, whatever
+  /// the server sent along.
+  static List<Source> _sourcesOf(Answer? answer) =>
+      answer != null && answer.found ? answer.sources : const [];
+
   /// A new answer gets new cards, recognizers and loaded entries.
   void _setAnswer(Answer? answer) {
     _answer = answer;
     _entries.clear();
     _disposeRecognizers();
     _cards = {
-      for (final source in answer?.sources ?? const <Source>[])
+      for (final source in _sourcesOf(answer))
         source.number: GlobalKey<_SourceCardState>(),
     };
     _recognizers = {
@@ -153,7 +158,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
     return Scaffold(
       appBar: moduleAppBar(
         context,
-        title: 'Fragen',
+        title: context.l10n.navAsk,
         actions: [MockBanner(visible: widget.api.isMock)],
       ),
       // Not a ListView: it would not build the cards outside the screen,
@@ -170,6 +175,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
   }
 
   Widget _input() {
+    final l = context.l10n;
     return TextField(
       controller: _field,
       minLines: 1,
@@ -178,12 +184,12 @@ class _QuestionScreenState extends State<QuestionScreen> {
       textInputAction: TextInputAction.send,
       onSubmitted: (_) => _ask(),
       decoration: InputDecoration(
-        labelText: 'Deine Frage',
-        hintText: 'z. B. Welchen Hämoglobinwert hatte ich im Oktober?',
+        labelText: l.questionLabel,
+        hintText: l.questionHint,
         border: const OutlineInputBorder(),
         suffixIcon: IconButton(
           icon: const Icon(Icons.send),
-          tooltip: 'Frage senden',
+          tooltip: l.questionSend,
           onPressed: _canSend ? _ask : null,
         ),
       ),
@@ -191,26 +197,24 @@ class _QuestionScreenState extends State<QuestionScreen> {
   }
 
   List<Widget> _result() {
+    final l = context.l10n;
     final asked = _asked;
     if (asked == null) {
       return [
-        Text(
-          'Die Antwort stützt sich nur auf deine hochgeladenen Dokumente '
-          'und nennt die Stellen, aus denen sie stammt.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+        Text(l.questionIntro, style: Theme.of(context).textTheme.bodySmall),
       ];
     }
 
     final theme = Theme.of(context);
     final error = _error;
     final answer = _answer;
+    final sources = _sourcesOf(answer);
     return [
-      Text('„$asked“', style: theme.textTheme.titleMedium),
+      Text(l.questionAsked(asked), style: theme.textTheme.titleMedium),
       const SizedBox(height: 12),
       if (_searching) ...[
         Text(
-          'Suche in deinen Dokumenten …',
+          l.questionSearching,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -235,7 +239,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: () => _ask(asked),
-                    child: const Text('Erneut versuchen'),
+                    child: Text(l.commonTryAgain),
                   ),
                 ),
               ],
@@ -253,31 +257,37 @@ class _QuestionScreenState extends State<QuestionScreen> {
                 padding: const EdgeInsets.all(16),
                 // A selection area instead of SelectableText: the text stays
                 // selectable and copyable (long press), and the references
-                // still react to a short tap.
+                // still react to a short tap. Nothing found: the app's own
+                // sentence in its language, not the server's text.
                 child: SelectionArea(
-                  child: Text.rich(
-                    TextSpan(children: _answerSpans(answer, theme)),
-                    style: theme.textTheme.bodyLarge,
-                  ),
+                  child: answer.found
+                      ? Text.rich(
+                          TextSpan(children: _answerSpans(answer, theme)),
+                          style: theme.textTheme.bodyLarge,
+                        )
+                      : Text(
+                          l.questionNotFound,
+                          style: theme.textTheme.bodyLarge,
+                        ),
                 ),
               ),
             ),
-            if (answer.sources.isNotEmpty)
+            if (sources.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
                 child: Text(
-                  'Quellen',
+                  l.questionSources,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.primary,
                   ),
                 ),
               ),
-            for (final source in answer.sources)
+            for (final source in sources)
               _SourceCard(
                 key: _cards[source.number],
                 source: source,
                 sameEntry: [
-                  for (final s in answer.sources)
+                  for (final s in sources)
                     if (s.entryId == source.entryId) s,
                 ],
                 answer: answer.answer,
@@ -315,7 +325,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
           text: text.substring(citation.start, citation.end),
           style: link,
           recognizer: recognizer,
-          semanticsLabel: 'Quelle ${citation.number} anzeigen',
+          semanticsLabel: context.l10n.questionShowSource(citation.number),
         ),
       );
       at = citation.end;
@@ -481,15 +491,16 @@ class _SourceCardState extends State<_SourceCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = context.l10n;
     final catalog = ModuleCatalog.of(context);
     final source = widget.source;
     // Type name from the module of the source; a type is only unique with it.
-    final typeName = catalog.typeName(context.l10n, source.module, source.type);
+    final typeName = catalog.typeName(l, source.module, source.type);
     final date = switch (source.documentDate) {
       final day? => formatDate(day, context.appLocale),
-      null => 'ohne Datum',
+      null => l.questionNoDate,
     };
-    final issuer = source.issuer ?? 'Quelle unbekannt';
+    final issuer = source.issuer ?? l.questionIssuerUnknown;
     // Always the number from the backend, never the position in the list:
     // the numbers can have gaps (e.g. only 1 and 3).
     final number = source.number;
@@ -519,8 +530,8 @@ class _SourceCardState extends State<_SourceCard> {
                 child: Semantics(
                   container: true,
                   button: true,
-                  label: 'Quelle $number: $typeName, $date, $issuer',
-                  onTapHint: 'Eintrag öffnen',
+                  label: l.questionSourceLabel(number, typeName, date, issuer),
+                  onTapHint: l.questionOpenEntry,
                   onTap: widget.onOpen,
                   excludeSemantics: true,
                   child: InkWell(
@@ -575,8 +586,8 @@ class _SourceCardState extends State<_SourceCard> {
                 button: true,
                 expanded: _expanded,
                 label: _expanded
-                    ? 'Textstelle von Quelle $number ausblenden'
-                    : 'Textstelle von Quelle $number anzeigen',
+                    ? l.questionHidePassageOf(number)
+                    : l.questionShowPassageOf(number),
                 onTap: _toggle,
                 excludeSemantics: true,
                 child: Padding(
@@ -584,8 +595,8 @@ class _SourceCardState extends State<_SourceCard> {
                   child: IconButton(
                     onPressed: _toggle,
                     tooltip: _expanded
-                        ? 'Textstelle ausblenden'
-                        : 'Textstelle anzeigen',
+                        ? l.questionHidePassage
+                        : l.questionShowPassage,
                     icon: Icon(
                       _expanded ? Icons.expand_less : Icons.expand_more,
                     ),
@@ -595,8 +606,8 @@ class _SourceCardState extends State<_SourceCard> {
             ],
           ),
           // The height glides along instead of the sources below jumping.
-          AnimatedSize(
-            duration: motionDuration(context, Durations.medium2),
+          GlidingSize(
+            duration: Durations.medium2,
             curve: Easing.emphasizedDecelerate,
             alignment: Alignment.topCenter,
             onEnd: _expansionEnded,
@@ -620,11 +631,14 @@ class _SourceCardState extends State<_SourceCard> {
   /// Below the line: loading, the full text with the place marked, or the
   /// excerpt (place not found, or the entry could not be loaded).
   Widget _details(ThemeData theme) {
+    final l = context.l10n;
     if (_loading) {
-      return const SizedBox(
+      return SizedBox(
         height: sourceTextHeight,
         child: Center(
-          child: CircularProgressIndicator(semanticsLabel: 'Text wird geladen'),
+          child: CircularProgressIndicator(
+            semanticsLabel: l.questionLoadingText,
+          ),
         ),
       );
     }
@@ -651,7 +665,7 @@ class _SourceCardState extends State<_SourceCard> {
         children: [
           if (error != null) _loadErrorRow(theme, error),
           Text(
-            '„${widget.source.excerpt}“',
+            l.questionExcerpt(widget.source.excerpt),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontStyle: FontStyle.italic,
             ),
@@ -668,22 +682,21 @@ class _SourceCardState extends State<_SourceCard> {
     final gone =
         error.code == ErrorCode.entryNotFound ||
         error.code == ErrorCode.invalidId;
+    final l = context.l10n;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
           Expanded(
             child: Text(
-              gone
-                  ? 'Der Eintrag ist nicht mehr vorhanden.'
-                  : 'Der ganze Text kann gerade nicht geladen werden.',
+              gone ? l.questionEntryGone : l.questionTextUnavailable,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
           if (!gone)
-            TextButton(onPressed: _load, child: const Text('Erneut versuchen')),
+            TextButton(onPressed: _load, child: Text(l.commonTryAgain)),
         ],
       ),
     );

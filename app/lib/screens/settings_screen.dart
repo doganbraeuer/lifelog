@@ -32,8 +32,9 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (changed == true && context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Anzeigename geändert.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.settingsNameChanged)));
     }
   }
 
@@ -42,18 +43,16 @@ class SettingsScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Abmelden?'),
-        content: const Text(
-          'Zum nächsten Öffnen brauchst du wieder Benutzername und Passwort.',
-        ),
+        title: Text(context.l10n.settingsLogoutTitle),
+        content: Text(context.l10n.settingsLogoutMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Abbrechen'),
+            child: Text(context.l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Abmelden'),
+            child: Text(context.l10n.commonLogOut),
           ),
         ],
       ),
@@ -66,28 +65,29 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     final user = session.user;
+    final l10n = context.l10n;
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Einstellungen')),
+      appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: ListView(
         children: [
           if (user != null)
             ListTile(
               leading: const Icon(Icons.account_circle_outlined, size: 40),
               title: Text(
-                'Angemeldet als ${user.displayName} (${user.username})',
+                l10n.settingsLoggedInAs(user.displayName, user.username),
                 style: textTheme.titleMedium,
               ),
             ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.badge_outlined),
-            title: const Text('Anzeigename ändern'),
+            title: Text(l10n.settingsChangeName),
             onTap: () => _editDisplayName(context),
           ),
           ListTile(
             leading: const Icon(Icons.password),
-            title: const Text('Passwort ändern'),
+            title: Text(l10n.passwordChangeTitle),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute<void>(
@@ -97,7 +97,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
-            title: const Text('Hinweis zum Datenschutz'),
+            title: Text(l10n.consentPrivacyNotice),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute<void>(
@@ -116,16 +116,15 @@ class SettingsScreen extends StatelessWidget {
           if (kDebugMode && RoutineSyncScope.maybeOf(context) != null)
             ListTile(
               leading: const Icon(Icons.notifications_active_outlined),
-              title: const Text('Nächste Erinnerung jetzt zeigen'),
-              subtitle: const Text('Nur in der Entwicklerversion'),
+              title: Text(l10n.settingsShowNextReminder),
+              subtitle: Text(l10n.settingsDebugOnly),
               onTap: () async {
                 final messenger = ScaffoldMessenger.of(context);
-                final l10n = context.l10n;
                 String? notice;
                 try {
                   final shown = await RoutineSyncScope.maybeOf(context)!
                       .showNextNow();
-                  if (!shown) notice = 'Heute ist kein Termin mehr offen.';
+                  if (!shown) notice = l10n.settingsNoReminderLeft;
                 } on ApiException catch (e) {
                   notice = errorText(l10n, e);
                 }
@@ -137,7 +136,7 @@ class SettingsScreen extends StatelessWidget {
           const Divider(),
           ListTile(
             leading: const Icon(Icons.logout),
-            title: const Text('Abmelden'),
+            title: Text(l10n.commonLogOut),
             onTap: () => _logout(context),
           ),
         ],
@@ -183,10 +182,8 @@ class _IconSizeSetting extends StatelessWidget {
       children: [
         ListTile(
           leading: const Icon(Icons.format_size),
-          title: const Text('Symbolgröße'),
-          subtitle: const Text(
-            'Für die Status-Symbole in der Zeitleiste und bei den Einträgen.',
-          ),
+          title: Text(context.l10n.settingsIconSizeTitle),
+          subtitle: Text(context.l10n.settingsIconSizeSubtitle),
         ),
         Padding(
           key: const Key('iconSizePreview'),
@@ -311,17 +308,14 @@ class _LanguageSetting extends StatelessWidget {
 }
 
 /// Checks a display name as the backend does (3.13): after trimming 1 to 50
-/// characters, no control characters. Returns the German message or `null`.
-String? checkDisplayName(String name) {
+/// characters, no control characters. The text for an invalid one is
+/// `errorFieldDisplayName`.
+bool isValidDisplayName(String name) {
   final trimmed = name.trim();
   final length = trimmed.runes.length;
-  if (length < 1 ||
-      length > maxDisplayNameLength ||
-      RegExp(r'\p{Cc}', unicode: true).hasMatch(trimmed)) {
-    return 'Der Anzeigename muss 1 bis $maxDisplayNameLength Zeichen lang '
-        'sein.';
-  }
-  return null;
+  return length >= 1 &&
+      length <= maxDisplayNameLength &&
+      !RegExp(r'\p{Cc}', unicode: true).hasMatch(trimmed);
 }
 
 class _DisplayNameDialog extends StatefulWidget {
@@ -346,9 +340,8 @@ class _DisplayNameDialogState extends State<_DisplayNameDialog> {
   }
 
   Future<void> _submit() async {
-    final problem = checkDisplayName(_field.text);
-    if (problem != null) {
-      setState(() => _error = problem);
+    if (!isValidDisplayName(_field.text)) {
+      setState(() => _error = context.l10n.errorFieldDisplayName);
       return;
     }
     setState(() {
@@ -369,8 +362,9 @@ class _DisplayNameDialogState extends State<_DisplayNameDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AlertDialog(
-      title: const Text('Anzeigename ändern'),
+      title: Text(l10n.settingsChangeName),
       content: TextField(
         controller: _field,
         autofocus: true,
@@ -379,8 +373,8 @@ class _DisplayNameDialogState extends State<_DisplayNameDialog> {
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
-          labelText: 'Anzeigename',
-          helperText: '1 bis $maxDisplayNameLength Zeichen',
+          labelText: l10n.settingsNameLabel,
+          helperText: l10n.settingsNameHelper(maxDisplayNameLength),
           errorText: _error,
           errorMaxLines: 2,
         ),
@@ -388,11 +382,11 @@ class _DisplayNameDialogState extends State<_DisplayNameDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context, false),
-          child: const Text('Abbrechen'),
+          child: Text(l10n.commonCancel),
         ),
         FilledButton(
           onPressed: _busy ? null : _submit,
-          child: const Text('Speichern'),
+          child: Text(l10n.commonSave),
         ),
       ],
     );

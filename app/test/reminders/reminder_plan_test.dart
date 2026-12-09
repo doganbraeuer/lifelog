@@ -6,6 +6,7 @@ import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
 import 'package:lifelog/reminders/reminder_plan.dart';
 
+import '../helpers.dart';
 import '../model/routine_test.dart' show bloodPressureJson, waterJson;
 
 Routine routine(String json, {String? id}) {
@@ -36,6 +37,7 @@ final now = DateTime.utc(2026, 11, 23, 9, 30);
 void main() {
   test('only open occurrences in the future, nearest first', () {
     final plan = planReminders(
+      l10n: de,
       occurrences: [
         occurrence(pressure, DateTime.utc(2026, 11, 23, 19), '20:00'),
         occurrence(water, DateTime.utc(2026, 11, 23, 9), '10:00'), // past
@@ -72,6 +74,7 @@ void main() {
   test('same point in time: ordered by routine; unknown routines skipped', () {
     final at = DateTime.utc(2026, 11, 23, 19);
     final plan = planReminders(
+      l10n: de,
       occurrences: [
         occurrence(water, at, '20:00'),
         occurrence(pressure, at, '20:00'),
@@ -93,6 +96,7 @@ void main() {
 
   test('Android: name and amount in the text; buttons by amount', () {
     final plan = planReminders(
+      l10n: de,
       occurrences: [
         occurrence(water, DateTime.utc(2026, 11, 23, 10), '11:00'),
         occurrence(pressure, DateTime.utc(2026, 11, 23, 19), '20:00'),
@@ -111,6 +115,7 @@ void main() {
 
   test('iOS: no name in title or text', () {
     final plan = planReminders(
+      l10n: de,
       occurrences: [occurrence(water, DateTime.utc(2026, 11, 23, 10), '11:00')],
       routines: [water],
       now: now,
@@ -126,6 +131,7 @@ void main() {
 
   test('the payload holds IDs and the time, never the name', () {
     final reminder = planReminders(
+      l10n: de,
       occurrences: [occurrence(water, DateTime.utc(2026, 11, 23, 10), '11:00')],
       routines: [water],
       now: now,
@@ -168,6 +174,7 @@ void main() {
           ),
     ];
     final plan = planReminders(
+      l10n: de,
       occurrences: occurrences,
       routines: [water],
       now: DateTime.utc(2026, 11, 23, 6),
@@ -186,6 +193,7 @@ void main() {
     expect(reminderId(key), isNot(reminderId(occurrenceKey(pressure.id, at))));
 
     final plan = planReminders(
+      l10n: de,
       occurrences: [
         for (var i = 0; i < 50; i++)
           occurrence(water, at.add(Duration(hours: i)), '00:00'),
@@ -200,7 +208,13 @@ void main() {
 
   test('no occurrences, no reminders', () {
     expect(
-      planReminders(occurrences: [], routines: [water], now: now, isIOS: false),
+      planReminders(
+        l10n: de,
+        occurrences: [],
+        routines: [water],
+        now: now,
+        isIOS: false,
+      ),
       isEmpty,
     );
   });
@@ -215,6 +229,7 @@ void main() {
 
     test('the next one still to come today, as a planned one looks', () {
       final reminder = reminderForToday(
+        l10n: de,
         occurrences: [
           occurrence(water, DateTime.utc(2026, 11, 23, 9), '10:00'), // overdue
           occurrence(
@@ -242,6 +257,7 @@ void main() {
 
     test('none left to come today: the last overdue one, not tomorrow', () {
       final reminder = reminderForToday(
+        l10n: de,
         occurrences: [
           occurrence(water, DateTime.utc(2026, 11, 23, 8), '09:00'),
           occurrence(pressure, DateTime.utc(2026, 11, 23, 9), '10:00'),
@@ -273,6 +289,7 @@ void main() {
     test('nothing open today: none, even if tomorrow is open', () {
       expect(
         reminderForToday(
+          l10n: de,
           occurrences: [
             occurrence(
               water,

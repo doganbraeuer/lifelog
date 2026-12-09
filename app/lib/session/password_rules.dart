@@ -7,31 +7,43 @@ const minPasswordLength = 10;
 /// umlaut counts as 2 bytes.
 const maxPasswordBytes = 72;
 
+/// The first rule a new password breaks ([checkNewPassword]). The text in
+/// the app's language comes from `newPasswordProblemText` in
+/// `l10n/error_texts.dart`.
+enum NewPasswordProblem {
+  /// „Bisheriges Passwort“ is empty.
+  currentMissing,
+
+  /// Fewer than [minPasswordLength] characters.
+  tooShort,
+
+  /// More than [maxPasswordBytes] bytes in UTF-8.
+  tooLong,
+
+  /// The same as the current password.
+  sameAsCurrent,
+
+  /// The repetition differs.
+  mismatch,
+}
+
 /// Checks a new password in the app before it is sent, with the same rules
-/// as the backend (3.14) plus the repetition. Returns a German message for
-/// the first rule that is broken, or `null` if everything is fine.
+/// as the backend (3.14) plus the repetition. Returns the first rule that is
+/// broken, or `null` if everything is fine.
 ///
-/// The backend checks again; its message is shown if it still refuses.
-String? checkNewPassword({
+/// The backend checks again; its error is shown if it still refuses.
+NewPasswordProblem? checkNewPassword({
   required String current,
   required String next,
   required String repeat,
 }) {
-  if (current.isEmpty) return 'Bitte gib dein bisheriges Passwort ein.';
+  if (current.isEmpty) return NewPasswordProblem.currentMissing;
   // runes: Unicode characters, as the backend counts them (not UTF-16).
-  if (next.runes.length < minPasswordLength) {
-    return 'Das neue Passwort muss mindestens $minPasswordLength Zeichen lang '
-        'sein.';
-  }
+  if (next.runes.length < minPasswordLength) return NewPasswordProblem.tooShort;
   if (utf8.encode(next).length > maxPasswordBytes) {
-    return 'Das neue Passwort ist zu lang. Erlaubt sind höchstens '
-        '$maxPasswordBytes Byte, Umlaute zählen doppelt.';
+    return NewPasswordProblem.tooLong;
   }
-  if (next == current) {
-    return 'Das neue Passwort muss sich vom bisherigen unterscheiden.';
-  }
-  if (next != repeat) {
-    return 'Die beiden neuen Passwörter stimmen nicht überein.';
-  }
+  if (next == current) return NewPasswordProblem.sameAsCurrent;
+  if (next != repeat) return NewPasswordProblem.mismatch;
   return null;
 }

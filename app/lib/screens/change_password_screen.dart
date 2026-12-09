@@ -7,11 +7,6 @@ import '../session/password_rules.dart';
 import '../session/session_controller.dart';
 import '../widgets/password_field.dart';
 
-/// Message after a successful password change (docs/API.md 3.14: all other
-/// tokens of the account end).
-const passwordChangedMessage =
-    'Passwort geändert. Andere Geräte wurden abgemeldet.';
-
 /// „Eigenes Passwort festlegen“ after the first login with a start password
 /// ([mandatory]), or „Passwort ändern“ from the settings.
 ///
@@ -51,7 +46,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       repeat: _repeat.text,
     );
     if (problem != null) {
-      setState(() => _error = problem);
+      setState(() => _error = newPasswordProblemText(context.l10n, problem));
       return;
     }
     FocusScope.of(context).unfocus();
@@ -60,14 +55,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _error = null;
     });
     // Taken before the await: afterwards this screen may be gone (mandatory
-    // case) while the app-wide messenger stays.
+    // case) while the app-wide messenger stays. The same for the message
+    // after a successful change (docs/API.md 3.14: all other tokens of the
+    // account end).
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    final changed = context.l10n.passwordChanged;
     try {
       await SessionScope.of(context).changePassword(_current.text, _next.text);
-      messenger.showSnackBar(
-        const SnackBar(content: Text(passwordChangedMessage)),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(changed)));
       if (!widget.mandatory && mounted) navigator.pop();
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -80,12 +76,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.mandatory ? 'Eigenes Passwort festlegen' : 'Passwort ändern',
+          widget.mandatory
+              ? l10n.passwordChooseTitle
+              : l10n.passwordChangeTitle,
         ),
         automaticallyImplyLeading: !widget.mandatory,
       ),
@@ -101,31 +100,31 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   children: [
                     if (widget.mandatory) ...[
                       Text(
-                        'Du hast dich mit einem Startpasswort angemeldet. '
-                        'Bitte lege jetzt ein eigenes Passwort fest.',
+                        l10n.passwordMandatoryIntro,
                         style: theme.textTheme.bodyLarge,
                       ),
                       const SizedBox(height: 24),
                     ],
                     PasswordField(
                       controller: _current,
-                      label: 'Bisheriges Passwort',
+                      label: l10n.passwordCurrent,
                       enabled: !_busy,
                     ),
                     const SizedBox(height: 16),
                     PasswordField(
                       controller: _next,
-                      label: 'Neues Passwort',
-                      helper:
-                          'Mindestens $minPasswordLength Zeichen, höchstens '
-                          '$maxPasswordBytes Byte (Umlaute zählen doppelt).',
+                      label: l10n.passwordNew,
+                      helper: l10n.passwordNewHelper(
+                        minPasswordLength,
+                        maxPasswordBytes,
+                      ),
                       autofillHints: const [AutofillHints.newPassword],
                       enabled: !_busy,
                     ),
                     const SizedBox(height: 16),
                     PasswordField(
                       controller: _repeat,
-                      label: 'Neues Passwort wiederholen',
+                      label: l10n.passwordRepeat,
                       autofillHints: const [AutofillHints.newPassword],
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _submit(),
@@ -146,7 +145,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Passwort speichern'),
+                          : Text(l10n.passwordSave),
                     ),
                     // Below the button, not in the app bar: there it would
                     // cut the long title on a phone.
@@ -156,7 +155,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         onPressed: _busy
                             ? null
                             : SessionScope.of(context).logout,
-                        child: const Text('Abmelden'),
+                        child: Text(l10n.commonLogOut),
                       ),
                     ],
                   ],

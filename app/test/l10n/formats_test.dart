@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/l10n/formats.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
-import 'package:lifelog/model/routine_texts.dart';
 
 import 'german_reference.dart';
 
@@ -83,6 +82,24 @@ void main() {
       }
     });
 
+    test('formatDateAndTime = PlainDate.display, a comma and '
+        'formatLocalTime, as the timeline joined them', () {
+      for (final day in [
+        PlainDate(2026, 3, 29),
+        PlainDate(2026, 10, 25),
+        PlainDate(2026, 11, 3),
+        PlainDate(1, 1, 1),
+        PlainDate(9999, 12, 31),
+      ]) {
+        for (final time in timestamps()) {
+          expect(
+            formatDateAndTime(day, time, de),
+            '${day.display}, ${formatLocalTime(time)}',
+          );
+        }
+      }
+    });
+
     test('formatMonthYear = monthNames and the year', () {
       for (final year in [2025, 2026]) {
         for (var month = 1; month <= 12; month++) {
@@ -125,9 +142,27 @@ void main() {
         );
       }
     });
+
+    test('formatPercent = the former „83 %“ of the verification, with a '
+        'no-break space', () {
+      for (var percent = 0; percent <= 100; percent++) {
+        expect(
+          formatPercent(percent, de),
+          '$percent %',
+          reason: '$percent',
+        );
+      }
+    });
   });
 
   group('examples', () {
+    test('percentages', () {
+      expect(formatPercent(83, en), '83%');
+      expect(formatPercent(0, en), '0%');
+      expect(formatPercent(100, en), '100%');
+      expect(formatPercent(66, en), '66%');
+    });
+
     test('dates', () {
       final october14 = PlainDate(2026, 10, 14);
       expect(formatDate(october14, de), '14.10.2026');
@@ -143,6 +178,19 @@ void main() {
       expect(formatTime(evening, de), '19:42');
       expect(formatTime(evening, en), '19:42');
       expect(formatTime(DateTime(2026, 11, 3, 8, 5), en), '08:05');
+    });
+
+    test('a plain date with a time, joined like formatDateTime', () {
+      final october14 = PlainDate(2026, 10, 14);
+      final evening = DateTime(2026, 11, 3, 19, 42);
+      expect(formatDateAndTime(october14, evening, de), '14.10.2026, 19:42');
+      expect(formatDateAndTime(october14, evening, en), 'Oct 14, 2026, 19:42');
+      // The date stays as it is, also when the time is on another day in UTC.
+      final earlyLocal = DateTime(2026, 11, 3, 0, 30);
+      expect(
+        formatDateAndTime(october14, earlyLocal, en),
+        'Oct 14, 2026, 00:30',
+      );
     });
 
     test('month and year', () {
@@ -202,6 +250,16 @@ void main() {
       expect(formatLocalizedAmount(2, en), '2');
       expect(formatLocalizedAmount(1234567.891, en), '1,234,567.891');
       expect(formatLocalizedAmount(-1.5, en), '-1.5');
+    });
+
+    test('amounts without a thousands separator', () {
+      expect(formatPlainAmount(1500, de), '1500');
+      expect(formatPlainAmount(1500, en), '1500');
+      expect(formatPlainAmount(100000, de), '100000');
+      expect(formatPlainAmount(1250.5, de), '1250,5');
+      expect(formatPlainAmount(1250.5, en), '1250.5');
+      expect(formatPlainAmount(0.5, de), '0,5');
+      expect(formatPlainAmount(2, en), '2');
     });
 
     test('reading amounts: „1,5“ and „1.5“ in both languages', () {

@@ -13,7 +13,7 @@ import 'mock_time_zones.dart';
 // occurrences, status and progress"). The mock has to do it anyway, because
 // it stands in for the backend. The rules are ported from the backend
 // (backend/internal/core/routine.go, routine_progress.go, routine_range.go,
-// schedule.go), with the same messages and the same order of the errors,
+// schedule.go), with the same messages, reasons and order of the errors,
 // and are checked against backend/internal/core/testdata/
 // routine_occurrences.json, the cases of the backend's own test.
 //
@@ -35,8 +35,10 @@ const _maxLogsPerDay = 100;
 const _maxOccurrenceDays = 31;
 const _maxLogDays = 366;
 const _logFutureTolerance = Duration(minutes: 5);
-final _minDay = dayNumber(PlainDate(2000, 1, 1));
-final _maxDay = dayNumber(PlainDate(2099, 12, 31));
+const _minYear = 2000;
+const _maxYear = 2099;
+final _minDay = dayNumber(PlainDate(_minYear, 1, 1));
+final _maxDay = dayNumber(PlainDate(_maxYear, 12, 31));
 
 /// Stands for "no end" (a pause until resumed, a routine without endDate).
 const _farFuture = 1 << 30;
@@ -474,13 +476,34 @@ List<Occurrence> expandSchedule({
 // Errors
 // -------------------------------------------------------------------------
 
-ApiException _invalid(String message, [String field = '', Object? value]) =>
-    ApiException(
-      httpStatus: 400,
-      code: ErrorCode.invalidRequest,
-      message: message,
-      details: {'field': ?(field.isEmpty ? null : field), 'value': ?value},
-    );
+/// The body as a whole is wrong: no field, so no reason.
+ApiException _bodyError(String message) => ApiException(
+  httpStatus: 400,
+  code: ErrorCode.invalidRequest,
+  message: message,
+);
+
+/// [field] breaks the rule [reason] (docs/API.md, "Reasons for field
+/// errors"); [min] and [max] are the inclusive limits of the rule.
+ApiException _invalid(
+  String message,
+  String field,
+  String reason, {
+  Object? value,
+  int? min,
+  int? max,
+}) => ApiException(
+  httpStatus: 400,
+  code: ErrorCode.invalidRequest,
+  message: message,
+  details: {
+    'field': field,
+    'reason': reason,
+    'value': ?value,
+    'min': ?min,
+    'max': ?max,
+  },
+);
 
 ApiException _parameter(String parameter, String value, String message) =>
     ApiException(
@@ -530,80 +553,141 @@ void _checkFieldNames(
       throw _invalid(
         'Das Feld $prefix$name kann nicht geändert werden.',
         '$prefix$name',
+        'not_allowed',
       );
     }
-    throw _invalid('Unbekanntes Feld: $prefix$name.', '$prefix$name');
+    throw _invalid(
+      'Unbekanntes Feld: $prefix$name.',
+      '$prefix$name',
+      'unknown_field',
+    );
   }
 }
 
-/// Whitespace at the edges removed, at most [maxChars] characters, no
-/// control characters. Empty is allowed here; `null` if invalid.
-String? _trimText(String text, int maxChars) {
-  final trimmed = text.trim();
-  if (trimmed.runes.length > maxChars || _controlCharacter.hasMatch(trimmed)) {
-    return null;
-  }
-  return trimmed;
+/// The rule a short text breaks, with the whitespace at its edges already
+/// removed: at most [maxChars] characters, no control characters. `null` if
+/// it is fine; empty is allowed here.
+String? textReason(String trimmed, int maxChars) {
+  if (trimmed.runes.length > maxChars) return 'too_long';
+  if (_controlCharacter.hasMatch(trimmed)) return 'control_characters';
+  return null;
 }
 
 String _parseName(Object? value) {
-  final name = value is String ? _trimText(value, _maxNameChars) : null;
-  if (name == null || name.isEmpty) throw _invalid(_msgName, 'name', value);
+  if (value == null) throw _invalid(_msgName, 'name', 'required');
+  if (value is! String) {
+    throw _invalid(_msgName, 'name', 'wrong_type', value: value);
+  }
+  final name = value.trim();
+  final reason = name.isEmpty ? 'required' : textReason(name, _maxNameChars);
+  if (reason != null) {
+    throw _invalid(
+      _msgName,
+      'name',
+      reason,
+      value: value,
+      max: reason == 'too_long' ? _maxNameChars : null,
+    );
+  }
   return name;
 }
 
 double _parseAmount(Object? value) {
-  if (value is! num || !(value > 0) || value > _maxAmount) {
-    throw _invalid(_msgAmount, 'amount', value);
+  if (value is! num) {
+    throw _invalid(_msgAmount, 'amount', 'wrong_type', value: value);
   }
-  return value.toDouble();
+  return _checkAmount(value.toDouble(), value);
+}
+
+/// [value] is the amount as sent. No min: the limit 0 is exclusive.
+double _checkAmount(double amount, Object? value) {
+  if (!(amount > 0) || amount > _maxAmount) {
+    throw _invalid(
+      _msgAmount,
+      'amount',
+      'out_of_range',
+      value: value,
+      max: _maxAmount,
+    );
+  }
+  return amount;
 }
 
 String? _parseUnit(Object? value) {
   if (value == null) return null;
-  if (value is! String) throw _invalid(_msgUnitType, 'unit', value);
-  final unit = _trimText(value, _maxUnitChars);
-  if (unit == null) throw _invalid(_msgUnitLength, 'unit', value);
+  if (value is! String) {
+    throw _invalid(_msgUnitType, 'unit', 'wrong_type', value: value);
+  }
+  final unit = value.trim();
+  final reason = textReason(unit, _maxUnitChars);
+  if (reason != null) {
+    throw _invalid(
+      _msgUnitLength,
+      'unit',
+      reason,
+      value: value,
+      max: reason == 'too_long' ? _maxUnitChars : null,
+    );
+  }
   return unit.isEmpty ? null : unit;
 }
 
 int _parseDate(Object? value, String field) {
-  final date = value is String ? PlainDate.tryParse(value) : null;
-  if (date == null) throw _invalid(_msgDateFormat, field, value);
+  if (value == null) throw _invalid(_msgDateFormat, field, 'required');
+  if (value is! String) {
+    throw _invalid(_msgDateFormat, field, 'wrong_type', value: value);
+  }
+  final date = PlainDate.tryParse(value);
+  if (date == null) {
+    throw _invalid(_msgDateFormat, field, 'invalid_format', value: value);
+  }
   final day = dayNumber(date);
   if (day < _minDay || day > _maxDay) {
-    throw _invalid(_msgDateRange, field, value);
+    throw _invalid(
+      _msgDateRange,
+      field,
+      'out_of_range',
+      value: value,
+      min: _minYear,
+      max: _maxYear,
+    );
   }
   return day;
 }
 
 _Schedule _parseSchedule(Object? value) {
+  if (value == null) throw _invalid(_msgSchedule, 'schedule', 'required');
   if (value is! Map<String, dynamic>) {
-    throw _invalid(_msgSchedule, 'schedule', value);
+    throw _invalid(_msgSchedule, 'schedule', 'wrong_type', value: value);
   }
   _checkFieldNames(value, 'schedule.', _scheduleFields);
   final frequency = value['frequency'];
+  if (frequency == null) {
+    throw _invalid(_msgFrequency, 'schedule.frequency', 'required');
+  }
+  if (frequency is! String) {
+    throw _invalid(
+      _msgFrequency,
+      'schedule.frequency',
+      'wrong_type',
+      value: frequency,
+    );
+  }
   final maxInterval = _maxIntervalOf[frequency];
-  if (frequency is! String || maxInterval == null) {
-    throw _invalid(_msgFrequency, 'schedule.frequency', value['frequency']);
+  if (maxInterval == null) {
+    throw _invalid(
+      _msgFrequency,
+      'schedule.frequency',
+      'unknown_value',
+      value: frequency,
+    );
   }
   for (final field in value.keys.toList()..sort()) {
     if (!_scheduleFieldsOf[frequency]!.contains(field)) {
-      throw _invalid(_msgForeignField, 'schedule.$field');
+      throw _invalid(_msgForeignField, 'schedule.$field', 'not_allowed');
     }
   }
-  final interval = value['interval'];
-  if (interval is! num ||
-      interval < 1 ||
-      interval > maxInterval ||
-      interval != interval.truncate()) {
-    throw _invalid(
-      'Das Intervall muss zwischen 1 und $maxInterval liegen.',
-      'schedule.interval',
-      value['interval'],
-    );
-  }
-  final n = interval.toInt();
+  final interval = _parseInterval(value['interval'], maxInterval);
   switch (frequency) {
     case 'hourly':
       final start = _parseClockField(value, 'windowStart');
@@ -612,12 +696,13 @@ _Schedule _parseSchedule(Object? value) {
         throw _invalid(
           _msgWindowOrder,
           'schedule.windowEnd',
-          value['windowEnd'],
+          'before_start',
+          value: value['windowEnd'],
         );
       }
       return _Schedule(
         frequency: frequency,
-        interval: n,
+        interval: interval,
         windowStart: start,
         windowEnd: end,
       );
@@ -625,39 +710,71 @@ _Schedule _parseSchedule(Object? value) {
       final weekdays = _parseWeekdays(value['weekdays']);
       return _Schedule(
         frequency: frequency,
-        interval: n,
+        interval: interval,
         weekdays: weekdays,
         times: _parseTimes(value['times']),
       );
     default:
       return _Schedule(
         frequency: frequency,
-        interval: n,
+        interval: interval,
         times: _parseTimes(value['times']),
       );
   }
 }
 
-int _parseClockField(Map<String, dynamic> object, String name) {
-  final clock = parseClock(object[name]);
-  if (clock == null) {
-    throw _invalid(_msgTimeFormat, 'schedule.$name', object[name]);
+/// A whole number: 2.0 is fine, 1.5 is not.
+int _parseInterval(Object? value, int max) {
+  const field = 'schedule.interval';
+  final message = 'Das Intervall muss zwischen 1 und $max liegen.';
+  if (value == null) throw _invalid(message, field, 'required');
+  if (value is! num || value != value.truncateToDouble()) {
+    throw _invalid(message, field, 'wrong_type', value: value);
   }
-  return clock;
+  if (value < 1 || value > max) {
+    throw _invalid(
+      message,
+      field,
+      'out_of_range',
+      value: value,
+      min: 1,
+      max: max,
+    );
+  }
+  return value.toInt();
 }
+
+int _parseClockField(Map<String, dynamic> object, String name) {
+  if (object[name] == null) {
+    throw _invalid(_msgTimeFormat, 'schedule.$name', 'required');
+  }
+  return _parseTime(object[name], 'schedule.$name');
+}
+
+int _parseTime(Object? value, String field) =>
+    parseClock(value) ??
+    (throw _invalid(
+      _msgTimeFormat,
+      field,
+      value is String ? 'invalid_format' : 'wrong_type',
+      value: value,
+    ));
 
 List<int> _parseTimes(Object? value) {
   const field = 'schedule.times';
-  if (value == null) throw _invalid(_msgTimesEmpty, field);
-  if (value is! List) throw _invalid(_msgTimeFormat, field, value);
-  if (value.isEmpty) throw _invalid(_msgTimesEmpty, field);
-  if (value.length > _maxTimesPerDay) throw _invalid(_msgTimesMax, field);
+  if (value == null) throw _invalid(_msgTimesEmpty, field, 'required');
+  if (value is! List) {
+    throw _invalid(_msgTimeFormat, field, 'wrong_type', value: value);
+  }
+  if (value.isEmpty) throw _invalid(_msgTimesEmpty, field, 'required');
+  if (value.length > _maxTimesPerDay) {
+    throw _invalid(_msgTimesMax, field, 'too_many', max: _maxTimesPerDay);
+  }
   final times = <int>[];
   for (final element in value) {
-    final clock = parseClock(element);
-    if (clock == null) throw _invalid(_msgTimeFormat, field, element);
+    final clock = _parseTime(element, field);
     if (times.contains(clock)) {
-      throw _invalid(_msgTimesDuplicate, field, element);
+      throw _invalid(_msgTimesDuplicate, field, 'duplicate', value: element);
     }
     times.add(clock);
   }
@@ -667,14 +784,26 @@ List<int> _parseTimes(Object? value) {
 List<int> _parseWeekdays(Object? value) {
   const field = 'schedule.weekdays';
   if (value is! List || value.isEmpty) {
-    throw _invalid(_msgWeekdaysEmpty, field, value);
+    throw _invalid(
+      _msgWeekdaysEmpty,
+      field,
+      value == null || value is List ? 'required' : 'wrong_type',
+      value: value,
+    );
   }
   final days = <int>[];
   for (final element in value) {
     final index = Weekday.values.indexWhere((w) => w.name == element);
-    if (index < 0) throw _invalid(_msgWeekdayUnknown, field, element);
+    if (index < 0) {
+      throw _invalid(
+        _msgWeekdayUnknown,
+        field,
+        element is String ? 'unknown_value' : 'wrong_type',
+        value: element,
+      );
+    }
     if (days.contains(index)) {
-      throw _invalid(_msgWeekdayDuplicate, field, element);
+      throw _invalid(_msgWeekdayDuplicate, field, 'duplicate', value: element);
     }
     days.add(index);
   }
@@ -688,7 +817,7 @@ _Routine _parseNewRoutine(
   Map<String, dynamic>? body,
   bool Function(String) isKnownModule,
 ) {
-  if (body == null) throw _invalid(_msgRoutineBody);
+  if (body == null) throw _bodyError(_msgRoutineBody);
   _checkFieldNames(body, '', _routineCreateFields);
   final moduleValue = body['module'];
   final String module;
@@ -697,22 +826,23 @@ _Routine _parseNewRoutine(
   } else if (moduleValue is String && isKnownModule(moduleValue)) {
     module = moduleValue.isEmpty ? 'health' : moduleValue;
   } else {
-    throw _invalid(_msgModule, 'module', moduleValue);
+    throw _invalid(
+      _msgModule,
+      'module',
+      moduleValue is String ? 'unknown_value' : 'wrong_type',
+      value: moduleValue,
+    );
   }
   final name = _parseName(body['name']);
   final amount = body['amount'] == null ? null : _parseAmount(body['amount']);
   final unit = _parseUnit(body['unit']);
-  if (unit != null && amount == null) {
-    throw _invalid(_msgUnitNeedsAmount, 'unit', body['unit']);
-  }
+  if (unit != null && amount == null) throw _unitNeedsAmount(body['unit']);
   final schedule = _parseSchedule(body['schedule']);
   final start = _parseDate(body['startDate'], 'startDate');
   final end = body['endDate'] == null
       ? null
       : _parseDate(body['endDate'], 'endDate');
-  if (end != null && end < start) {
-    throw _invalid(_msgEndBeforeStart, 'endDate', body['endDate']);
-  }
+  if (end != null && end < start) throw _endBeforeStart(body['endDate']);
   return _Routine(
     module: module,
     name: name,
@@ -724,12 +854,18 @@ _Routine _parseNewRoutine(
   );
 }
 
+ApiException _unitNeedsAmount(Object? unit) =>
+    _invalid(_msgUnitNeedsAmount, 'unit', 'requires_amount', value: unit);
+
+ApiException _endBeforeStart(Object? endDate) =>
+    _invalid(_msgEndBeforeStart, 'endDate', 'before_start', value: endDate);
+
 /// `PATCH /routines/{id}` (routine.go, ApplyRoutinePatch): a missing field
 /// stays, `null` clears it, `amount: null` also clears the unit. Returns the
 /// changed copy.
 _Routine _applyPatch(_Routine routine, Map<String, dynamic>? body) {
-  if (body == null) throw _invalid(_msgPatchBody);
-  if (body.isEmpty) throw _invalid(_msgEmptyPatch);
+  if (body == null) throw _bodyError(_msgPatchBody);
+  if (body.isEmpty) throw _bodyError(_msgEmptyPatch);
   _checkFieldNames(body, '', _routinePatchFields, _routineReadOnlyFields);
   final n = routine.copy();
   if (body.containsKey('name')) n.name = _parseName(body['name']);
@@ -754,14 +890,15 @@ _Routine _applyPatch(_Routine routine, Map<String, dynamic>? body) {
         ? null
         : _parseDate(body['endDate'], 'endDate');
   }
-  if (n.unit != null && n.amount == null) {
-    throw _invalid(_msgUnitNeedsAmount, 'unit', body['unit']);
-  }
+  if (n.unit != null && n.amount == null) throw _unitNeedsAmount(body['unit']);
   if (n.endDay != null && n.endDay! < n.startDay) {
-    if (body['endDate'] != null) {
-      throw _invalid(_msgEndBeforeStart, 'endDate', body['endDate']);
-    }
-    throw _invalid(_msgStartAfterEnd, 'startDate', body['startDate']);
+    if (body['endDate'] != null) throw _endBeforeStart(body['endDate']);
+    throw _invalid(
+      _msgStartAfterEnd,
+      'startDate',
+      'before_start',
+      value: body['startDate'],
+    );
   }
   return n;
 }
@@ -769,6 +906,37 @@ _Routine _applyPatch(_Routine routine, Map<String, dynamic>? body) {
 DateTime? _parseInstant(Object? value) {
   if (value is! String || !_rfc3339.hasMatch(value)) return null;
   return DateTime.tryParse(value)?.toUtc();
+}
+
+/// `dueAt` or `takenAt` of a log; `null` if it is missing.
+DateTime? _parseInstantField(Map<String, dynamic> body, String field) {
+  final value = body[field];
+  if (value == null) return null;
+  return _parseInstant(value) ??
+      (throw _invalid(
+        _msgInstant,
+        field,
+        value is String ? 'invalid_format' : 'wrong_type',
+        value: value,
+      ));
+}
+
+/// `status` or `source` of a log: required, one of [allowed].
+String _parseChoice(
+  Map<String, dynamic> body,
+  String field,
+  String message,
+  List<String> allowed,
+) {
+  final value = body[field];
+  if (value == null) throw _invalid(message, field, 'required');
+  if (value is! String) {
+    throw _invalid(message, field, 'wrong_type', value: value);
+  }
+  if (!allowed.contains(value)) {
+    throw _invalid(message, field, 'unknown_value', value: value);
+  }
+  return value;
 }
 
 // -------------------------------------------------------------------------
@@ -1040,14 +1208,19 @@ class MockRoutines {
   // 3.21
   Routine pause(String id, Map<String, dynamic>? body, String timeZone) {
     final r = _load(id);
-    if (body == null) throw _invalid(_msgPauseBody);
+    if (body == null) throw _bodyError(_msgPauseBody);
     _checkFieldNames(body, '', const ['until']);
     final until = body['until'] == null
         ? null
         : _parseDate(body['until'], 'until');
     final today = _today(_location(timeZone));
     if (until != null && until < today) {
-      throw _invalid(_msgPauseUntil, 'until', dateOfDay(until).iso);
+      throw _invalid(
+        _msgPauseUntil,
+        'until',
+        'before_start',
+        value: dateOfDay(until).iso,
+      );
     }
     final current = r.pauses.where((p) => p.includes(today)).toList();
     if (current.isNotEmpty) {
@@ -1184,33 +1357,25 @@ class MockRoutines {
   // 3.26 (core.CheckNewLog and service.AddLog)
   RoutineLog addLog(String id, Map<String, dynamic>? body, String timeZone) {
     final r = _load(id);
-    if (body == null) throw _invalid(_msgLogBody);
+    if (body == null) throw _bodyError(_msgLogBody);
     _checkFieldNames(body, '', _newLogFields);
-    final status = body['status'];
-    if (status != 'done' && status != 'skipped') {
-      throw _invalid(_msgLogStatus, 'status', status);
-    }
-    final source = body['source'];
-    if (source != 'manual' && source != 'notification') {
-      throw _invalid(_msgLogSource, 'source', source);
-    }
-    DateTime? dueAt;
-    if (body['dueAt'] != null) {
-      dueAt =
-          _parseInstant(body['dueAt']) ??
-          (throw _invalid(_msgInstant, 'dueAt', body['dueAt']));
-    }
+    final status = _parseChoice(body, 'status', _msgLogStatus, const [
+      'done',
+      'skipped',
+    ]);
+    final source = _parseChoice(body, 'source', _msgLogSource, const [
+      'manual',
+      'notification',
+    ]);
+    final dueAt = _parseInstantField(body, 'dueAt');
     final now = _clock();
-    var takenAt = now;
-    if (body['takenAt'] != null) {
-      takenAt =
-          _parseInstant(body['takenAt']) ??
-          (throw _invalid(_msgInstant, 'takenAt', body['takenAt']));
-    }
+    final takenAt = _parseInstantField(body, 'takenAt') ?? now;
     double? amount;
     if (body['amount'] != null) {
       final value = body['amount'];
-      if (value is! num) throw _invalid(_msgAmount, 'amount', value);
+      if (value is! num) {
+        throw _invalid(_msgAmount, 'amount', 'wrong_type', value: value);
+      }
       amount = value.toDouble();
     }
 
@@ -1224,21 +1389,39 @@ class MockRoutines {
         loc,
       ).on(day).where((o) => o.dueMs == ms).firstOrNull;
       if (occurrence == null) {
-        throw _invalid(_msgNoOccurrence, 'dueAt', body['dueAt']);
+        throw _invalid(
+          _msgNoOccurrence,
+          'dueAt',
+          'unknown_value',
+          value: body['dueAt'],
+        );
       }
       if (occurrence.day > _today(loc)) {
-        throw _invalid(_msgFutureOccurrence, 'dueAt', body['dueAt']);
+        throw _invalid(
+          _msgFutureOccurrence,
+          'dueAt',
+          'in_future',
+          value: body['dueAt'],
+        );
       }
     }
     if (takenAt.isAfter(now.add(_logFutureTolerance))) {
-      throw _invalid(_msgFutureTakenAt, 'takenAt', body['takenAt']);
+      throw _invalid(
+        _msgFutureTakenAt,
+        'takenAt',
+        'in_future',
+        value: body['takenAt'],
+      );
     }
     if (status == 'skipped' && amount != null) {
-      throw _invalid(_msgSkippedAmount, 'amount', body['amount']);
+      throw _invalid(
+        _msgSkippedAmount,
+        'amount',
+        'not_allowed',
+        value: body['amount'],
+      );
     }
-    if (amount != null && (!(amount > 0) || amount > _maxAmount)) {
-      throw _invalid(_msgAmount, 'amount', body['amount']);
-    }
+    if (amount != null) _checkAmount(amount, body['amount']);
     if (amount == null && status == 'done') amount = r.amount;
 
     if (occurrence != null) {
@@ -1271,9 +1454,9 @@ class MockRoutines {
       dueDay: occurrence?.day,
       dueClock: occurrence?.clock,
       takenAt: takenAt,
-      status: status as String,
+      status: status,
       amount: status == 'skipped' ? null : amount,
-      source: source as String,
+      source: source,
       timeZone: timeZone,
       createdAt: now,
     );

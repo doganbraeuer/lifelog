@@ -49,6 +49,7 @@ Future<void> main() async {
       // Reminder buttons in the background need the real backend; the mock
       // lives only in this isolate's memory.
       reminders: PluginReminders(
+        texts: () => appLocalizationsFor(currentAppLocale(displaySettings)),
         backgroundButtons: api.isMock ? null : reminderButtonInBackground,
       ),
       queueStorage: FileQueueStorage(),
@@ -114,7 +115,7 @@ class LifelogApp extends StatefulWidget {
   State<LifelogApp> createState() => _LifelogAppState();
 }
 
-class _LifelogAppState extends State<LifelogApp> {
+class _LifelogAppState extends State<LifelogApp> with WidgetsBindingObserver {
   late final _session = SessionController(
     api: widget.api,
     store: widget.sessionStore,
@@ -125,6 +126,7 @@ class _LifelogAppState extends State<LifelogApp> {
     session: _session,
     deviceTimeZone: widget.deviceTimeZone,
     reminders: widget.reminders,
+    texts: () => appLocalizationsFor(currentAppLocale(_display)),
     modules: widget.catalog.activeIds,
     clock: widget.clock,
   );
@@ -148,9 +150,15 @@ class _LifelogAppState extends State<LifelogApp> {
 
   var _wasReady = false;
 
+  /// The language the app uses, to notice when it changes.
+  late Locale _locale;
+
   @override
   void initState() {
     super.initState();
+    _locale = currentAppLocale(_display);
+    _display.addListener(_replanIfLanguageChanged);
+    WidgetsBinding.instance.addObserver(this);
     _session.addListener(_sessionChanged);
     _lifecycle; // create it
     _initReminders();
@@ -183,6 +191,8 @@ class _LifelogAppState extends State<LifelogApp> {
     IsolateNameServer.removePortNameMapping(reminderPortName);
     _backgroundLogs.close();
     _lifecycle.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _display.removeListener(_replanIfLanguageChanged);
     _session.removeListener(_sessionChanged);
     _session.dispose();
     _sync.dispose();
@@ -223,6 +233,20 @@ class _LifelogAppState extends State<LifelogApp> {
     _sync.refresh();
     // A pause (no connection, daily limit) gets another try.
     _queue.resume();
+  }
+
+  /// The phone's languages changed, which counts for „Wie am Handy“.
+  @override
+  void didChangeLocales(List<Locale>? locales) => _replanIfLanguageChanged();
+
+  /// The phone keeps the text of every planned reminder, so a new language
+  /// needs a new plan. Other display settings (the icon size) do not.
+  void _replanIfLanguageChanged() {
+    final locale = currentAppLocale(_display);
+    if (locale == _locale) return;
+    _locale = locale;
+    // Without a session nothing is planned; its start plans anyway.
+    _sync.refresh();
   }
 
   /// The screen for the current state of the session.
