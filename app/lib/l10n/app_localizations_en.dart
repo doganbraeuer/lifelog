@@ -2097,4 +2097,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get originalLocationUnavailable => 'This place can\'t be shown.';
+
+  @override
+  String get originalPdfUnavailable =>
+      'This PDF can\'t be shown. The file may be damaged or protected.';
+
+  @override
+  String originalPdfPageOf(int page, int count) {
+    return 'Page $page of $count';
+  }
 }

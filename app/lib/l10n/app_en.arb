@@ -3265,5 +3265,25 @@
   "originalLocationUnavailable": "This place can't be shown.",
   "@originalLocationUnavailable": {
     "description": "Place in original: shown when the page of a value can't be shown (page missing, the PDF can't be drawn, unknown file type); originalOpenWhole follows as a button."
+  },
+  "originalPdfUnavailable": "This PDF can't be shown. The file may be damaged or protected.",
+  "@originalPdfUnavailable": {
+    "description": "Original of a PDF: shown in the middle of the screen instead of the pages when the phone can't draw the PDF."
+  },
+  "originalPdfPageOf": "Page {page} of {count}",
+  "@originalPdfPageOf": {
+    "description": "Original of a PDF: small label at the bottom of the screen while scrolling through the pages. Short.",
+    "placeholders": {
+      "page": {
+        "type": "int",
+        "description": "The page shown, counted from 1.",
+        "example": "2"
+      },
+      "count": {
+        "type": "int",
+        "description": "How many pages the PDF has.",
+        "example": "5"
+      }
+    }
   }
 }

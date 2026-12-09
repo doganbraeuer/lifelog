@@ -263,6 +263,15 @@ void main() {
       expect(de.originalTextEmpty, 'Die Textdatei ist leer.');
     });
 
+    test('the PDF view (lib/platform/pdf_viewer.dart)', () {
+      expect(
+        de.originalPdfUnavailable,
+        'Das PDF kann nicht angezeigt werden. '
+        'Möglicherweise ist die Datei beschädigt oder geschützt.',
+      );
+      expect(de.originalPdfPageOf(2, 5), 'Seite 2 von 5');
+    });
+
     test('the place in the original', () {
       expect(de.originalOpenWhole, 'Ganzes Original öffnen');
       expect(

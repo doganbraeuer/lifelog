@@ -548,5 +548,7 @@
   "originalPage": "Seite {page}",
   "originalPreviousMatch": "Vorherige Fundstelle",
   "originalNextMatch": "Nächste Fundstelle",
-  "originalLocationUnavailable": "Diese Stelle kann nicht angezeigt werden."
+  "originalLocationUnavailable": "Diese Stelle kann nicht angezeigt werden.",
+  "originalPdfUnavailable": "Das PDF kann nicht angezeigt werden. Möglicherweise ist die Datei beschädigt oder geschützt.",
+  "originalPdfPageOf": "Seite {page} von {count}"
 }
