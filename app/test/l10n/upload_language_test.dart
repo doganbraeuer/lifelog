@@ -38,8 +38,8 @@ final _german = RegExp(
   caseSensitive: false,
 );
 
-/// Nothing on the screen is German except [content] (file names, typed or
-/// spoken text).
+/// Nothing on the screen or in a screen reader label is German except
+/// [content] (file names, typed or spoken text).
 void expectNoGerman(WidgetTester tester, {List<String> content = const []}) {
   final texts = [
     for (final text in tester.widgetList<RichText>(find.byType(RichText)))
@@ -49,6 +49,8 @@ void expectNoGerman(WidgetTester tester, {List<String> content = const []}) {
     for (final field in tester.widgetList<TextField>(
       find.byType(TextField),
     )) ...[?field.decoration?.labelText, ?field.decoration?.hintText],
+    for (final node in tester.widgetList<Semantics>(find.byType(Semantics)))
+      ?node.properties.label,
   ];
   // Longest first, so a short piece (e.g. „.“) does not break a long one.
   final pieces = [...content]..sort((a, b) => b.length - a.length);
@@ -297,6 +299,8 @@ void main() {
         find.text('The document is being read.\nThis can take up to a minute.'),
         findsOneWidget,
       );
+      // The animation above it, for the screen reader only.
+      expect(semanticsLabelled(RegExp(r'^Document is being read$')), findsOne);
       expectNoGerman(tester, content: [typed]);
 
       await tester.pump(const Duration(seconds: 2));
@@ -688,6 +692,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('Searching your documents …'), findsOneWidget);
+      // The placeholder of the answer, for the screen reader only.
+      expect(semanticsLabelled(RegExp(r'^Loading$')), findsOne);
       expectNoGerman(tester, content: [hit]);
 
       await tester.pump(const Duration(seconds: 1));

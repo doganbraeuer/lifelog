@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import 'motion.dart';
 
 /// Calm animation while the backend processes a document: a line glides up
@@ -51,7 +52,7 @@ class _ScanAnimationState extends State<ScanAnimation>
       // Its own node, so that the screen reader reads it separately from the
       // text below.
       container: true,
-      label: 'Dokument wird ausgewertet',
+      label: context.l10n.uploadReadingDocument,
       liveRegion: true,
       child: ExcludeSemantics(
         child: SizedBox(

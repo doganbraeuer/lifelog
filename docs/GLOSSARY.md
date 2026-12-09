@@ -415,10 +415,12 @@ Tight places: tab labels about 10 characters, the large button
 | nicht möglich | not possible | upload queue: „1 nicht möglich“ → „1 not possible“; a line „nicht möglich: befund.pdf – Datei nicht mehr vorhanden“ → „Not possible: befund.pdf – file no longer there“ |
 | Vorhandenen Eintrag öffnen | Open existing entry | duplicate in the upload queue or the text import |
 | Zur Zeitleiste | Go to timeline | after uploading |
+| Dokument wird ausgewertet | Document is being read | screen reader of the animation while a typed text is read; „auswerten“ is „read“, as in „Das Dokument wird ausgewertet.“ → „The document is being read.“ |
 | Deine Frage | Your question | question field |
 | Frage senden | Send question | tooltip and screen reader of the send icon (before i18n PR 6 proposed as „Send“) |
 | „…“ um Frage und Textstelle | “…” | question above the answer and an excerpt; the quotation marks are part of the ARB text, so each language uses its own |
 | Suche in deinen Dokumenten … | Searching your documents … | while the answer is prepared |
+| Wird geladen | Loading | screen reader of the grey placeholders while the timeline or an answer loads for the first time |
 | Quellen | Sources | the `sources` of an answer |
 | Quelle 2 anzeigen | Show source 2 | screen reader of a reference [2] in the answer text; „Quelle“ here is a source of the answer, never the issuer |
 | Textstelle anzeigen / ausblenden | Show passage / Hide passage | source |

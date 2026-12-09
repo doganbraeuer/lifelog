@@ -1,9 +1,10 @@
 // Skeletons for the first load: grey shapes in the form of the later
 // content that pulse calmly. For screen readers the whole thing is called
-// „Wird geladen“ (loading); the shapes themselves are hidden.
+// `commonLoading` („Wird geladen“); the shapes themselves are hidden.
 
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import 'motion.dart';
 
 /// Pulses its child calmly in opacity. With „Animationen entfernen“ it
@@ -82,7 +83,7 @@ class SkeletonBar extends StatelessWidget {
   }
 }
 
-/// Frame for skeletons: announces „Wird geladen“, hides the shapes from
+/// Frame for skeletons: announces `commonLoading`, hides the shapes from
 /// screen readers and lets them pulse.
 class Skeleton extends StatelessWidget {
   const Skeleton({super.key, required this.child});
@@ -93,7 +94,7 @@ class Skeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
-      label: 'Wird geladen',
+      label: context.l10n.commonLoading,
       liveRegion: true,
       child: ExcludeSemantics(child: Pulse(child: child)),
     );

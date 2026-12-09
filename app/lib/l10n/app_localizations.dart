@@ -1868,6 +1868,12 @@ abstract class AppLocalizations {
   /// **'OK'**
   String get commonOk;
 
+  /// Screen reader only: grey placeholder shapes while a screen loads for the first time, e.g. the timeline or an answer. Never shown as text.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get commonLoading;
+
   /// Login screen: title in the app bar and the button that sends username and password. App bar, at most about 20 characters.
   ///
   /// In en, this message translates to:
@@ -3049,6 +3055,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The document is being read.\nThis can take up to a minute.'**
   String get uploadProcessing;
+
+  /// Upload page, screen reader only: the calm animation above uploadProcessing while a typed text is being read on the server. Never shown as text.
+  ///
+  /// In en, this message translates to:
+  /// **'Document is being read'**
+  String get uploadReadingDocument;
 
   /// Upload page: card above the text field after a voice note was turned into text. The text is a machine's guess and must be checked before saving.
   ///

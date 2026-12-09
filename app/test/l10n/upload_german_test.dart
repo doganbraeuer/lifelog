@@ -61,6 +61,8 @@ void main() {
         'Das Dokument wird ausgewertet.\n'
         'Das kann bis zu einer Minute dauern.',
       );
+      // Screen reader of the animation above it.
+      expect(de.uploadReadingDocument, 'Dokument wird ausgewertet');
       expect(
         de.uploadTranscriptNotice,
         'Erkannter Text aus deiner Sprachnotiz. Bitte prüfen und '
@@ -213,6 +215,8 @@ void main() {
     test('the question, the search and the answer', () {
       expect(de.questionAsked('Blutdruck?'), '„Blutdruck?“');
       expect(de.questionSearching, 'Suche in deinen Dokumenten …');
+      // Screen reader of the placeholder below it (also the timeline's).
+      expect(de.commonLoading, 'Wird geladen');
       expect(
         de.questionNotFound,
         'Dazu finde ich nichts in deinen Dokumenten.',

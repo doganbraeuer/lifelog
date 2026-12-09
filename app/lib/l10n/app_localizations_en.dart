@@ -1138,6 +1138,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonOk => 'OK';
 
   @override
+  String get commonLoading => 'Loading';
+
+  @override
   String get loginLogIn => 'Log in';
 
   @override
@@ -1913,6 +1916,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get uploadProcessing =>
       'The document is being read.\nThis can take up to a minute.';
+
+  @override
+  String get uploadReadingDocument => 'Document is being read';
 
   @override
   String get uploadTranscriptNotice =>

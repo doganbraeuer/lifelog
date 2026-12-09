@@ -1156,6 +1156,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get commonOk => 'OK';
 
   @override
+  String get commonLoading => 'Wird geladen';
+
+  @override
   String get loginLogIn => 'Anmelden';
 
   @override
@@ -1929,6 +1932,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get uploadProcessing =>
       'Das Dokument wird ausgewertet.\nDas kann bis zu einer Minute dauern.';
+
+  @override
+  String get uploadReadingDocument => 'Dokument wird ausgewertet';
 
   @override
   String get uploadTranscriptNotice =>

@@ -1803,6 +1803,10 @@
   "@commonOk": {
     "description": "Button that confirms the input of a dialog, e.g. a time. Dialog button, at most about 15 characters."
   },
+  "commonLoading": "Loading",
+  "@commonLoading": {
+    "description": "Screen reader only: grey placeholder shapes while a screen loads for the first time, e.g. the timeline or an answer. Never shown as text."
+  },
   "loginLogIn": "Log in",
   "@loginLogIn": {
     "description": "Login screen: title in the app bar and the button that sends username and password. App bar, at most about 20 characters."
@@ -2950,6 +2954,10 @@
   "uploadProcessing": "The document is being read.\nThis can take up to a minute.",
   "@uploadProcessing": {
     "description": "Upload page: below a calm animation while a typed text is being read on the server. Two lines."
+  },
+  "uploadReadingDocument": "Document is being read",
+  "@uploadReadingDocument": {
+    "description": "Upload page, screen reader only: the calm animation above uploadProcessing while a typed text is being read on the server. Never shown as text."
   },
   "uploadTranscriptNotice": "Text recognized from your voice note. Please check it and change it if needed before you save.",
   "@uploadTranscriptNotice": {
