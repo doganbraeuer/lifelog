@@ -61,9 +61,21 @@ translated.
   a background isolate without the app; `logInBackground`
   (`lib/reminders/reminder_action.dart`) reads the language there with
   `loadAppLocale`.
-- Long words: `frame_overflow_test` and `routine_overflow_test` in
-  `test/screens` lay the screens out in every language on a phone of 360 dp
-  with large text.
+- Whole sentences, not glued words: a number goes into a plural message
+  (`verificationSomeFound`, `timelineRetried`), a choice into a select
+  (`entryCorrected` for value, unit or another field, `timelineSortLine`
+  with two). A tooltip or button that names a field is a key of its own
+  per field, because not every language can put the label in
+  (`correctionIssuer`, `correctionClearValue`); only a detail's name, which
+  is document content, is a placeholder (`correctionFact`). A percentage
+  comes from `formatPercent`.
+- Long words: `frame_overflow_test`, `routine_overflow_test` and
+  `timeline_overflow_test` in `test/screens` lay the screens out in every
+  language on a phone of 360 dp with large text.
+- German stays word for word: for every screen moved to the ARB files, a
+  `*_german_test` in `test/l10n` compares the German texts with the
+  strings the code had before, and a `*_language_test` checks the screen
+  in English with no German left.
 - The consent notice (`consentP1` to `consentP7`): every change in
   substance, in any language, needs a new `consentVersion`
   (`lib/session/consent_text.dart`). The English text is not reviewed yet;

@@ -350,9 +350,11 @@ Tight places: tab labels about 10 characters, the large button
 | Sortieren nach | Sort by | timeline |
 | Nach Dokumentdatum / Nach Importdatum | By document date / By date added | sort |
 | Neueste zuerst / Älteste zuerst | Newest first / Oldest first | sort order |
+| Dokumentdatum · neueste zuerst | Document date · newest first | line below the timeline's app bar; „Importdatum · älteste zuerst“ → „Date added · oldest first“ |
 | Dokumentdatum | Document date | entry |
-| Importdatum | Date added | entry; „(Importdatum)“ → „(date added)“ |
-| Ohne Datum | No date | timeline group |
+| Importdatum | Date added | entry; „(Importdatum)“ → „(date added)“; „Importiert“ → „Added“, also „Importiert: 03.11.2026, 19:42“ in the timeline |
+| Ohne Datum | No date | timeline group; „ohne Datum“ in a row → „no date“ |
+| Noch keine Dokumente. / Dokument hochladen | No documents yet. / Upload document | empty timeline |
 | Noch nicht fertig | Not ready yet | timeline group |
 | Wird verarbeitet | Processing | entry status, also screen reader |
 | Fehlgeschlagen | Failed | entry status |
@@ -361,6 +363,9 @@ Tight places: tab labels about 10 characters, the large button
 | Geprüft / Nicht geprüft | Checked / Not checked | review button, verification |
 | Alle prüfen (n) | Check all (n) | timeline button |
 | Überspringen | Skip | review series |
+| 2 von 5 | 2 of 5 | title in the review series |
+| 3 geprüft, 2 übersprungen. | 3 entries checked, 2 skipped. | after the review series; English counts entries, „1 entry checked“ |
+| Speichern / Verwerfen | Save / Discard | entry right after an upload; „Gespeichert.“, „Verworfen.“ → „Saved.“, „Discarded.“ |
 | Erneut versuchen | Try again | failed entry, errors |
 | Alle erneut versuchen (n) | Try all again (n) | timeline |
 | 3 von 12 gesendet | 3 of 12 sent | upload progress |
@@ -368,13 +373,29 @@ Tight places: tab labels about 10 characters, the large button
 | Quelle | Issued by | the `issuer`; not „Quellen“ of an answer |
 | Quelle unbekannt | Issuer unknown | entry |
 | Volltext | Full text | entry |
-| Erkannte Angaben | Details found | the `facts` |
+| Erkannte Angaben | Details found | the `facts`; „Keine Angaben erkannt.“ → „No details found.“ |
+| Angaben | Document | entry, section with type, document date and issuer |
+| nicht erkannt | not detected | entry, a field without a value |
 | Wert / Einheit | Value / Unit | fact; the value and unit themselves are never translated |
-| Typ korrigieren / Quelle korrigieren | Change type / Change issuer | correction dialogs |
+| Typ korrigieren / Quelle korrigieren | Change type / Change issuer | correction dialogs; a detail: „Hämoglobin korrigieren“ → „Change Hämoglobin“. „korrigieren“ is always „change“, never „correct“ |
+| Korrektur gespeichert. | Change saved. | message after a correction |
+| korrigiert, erkannt: 6,3 | Changed (detected: 6,3) | note below a changed value; „Wert korrigiert …“ / „Einheit korrigiert …“ → „Value changed …“ / „Unit changed …“; „erkannt: nichts“ → „(nothing detected)“ |
+| im Original gefunden / nicht im Original gefunden | found in original / not found in original | after a correction note: „Changed (detected: 6,3) · found in original“ |
+| Bitte prüfen: nicht im Original gefunden | Please check: not found in original | red line below a value |
+| Erkannten Wert übernehmen: 6,3 | Use detected value: 6,3 | correction dialogs; „leer“ → „empty“ |
+| (erkannt) | (detected) | the detected type in the type dialog |
+| Datum wählen / Datum entfernen | Choose date / Remove date | document date; „Erkanntes Datum wiederherstellen“ → „Restore detected date“ |
+| Wert leeren / Einheit leeren / Quelle leeren | Clear value / Clear unit / Clear issuer | button in a text field of a correction dialog |
 | Originaldatei öffnen | Open original | entry |
 | Im Original zeigen | Show in original | verification |
-| Abgleich mit dem Original | Check against original | verification title |
+| Prüfung | check | the second reading of the original: „Was bedeutet die Prüfung?“ → „What does the check mean?“, „So prüft Lifelog die Werte“ → „How Lifelog checks the values“; not the user's review („Geprüft“) |
+| 5 von 6 Werten im Original gefunden (83 %) | 5 of 6 values found in the original (83%) | verification title; „Alle 6 Werte …“ → „All 6 values …“ |
+| Abgleich mit dem Original | Check against original | verification; „Abgleich mit der Textebene des PDF“ → „Check against the PDF's text layer“ |
+| Texterkennung | text recognition | verification: „Abgleich per Texterkennung im Foto“ → „Check by text recognition in the photo“; never „OCR“ in the app |
+| Ohne Markierung: im Original gefunden | No mark: found in original | explanation of the check |
+| Programm: … · Geprüft: … | Program: … · Checked: … | explanation of the check, small line; the program's name is never translated |
 | Eintrag löschen | Delete entry | entry |
+| Eintrag, Originaldatei und Suchabschnitte werden endgültig gelöscht. | The entry, its original file and its search data will be deleted for good. | „Eintrag löschen?“; „Suchabschnitte“ → „search data“, never „chunks“ |
 | Foto aufnehmen | Take photo | upload |
 | Bilder auswählen / PDFs auswählen | Choose photos / Choose PDFs | upload |
 | Text eingeben | Type text | upload |
@@ -600,7 +621,7 @@ the text layer of a PDF, or OCR for photos and scans.
 | Grund, warum nicht geprüft (App) | verification reason | Dart `VerificationReason` (one value per `reason`, plus `unknown`) |
 | Status eines Felds (App) | field check status | Dart `FieldCheckStatus` (`confirmed`, `unconfirmed`, `correctedConfirmed`, `correctedUnconfirmed`, `unknown`) |
 | Fundstelle in einer Datei / in einem Text-Import (App) | page location / text location | Dart `PageLocation`, `TextLocation` (both a `Location`) |
-| Fundstelle im Original zeigen, Sprung ins Original (App) | show in original | Dart `OriginalLocationScreen`; `app/lib/screens/original_location_screen.dart`; hint `showInOriginalHint` („Im Original zeigen“) |
+| Fundstelle im Original zeigen, Sprung ins Original (App) | show in original | Dart `OriginalLocationScreen`; `app/lib/screens/original_location_screen.dart`; screen reader hint from the ARB key `verificationShowInOriginal` („Im Original zeigen“; before: `showInOriginalHint`) |
 | Foto bzw. Text-Import mit markierter Fundstelle (App) | photo location view / text location view | Dart `PhotoLocationView`, `TextLocationView` |
 | Markierung der Fundstellen auf einer Seite oder einem Foto (App) | location overlay | Dart `LocationOverlay`, `LocationMarksPainter`, `fittedPageRect`, `locationRect`, `focusTransform`; `app/lib/widgets/location_overlay.dart` |
 | als Bild gerenderte PDF-Seite (App) | rendered PDF page | Dart `RenderedPdfPage`, `PdfViewer.renderPage` |
@@ -926,7 +947,7 @@ app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 | größtes Intervall pro Häufigkeit | max intervals | `maxIntervals` |
 | Texte zu Routinen | routine texts | in the app's language since i18n PR 4 (2026-12-08; before: `model/routine_texts.dart`, German only). Sentences in `l10n/routine_texts.dart`: `describeSchedule` („täglich um 08:00“), `describeRoutinePlan`, `amountWithUnit` („2 Stück“), `progressToday` and `progressWeek` („heute 1 von 2“, „Woche 5 von 7“; before: `countText`), `amountToday` and `amountWeek` („heute 1.250 von 3.250 ml“; before: `amountText`), `periodDayText` („Tag 6 von 14“), `occurrenceWhen`, `weekdayDate` („Fr, 27.11.“). Status and interval in `l10n/routine_labels.dart`: `intervalLabel` („jede Stunde“, „jeden 3. Tag“), `RoutineStatus.label` and `OccurrenceStatus.label` (extensions `RoutineStatusLabel`, `OccurrenceStatusLabel`) |
 | Sprachregeln | language rules | `joinList` („a, b und c“), `unitFor` („1 Tablette“, „2 Tabletten“), `capitalize`; `l10n/language_rules.dart` |
-| Zahlen und Wochentage in der Sprache der App | formats | `formatLocalizedAmount` („1.250“, „0,5“; before: `formatAmount`), `formatPlainAmount` (without a thousands separator), `parseLocalizedAmount` (before: `parseAmount`), `formatWeekdayShort` („Mo“; before: `weekdayLabels`); `l10n/formats.dart` |
+| Zahlen und Wochentage in der Sprache der App | formats | `formatLocalizedAmount` („1.250“, „0,5“; before: `formatAmount`), `formatPlainAmount` (without a thousands separator), `parseLocalizedAmount` (before: `parseAmount`), `formatWeekdayShort` („Mo“; before: `weekdayLabels`), `formatDateAndTime` (a plain date with the time of a timestamp, „23.11.2026, 09:46“: a text without a date in the timeline), `formatPercent` („83 %“ with a no-break space, en „83%“: the verification); `l10n/formats.dart` |
 | Feld für eine Menge | amount field | `AmountField`, `AmountController` (`amount`, `problem`, `reading`: „= 1500 ml“), `AmountProblem` (`notANumber`, `outOfRange`), `maxAmount` (100,000); `widgets/amount_field.dart` |
 | Zeitzone des Handys | device time zone | `DeviceTimeZone`, `PluginDeviceTimeZone` (flutter_timezone; other names for UTC such as `GMT`, which the backend refuses, become `UTC` via `normalizeUtcAlias`); `platform/device_time_zone.dart`; `SessionController.updateTimeZone` |
 | Abgleich von Zeitzone und Erinnerungen | routine sync | `RoutineSync`, `RoutineSyncScope`; `reminders/routine_sync.dart`; `refresh`, `clear`, `pendingTap` (a tap on a reminder not yet handled), `dataChanged` (the tab reloads), `texts` (the app's texts in the language of now) |
@@ -971,9 +992,9 @@ the Dart names below are those in the code.
 | als geprüft markieren, Zeitpunkt der Prüfung | review, reviewed at | `PUT /entries/{id}/review`; `reviewedAt`; Go `Corrector.Review`, store `MarkReviewed`, api `Reviewer` | „Geprüft“ |
 | Status-Symbol in der Zeitleiste | status icon | size from the „Symbolgröße“ (24, 32 or 40 dp; also in the entry screen and the review series since 2026-12-03); Dart `EntryStatusIcon`, `EntryStatusKind` (`.processing`, `.failed`, `.review`, `.ok`), `statusFailedColor`, `statusReviewColor`, `statusOkColor` (`widgets/status_icon.dart`); orange (!) and red (X) in a filled circle (something to do), „In Ordnung“ only a small muted green check without a circle (`okCheckRatio` 2/3 of the space, contrast at least 3:1 to every surface; since 2026-12-03), Ladekreis (with „Animationen entfernen“ a still hourglass) | screen reader texts „In Ordnung“, „Bitte prüfen“, „Fehlgeschlagen“, „Wird verarbeitet“ |
 | Symbolgröße (Einstellung) | icon size | Dart `IconSize` (`.normal` 24, `.large` 32, `.extraLarge` 40; the check of „In Ordnung“ two thirds), `DisplaySettings`, `DisplaySettingsScope` (above the MaterialApp, a change applies at once), `DisplaySettingsStore`, `FileDisplaySettingsStore` (`display_settings.json` in the application support folder, per device, kept after logout); `settings/display_settings.dart`; in the entry screen key `entryStatus` (app bar, read entries) | „Symbolgröße“, „Normal“, „Groß“, „Sehr groß“ |
-| alle offenen Prüfungen nacheinander | review all, review series | Dart `ReviewSeriesScreen`, `ReviewSeriesResult` (`screens/review_series_screen.dart`); `EntryScreen.series` | „Alle prüfen (n)“, „2 von 5“, „Überspringen“, „Geprüft“, „3 geprüft, 2 übersprungen.“ |
+| alle offenen Prüfungen nacheinander | review all, review series | Dart `ReviewSeriesScreen`, `ReviewSeriesResult` (`screens/review_series_screen.dart`; `message(l)`, ARB key `reviewSeriesResult`); `EntryScreen.series` | „Alle prüfen (n)“, „2 von 5“, „Überspringen“, „Geprüft“, „3 geprüft, 2 übersprungen.“ |
 | Fortschritt mehrerer Uploads | upload progress | `UploadQueue.total`, `.finished`, `.sent` | „3 von 12 gesendet“ (since 2026-12-03, Dylan; was „verarbeitet“: the queue only sends, the server reads later) |
-| Gruppe der nicht fertigen Einträge | not ready group | Dart `notReadyTitle` (`model/timeline_groups.dart`; entries with `statusKnown` and a status other than `ready`, at the top for both sorts) | „Noch nicht fertig“ |
+| Gruppe der nicht fertigen Einträge | not ready group | `model/timeline_groups.dart`: entries with `statusKnown` and a status other than `ready`, at the top for both sorts; title from the ARB key `timelineGroupNotReady` (before: `notReadyTitle`), the group without a date `timelineGroupNoDate` (before: `noDateTitle`) | „Noch nicht fertig“ |
 | Status bekannt (das alte Backend sendet keinen) | status known | Dart `EntrySummary.statusKnown` (`false` if `status` is missing or unknown; then no icon); `isProcessing`, `isFailed`, `needsOpenReview` (= status known, `ready`, `needsReview` and no `reviewedAt`) | |
 | Titel eines Eintrags | entry title | Dart `entryTitle(catalog, entry)`: type name, without a type `fileName`, otherwise „Dokument“; shown by `EntryTitleText`, a file name by `FileNameText` (`breakableFileName`: a zero-width space after „_“, „-“ and „.“, the semantics label without it) | |
 | App: Liste, erneut verarbeiten, prüfen | app client | Dart `ListStatus` (`.ready`, `.all`), `ApiClient.listEntries(status:)`, `upload(background:)`, `retryEntry`, `reviewEntry`; `ErrorCode.entryNotReady`, `ErrorCode.entryNotFailed`; `ApiException.entryStatus` (reads `details.status`) | |

@@ -758,7 +758,9 @@ value is kept and stays visible.
 
 1. Tap the pencil next to the value.
 2. Change it in the dialog:
-   - **Typ:** pick from the types of the module.
+   - **Typ:** pick from the types of the module; the one recognized at
+     first says „(erkannt)“. With large text the field shows one line,
+     shortened if needed, and the open list each type in full.
    - **Dokumentdatum:** „Datum wählen“ (date picker), „Datum entfernen“, or
      „Erkanntes Datum wiederherstellen“.
    - **Quelle:** edit the text; an empty field removes the issuer.
@@ -822,6 +824,8 @@ Tab „Zeitleiste“ (first tab of a module).
 - Sort menu: „Nach Dokumentdatum“ or „Nach Importdatum“. With the import
   date, the row also shows „Importiert: …“.
 - The order button switches between „Neueste zuerst“ and „Älteste zuerst“.
+- A line below the app bar says both, e.g. „Dokumentdatum · neueste
+  zuerst“. With large text it wraps, and the bar grows with it.
 - Pull down to reload.
 - Entries without a document date are collected under „Ohne Datum“ at the
   end.
@@ -1395,8 +1399,9 @@ overview.
   named in itself; a language no native speaker has reviewed yet shows
   „(Entwurf)“. Applies at once; documents and what you type are never
   translated. So far the login, the password, the consent, the settings,
-  the modules screen, the tab bar and the routines with their reminders are
-  translated; the other screens follow.
+  the modules screen, the tab bar, the routines with their reminders, the
+  timeline, the entry with its verification and the correction dialogs are
+  translated; upload, questions and the original follow.
 - „Abmelden“ → „Abmelden?“ → „Abmelden“.
 - Only in debug builds („Nur in der Entwicklerversion“): „Nächste
   Erinnerung jetzt zeigen“ shows the reminder of a routine at once: the
