@@ -270,10 +270,7 @@ void main() {
 /// A server that says „nothing found“ in its own words and still sends the
 /// sources of a hit along.
 class _OwnWordsNotFound extends MockApiClient {
-  _OwnWordsNotFound()
-    : super(delay: Duration.zero, uploadDelay: Duration.zero) {
-    useToken(signInForTest('admin'));
-  }
+  _OwnWordsNotFound() : super(delay: Duration.zero, uploadDelay: Duration.zero);
 
   static const text = 'Keine passenden Abschnitte.';
 

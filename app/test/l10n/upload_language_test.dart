@@ -680,7 +680,7 @@ void main() {
       final mock = MockApiClient(
         delay: const Duration(seconds: 1),
         uploadDelay: Duration.zero,
-      )..useToken(MockApiClient().signInForTest('admin'));
+      );
       await openAskInEnglish(tester, mock);
       await tester.enterText(find.byType(TextField), hit);
       await tester.pump();
