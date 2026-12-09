@@ -1,5 +1,6 @@
 # Continuous integration: checks every pull request and every push to main.
-# Backend: formatting, go vet, unit tests. App: flutter analyze, flutter test.
+# Backend: formatting, go vet, unit tests. App: generated localizations,
+# no UI texts in the code, flutter analyze, flutter test.
 # CI uses no secrets: live tests (Gemini, Atlas, whisper) skip themselves
 # without their environment variables, exactly as on a developer machine.
 name: CI
@@ -92,6 +93,10 @@ jobs:
         run: |
           flutter gen-l10n
           git diff --exit-code -- lib/l10n
+      # No text the user sees may be fixed in the code (app/README, "Texts
+      # and languages"); exceptions with a reason in tool/ui_literals_allow.txt.
+      - name: Check for UI texts in the code
+        run: dart run tool/check_ui_literals.dart
       - name: flutter analyze
         run: flutter analyze
       - name: flutter test
