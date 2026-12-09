@@ -1115,7 +1115,7 @@ class _FieldRow extends StatelessWidget {
     );
     if (showInOriginal == null) return tile;
     // The hint tells screen-reader users what a double tap does.
-    return Semantics(hint: showInOriginalHint, child: tile);
+    return Semantics(hint: l.verificationShowInOriginal, child: tile);
   }
 }
 

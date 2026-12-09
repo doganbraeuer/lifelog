@@ -9,7 +9,6 @@ import 'package:lifelog/module/module_catalog.dart';
 import 'package:lifelog/screens/entry_screen.dart';
 import 'package:lifelog/screens/original_file_screen.dart';
 import 'package:lifelog/screens/original_location_screen.dart';
-import 'package:lifelog/screens/verification_view.dart';
 import 'package:lifelog/widgets/location_overlay.dart';
 
 import '../helpers.dart';
@@ -104,15 +103,15 @@ void main() {
 
       expect(
         tester.getSemantics(find.text('14,2 g/dl')),
-        isSemantics(hint: showInOriginalHint, hasTapAction: true),
+        isSemantics(hint: 'Im Original zeigen', hasTapAction: true),
       );
       expect(
         tester.getSemantics(find.text('<0,5 mg/dl')),
-        isNot(isSemantics(hint: showInOriginalHint)),
+        isNot(isSemantics(hint: 'Im Original zeigen')),
       );
       expect(
         tester.getSemantics(find.text('Laborbefund').last),
-        isNot(isSemantics(hint: showInOriginalHint)),
+        isNot(isSemantics(hint: 'Im Original zeigen')),
       );
       semantics.dispose();
     });

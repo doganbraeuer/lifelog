@@ -15,8 +15,9 @@ import 'app_language.dart';
 // `context.appLocale` (lib/l10n/l10n.dart). For German every result equals
 // the function the screens used before (PlainDate.display, the former
 // formatLocalTimestamp, formatLocalTime, formatSize, monthNames,
-// weekdayLabels, formatAmount and parseAmount, and the date of the
-// timeline joined with the time of the import), so the switch changes
+// weekdayLabels, formatAmount and parseAmount, the date of the timeline
+// joined with the time of the import, and the percentage of the
+// verification), so the switch changes
 // nothing visible; test/l10n/formats_test.dart compares them.
 //
 // Below the MaterialApp flutter_localizations loads the date data; code
@@ -120,6 +121,12 @@ String formatFileSize(int bytes, Locale locale) {
   final size = (bytes / mb).toStringAsFixed(1);
   return '${size.replaceAll('.', _numberSymbols(locale).DECIMAL_SEP)} MB';
 }
+
+/// A whole percentage like the backend's `matchPercent`: de `83 %` with a
+/// no-break space, so that number and sign never end up on different
+/// lines; en `83%` (CLDR).
+String formatPercent(int percent, Locale locale) =>
+    NumberFormat.percentPattern(_intl(locale)).format(percent / 100);
 
 /// An amount with the separators of the language: de `1.250` and `0,5`, en
 /// `1,250` and `0.5`; `2` without decimals. At most 6 decimal places, like

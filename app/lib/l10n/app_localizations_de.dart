@@ -1593,4 +1593,145 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get entryOpenOriginal => 'Originaldatei öffnen';
+
+  @override
+  String get verificationNotChecked => 'Nicht geprüft';
+
+  @override
+  String get verificationNoValues => 'Keine Werte zum Prüfen';
+
+  @override
+  String verificationAllFound(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'Alle $total Werte im Original gefunden',
+      one: 'Der Wert wurde im Original gefunden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String verificationSomeFound(int found, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$found von $total Werten im Original gefunden',
+      one: '$found von $total Wert im Original gefunden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String verificationWithPercent(String sentence, String percent) {
+    return '$sentence ($percent)';
+  }
+
+  @override
+  String verificationSourceCorrected(String source, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Werte korrigiert',
+      one: '1 Wert korrigiert',
+    );
+    return '$source · $_temp0';
+  }
+
+  @override
+  String get verificationSourcePdfText => 'Abgleich mit der Textebene des PDF';
+
+  @override
+  String get verificationSourceOcrPdf =>
+      'Abgleich per Texterkennung im gescannten PDF';
+
+  @override
+  String get verificationSourceOcrPhoto => 'Abgleich per Texterkennung im Foto';
+
+  @override
+  String get verificationSourceOcr => 'Abgleich per Texterkennung';
+
+  @override
+  String get verificationSourceText => 'Abgleich mit dem eingegebenen Text';
+
+  @override
+  String get verificationSourceMixed =>
+      'Abgleich mit Textebene und Texterkennung im PDF';
+
+  @override
+  String get verificationSourceUnknown => 'Abgleich mit dem Original';
+
+  @override
+  String get verificationReasonOcrUnavailable =>
+      'Die Prüfung ist auf diesem Server nicht eingerichtet.';
+
+  @override
+  String get verificationReasonOcrFailed =>
+      'Das Original konnte beim Prüfen nicht gelesen werden.';
+
+  @override
+  String get verificationReasonUnsupportedFileType =>
+      'Dieser Dateityp kann nicht geprüft werden.';
+
+  @override
+  String get verificationReasonTooManyPages =>
+      'Das PDF hat mehr als 10 Seiten und wird deshalb nicht geprüft.';
+
+  @override
+  String get verificationReasonImageTooLarge =>
+      'Das Bild ist zu groß, um es zu prüfen.';
+
+  @override
+  String get verificationReasonNoText =>
+      'Im Original wurde kein lesbarer Text gefunden.';
+
+  @override
+  String get verificationReasonNotRun =>
+      'Dieser Eintrag wurde noch nicht geprüft.';
+
+  @override
+  String get verificationExplanationTooltip => 'Was bedeutet die Prüfung?';
+
+  @override
+  String get verificationExplanationTitle => 'So prüft Lifelog die Werte';
+
+  @override
+  String get verificationExplanationIntro =>
+      'Lifelog liest das Original ein zweites Mal, unabhängig von der Auswertung: bei PDFs die Textebene, bei Fotos und Scans mit Texterkennung, bei eingegebenem Text den Text selbst. Dann sucht es Dokumentdatum, Quelle und jede erkannte Angabe darin.';
+
+  @override
+  String get verificationFoundLabel => 'Ohne Markierung: im Original gefunden';
+
+  @override
+  String get verificationFoundText => 'Der Wert steht so im Original.';
+
+  @override
+  String get verificationNotFoundText =>
+      'Der Wert ließ sich im Original nicht wiederfinden. Das heißt nicht, dass er falsch ist, zum Beispiel bei einem unscharfen Foto oder einer anders gelesenen Einheit. Vergleiche ihn mit dem Original und korrigiere ihn bei Bedarf.';
+
+  @override
+  String get verificationAfterCorrection =>
+      'Nach einer Korrektur wird der neue Wert im Original gesucht. Typ und Importdatum werden nicht geprüft.';
+
+  @override
+  String get verificationNotMedical =>
+      'Die Prüfung sagt nichts darüber aus, ob ein Wert medizinisch in Ordnung ist.';
+
+  @override
+  String get verificationShowInOriginal => 'Im Original zeigen';
+
+  @override
+  String verificationEngine(String engine) {
+    return 'Programm: $engine';
+  }
+
+  @override
+  String verificationCheckedAt(String dateTime) {
+    return 'Geprüft: $dateTime';
+  }
+
+  @override
+  String verificationEngineCheckedAt(String engine, String dateTime) {
+    return 'Programm: $engine · Geprüft: $dateTime';
+  }
 }

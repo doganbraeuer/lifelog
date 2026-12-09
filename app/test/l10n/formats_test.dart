@@ -142,9 +142,27 @@ void main() {
         );
       }
     });
+
+    test('formatPercent = the former „83 %“ of the verification, with a '
+        'no-break space', () {
+      for (var percent = 0; percent <= 100; percent++) {
+        expect(
+          formatPercent(percent, de),
+          '$percent %',
+          reason: '$percent',
+        );
+      }
+    });
   });
 
   group('examples', () {
+    test('percentages', () {
+      expect(formatPercent(83, en), '83%');
+      expect(formatPercent(0, en), '0%');
+      expect(formatPercent(100, en), '100%');
+      expect(formatPercent(66, en), '66%');
+    });
+
     test('dates', () {
       final october14 = PlainDate(2026, 10, 14);
       expect(formatDate(october14, de), '14.10.2026');

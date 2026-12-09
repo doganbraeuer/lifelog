@@ -1571,4 +1571,146 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get entryOpenOriginal => 'Open original';
+
+  @override
+  String get verificationNotChecked => 'Not checked';
+
+  @override
+  String get verificationNoValues => 'No values to check';
+
+  @override
+  String verificationAllFound(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'All $total values found in the original',
+      one: 'The value was found in the original',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String verificationSomeFound(int found, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$found of $total values found in the original',
+      one: '$found of $total value found in the original',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String verificationWithPercent(String sentence, String percent) {
+    return '$sentence ($percent)';
+  }
+
+  @override
+  String verificationSourceCorrected(String source, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count values changed',
+      one: '1 value changed',
+    );
+    return '$source · $_temp0';
+  }
+
+  @override
+  String get verificationSourcePdfText => 'Check against the PDF\'s text layer';
+
+  @override
+  String get verificationSourceOcrPdf =>
+      'Check by text recognition in the scanned PDF';
+
+  @override
+  String get verificationSourceOcrPhoto =>
+      'Check by text recognition in the photo';
+
+  @override
+  String get verificationSourceOcr => 'Check by text recognition';
+
+  @override
+  String get verificationSourceText => 'Check against the typed text';
+
+  @override
+  String get verificationSourceMixed =>
+      'Check against text layer and text recognition in the PDF';
+
+  @override
+  String get verificationSourceUnknown => 'Check against original';
+
+  @override
+  String get verificationReasonOcrUnavailable =>
+      'Checking isn\'t set up on this server.';
+
+  @override
+  String get verificationReasonOcrFailed =>
+      'The original couldn\'t be read for the check.';
+
+  @override
+  String get verificationReasonUnsupportedFileType =>
+      'This file type can\'t be checked.';
+
+  @override
+  String get verificationReasonTooManyPages =>
+      'The PDF has more than 10 pages, so it isn\'t checked.';
+
+  @override
+  String get verificationReasonImageTooLarge =>
+      'The image is too large to check.';
+
+  @override
+  String get verificationReasonNoText =>
+      'No readable text was found in the original.';
+
+  @override
+  String get verificationReasonNotRun => 'This entry hasn\'t been checked yet.';
+
+  @override
+  String get verificationExplanationTooltip => 'What does the check mean?';
+
+  @override
+  String get verificationExplanationTitle => 'How Lifelog checks the values';
+
+  @override
+  String get verificationExplanationIntro =>
+      'Lifelog reads the original a second time, separately from the analysis: the text layer of a PDF, text recognition for photos and scans, and typed text as it is. Then it looks for the document date, the issuer and each detail found in it.';
+
+  @override
+  String get verificationFoundLabel => 'No mark: found in original';
+
+  @override
+  String get verificationFoundText =>
+      'The value is in the original just like this.';
+
+  @override
+  String get verificationNotFoundText =>
+      'The value couldn\'t be found in the original. That doesn\'t mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.';
+
+  @override
+  String get verificationAfterCorrection =>
+      'After a change, Lifelog looks for the new value in the original. Type and date added are not checked.';
+
+  @override
+  String get verificationNotMedical =>
+      'The check says nothing about whether a value is medically fine.';
+
+  @override
+  String get verificationShowInOriginal => 'Show in original';
+
+  @override
+  String verificationEngine(String engine) {
+    return 'Program: $engine';
+  }
+
+  @override
+  String verificationCheckedAt(String dateTime) {
+    return 'Checked: $dateTime';
+  }
+
+  @override
+  String verificationEngineCheckedAt(String engine, String dateTime) {
+    return 'Program: $engine · Checked: $dateTime';
+  }
 }

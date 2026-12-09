@@ -1,7 +1,8 @@
-// The timeline in English: the English texts are there and no German is
-// left. German stays as before (timeline_screen_test, timeline_axis_test,
-// background_timeline_test, entry_screen_test). Issuers and other document
-// content stay as they are.
+// The timeline, the entry and its verification in English: the English
+// texts are there and no German is left. German stays as before
+// (timeline_screen_test, timeline_axis_test, background_timeline_test,
+// entry_screen_test, verification_view_test). Issuers, values and other
+// document content stay as they are.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,12 +14,14 @@ import 'package:lifelog/l10n/formats.dart';
 import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/plain_date.dart';
+import 'package:lifelog/model/verification.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
 import 'package:lifelog/screens/verification_view.dart';
 
 import '../helpers.dart';
 import '../screens/background_timeline_test.dart'
     show CountingMock, uploadInBackground;
+import '../screens/verification_view_test.dart' as check;
 import 'frame_language_test.dart' show usePhoneInEnglish;
 
 const english = Locale('en');
@@ -34,42 +37,29 @@ const _issuers = [
   'Laborpraxis Nord, Salzburg',
 ];
 
-/// German letters and quotation marks, and German words of the timeline
-/// and the entry that have none.
+/// German letters and quotation marks, and German words of the timeline,
+/// the entry, the verification and the correction dialogs that have none.
 final _german = RegExp(
   '[äöüßÄÖÜ„]|'
-  r'\b(alle|angaben|bild|bitte|datum|dokument|dokumente|dokumentdatum|'
-  r'eintrag|einheit|erkannt|erkannte|erneut|fertig|gefunden|gespeichert|'
-  r'hochladen|importdatum|importiert|keine|korrigiert|korrigieren|lade|'
-  r'lesen|nach|neueste|nicht|nichts|noch|ohne|originaldatei|quelle|'
-  r'sekunden|sortieren|typ|uhr|unbekannt|verarbeitet|versuchen|verworfen|'
-  r'volltext|von|werden|wert|wird|zeitleiste|zuerst)\b',
+  r'\b(abbrechen|abgleich|alle|angaben|bild|bitte|datum|dokument|'
+  r'dokumente|dokumentdatum|eingegebenen|eintrag|einheit|entfernen|'
+  r'erkannt|erkannte|erkannten|erneut|fertig|gefunden|gescannten|'
+  r'gespeichert|hochladen|importdatum|importiert|keine|korrigiert|'
+  r'korrigieren|lade|leer|leeren|lesen|markierung|nach|neueste|nicht|'
+  r'nichts|noch|ohne|originaldatei|programm|quelle|sekunden|seiten|'
+  r'sortieren|speichern|textebene|texterkennung|typ|uhr|unbekannt|'
+  r'verarbeitet|versuchen|verworfen|volltext|von|werden|wert|werte|werten|'
+  r'wird|zeitleiste|zuerst)\b',
   caseSensitive: false,
 );
 
-/// Nothing on the screen is German except [content] and what is inside a
-/// widget of type [except].
-void expectNoGerman(
-  WidgetTester tester, {
-  List<String> content = _issuers,
-  Type? except,
-}) {
-  Iterable<T> outside<T extends Widget>() {
-    final inside = except == null
-        ? const <Element>{}
-        : find
-              .descendant(of: find.byType(except), matching: find.byType(T))
-              .evaluate()
-              .toSet();
-    return [
-      for (final element in find.byType(T).evaluate())
-        if (!inside.contains(element)) element.widget as T,
-    ];
-  }
-
+/// Nothing on the screen is German except [content].
+void expectNoGerman(WidgetTester tester, {List<String> content = _issuers}) {
   final texts = [
-    for (final text in outside<RichText>()) text.text.toPlainText(),
-    for (final tip in outside<Tooltip>()) tip.message ?? '',
+    for (final text in tester.widgetList<RichText>(find.byType(RichText)))
+      text.text.toPlainText(),
+    for (final tip in tester.widgetList<Tooltip>(find.byType(Tooltip)))
+      tip.message ?? '',
   ];
   for (final text in texts) {
     var rest = text;
@@ -118,6 +108,7 @@ List<String> contentOf(Entry entry) => [
   entry.file.fileName,
   for (final fact in entry.facts) ...[fact.name, fact.value, ?fact.unit],
   for (final correction in entry.corrections) ?correction.recognized,
+  ?entry.verification.engine,
 ];
 
 /// The pencil's dialog is saved (its texts follow in step C).
@@ -331,7 +322,6 @@ void main() {
     });
   });
 
-  // The summary of the second reading at the top follows in step C.
   group('entry', () {
     testWidgets('a read entry: sections, fields, notes, the original file '
         'and the tooltips', (tester) async {
@@ -373,11 +363,7 @@ void main() {
       expect(find.byTooltip('Change Hämoglobin'), findsOneWidget);
       expect(find.byTooltip('Change CRP'), findsOneWidget);
       expect(find.byTooltip('Delete entry'), findsOneWidget);
-      expectNoGerman(
-        tester,
-        content: contentOf(lab),
-        except: VerificationSummary,
-      );
+      expectNoGerman(tester, content: contentOf(lab));
     });
 
     testWidgets('correction notes: type, date, value and unit, nothing '
@@ -413,11 +399,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expectNoGerman(
-        tester,
-        content: contentOf(lab),
-        except: VerificationSummary,
-      );
+      expectNoGerman(tester, content: contentOf(lab));
 
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -434,11 +416,7 @@ void main() {
         find.text('${formatFileSize(other.file.size, english)} · Photo'),
         findsOneWidget,
       );
-      expectNoGerman(
-        tester,
-        content: contentOf(other),
-        except: VerificationSummary,
-      );
+      expectNoGerman(tester, content: contentOf(other));
     });
 
     testWidgets('a corrected value that is not in the original', (
@@ -452,11 +430,7 @@ void main() {
         find.text('Value changed (detected: 2) · not found in original'),
         findsOneWidget,
       );
-      expectNoGerman(
-        tester,
-        content: contentOf(prescription),
-        except: VerificationSummary,
-      );
+      expectNoGerman(tester, content: contentOf(prescription));
     });
 
     testWidgets('a correction saved with the pencil', (tester) async {
@@ -491,11 +465,7 @@ void main() {
       );
       expect(find.text('Discard'), findsOneWidget);
       expect(find.text('Save'), findsOneWidget);
-      expectNoGerman(
-        tester,
-        content: contentOf(lab),
-        except: VerificationSummary,
-      );
+      expectNoGerman(tester, content: contentOf(lab));
 
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -557,11 +527,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Cancel'), findsOneWidget);
-      expectNoGerman(
-        tester,
-        content: contentOf(lab),
-        except: VerificationSummary,
-      );
+      expectNoGerman(tester, content: contentOf(lab));
 
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
@@ -574,11 +540,7 @@ void main() {
       final letter = await mock.getEntry(doctorLetterId);
       await openEntryInEnglish(tester, mock, doctorLetterId);
 
-      expectNoGerman(
-        tester,
-        content: contentOf(letter),
-        except: VerificationSummary,
-      );
+      expectNoGerman(tester, content: contentOf(letter));
       await tester.tap(find.text('Checked'));
       await tester.pumpAndSettle();
       expect(find.text('Marked as checked.'), findsOneWidget);
@@ -676,11 +638,277 @@ void main() {
         find.text('${formatFileSize(entry.file.size, english)} · Text'),
         findsOneWidget,
       );
-      expectNoGerman(
-        tester,
-        content: [...contentOf(entry), note],
-        except: VerificationSummary,
+      expectNoGerman(tester, content: [...contentOf(entry), note]);
+    });
+  });
+
+  group('verification', () {
+    test('summary: singular, plural and the percentage', () {
+      expect(
+        verificationTitle(en, check.unchecked(VerificationReason.noText)),
+        'Not checked',
       );
+      expect(
+        verificationTitle(en, check.checked(confirmed: 0, total: 0)),
+        'No values to check',
+      );
+      expect(
+        verificationTitle(en, check.checked(confirmed: 1, total: 1)),
+        'The value was found in the original',
+      );
+      expect(
+        verificationTitle(en, check.checked(confirmed: 6, matchPercent: 100)),
+        'All 6 values found in the original',
+      );
+      expect(
+        verificationTitle(en, check.checked(confirmed: 0, total: 1)),
+        '0 of 1 value found in the original',
+      );
+      expect(
+        verificationTitle(en, check.checked()),
+        '5 of 6 values found in the original',
+      );
+      expect(
+        verificationTitle(en, check.checked(matchPercent: 83)),
+        '5 of 6 values found in the original (83%)',
+      );
+      expect(
+        verificationTitle(
+          en,
+          check.checked(confirmed: 0, total: 1, matchPercent: 0),
+        ),
+        '0 of 1 value found in the original (0%)',
+      );
+    });
+
+    test('what was compared against, and corrected values', () {
+      expect(
+        sourceText(en, VerificationSource.pdfText, check.pdf),
+        "Check against the PDF's text layer",
+      );
+      expect(
+        sourceText(en, VerificationSource.ocr, check.pdf),
+        'Check by text recognition in the scanned PDF',
+      );
+      expect(
+        sourceText(en, VerificationSource.ocr, check.photo),
+        'Check by text recognition in the photo',
+      );
+      expect(
+        sourceText(en, VerificationSource.ocr, check.text),
+        'Check by text recognition',
+      );
+      expect(
+        sourceText(en, VerificationSource.text, check.text),
+        'Check against the typed text',
+      );
+      expect(
+        sourceText(en, VerificationSource.mixed, check.pdf),
+        'Check against text layer and text recognition in the PDF',
+      );
+      expect(
+        sourceText(en, VerificationSource.unknown, check.pdf),
+        'Check against original',
+      );
+      expect(sourceText(en, null, check.pdf), 'Check against original');
+      expect(
+        verificationDetail(en, check.checked(), check.pdf),
+        "Check against the PDF's text layer",
+      );
+      expect(
+        verificationDetail(en, check.checked(corrected: 1), check.pdf),
+        "Check against the PDF's text layer · 1 value changed",
+      );
+      expect(
+        verificationDetail(en, check.checked(corrected: 2), check.pdf),
+        "Check against the PDF's text layer · 2 values changed",
+      );
+    });
+
+    test('one neutral sentence per reason', () {
+      final sentences = {
+        for (final reason in [...VerificationReason.values, null])
+          reason: reasonText(en, reason),
+      };
+      expect(
+        sentences[VerificationReason.ocrUnavailable],
+        "Checking isn't set up on this server.",
+      );
+      expect(
+        sentences[VerificationReason.ocrFailed],
+        "The original couldn't be read for the check.",
+      );
+      expect(
+        sentences[VerificationReason.unsupportedFileType],
+        "This file type can't be checked.",
+      );
+      expect(
+        sentences[VerificationReason.tooManyPages],
+        "The PDF has more than 10 pages, so it isn't checked.",
+      );
+      expect(
+        sentences[VerificationReason.imageTooLarge],
+        'The image is too large to check.',
+      );
+      expect(
+        sentences[VerificationReason.noText],
+        'No readable text was found in the original.',
+      );
+      expect(
+        sentences[VerificationReason.notRun],
+        "This entry hasn't been checked yet.",
+      );
+      expect(
+        sentences[VerificationReason.unknown],
+        sentences[VerificationReason.notRun],
+      );
+      expect(sentences[null], sentences[VerificationReason.notRun]);
+      expect(
+        verificationDetail(
+          en,
+          check.unchecked(VerificationReason.tooManyPages),
+          check.pdf,
+        ),
+        "The PDF has more than 10 pages, so it isn't checked.",
+      );
+    });
+
+    testWidgets('the summary in the entry, and the explanation', (
+      tester,
+    ) async {
+      final mock = fastMock();
+      final lab = await mock.getEntry(labReportId);
+      await openEntryInEnglish(tester, mock, labReportId);
+
+      expect(
+        find.text('5 of 6 values found in the original (83%)'),
+        findsOneWidget,
+      );
+      expect(
+        find.text("Check against the PDF's text layer · 1 value changed"),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('What does the check mean?'), findsOneWidget);
+      expectNoGerman(tester, content: contentOf(lab));
+
+      await tester.tap(find.byTooltip('What does the check mean?'));
+      await tester.pumpAndSettle();
+      expect(find.text('How Lifelog checks the values'), findsOneWidget);
+      expect(
+        find.text(
+          'Lifelog reads the original a second time, separately from the '
+          'analysis: the text layer of a PDF, text recognition for photos '
+          'and scans, and typed text as it is. Then it looks for the '
+          'document date, the issuer and each detail found in it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('No mark: found in original'), findsOneWidget);
+      expect(
+        find.text('The value is in the original just like this.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          "The value couldn't be found in the original. That doesn't mean "
+          'it is wrong, for example with a blurry photo or a unit read '
+          'differently. Compare it with the original and change it if '
+          'needed.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'After a change, Lifelog looks for the new value in the original. '
+          'Type and date added are not checked.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'The check says nothing about whether a value is medically fine.',
+        ),
+        findsOneWidget,
+      );
+      final checkedAt = formatDateTime(lab.verification.checkedAt!, english);
+      expect(
+        find.text('Program: ${lab.verification.engine} · Checked: $checkedAt'),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: contentOf(lab));
+    });
+
+    testWidgets('photo, typed text and mixed PDF', (tester) async {
+      final mock = fastMock();
+      Future<void> open(String id) async {
+        unawaited(
+          tester
+              .state<TimelineScreenState>(find.byType(TimelineScreen))
+              .openEntry(id),
+        );
+        await tester.pumpAndSettle();
+        expectNoGerman(tester, content: contentOf(await mock.getEntry(id)));
+      }
+
+      await openTimelineInEnglish(tester, mock);
+      await open(doctorLetterId);
+      expect(
+        find.text('Check by text recognition in the photo'),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await open(noteId);
+      expect(
+        find.text('4 of 5 values found in the original (80%)'),
+        findsOneWidget,
+      );
+      expect(find.text('Check against the typed text'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await open(prescriptionId);
+      expect(
+        find.text(
+          'Check against text layer and text recognition in the PDF · '
+          '1 value changed',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('not checked: neutral, with the reason', (tester) async {
+      final mock = fastMock();
+      await openTimelineInEnglish(tester, mock);
+      for (final (id, reason) in [
+        (xRayId, "Checking isn't set up on this server."),
+        (otherId, 'No readable text was found in the original.'),
+        (oldLabId, "This entry hasn't been checked yet."),
+      ]) {
+        unawaited(
+          tester
+              .state<TimelineScreenState>(find.byType(TimelineScreen))
+              .openEntry(id),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Not checked'), findsOneWidget, reason: id);
+        expect(find.text(reason), findsOneWidget);
+        expectNoGerman(tester, content: contentOf(await mock.getEntry(id)));
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('screen readers hear „Show in original“', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openEntryInEnglish(tester, fastMock(), labReportId);
+
+      expect(
+        tester.getSemantics(find.text('14,2 g/dl')),
+        isSemantics(hint: 'Show in original', hasTapAction: true),
+      );
+      semantics.dispose();
     });
   });
 }

@@ -215,4 +215,142 @@ void main() {
       expect(de.entryOpenOriginal, 'Originaldatei öffnen');
     });
   });
+
+  // The summary as a whole: test/screens/verification_view_test.dart.
+  group('verification', () {
+    test('summary: singular, plural and the percentage', () {
+      expect(de.verificationNotChecked, 'Nicht geprüft');
+      expect(de.verificationNoValues, 'Keine Werte zum Prüfen');
+      expect(de.verificationAllFound(1), 'Der Wert wurde im Original gefunden');
+      expect(de.verificationAllFound(6), 'Alle 6 Werte im Original gefunden');
+      expect(
+        de.verificationSomeFound(0, 1),
+        '0 von 1 Wert im Original gefunden',
+      );
+      expect(
+        de.verificationSomeFound(5, 6),
+        '5 von 6 Werten im Original gefunden',
+      );
+      expect(
+        de.verificationWithPercent(de.verificationSomeFound(5, 6), '83 %'),
+        '5 von 6 Werten im Original gefunden (83 %)',
+      );
+    });
+
+    test('what was compared against, and corrected values', () {
+      expect(
+        de.verificationSourcePdfText,
+        'Abgleich mit der Textebene des PDF',
+      );
+      expect(
+        de.verificationSourceOcrPdf,
+        'Abgleich per Texterkennung im gescannten PDF',
+      );
+      expect(
+        de.verificationSourceOcrPhoto,
+        'Abgleich per Texterkennung im Foto',
+      );
+      expect(de.verificationSourceOcr, 'Abgleich per Texterkennung');
+      expect(de.verificationSourceText, 'Abgleich mit dem eingegebenen Text');
+      expect(
+        de.verificationSourceMixed,
+        'Abgleich mit Textebene und Texterkennung im PDF',
+      );
+      expect(de.verificationSourceUnknown, 'Abgleich mit dem Original');
+      expect(
+        de.verificationSourceCorrected(de.verificationSourcePdfText, 1),
+        'Abgleich mit der Textebene des PDF · 1 Wert korrigiert',
+      );
+      expect(
+        de.verificationSourceCorrected(de.verificationSourcePdfText, 2),
+        'Abgleich mit der Textebene des PDF · 2 Werte korrigiert',
+      );
+    });
+
+    test('why an entry was not checked', () {
+      expect(
+        de.verificationReasonOcrUnavailable,
+        'Die Prüfung ist auf diesem Server nicht eingerichtet.',
+      );
+      expect(
+        de.verificationReasonOcrFailed,
+        'Das Original konnte beim Prüfen nicht gelesen werden.',
+      );
+      expect(
+        de.verificationReasonUnsupportedFileType,
+        'Dieser Dateityp kann nicht geprüft werden.',
+      );
+      expect(
+        de.verificationReasonTooManyPages,
+        'Das PDF hat mehr als 10 Seiten und wird deshalb nicht geprüft.',
+      );
+      expect(
+        de.verificationReasonImageTooLarge,
+        'Das Bild ist zu groß, um es zu prüfen.',
+      );
+      expect(
+        de.verificationReasonNoText,
+        'Im Original wurde kein lesbarer Text gefunden.',
+      );
+      expect(
+        de.verificationReasonNotRun,
+        'Dieser Eintrag wurde noch nicht geprüft.',
+      );
+    });
+
+    test('explanation', () {
+      expect(de.verificationExplanationTooltip, 'Was bedeutet die Prüfung?');
+      expect(de.verificationExplanationTitle, 'So prüft Lifelog die Werte');
+      expect(
+        de.verificationExplanationIntro,
+        'Lifelog liest das Original ein zweites Mal, unabhängig von '
+        'der Auswertung: bei PDFs die Textebene, bei Fotos und Scans '
+        'mit Texterkennung, bei eingegebenem Text den Text selbst. '
+        'Dann sucht es Dokumentdatum, Quelle und jede erkannte Angabe '
+        'darin.',
+      );
+      expect(
+        de.verificationFoundLabel,
+        'Ohne Markierung: im Original gefunden',
+      );
+      expect(de.verificationFoundText, 'Der Wert steht so im Original.');
+      expect(
+        de.verificationNotFoundText,
+        'Der Wert ließ sich im Original nicht wiederfinden. Das '
+        'heißt nicht, dass er falsch ist, zum Beispiel bei einem '
+        'unscharfen Foto oder einer anders gelesenen Einheit. '
+        'Vergleiche ihn mit dem Original und korrigiere ihn bei '
+        'Bedarf.',
+      );
+      expect(
+        de.verificationAfterCorrection,
+        'Nach einer Korrektur wird der neue Wert im Original gesucht. '
+        'Typ und Importdatum werden nicht geprüft.',
+      );
+      expect(
+        de.verificationNotMedical,
+        'Die Prüfung sagt nichts darüber aus, ob ein Wert medizinisch '
+        'in Ordnung ist.',
+      );
+      expect(de.verificationShowInOriginal, 'Im Original zeigen');
+    });
+
+    test('program and time of the check', () {
+      expect(
+        de.verificationEngine('pdftotext 26.11.0'),
+        'Programm: pdftotext 26.11.0',
+      );
+      expect(
+        de.verificationCheckedAt('03.11.2026, 19:42'),
+        'Geprüft: 03.11.2026, 19:42',
+      );
+      expect(
+        de.verificationEngineCheckedAt(
+          'pdftotext 26.11.0',
+          '03.11.2026, 19:42',
+        ),
+        'Programm: pdftotext 26.11.0 · Geprüft: 03.11.2026, 19:42',
+      );
+    });
+  });
 }

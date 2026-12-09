@@ -2569,6 +2569,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open original'**
   String get entryOpenOriginal;
+
+  /// Entry view, summary of the check at the top: Lifelog has not compared the values with the original (the reason is in the line below). Neutral, not an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked'**
+  String get verificationNotChecked;
+
+  /// Entry view, summary of the check: the entry has no date, issuer or details found that could be looked for in the original.
+  ///
+  /// In en, this message translates to:
+  /// **'No values to check'**
+  String get verificationNoValues;
+
+  /// Entry view, summary of the check: every value (document date, issuer, details found) was found in the original file.
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, =1{The value was found in the original} other{All {total} values found in the original}}'**
+  String verificationAllFound(int total);
+
+  /// Entry view, summary of the check: some values were not found in the original file. Careful wording: not found does not mean wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, =1{{found} of {total} value found in the original} other{{found} of {total} values found in the original}}'**
+  String verificationSomeFound(int found, int total);
+
+  /// Entry view, summary of the check: verificationSomeFound with the share the backend computed.
+  ///
+  /// In en, this message translates to:
+  /// **'{sentence} ({percent})'**
+  String verificationWithPercent(String sentence, String percent);
+
+  /// Entry view, second line of the summary of the check: what Lifelog compared against, and how many values the user changed.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} · {count, plural, =1{1 value changed} other{{count} values changed}}'**
+  String verificationSourceCorrected(String source, int count);
+
+  /// Entry view, second line of the summary of the check: the values were looked for in the text stored inside the PDF.
+  ///
+  /// In en, this message translates to:
+  /// **'Check against the PDF\'s text layer'**
+  String get verificationSourcePdfText;
+
+  /// Entry view, second line of the summary of the check: the PDF is a scan; its text was read with text recognition (OCR).
+  ///
+  /// In en, this message translates to:
+  /// **'Check by text recognition in the scanned PDF'**
+  String get verificationSourceOcrPdf;
+
+  /// Entry view, second line of the summary of the check: the text of the photo was read with text recognition (OCR).
+  ///
+  /// In en, this message translates to:
+  /// **'Check by text recognition in the photo'**
+  String get verificationSourceOcrPhoto;
+
+  /// Entry view, second line of the summary of the check: text recognition (OCR) for a file that is neither PDF nor photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Check by text recognition'**
+  String get verificationSourceOcr;
+
+  /// Entry view, second line of the summary of the check: the entry is a typed or spoken text, and the values were looked for in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Check against the typed text'**
+  String get verificationSourceText;
+
+  /// Entry view, second line of the summary of the check: some pages of the PDF had a text layer, others were read with text recognition.
+  ///
+  /// In en, this message translates to:
+  /// **'Check against text layer and text recognition in the PDF'**
+  String get verificationSourceMixed;
+
+  /// Entry view, second line of the summary of the check: the backend did not say how it read the original.
+  ///
+  /// In en, this message translates to:
+  /// **'Check against original'**
+  String get verificationSourceUnknown;
+
+  /// Entry view, second line of verificationNotChecked: the server has no text recognition. Neutral, not an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking isn\'t set up on this server.'**
+  String get verificationReasonOcrUnavailable;
+
+  /// Entry view, second line of verificationNotChecked: reading the original for the check failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The original couldn\'t be read for the check.'**
+  String get verificationReasonOcrFailed;
+
+  /// Entry view, second line of verificationNotChecked: the check cannot read this kind of file.
+  ///
+  /// In en, this message translates to:
+  /// **'This file type can\'t be checked.'**
+  String get verificationReasonUnsupportedFileType;
+
+  /// Entry view, second line of verificationNotChecked: long PDFs are not checked.
+  ///
+  /// In en, this message translates to:
+  /// **'The PDF has more than 10 pages, so it isn\'t checked.'**
+  String get verificationReasonTooManyPages;
+
+  /// Entry view, second line of verificationNotChecked: the photo is too large for text recognition.
+  ///
+  /// In en, this message translates to:
+  /// **'The image is too large to check.'**
+  String get verificationReasonImageTooLarge;
+
+  /// Entry view, second line of verificationNotChecked: the original has no text that could be read, e.g. a photo of a vaccination card.
+  ///
+  /// In en, this message translates to:
+  /// **'No readable text was found in the original.'**
+  String get verificationReasonNoText;
+
+  /// Entry view, second line of verificationNotChecked: the check has not run, or the backend gave a reason the app does not know.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry hasn\'t been checked yet.'**
+  String get verificationReasonNotRun;
+
+  /// Entry view: tooltip and screen reader label of the info button next to the summary of the check; it opens the explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'What does the check mean?'**
+  String get verificationExplanationTooltip;
+
+  /// Explanation of the check (bottom sheet): title.
+  ///
+  /// In en, this message translates to:
+  /// **'How Lifelog checks the values'**
+  String get verificationExplanationTitle;
+
+  /// Explanation of the check: how the second reading works.
+  ///
+  /// In en, this message translates to:
+  /// **'Lifelog reads the original a second time, separately from the analysis: the text layer of a PDF, text recognition for photos and scans, and typed text as it is. Then it looks for the document date, the issuer and each detail found in it.'**
+  String get verificationExplanationIntro;
+
+  /// Explanation of the check: what a value without a mark means. Title of a short paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'No mark: found in original'**
+  String get verificationFoundLabel;
+
+  /// Explanation of the check: text below verificationFoundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'The value is in the original just like this.'**
+  String get verificationFoundText;
+
+  /// Explanation of the check: text below statusNotFoundInOriginal. Careful wording: not found does not mean wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'The value couldn\'t be found in the original. That doesn\'t mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.'**
+  String get verificationNotFoundText;
+
+  /// Explanation of the check: what happens after the user changes a value.
+  ///
+  /// In en, this message translates to:
+  /// **'After a change, Lifelog looks for the new value in the original. Type and date added are not checked.'**
+  String get verificationAfterCorrection;
+
+  /// Explanation of the check: the app gives no medical assessment.
+  ///
+  /// In en, this message translates to:
+  /// **'The check says nothing about whether a value is medically fine.'**
+  String get verificationNotMedical;
+
+  /// Entry view: screen reader hint of a value with a known place in the original file; a double tap shows that place.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in original'**
+  String get verificationShowInOriginal;
+
+  /// Explanation of the check, small line at the end: the program that read the original.
+  ///
+  /// In en, this message translates to:
+  /// **'Program: {engine}'**
+  String verificationEngine(String engine);
+
+  /// Explanation of the check, small line at the end: when the check ran.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked: {dateTime}'**
+  String verificationCheckedAt(String dateTime);
+
+  /// Explanation of the check, small line at the end: verificationEngine and verificationCheckedAt together.
+  ///
+  /// In en, this message translates to:
+  /// **'Program: {engine} · Checked: {dateTime}'**
+  String verificationEngineCheckedAt(String engine, String dateTime);
 }
 
 class _AppLocalizationsDelegate
