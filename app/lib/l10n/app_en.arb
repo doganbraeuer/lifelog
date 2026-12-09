@@ -2637,7 +2637,7 @@
       "dateTime": {
         "type": "String",
         "description": "Date and time in the app's language.",
-        "example": "Nov 3, 2026, 7:42 PM"
+        "example": "Nov 3, 2026, 19:42"
       }
     }
   },
@@ -2653,7 +2653,7 @@
       "dateTime": {
         "type": "String",
         "description": "Date and time in the app's language.",
-        "example": "Nov 3, 2026, 7:42 PM"
+        "example": "Nov 3, 2026, 19:42"
       }
     }
   },
