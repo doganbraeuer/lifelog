@@ -1796,19 +1796,19 @@ abstract class AppLocalizations {
   /// **'The time can\'t be in the future.'**
   String get errorFieldFutureTakenAt;
 
-  /// Button in dialogs that closes them without changing anything, e.g. 'Change name' and 'Log out?' in the settings. Dialog button, at most about 15 characters.
+  /// Button in dialogs that closes them without changing anything, e.g. 'Change name' and 'Log out?' in the settings, or 'Delete entry?'. Dialog button, at most about 15 characters.
   ///
   /// In en, this message translates to:
   /// **'Cancel'**
   String get commonCancel;
 
-  /// Button in dialogs that saves the input, e.g. 'Change name' in the settings, and below the routine form. Dialog button, at most about 15 characters.
+  /// Button in dialogs that saves the input, e.g. 'Change name' in the settings, and below the routine form. Also the button at the bottom of an entry right after an upload that keeps it (next to entryDiscard, half the width of the screen). Dialog button, at most about 15 characters.
   ///
   /// In en, this message translates to:
   /// **'Save'**
   String get commonSave;
 
-  /// Button below an error message that repeats what failed, e.g. loading a screen or reaching the server at the start. At most about 20 characters.
+  /// Button below an error message that repeats what failed, e.g. loading a screen or reaching the server at the start; also on an entry whose reading failed, where it sends the document to be read again. At most about 20 characters.
   ///
   /// In en, this message translates to:
   /// **'Try again'**
@@ -1838,7 +1838,7 @@ abstract class AppLocalizations {
   /// **'Undo'**
   String get commonUndo;
 
-  /// Button that deletes something, e.g. a routine; also the button of the dialog that asks whether to. Dialog button, at most about 15 characters.
+  /// Button that deletes something, e.g. a routine or an entry whose reading failed; also the button of the dialog that asks whether to. Dialog button, at most about 15 characters.
   ///
   /// In en, this message translates to:
   /// **'Delete'**
@@ -2305,6 +2305,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Upload document'**
   String get timelineEmptyUpload;
+
+  /// Entry view: title in the app bar while the entry is loading. App bar, at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry'**
+  String get entryLoadingTitle;
+
+  /// Entry view in the series of timelineReviewAll: small line below the title, which entry of how many it is.
+  ///
+  /// In en, this message translates to:
+  /// **'{number} of {count}'**
+  String entrySeriesPosition(int number, int count);
+
+  /// Entry view: tooltip and screen reader text of the bin icon in the app bar. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete entry'**
+  String get entryDelete;
+
+  /// Title of the dialog that asks before an entry is deleted, with the buttons commonCancel and commonDelete. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete entry?'**
+  String get entryDeleteTitle;
+
+  /// Text of the dialog entryDeleteTitle: what deleting removes. 'Search data' are the sections of the text that questions are answered from.
+  ///
+  /// In en, this message translates to:
+  /// **'The entry, its original file and its search data will be deleted for good.'**
+  String get entryDeleteText;
+
+  /// Entry view: message at the bottom after a changed value (type, date, issuer or a detail) was saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Change saved.'**
+  String get entryMessageCorrected;
+
+  /// Message at the bottom of the timeline after an entry was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry deleted.'**
+  String get entryMessageDeleted;
+
+  /// Message at the bottom of the timeline after commonSave kept a new entry right after its upload.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get entryMessageSaved;
+
+  /// Like entryMessageSaved, if marking the entry as checked at the same time failed. The message of the error follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved, but not marked as checked: {error}'**
+  String entryMessageSavedNotReviewed(String error);
+
+  /// Message at the bottom of the timeline after entryDiscard deleted a new entry right after its upload.
+  ///
+  /// In en, this message translates to:
+  /// **'Discarded.'**
+  String get entryMessageDiscarded;
+
+  /// Entry view: message at the bottom after commonTryAgain sent an entry whose reading failed to be read again.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing again.'**
+  String get entryMessageRetrying;
+
+  /// Entry view: message at the bottom after entryMarkReviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as checked.'**
+  String get entryMessageReviewed;
+
+  /// Entry view: button in the bar at the bottom of an entry whose details the user should check; the user says they have checked them. In the series of timelineReviewAll next to entrySkip, half the width of the screen. Button, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked'**
+  String get entryMarkReviewed;
+
+  /// Entry view in the series of timelineReviewAll: button at the bottom that goes on to the next entry without marking this one. Half the width of the screen, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get entrySkip;
+
+  /// Entry view right after an upload: button at the bottom next to commonSave that deletes the new entry at once. Half the width of the screen, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get entryDiscard;
+
+  /// Entry view right after an upload: note at the top. The pencil is the edit button next to each value; save and discard are the buttons commonSave and entryDiscard at the bottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the details found and change them with the pencil if needed. Then save or discard.'**
+  String get entryReviewNotice;
+
+  /// Entry view of an entry that is still being read: text below statusEntryProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading takes about 20 to 60 seconds. You can close the app.'**
+  String get entryProcessingText;
+
+  /// Entry view of an entry whose reading failed, if the server gives no reason (older server).
+  ///
+  /// In en, this message translates to:
+  /// **'The document couldn\'t be read.'**
+  String get entryFailedFallback;
+
+  /// Entry view: header of the first section with type, document date, issuer and when it was added. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Document'**
+  String get entrySectionDocument;
+
+  /// Entry view: header of the section with the details read from the document (name, value, unit, e.g. a lab value). At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Details found'**
+  String get entrySectionFacts;
+
+  /// Entry view: header of the section with the whole text of the document. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Full text'**
+  String get entrySectionFullText;
+
+  /// Entry view: name of the field with the kind of document (e.g. Lab report); also the label of the field in the dialog correctionType. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get entryFieldType;
+
+  /// Entry view: name of the field with the date written on the document; also the title of the view that shows it in the original. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Document date'**
+  String get entryFieldDocumentDate;
+
+  /// Entry view: name of the field with who issued the document (doctor, lab, hospital); also the label of the field in the dialog correctionIssuer and the title of the view that shows it in the original. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued by'**
+  String get entryFieldIssuer;
+
+  /// Entry view: name of the field with the day and time the entry was added to the app (uploaded, typed or spoken). Cannot be changed. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get entryFieldImportedAt;
+
+  /// Entry view: value of the document date or the issuer if none was found on the document. Lower case, at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'not detected'**
+  String get entryNotDetected;
+
+  /// Entry view: value of the document date of a typed or spoken text without a date; the app took the day it was added.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} (date added)'**
+  String entryImportDateValue(String date);
+
+  /// Entry view: grey note below entryImportDateValue.
+  ///
+  /// In en, this message translates to:
+  /// **'The text had no date. Added at {time}.'**
+  String entryImportDateNote(String time);
+
+  /// Entry view: in the section entrySectionFacts if no details were found on the document.
+  ///
+  /// In en, this message translates to:
+  /// **'No details found.'**
+  String get entryNoFacts;
+
+  /// Entry view: small note below the full text. The prototype is this test version of the app.
+  ///
+  /// In en, this message translates to:
+  /// **'The full text can\'t be changed in the prototype.'**
+  String get entryFullTextNote;
+
+  /// Entry view: note below a value the user changed, with what Lifelog detected at first.
+  ///
+  /// In en, this message translates to:
+  /// **'{field, select, value{Value changed (detected: {recognized})} unit{Unit changed (detected: {recognized})} other{Changed (detected: {recognized})}}'**
+  String entryCorrected(String field, String recognized);
+
+  /// Entry view: like entryCorrected, if Lifelog detected nothing there at first.
+  ///
+  /// In en, this message translates to:
+  /// **'{field, select, value{Value changed (nothing detected)} unit{Unit changed (nothing detected)} other{Changed (nothing detected)}}'**
+  String entryCorrectedNothing(String field);
+
+  /// Entry view: entryCorrected or entryCorrectedNothing when the changed value was found in the original file.
+  ///
+  /// In en, this message translates to:
+  /// **'{hint} · found in original'**
+  String entryCorrectedFound(String hint);
+
+  /// Entry view: entryCorrected or entryCorrectedNothing when the changed value could not be found in the original file. Like statusNotFoundInOriginal, careful: not found does not mean wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'{hint} · not found in original'**
+  String entryCorrectedNotFound(String hint);
+
+  /// Entry view: tooltip and screen reader text of the pencil next to entryFieldType; also the title of the dialog that changes it. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Change type'**
+  String get correctionType;
+
+  /// Entry view: tooltip and screen reader text of the pencil next to entryFieldDocumentDate. At most about 30 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Change document date'**
+  String get correctionDocumentDate;
+
+  /// Entry view: tooltip and screen reader text of the pencil next to entryFieldIssuer; also the title of the dialog that changes it. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Change issuer'**
+  String get correctionIssuer;
+
+  /// Entry view: tooltip and screen reader text of the pencil next to a detail; also the title of the dialog that changes its value and unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Change {name}'**
+  String correctionFact(String name);
+
+  /// Entry view, card of the original file: the kind of file, after its size ('340 KB · PDF'). At most about 10 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF'**
+  String get entryFileKindPdf;
+
+  /// Entry view, card of the original file: the kind of file of a typed or spoken text, after its size. At most about 10 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get entryFileKindText;
+
+  /// Entry view, card of the original file: the kind of file of a photo or other image, after its size. At most about 10 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo'**
+  String get entryFileKindImage;
+
+  /// Entry view, card of the original file: the line below the file name.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} · {kind}'**
+  String entryFileLine(String size, String kind);
+
+  /// Entry view, card of the original file: in place of the preview of a photo that could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'The original file couldn\'t be loaded.'**
+  String get entryFileLoadFailed;
+
+  /// Entry view, card of the original file: button that shows the original file (photo, PDF or text) on its own page. Button, at most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Open original'**
+  String get entryOpenOriginal;
 }
 
 class _AppLocalizationsDelegate

@@ -188,9 +188,7 @@ class _EntryScreenState extends State<EntryScreen> {
       if (!mounted) return;
       setState(() => _entry = entry);
       HapticFeedback.lightImpact(); // Make success noticeable
-      message.showSnackBar(
-        const SnackBar(content: Text('Korrektur gespeichert.')),
-      );
+      message.showSnackBar(SnackBar(content: Text(l10n.entryMessageCorrected)));
     } on ApiException catch (error) {
       // The old state stays on screen; the backend changed nothing.
       if (!_notReady(error, message, l10n)) {
@@ -304,16 +302,14 @@ class _EntryScreenState extends State<EntryScreen> {
       context: context,
       builder: (dialog) {
         final colors = Theme.of(dialog).colorScheme;
+        final l = dialog.l10n;
         return AlertDialog(
-          title: const Text('Eintrag löschen?'),
-          content: const Text(
-            'Eintrag, Originaldatei und Suchabschnitte werden endgültig '
-            'gelöscht.',
-          ),
+          title: Text(l.entryDeleteTitle),
+          content: Text(l.entryDeleteText),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Abbrechen'),
+              child: Text(l.commonCancel),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -321,7 +317,7 @@ class _EntryScreenState extends State<EntryScreen> {
                 foregroundColor: colors.onError,
               ),
               onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Löschen'),
+              child: Text(l.commonDelete),
             ),
           ],
         );
@@ -337,7 +333,7 @@ class _EntryScreenState extends State<EntryScreen> {
       await widget.api.deleteEntry(widget.entryId);
       navigator.pop();
       HapticFeedback.lightImpact();
-      message.showSnackBar(const SnackBar(content: Text('Eintrag gelöscht.')));
+      message.showSnackBar(SnackBar(content: Text(l10n.entryMessageDeleted)));
     } on ApiException catch (error) {
       // Nothing deleted (or the entry is still visible): the view stays.
       message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
@@ -373,8 +369,8 @@ class _EntryScreenState extends State<EntryScreen> {
       SnackBar(
         content: Text(
           reviewFailed == null
-              ? 'Gespeichert.'
-              : 'Gespeichert, aber nicht als geprüft markiert: $reviewFailed',
+              ? l10n.entryMessageSaved
+              : l10n.entryMessageSavedNotReviewed(reviewFailed),
         ),
       ),
     );
@@ -392,7 +388,7 @@ class _EntryScreenState extends State<EntryScreen> {
       await widget.api.deleteEntry(widget.entryId);
       navigator.pop();
       HapticFeedback.lightImpact();
-      message.showSnackBar(const SnackBar(content: Text('Verworfen.')));
+      message.showSnackBar(SnackBar(content: Text(l10n.entryMessageDiscarded)));
     } on ApiException catch (error) {
       // Nothing deleted: the entry stays on screen with its buttons.
       message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
@@ -413,9 +409,7 @@ class _EntryScreenState extends State<EntryScreen> {
       final entry = await widget.api.retryEntry(widget.entryId);
       if (!mounted) return;
       _show(entry);
-      message.showSnackBar(
-        const SnackBar(content: Text('Wird erneut verarbeitet.')),
-      );
+      message.showSnackBar(SnackBar(content: Text(l10n.entryMessageRetrying)));
     } on ApiException catch (error) {
       // E.g. the daily limit; or it is no longer failed: show it as it is.
       message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
@@ -441,9 +435,7 @@ class _EntryScreenState extends State<EntryScreen> {
       }
       _show(entry);
       HapticFeedback.lightImpact();
-      message.showSnackBar(
-        const SnackBar(content: Text('Als geprüft markiert.')),
-      );
+      message.showSnackBar(SnackBar(content: Text(l10n.entryMessageReviewed)));
     } on ApiException catch (error) {
       if (!_notReady(error, message, l10n)) {
         message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
@@ -460,9 +452,10 @@ class _EntryScreenState extends State<EntryScreen> {
   @override
   Widget build(BuildContext context) {
     final entry = _entry;
+    final l = context.l10n;
     // Not read yet: the file name, which wraps after „_“, „-“ and „.“.
     Widget title({int? maxLines, TextOverflow? overflow}) => entry == null
-        ? const Text('Eintrag')
+        ? Text(l.entryLoadingTitle)
         : EntryTitleText(entry, maxLines: maxLines, overflow: overflow);
     final series = widget.series;
     return Scaffold(
@@ -475,7 +468,7 @@ class _EntryScreenState extends State<EntryScreen> {
                 children: [
                   title(maxLines: 1, overflow: TextOverflow.ellipsis),
                   Text(
-                    '${series.$1} von ${series.$2}',
+                    l.entrySeriesPosition(series.$1, series.$2),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -499,7 +492,7 @@ class _EntryScreenState extends State<EntryScreen> {
           if (!widget.review && series == null)
             IconButton(
               icon: const Icon(Icons.delete_outline),
-              tooltip: 'Eintrag löschen',
+              tooltip: l.entryDelete,
               onPressed: entry == null || _saving ? null : _delete,
             ),
         ],
@@ -543,7 +536,7 @@ class _EntryScreenState extends State<EntryScreen> {
         key: const Key('markReviewed'),
         onPressed: _saving ? null : _markReviewed,
         icon: const Icon(Icons.check),
-        label: const Text('Geprüft'),
+        label: Text(context.l10n.entryMarkReviewed),
       ),
     ),
   ]);
@@ -555,8 +548,8 @@ class _EntryScreenState extends State<EntryScreen> {
         key: const Key('seriesSkip'),
         onPressed: _saving ? null : widget.onSkip,
         icon: const Icon(Icons.skip_next),
-        label: const Text(
-          'Überspringen',
+        label: Text(
+          context.l10n.entrySkip,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -574,8 +567,8 @@ class _EntryScreenState extends State<EntryScreen> {
             ? null
             : _markReviewed,
         icon: const Icon(Icons.check),
-        label: const Text(
-          'Geprüft',
+        label: Text(
+          context.l10n.entryMarkReviewed,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -598,8 +591,8 @@ class _EntryScreenState extends State<EntryScreen> {
                   key: const Key('reviewDiscard'),
                   onPressed: _saving ? null : _discard,
                   icon: const Icon(Icons.delete_outline),
-                  label: const Text(
-                    'Verwerfen',
+                  label: Text(
+                    context.l10n.entryDiscard,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -613,8 +606,8 @@ class _EntryScreenState extends State<EntryScreen> {
                   key: const Key('reviewSave'),
                   onPressed: _saving ? null : _keep,
                   icon: const Icon(Icons.check),
-                  label: const Text(
-                    'Speichern',
+                  label: Text(
+                    context.l10n.commonSave,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -656,7 +649,7 @@ class _EntryScreenState extends State<EntryScreen> {
             entry: entry,
             message: switch (entry.error) {
               final error? => entryErrorText(context.l10n, error),
-              null => 'Das Dokument konnte nicht gelesen werden.',
+              null => context.l10n.entryFailedFallback,
             },
             onRetry: _saving ? null : _retry,
             onDelete: _saving ? null : _delete,
@@ -688,75 +681,87 @@ class _EntryScreenState extends State<EntryScreen> {
         if (widget.review) const _ReviewNotice(),
         original,
         VerificationSummary(verification: entry.verification, file: entry.file),
-        const _Section('Angaben'),
+        _Section(l.entrySectionDocument),
         _FieldRow(
-          label: 'Typ',
+          label: l.entryFieldType,
           value: entryTitle(l, catalog, entry),
-          correction: _correctionHint(entry.correctionFor('type'), typeName),
+          correction: _correctionHint(
+            l,
+            entry.correctionFor('type'),
+            display: typeName,
+          ),
           edit: edit(() => _correctType(entry)),
+          correctTooltip: l.correctionType,
         ),
         _FieldRow(
-          label: 'Dokumentdatum',
+          label: l.entryFieldDocumentDate,
           // A text without a date got the day of its import: say so, with
           // the time, instead of „nicht erkannt“ (docs/API.md 3.1). The
           // backend does not check this date, so it is never red.
           value: entry.hasImportDate
-              ? '${formatDate(entry.documentDate!, locale)} (Importdatum)'
-              : documentDate ?? 'nicht erkannt',
+              ? l.entryImportDateValue(formatDate(entry.documentDate!, locale))
+              : documentDate ?? l.entryNotDetected,
           note: entry.hasImportDate
-              ? 'Im Text stand kein Datum. Importiert um '
-                    '${formatTime(entry.importedAt, context.appLocale)} Uhr.'
+              ? l.entryImportDateNote(formatTime(entry.importedAt, locale))
               : null,
           correction: _correctionHint(
+            l,
             entry.correctionFor('documentDate'),
-            (iso) => switch (PlainDate.tryParse(iso)) {
+            display: (iso) => switch (PlainDate.tryParse(iso)) {
               final date? => formatDate(date, locale),
               null => iso,
             },
           ),
           check: entry.verification.checkFor('documentDate'),
           edit: edit(() => _correctDate(entry)),
+          correctTooltip: l.correctionDocumentDate,
           showInOriginal: _jump(
             entry,
-            'Dokumentdatum',
+            l.entryFieldDocumentDate,
             documentDate ?? '',
             'documentDate',
           ),
         ),
         _FieldRow(
-          label: 'Quelle',
-          value: entry.issuer ?? 'nicht erkannt',
-          correction: _correctionHint(entry.correctionFor('issuer')),
+          label: l.entryFieldIssuer,
+          value: entry.issuer ?? l.entryNotDetected,
+          correction: _correctionHint(l, entry.correctionFor('issuer')),
           check: entry.verification.checkFor('issuer'),
           edit: edit(() => _correctIssuer(entry)),
-          showInOriginal: _jump(entry, 'Quelle', entry.issuer ?? '', 'issuer'),
+          correctTooltip: l.correctionIssuer,
+          showInOriginal: _jump(
+            entry,
+            l.entryFieldIssuer,
+            entry.issuer ?? '',
+            'issuer',
+          ),
         ),
         _FieldRow(
-          label: 'Importiert',
-          value: formatDateTime(entry.importedAt, context.appLocale),
+          label: l.entryFieldImportedAt,
+          value: formatDateTime(entry.importedAt, locale),
           correctable: false,
         ),
-        const _Section('Erkannte Angaben'),
-        if (entry.facts.isEmpty)
-          const ListTile(title: Text('Keine Angaben erkannt.')),
+        _Section(l.entrySectionFacts),
+        if (entry.facts.isEmpty) ListTile(title: Text(l.entryNoFacts)),
         for (final fact in entry.facts)
           _FieldRow(
             label: fact.name,
             value: [fact.value, ?fact.unit].join(' '),
             correction: [
               ?_correctionHint(
+                l,
                 entry.correctionFor('facts.${fact.id}.value'),
-                null,
-                'Wert',
+                field: _HintField.value,
               ),
               ?_correctionHint(
+                l,
                 entry.correctionFor('facts.${fact.id}.unit'),
-                null,
-                'Einheit',
+                field: _HintField.unit,
               ),
             ].join('\n').nullIfEmpty,
             check: entry.verification.checkFor('facts.${fact.id}'),
             edit: edit(() => _correctFact(entry, fact)),
+            correctTooltip: l.correctionFact(fact.name),
             showInOriginal: _jump(
               entry,
               fact.name,
@@ -764,7 +769,7 @@ class _EntryScreenState extends State<EntryScreen> {
               'facts.${fact.id}',
             ),
           ),
-        const _Section('Volltext'),
+        _Section(l.entrySectionFullText),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: SelectableText(entry.fullText),
@@ -772,7 +777,7 @@ class _EntryScreenState extends State<EntryScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Text(
-            'Der Volltext kann im Prototyp nicht korrigiert werden.',
+            l.entryFullTextNote,
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),
@@ -780,21 +785,37 @@ class _EntryScreenState extends State<EntryScreen> {
     );
   }
 
-  /// Text for corrected fields, e.g. „korrigiert, erkannt: 6,3“.
-  /// [display] converts the recognized raw value for display.
+  /// Note for a corrected field with what was recognized at first, e.g.
+  /// „korrigiert, erkannt: 6,3“, for the value or unit of a fact ([field])
+  /// „Wert korrigiert, erkannt: 6,3“. [display] converts the recognized raw
+  /// value for display.
   String? _correctionHint(
-    Correction? correction, [
+    AppLocalizations l,
+    Correction? correction, {
     String Function(String)? display,
-    String? fieldName,
-  ]) {
+    _HintField field = _HintField.other,
+  }) {
     if (correction == null) return null;
     final recognized = correction.recognized;
-    final text = recognized == null
-        ? 'nichts'
-        : (display == null ? recognized : display(recognized));
-    final prefix = fieldName == null ? '' : '$fieldName ';
-    return '${prefix}korrigiert, erkannt: $text';
+    if (recognized == null) return l.entryCorrectedNothing(field.name);
+    return l.entryCorrected(
+      field.name,
+      display == null ? recognized : display(recognized),
+    );
   }
+}
+
+/// Which part of an entry a correction note is about; the names are the
+/// values of the select in `entryCorrected` and `entryCorrectedNothing`.
+enum _HintField {
+  /// The value of a fact.
+  value,
+
+  /// The unit of a fact.
+  unit,
+
+  /// Type, document date or issuer.
+  other,
 }
 
 extension on String {
@@ -822,8 +843,7 @@ class _ReviewNotice extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Bitte die erkannten Angaben prüfen und bei Bedarf mit dem '
-                'Stift korrigieren. Dann speichern oder verwerfen.',
+                context.l10n.entryReviewNotice,
                 style: TextStyle(color: colors.onSecondaryContainer),
               ),
             ),
@@ -872,8 +892,7 @@ class _ProcessingCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Das Lesen dauert etwa 20 bis 60 Sekunden. Du kannst die App '
-              'schließen.',
+              context.l10n.entryProcessingText,
               style: TextStyle(color: colors.onSecondaryContainer),
             ),
           ],
@@ -932,12 +951,12 @@ class _FailedCard extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: onDelete,
                   icon: const Icon(Icons.delete_outline),
-                  label: const Text('Löschen'),
+                  label: Text(context.l10n.commonDelete),
                 ),
                 FilledButton.icon(
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Erneut versuchen'),
+                  label: Text(context.l10n.commonTryAgain),
                 ),
               ],
             ),
@@ -986,6 +1005,7 @@ class _FieldRow extends StatelessWidget {
     this.check,
     this.edit,
     this.correctable = true,
+    this.correctTooltip,
     this.showInOriginal,
     this.note,
   });
@@ -993,7 +1013,7 @@ class _FieldRow extends StatelessWidget {
   final String label;
   final String value;
 
-  /// Hint like „korrigiert, erkannt: 6,3“, otherwise `null`.
+  /// Note like „korrigiert, erkannt: 6,3“, otherwise `null`.
   final String? correction;
 
   /// Neutral explanation under the value (grey, no warning), e.g. for a
@@ -1009,6 +1029,10 @@ class _FieldRow extends StatelessWidget {
   /// `false`: no pencil button at all (e.g. for the import date).
   final bool correctable;
 
+  /// Tooltip of the pencil button, e.g. „Typ korrigieren“: a sentence of its
+  /// own per field, as English cannot put the label in („Change Issued by“).
+  final String? correctTooltip;
+
   /// Opens the original at the value; `null` if it has no location.
   final VoidCallback? showInOriginal;
 
@@ -1016,16 +1040,16 @@ class _FieldRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final l = context.l10n;
     final found = check?.status.isFound ?? false;
     final notFound = check?.status.isNotFound ?? false;
-    // A corrected field shows its result in the correction hint, not twice.
-    final correction = this.correction == null
-        ? null
-        : [
-            this.correction!,
-            if (found) 'im Original gefunden',
-            if (notFound) 'nicht im Original gefunden',
-          ].join(' · ');
+    // A corrected field shows its result in the correction note, not twice.
+    final correction = switch (this.correction) {
+      null => null,
+      final hint when found => l.entryCorrectedFound(hint),
+      final hint when notFound => l.entryCorrectedNotFound(hint),
+      final hint => hint,
+    };
     final tile = ListTile(
       onTap: showInOriginal,
       title: Text(
@@ -1070,7 +1094,7 @@ class _FieldRow extends StatelessWidget {
           else if (notFound)
             _Hint(
               icon: Icons.error_outline,
-              text: notFoundLabel(context.l10n),
+              text: notFoundLabel(l),
               color: colors.error,
             )
           else if (note != null)
@@ -1084,7 +1108,7 @@ class _FieldRow extends StatelessWidget {
       trailing: correctable
           ? IconButton(
               icon: const Icon(Icons.edit_outlined),
-              tooltip: '$label korrigieren',
+              tooltip: correctTooltip,
               onPressed: edit,
             )
           : null,
@@ -1143,11 +1167,12 @@ class _OriginalFileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = this.image;
+    final l = context.l10n;
     final (icon, kind) = file.isPdf
-        ? (Icons.picture_as_pdf_outlined, 'PDF')
+        ? (Icons.picture_as_pdf_outlined, l.entryFileKindPdf)
         : file.isText
-        ? (Icons.article_outlined, 'Text')
-        : (Icons.image_outlined, 'Bild');
+        ? (Icons.article_outlined, l.entryFileKindText)
+        : (Icons.image_outlined, l.entryFileKindImage);
     return Card(
       margin: const EdgeInsets.all(16),
       clipBehavior: Clip.antiAlias,
@@ -1158,9 +1183,7 @@ class _OriginalFileCard extends StatelessWidget {
               future: image,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return const _ImageFallback(
-                    child: Text('Originaldatei konnte nicht geladen werden.'),
-                  );
+                  return _ImageFallback(child: Text(l.entryFileLoadFailed));
                 }
                 final content = snapshot.data;
                 if (content == null) {
@@ -1188,7 +1211,10 @@ class _OriginalFileCard extends StatelessWidget {
             leading: Icon(icon),
             title: FileNameText(file.fileName),
             subtitle: Text(
-              '${formatFileSize(file.size, context.appLocale)} · $kind',
+              l.entryFileLine(
+                formatFileSize(file.size, context.appLocale),
+                kind,
+              ),
             ),
           ),
           Padding(
@@ -1198,7 +1224,7 @@ class _OriginalFileCard extends StatelessWidget {
               child: FilledButton.tonalIcon(
                 onPressed: () => onOpen(null),
                 icon: const Icon(Icons.open_in_full),
-                label: const Text('Originaldatei öffnen'),
+                label: Text(l.entryOpenOriginal),
               ),
             ),
           ),

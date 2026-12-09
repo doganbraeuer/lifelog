@@ -1405,4 +1405,170 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get timelineEmptyUpload => 'Upload document';
+
+  @override
+  String get entryLoadingTitle => 'Entry';
+
+  @override
+  String entrySeriesPosition(int number, int count) {
+    return '$number of $count';
+  }
+
+  @override
+  String get entryDelete => 'Delete entry';
+
+  @override
+  String get entryDeleteTitle => 'Delete entry?';
+
+  @override
+  String get entryDeleteText =>
+      'The entry, its original file and its search data will be deleted for good.';
+
+  @override
+  String get entryMessageCorrected => 'Change saved.';
+
+  @override
+  String get entryMessageDeleted => 'Entry deleted.';
+
+  @override
+  String get entryMessageSaved => 'Saved.';
+
+  @override
+  String entryMessageSavedNotReviewed(String error) {
+    return 'Saved, but not marked as checked: $error';
+  }
+
+  @override
+  String get entryMessageDiscarded => 'Discarded.';
+
+  @override
+  String get entryMessageRetrying => 'Processing again.';
+
+  @override
+  String get entryMessageReviewed => 'Marked as checked.';
+
+  @override
+  String get entryMarkReviewed => 'Checked';
+
+  @override
+  String get entrySkip => 'Skip';
+
+  @override
+  String get entryDiscard => 'Discard';
+
+  @override
+  String get entryReviewNotice =>
+      'Please check the details found and change them with the pencil if needed. Then save or discard.';
+
+  @override
+  String get entryProcessingText =>
+      'Reading takes about 20 to 60 seconds. You can close the app.';
+
+  @override
+  String get entryFailedFallback => 'The document couldn\'t be read.';
+
+  @override
+  String get entrySectionDocument => 'Document';
+
+  @override
+  String get entrySectionFacts => 'Details found';
+
+  @override
+  String get entrySectionFullText => 'Full text';
+
+  @override
+  String get entryFieldType => 'Type';
+
+  @override
+  String get entryFieldDocumentDate => 'Document date';
+
+  @override
+  String get entryFieldIssuer => 'Issued by';
+
+  @override
+  String get entryFieldImportedAt => 'Added';
+
+  @override
+  String get entryNotDetected => 'not detected';
+
+  @override
+  String entryImportDateValue(String date) {
+    return '$date (date added)';
+  }
+
+  @override
+  String entryImportDateNote(String time) {
+    return 'The text had no date. Added at $time.';
+  }
+
+  @override
+  String get entryNoFacts => 'No details found.';
+
+  @override
+  String get entryFullTextNote =>
+      'The full text can\'t be changed in the prototype.';
+
+  @override
+  String entryCorrected(String field, String recognized) {
+    String _temp0 = intl.Intl.selectLogic(field, {
+      'value': 'Value changed (detected: $recognized)',
+      'unit': 'Unit changed (detected: $recognized)',
+      'other': 'Changed (detected: $recognized)',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String entryCorrectedNothing(String field) {
+    String _temp0 = intl.Intl.selectLogic(field, {
+      'value': 'Value changed (nothing detected)',
+      'unit': 'Unit changed (nothing detected)',
+      'other': 'Changed (nothing detected)',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String entryCorrectedFound(String hint) {
+    return '$hint · found in original';
+  }
+
+  @override
+  String entryCorrectedNotFound(String hint) {
+    return '$hint · not found in original';
+  }
+
+  @override
+  String get correctionType => 'Change type';
+
+  @override
+  String get correctionDocumentDate => 'Change document date';
+
+  @override
+  String get correctionIssuer => 'Change issuer';
+
+  @override
+  String correctionFact(String name) {
+    return 'Change $name';
+  }
+
+  @override
+  String get entryFileKindPdf => 'PDF';
+
+  @override
+  String get entryFileKindText => 'Text';
+
+  @override
+  String get entryFileKindImage => 'Photo';
+
+  @override
+  String entryFileLine(String size, String kind) {
+    return '$size · $kind';
+  }
+
+  @override
+  String get entryFileLoadFailed => 'The original file couldn\'t be loaded.';
+
+  @override
+  String get entryOpenOriginal => 'Open original';
 }

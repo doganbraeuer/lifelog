@@ -1745,15 +1745,15 @@
   },
   "commonCancel": "Cancel",
   "@commonCancel": {
-    "description": "Button in dialogs that closes them without changing anything, e.g. 'Change name' and 'Log out?' in the settings. Dialog button, at most about 15 characters."
+    "description": "Button in dialogs that closes them without changing anything, e.g. 'Change name' and 'Log out?' in the settings, or 'Delete entry?'. Dialog button, at most about 15 characters."
   },
   "commonSave": "Save",
   "@commonSave": {
-    "description": "Button in dialogs that saves the input, e.g. 'Change name' in the settings, and below the routine form. Dialog button, at most about 15 characters."
+    "description": "Button in dialogs that saves the input, e.g. 'Change name' in the settings, and below the routine form. Also the button at the bottom of an entry right after an upload that keeps it (next to entryDiscard, half the width of the screen). Dialog button, at most about 15 characters."
   },
   "commonTryAgain": "Try again",
   "@commonTryAgain": {
-    "description": "Button below an error message that repeats what failed, e.g. loading a screen or reaching the server at the start. At most about 20 characters."
+    "description": "Button below an error message that repeats what failed, e.g. loading a screen or reaching the server at the start; also on an entry whose reading failed, where it sends the document to be read again. At most about 20 characters."
   },
   "commonLogOut": "Log out",
   "@commonLogOut": {
@@ -1773,7 +1773,7 @@
   },
   "commonDelete": "Delete",
   "@commonDelete": {
-    "description": "Button that deletes something, e.g. a routine; also the button of the dialog that asks whether to. Dialog button, at most about 15 characters."
+    "description": "Button that deletes something, e.g. a routine or an entry whose reading failed; also the button of the dialog that asks whether to. Dialog button, at most about 15 characters."
   },
   "commonEdit": "Edit",
   "@commonEdit": {
@@ -2198,5 +2198,266 @@
   "timelineEmptyUpload": "Upload document",
   "@timelineEmptyUpload": {
     "description": "Timeline: button below timelineEmptyText that opens the upload page. Button, at most about 25 characters."
+  },
+  "entryLoadingTitle": "Entry",
+  "@entryLoadingTitle": {
+    "description": "Entry view: title in the app bar while the entry is loading. App bar, at most about 20 characters."
+  },
+  "entrySeriesPosition": "{number} of {count}",
+  "@entrySeriesPosition": {
+    "description": "Entry view in the series of timelineReviewAll: small line below the title, which entry of how many it is.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "description": "The place of this entry in the series, from 1.",
+        "example": "2"
+      },
+      "count": {
+        "type": "int",
+        "description": "How many entries the series has.",
+        "example": "5"
+      }
+    }
+  },
+  "entryDelete": "Delete entry",
+  "@entryDelete": {
+    "description": "Entry view: tooltip and screen reader text of the bin icon in the app bar. At most about 20 characters."
+  },
+  "entryDeleteTitle": "Delete entry?",
+  "@entryDeleteTitle": {
+    "description": "Title of the dialog that asks before an entry is deleted, with the buttons commonCancel and commonDelete. At most about 25 characters."
+  },
+  "entryDeleteText": "The entry, its original file and its search data will be deleted for good.",
+  "@entryDeleteText": {
+    "description": "Text of the dialog entryDeleteTitle: what deleting removes. 'Search data' are the sections of the text that questions are answered from."
+  },
+  "entryMessageCorrected": "Change saved.",
+  "@entryMessageCorrected": {
+    "description": "Entry view: message at the bottom after a changed value (type, date, issuer or a detail) was saved."
+  },
+  "entryMessageDeleted": "Entry deleted.",
+  "@entryMessageDeleted": {
+    "description": "Message at the bottom of the timeline after an entry was deleted."
+  },
+  "entryMessageSaved": "Saved.",
+  "@entryMessageSaved": {
+    "description": "Message at the bottom of the timeline after commonSave kept a new entry right after its upload."
+  },
+  "entryMessageSavedNotReviewed": "Saved, but not marked as checked: {error}",
+  "@entryMessageSavedNotReviewed": {
+    "description": "Like entryMessageSaved, if marking the entry as checked at the same time failed. The message of the error follows.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "description": "The error message, a full sentence, e.g. errorNetworkOffline.",
+        "example": "No connection to the server. Please check your internet connection."
+      }
+    }
+  },
+  "entryMessageDiscarded": "Discarded.",
+  "@entryMessageDiscarded": {
+    "description": "Message at the bottom of the timeline after entryDiscard deleted a new entry right after its upload."
+  },
+  "entryMessageRetrying": "Processing again.",
+  "@entryMessageRetrying": {
+    "description": "Entry view: message at the bottom after commonTryAgain sent an entry whose reading failed to be read again."
+  },
+  "entryMessageReviewed": "Marked as checked.",
+  "@entryMessageReviewed": {
+    "description": "Entry view: message at the bottom after entryMarkReviewed."
+  },
+  "entryMarkReviewed": "Checked",
+  "@entryMarkReviewed": {
+    "description": "Entry view: button in the bar at the bottom of an entry whose details the user should check; the user says they have checked them. In the series of timelineReviewAll next to entrySkip, half the width of the screen. Button, at most about 15 characters."
+  },
+  "entrySkip": "Skip",
+  "@entrySkip": {
+    "description": "Entry view in the series of timelineReviewAll: button at the bottom that goes on to the next entry without marking this one. Half the width of the screen, at most about 15 characters."
+  },
+  "entryDiscard": "Discard",
+  "@entryDiscard": {
+    "description": "Entry view right after an upload: button at the bottom next to commonSave that deletes the new entry at once. Half the width of the screen, at most about 15 characters."
+  },
+  "entryReviewNotice": "Please check the details found and change them with the pencil if needed. Then save or discard.",
+  "@entryReviewNotice": {
+    "description": "Entry view right after an upload: note at the top. The pencil is the edit button next to each value; save and discard are the buttons commonSave and entryDiscard at the bottom."
+  },
+  "entryProcessingText": "Reading takes about 20 to 60 seconds. You can close the app.",
+  "@entryProcessingText": {
+    "description": "Entry view of an entry that is still being read: text below statusEntryProcessing."
+  },
+  "entryFailedFallback": "The document couldn't be read.",
+  "@entryFailedFallback": {
+    "description": "Entry view of an entry whose reading failed, if the server gives no reason (older server)."
+  },
+  "entrySectionDocument": "Document",
+  "@entrySectionDocument": {
+    "description": "Entry view: header of the first section with type, document date, issuer and when it was added. At most about 25 characters."
+  },
+  "entrySectionFacts": "Details found",
+  "@entrySectionFacts": {
+    "description": "Entry view: header of the section with the details read from the document (name, value, unit, e.g. a lab value). At most about 25 characters."
+  },
+  "entrySectionFullText": "Full text",
+  "@entrySectionFullText": {
+    "description": "Entry view: header of the section with the whole text of the document. At most about 25 characters."
+  },
+  "entryFieldType": "Type",
+  "@entryFieldType": {
+    "description": "Entry view: name of the field with the kind of document (e.g. Lab report); also the label of the field in the dialog correctionType. At most about 20 characters."
+  },
+  "entryFieldDocumentDate": "Document date",
+  "@entryFieldDocumentDate": {
+    "description": "Entry view: name of the field with the date written on the document; also the title of the view that shows it in the original. At most about 20 characters."
+  },
+  "entryFieldIssuer": "Issued by",
+  "@entryFieldIssuer": {
+    "description": "Entry view: name of the field with who issued the document (doctor, lab, hospital); also the label of the field in the dialog correctionIssuer and the title of the view that shows it in the original. At most about 20 characters."
+  },
+  "entryFieldImportedAt": "Added",
+  "@entryFieldImportedAt": {
+    "description": "Entry view: name of the field with the day and time the entry was added to the app (uploaded, typed or spoken). Cannot be changed. At most about 20 characters."
+  },
+  "entryNotDetected": "not detected",
+  "@entryNotDetected": {
+    "description": "Entry view: value of the document date or the issuer if none was found on the document. Lower case, at most about 20 characters."
+  },
+  "entryImportDateValue": "{date} (date added)",
+  "@entryImportDateValue": {
+    "description": "Entry view: value of the document date of a typed or spoken text without a date; the app took the day it was added.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The day the entry was added, already in the app's language.",
+        "example": "Nov 23, 2026"
+      }
+    }
+  },
+  "entryImportDateNote": "The text had no date. Added at {time}.",
+  "@entryImportDateNote": {
+    "description": "Entry view: grey note below entryImportDateValue.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "The time of day it was added, already in the app's language.",
+        "example": "10:46"
+      }
+    }
+  },
+  "entryNoFacts": "No details found.",
+  "@entryNoFacts": {
+    "description": "Entry view: in the section entrySectionFacts if no details were found on the document."
+  },
+  "entryFullTextNote": "The full text can't be changed in the prototype.",
+  "@entryFullTextNote": {
+    "description": "Entry view: small note below the full text. The prototype is this test version of the app."
+  },
+  "entryCorrected": "{field, select, value{Value changed (detected: {recognized})} unit{Unit changed (detected: {recognized})} other{Changed (detected: {recognized})}}",
+  "@entryCorrected": {
+    "description": "Entry view: note below a value the user changed, with what Lifelog detected at first.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "description": "Which part was changed: value or unit of a detail, other for type, document date and issuer.",
+        "example": "value"
+      },
+      "recognized": {
+        "type": "String",
+        "description": "What Lifelog detected at first, as on the document (never translated); a date or type in the app's language.",
+        "example": "6,3"
+      }
+    }
+  },
+  "entryCorrectedNothing": "{field, select, value{Value changed (nothing detected)} unit{Unit changed (nothing detected)} other{Changed (nothing detected)}}",
+  "@entryCorrectedNothing": {
+    "description": "Entry view: like entryCorrected, if Lifelog detected nothing there at first.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "description": "Which part was changed: value or unit of a detail, other for type, document date and issuer.",
+        "example": "unit"
+      }
+    }
+  },
+  "entryCorrectedFound": "{hint} · found in original",
+  "@entryCorrectedFound": {
+    "description": "Entry view: entryCorrected or entryCorrectedNothing when the changed value was found in the original file.",
+    "placeholders": {
+      "hint": {
+        "type": "String",
+        "description": "The note entryCorrected or entryCorrectedNothing; for a detail with changed value and unit both, on two lines.",
+        "example": "Value changed (detected: 6,3)"
+      }
+    }
+  },
+  "entryCorrectedNotFound": "{hint} · not found in original",
+  "@entryCorrectedNotFound": {
+    "description": "Entry view: entryCorrected or entryCorrectedNothing when the changed value could not be found in the original file. Like statusNotFoundInOriginal, careful: not found does not mean wrong.",
+    "placeholders": {
+      "hint": {
+        "type": "String",
+        "description": "The note entryCorrected or entryCorrectedNothing; for a detail with changed value and unit both, on two lines.",
+        "example": "Value changed (detected: 2)"
+      }
+    }
+  },
+  "correctionType": "Change type",
+  "@correctionType": {
+    "description": "Entry view: tooltip and screen reader text of the pencil next to entryFieldType; also the title of the dialog that changes it. At most about 25 characters."
+  },
+  "correctionDocumentDate": "Change document date",
+  "@correctionDocumentDate": {
+    "description": "Entry view: tooltip and screen reader text of the pencil next to entryFieldDocumentDate. At most about 30 characters."
+  },
+  "correctionIssuer": "Change issuer",
+  "@correctionIssuer": {
+    "description": "Entry view: tooltip and screen reader text of the pencil next to entryFieldIssuer; also the title of the dialog that changes it. At most about 25 characters."
+  },
+  "correctionFact": "Change {name}",
+  "@correctionFact": {
+    "description": "Entry view: tooltip and screen reader text of the pencil next to a detail; also the title of the dialog that changes its value and unit.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the detail as on the document, never translated.",
+        "example": "Hämoglobin"
+      }
+    }
+  },
+  "entryFileKindPdf": "PDF",
+  "@entryFileKindPdf": {
+    "description": "Entry view, card of the original file: the kind of file, after its size ('340 KB · PDF'). At most about 10 characters."
+  },
+  "entryFileKindText": "Text",
+  "@entryFileKindText": {
+    "description": "Entry view, card of the original file: the kind of file of a typed or spoken text, after its size. At most about 10 characters."
+  },
+  "entryFileKindImage": "Photo",
+  "@entryFileKindImage": {
+    "description": "Entry view, card of the original file: the kind of file of a photo or other image, after its size. At most about 10 characters."
+  },
+  "entryFileLine": "{size} · {kind}",
+  "@entryFileLine": {
+    "description": "Entry view, card of the original file: the line below the file name.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "description": "The size of the file, already in the app's language, e.g. commonFileSizeBytes or '2.4 MB'.",
+        "example": "340 KB"
+      },
+      "kind": {
+        "type": "String",
+        "description": "entryFileKindPdf, entryFileKindText or entryFileKindImage.",
+        "example": "PDF"
+      }
+    }
+  },
+  "entryFileLoadFailed": "The original file couldn't be loaded.",
+  "@entryFileLoadFailed": {
+    "description": "Entry view, card of the original file: in place of the preview of a photo that could not be loaded."
+  },
+  "entryOpenOriginal": "Open original",
+  "@entryOpenOriginal": {
+    "description": "Entry view, card of the original file: button that shows the original file (photo, PDF or text) on its own page. Button, at most about 25 characters."
   }
 }

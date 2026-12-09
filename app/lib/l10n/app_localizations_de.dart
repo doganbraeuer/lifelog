@@ -1426,4 +1426,171 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get timelineEmptyUpload => 'Dokument hochladen';
+
+  @override
+  String get entryLoadingTitle => 'Eintrag';
+
+  @override
+  String entrySeriesPosition(int number, int count) {
+    return '$number von $count';
+  }
+
+  @override
+  String get entryDelete => 'Eintrag löschen';
+
+  @override
+  String get entryDeleteTitle => 'Eintrag löschen?';
+
+  @override
+  String get entryDeleteText =>
+      'Eintrag, Originaldatei und Suchabschnitte werden endgültig gelöscht.';
+
+  @override
+  String get entryMessageCorrected => 'Korrektur gespeichert.';
+
+  @override
+  String get entryMessageDeleted => 'Eintrag gelöscht.';
+
+  @override
+  String get entryMessageSaved => 'Gespeichert.';
+
+  @override
+  String entryMessageSavedNotReviewed(String error) {
+    return 'Gespeichert, aber nicht als geprüft markiert: $error';
+  }
+
+  @override
+  String get entryMessageDiscarded => 'Verworfen.';
+
+  @override
+  String get entryMessageRetrying => 'Wird erneut verarbeitet.';
+
+  @override
+  String get entryMessageReviewed => 'Als geprüft markiert.';
+
+  @override
+  String get entryMarkReviewed => 'Geprüft';
+
+  @override
+  String get entrySkip => 'Überspringen';
+
+  @override
+  String get entryDiscard => 'Verwerfen';
+
+  @override
+  String get entryReviewNotice =>
+      'Bitte die erkannten Angaben prüfen und bei Bedarf mit dem Stift korrigieren. Dann speichern oder verwerfen.';
+
+  @override
+  String get entryProcessingText =>
+      'Das Lesen dauert etwa 20 bis 60 Sekunden. Du kannst die App schließen.';
+
+  @override
+  String get entryFailedFallback => 'Das Dokument konnte nicht gelesen werden.';
+
+  @override
+  String get entrySectionDocument => 'Angaben';
+
+  @override
+  String get entrySectionFacts => 'Erkannte Angaben';
+
+  @override
+  String get entrySectionFullText => 'Volltext';
+
+  @override
+  String get entryFieldType => 'Typ';
+
+  @override
+  String get entryFieldDocumentDate => 'Dokumentdatum';
+
+  @override
+  String get entryFieldIssuer => 'Quelle';
+
+  @override
+  String get entryFieldImportedAt => 'Importiert';
+
+  @override
+  String get entryNotDetected => 'nicht erkannt';
+
+  @override
+  String entryImportDateValue(String date) {
+    return '$date (Importdatum)';
+  }
+
+  @override
+  String entryImportDateNote(String time) {
+    return 'Im Text stand kein Datum. Importiert um $time Uhr.';
+  }
+
+  @override
+  String get entryNoFacts => 'Keine Angaben erkannt.';
+
+  @override
+  String get entryFullTextNote =>
+      'Der Volltext kann im Prototyp nicht korrigiert werden.';
+
+  @override
+  String entryCorrected(String field, String recognized) {
+    String _temp0 = intl.Intl.selectLogic(field, {
+      'value': 'Wert korrigiert, erkannt: $recognized',
+      'unit': 'Einheit korrigiert, erkannt: $recognized',
+      'other': 'korrigiert, erkannt: $recognized',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String entryCorrectedNothing(String field) {
+    String _temp0 = intl.Intl.selectLogic(field, {
+      'value': 'Wert korrigiert, erkannt: nichts',
+      'unit': 'Einheit korrigiert, erkannt: nichts',
+      'other': 'korrigiert, erkannt: nichts',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String entryCorrectedFound(String hint) {
+    return '$hint · im Original gefunden';
+  }
+
+  @override
+  String entryCorrectedNotFound(String hint) {
+    return '$hint · nicht im Original gefunden';
+  }
+
+  @override
+  String get correctionType => 'Typ korrigieren';
+
+  @override
+  String get correctionDocumentDate => 'Dokumentdatum korrigieren';
+
+  @override
+  String get correctionIssuer => 'Quelle korrigieren';
+
+  @override
+  String correctionFact(String name) {
+    return '$name korrigieren';
+  }
+
+  @override
+  String get entryFileKindPdf => 'PDF';
+
+  @override
+  String get entryFileKindText => 'Text';
+
+  @override
+  String get entryFileKindImage => 'Bild';
+
+  @override
+  String entryFileLine(String size, String kind) {
+    return '$size · $kind';
+  }
+
+  @override
+  String get entryFileLoadFailed =>
+      'Originaldatei konnte nicht geladen werden.';
+
+  @override
+  String get entryOpenOriginal => 'Originaldatei öffnen';
 }
