@@ -43,6 +43,32 @@ void main() {
     // (code, details, German as backend and mock send it, English)
     for (final (code, details, german, english) in [
       (
+        ErrorCode.questionMissing,
+        <String, dynamic>{},
+        'Bitte stelle eine Frage.',
+        'Please type a question.',
+      ),
+      (
+        ErrorCode.questionTooLong,
+        <String, dynamic>{},
+        'Die Frage ist zu lang. Erlaubt sind höchstens 500 Zeichen.',
+        'The question is too long. It can have at most 500 characters.',
+      ),
+      (
+        ErrorCode.internalError,
+        <String, dynamic>{},
+        'Da ist im Backend etwas schiefgegangen. Bitte versuche es später '
+            'noch einmal.',
+        'Something went wrong on the server. Please try again later.',
+      ),
+      (
+        ErrorCode.extractionFailed,
+        <String, dynamic>{},
+        'Das Dokument konnte nicht ausgelesen werden. Bitte versuche es noch '
+            'einmal.',
+        "The document couldn't be read. Please try again.",
+      ),
+      (
         ErrorCode.fieldNotCorrectable,
         {'field': 'importedAt'},
         'Das Feld importedAt kann nicht korrigiert werden.',
@@ -231,7 +257,6 @@ void main() {
           'Diese Eintrag-ID ist ungültig.',
           'Diese Routinen-ID ist ungültig.',
           'Diese Verlaufseintrag-ID ist ungültig.',
-          'Die ID ist ungültig.',
         ],
         'Diese ID ist ungültig.',
         'This ID is not valid.',
@@ -244,27 +269,9 @@ void main() {
           'Bitte eine Datei auswählen.',
           'Die Datei ist leer.',
           'Bitte eine Aufnahme mitschicken.',
-          'Es wurde keine Datei mitgeschickt.',
         ],
         'Es wurde nichts mitgeschickt. Bitte versuche es noch einmal.',
         'Nothing was sent. Please try again.',
-      ),
-      (
-        ErrorCode.questionMissing,
-        <String, dynamic>{},
-        ['Bitte stelle eine Frage.', 'Bitte gib eine Frage ein.'],
-        'Bitte stelle eine Frage.',
-        'Please type a question.',
-      ),
-      (
-        ErrorCode.questionTooLong,
-        <String, dynamic>{},
-        [
-          'Die Frage ist zu lang. Erlaubt sind höchstens 500 Zeichen.',
-          'Die Frage darf höchstens 500 Zeichen lang sein.',
-        ],
-        'Die Frage ist zu lang. Erlaubt sind höchstens 500 Zeichen.',
-        'The question is too long. It can have at most 500 characters.',
       ),
       (
         ErrorCode.duplicate,
@@ -305,39 +312,10 @@ void main() {
           'Darauf ist kein lesbares Dokument zu erkennen. Versuche es mit '
               'einem schärferen Foto.',
           'Die Aufnahme lässt sich nicht abspielen.',
-          'In der Datei ist kein Dokument erkennbar. Versuche es mit einem '
-              'schärferen Foto.',
         ],
         'Das lässt sich nicht lesen. Bitte versuche es mit einem anderen '
             'Foto oder einer anderen Datei.',
         "This can't be read. Please try another photo or file.",
-      ),
-      (
-        ErrorCode.internalError,
-        <String, dynamic>{},
-        [
-          'Da ist im Backend etwas schiefgegangen. Bitte versuche es später '
-              'noch einmal.',
-          'Interner Fehler im Backend.',
-          'Im Backend ist ein Fehler aufgetreten. Bitte später noch einmal '
-              'versuchen.',
-        ],
-        'Da ist im Backend etwas schiefgegangen. Bitte versuche es später '
-            'noch einmal.',
-        'Something went wrong on the server. Please try again later.',
-      ),
-      (
-        ErrorCode.extractionFailed,
-        <String, dynamic>{},
-        [
-          'Das Dokument konnte nicht ausgelesen werden. Bitte versuche es noch '
-              'einmal.',
-          'Das Dokument konnte nicht ausgewertet werden. Bitte später noch '
-              'einmal versuchen.',
-        ],
-        'Das Dokument konnte nicht ausgelesen werden. Bitte versuche es noch '
-            'einmal.',
-        "The document couldn't be read. Please try again.",
       ),
       (
         ErrorCode.modelUnavailable,
@@ -351,8 +329,6 @@ void main() {
               'Minuten erneut.',
           'Die Spracherkennung ist gerade nicht erreichbar. Bitte später noch '
               'einmal versuchen.',
-          'Der Auswertungsdienst ist gerade nicht erreichbar. Bitte später '
-              'noch einmal versuchen.',
         ],
         'Der Dienst ist gerade nicht erreichbar. Bitte versuche es später '
             'noch einmal.',
@@ -1309,66 +1285,49 @@ void main() {
     });
   });
 
-  group('entryErrorText: German the message, English its own', () {
-    for (final (code, germanTexts, english) in [
+  group('entryErrorText: one fixed text per code, whatever the message', () {
+    // (code, German as backend and mock send it, English)
+    for (final (code, german, english) in [
       (
         ErrorCode.unreadable,
-        [
-          'Darauf ist kein lesbares Dokument zu erkennen. Versuche es mit '
-              'einem schärferen Foto.',
-          'In der Datei ist kein Dokument erkennbar. Versuche es mit einem '
-              'schärferen Foto.',
-        ],
+        'Darauf ist kein lesbares Dokument zu erkennen. Versuche es mit '
+            'einem schärferen Foto.',
         'No readable document found. Try a sharper photo.',
       ),
       (
         ErrorCode.extractionFailed,
-        [
-          'Das Dokument konnte nicht ausgelesen werden. Bitte versuche es noch '
-              'einmal.',
-          'Das Dokument konnte nicht ausgewertet werden. Bitte später noch '
-              'einmal versuchen.',
-        ],
+        'Das Dokument konnte nicht ausgelesen werden. Bitte versuche es noch '
+            'einmal.',
         "The document couldn't be read. Please try again.",
       ),
       (
         ErrorCode.modelUnavailable,
-        [
-          'Die Texterkennung ist gerade nicht erreichbar. Bitte versuche es '
-              'später noch einmal.',
-          'Der Auswertungsdienst ist gerade nicht erreichbar. Bitte später '
-              'noch einmal versuchen.',
-        ],
+        'Die Texterkennung ist gerade nicht erreichbar. Bitte versuche es '
+            'später noch einmal.',
         "Text recognition isn't available right now. Please try again later.",
       ),
       (
         ErrorCode.internalError,
-        [
-          'Da ist im Backend etwas schiefgegangen. Bitte versuche es später '
-              'noch einmal.',
-        ],
+        'Da ist im Backend etwas schiefgegangen. Bitte versuche es später '
+            'noch einmal.',
         'Something went wrong on the server. Please try again later.',
-      ),
-      (
-        'SOMETHING_NEW',
-        ['Etwas ganz Neues.'],
-        'Something went wrong (SOMETHING_NEW). Please try again.',
       ),
     ]) {
       test(code, () {
-        for (final german in germanTexts) {
-          final e = EntryError(code: code, message: german);
+        for (final message in [german, otherWords, '']) {
+          final e = EntryError(code: code, message: message);
           expect(entryErrorText(de, e), german);
           expect(entryErrorText(en, e), english);
         }
       });
     }
 
-    test('an empty message: the German text', () {
+    test('an unknown code: German the message, English the code', () {
+      const e = EntryError(code: 'SOMETHING_NEW', message: 'Etwas ganz Neues.');
+      expect(entryErrorText(de, e), 'Etwas ganz Neues.');
       expect(
-        entryErrorText(de, const EntryError(code: 'UNREADABLE', message: '')),
-        'Darauf ist kein lesbares Dokument zu erkennen. Versuche es mit '
-        'einem schärferen Foto.',
+        entryErrorText(en, e),
+        'Something went wrong (SOMETHING_NEW). Please try again.',
       );
     });
   });

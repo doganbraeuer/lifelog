@@ -240,13 +240,13 @@ void main() {
     mock.simulateError = true;
     await askQuestion(tester, hit);
 
-    expect(find.textContaining('Fehler aufgetreten'), findsOneWidget);
+    expect(find.textContaining('etwas schiefgegangen'), findsOneWidget);
 
     mock.simulateError = false;
     await tester.tap(find.text('Erneut versuchen'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Fehler aufgetreten'), findsNothing);
+    expect(find.textContaining('etwas schiefgegangen'), findsNothing);
     expect(find.text('Quellen'), findsOneWidget);
   });
 

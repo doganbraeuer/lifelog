@@ -46,7 +46,7 @@ void main() {
     final mock = fastMock()..simulateError = true;
     await showOriginal(tester, mock, labReportId, 'befund_oktober.pdf');
 
-    expect(find.textContaining('Fehler aufgetreten'), findsOneWidget);
+    expect(find.textContaining('etwas schiefgegangen'), findsOneWidget);
 
     mock.simulateError = false;
     await tester.tap(find.text('Erneut versuchen'));

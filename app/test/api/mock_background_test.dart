@@ -114,9 +114,9 @@ void main() {
     });
 
     for (final (name, code, start) in [
-      ('foto_unreadable.jpg', ErrorCode.unreadable, 'In der Datei ist kein'),
+      ('foto_unreadable.jpg', ErrorCode.unreadable, 'Darauf ist kein'),
       ('x_extractionerror.pdf', ErrorCode.extractionFailed, 'Das Dokument'),
-      ('x_modelerror.pdf', ErrorCode.modelUnavailable, 'Der Auswertungsdienst'),
+      ('x_modelerror.pdf', ErrorCode.modelUnavailable, 'Die Texterkennung'),
     ]) {
       test('$name: failed with $code, the file stays', () async {
         final bytes = name.endsWith('.jpg') ? jpeg(name) : pdf(name);

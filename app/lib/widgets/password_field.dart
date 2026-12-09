@@ -52,16 +52,21 @@ class _PasswordFieldState extends State<PasswordField> {
         helperText: widget.helper,
         helperMaxLines: 2,
         border: const OutlineInputBorder(),
-        suffixIcon: IconButton(
-          tooltip: _visible
-              ? context.l10n.passwordHide
-              : context.l10n.passwordShow,
-          icon: Icon(
-            _visible
-                ? Icons.visibility_off_outlined
-                : Icons.visibility_outlined,
+        // Out of the focus order: „Next“ on the keyboard
+        // (TextInputAction.next) goes to the next field, not to the eye.
+        // A tap and the screen reader still reach it.
+        suffixIcon: ExcludeFocusTraversal(
+          child: IconButton(
+            tooltip: _visible
+                ? context.l10n.passwordHide
+                : context.l10n.passwordShow,
+            icon: Icon(
+              _visible
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+            ),
+            onPressed: () => setState(() => _visible = !_visible),
           ),
-          onPressed: () => setState(() => _visible = !_visible),
         ),
       ),
     );

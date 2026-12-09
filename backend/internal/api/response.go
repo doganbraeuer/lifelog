@@ -44,7 +44,9 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 		slog.Error("could not encode JSON response", "error", err)
 		status = http.StatusInternalServerError
 		buf.Reset()
-		buf.WriteString(`{"error":{"code":"INTERNAL_ERROR","message":"Interner Fehler im Backend."}}` + "\n")
+		// The same text as every other INTERNAL_ERROR, so the app can show
+		// one fixed text for the code.
+		buf.WriteString(`{"error":{"code":"INTERNAL_ERROR","message":"` + core.EntryErrorInternal.Message + `"}}` + "\n")
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
