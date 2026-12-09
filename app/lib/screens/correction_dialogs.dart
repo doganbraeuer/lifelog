@@ -63,22 +63,30 @@ class _TypeDialogState extends State<_TypeDialog> {
       widget.current,
     };
     final l = context.l10n;
-    String name(String type) => catalog.typeName(l, widget.moduleId, type);
+    String name(String type) {
+      final typeName = catalog.typeName(l, widget.moduleId, type);
+      return type == widget.recognized
+          ? l.correctionDetected(typeName)
+          : typeName;
+    }
+
     return AlertDialog(
       title: Text(l.correctionType),
+      // As wide as the dialog, not as the longest type: with large text
+      // „Laborbefund (erkannt)“ is wider than a small phone's dialog. The
+      // field shows one line, the open list each type in full.
       content: DropdownButtonFormField<String>(
         initialValue: _selection,
+        isExpanded: true,
+        itemHeight: null,
         decoration: InputDecoration(labelText: l.entryFieldType),
+        selectedItemBuilder: (context) => [
+          for (final type in types)
+            Text(name(type), maxLines: 1, overflow: TextOverflow.ellipsis),
+        ],
         items: [
           for (final type in types)
-            DropdownMenuItem(
-              value: type,
-              child: Text(
-                type == widget.recognized
-                    ? l.correctionDetected(name(type))
-                    : name(type),
-              ),
-            ),
+            DropdownMenuItem(value: type, child: Text(name(type))),
         ],
         onChanged: (type) => setState(() => _selection = type ?? _selection),
       ),
