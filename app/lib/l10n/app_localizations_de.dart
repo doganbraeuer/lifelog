@@ -1985,4 +1985,87 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get voiceRecording => 'Aufnahme läuft';
+
+  @override
+  String get questionLabel => 'Deine Frage';
+
+  @override
+  String get questionHint =>
+      'z. B. Welchen Hämoglobinwert hatte ich im Oktober?';
+
+  @override
+  String get questionSend => 'Frage senden';
+
+  @override
+  String get questionIntro =>
+      'Die Antwort stützt sich nur auf deine hochgeladenen Dokumente und nennt die Stellen, aus denen sie stammt.';
+
+  @override
+  String questionAsked(String question) {
+    return '„$question“';
+  }
+
+  @override
+  String get questionSearching => 'Suche in deinen Dokumenten …';
+
+  @override
+  String get questionNotFound => 'Dazu finde ich nichts in deinen Dokumenten.';
+
+  @override
+  String get questionSources => 'Quellen';
+
+  @override
+  String questionShowSource(int number) {
+    return 'Quelle $number anzeigen';
+  }
+
+  @override
+  String get questionNoDate => 'ohne Datum';
+
+  @override
+  String get questionIssuerUnknown => 'Quelle unbekannt';
+
+  @override
+  String questionSourceLabel(
+    int number,
+    String type,
+    String date,
+    String issuer,
+  ) {
+    return 'Quelle $number: $type, $date, $issuer';
+  }
+
+  @override
+  String get questionOpenEntry => 'Eintrag öffnen';
+
+  @override
+  String questionShowPassageOf(int number) {
+    return 'Textstelle von Quelle $number anzeigen';
+  }
+
+  @override
+  String questionHidePassageOf(int number) {
+    return 'Textstelle von Quelle $number ausblenden';
+  }
+
+  @override
+  String get questionShowPassage => 'Textstelle anzeigen';
+
+  @override
+  String get questionHidePassage => 'Textstelle ausblenden';
+
+  @override
+  String get questionLoadingText => 'Text wird geladen';
+
+  @override
+  String questionExcerpt(String excerpt) {
+    return '„$excerpt“';
+  }
+
+  @override
+  String get questionEntryGone => 'Der Eintrag ist nicht mehr vorhanden.';
+
+  @override
+  String get questionTextUnavailable =>
+      'Der ganze Text kann gerade nicht geladen werden.';
 }

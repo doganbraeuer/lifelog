@@ -2192,7 +2192,7 @@ abstract class AppLocalizations {
   /// **'Upload'**
   String get navUpload;
 
-  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the page for questions about the user's documents. A verb.
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for questions about the user's documents. Four tabs share one row, at most about 10 characters. A verb.
   ///
   /// In en, this message translates to:
   /// **'Ask'**
@@ -3139,6 +3139,137 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recording'**
   String get voiceRecording;
+
+  /// Ask page: label of the text field for the question. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Your question'**
+  String get questionLabel;
+
+  /// Ask page: example inside the empty question field. A typical question about a lab value; one line on a phone if possible.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. What was my hemoglobin level in October?'**
+  String get questionHint;
+
+  /// Ask page: tooltip and screen reader text of the send icon at the end of the question field. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Send question'**
+  String get questionSend;
+
+  /// Ask page: small text below the field before the first question. The app gives no medical advice; it only shows what the documents say.
+  ///
+  /// In en, this message translates to:
+  /// **'The answer is based only on the documents you uploaded and names the passages it comes from.'**
+  String get questionIntro;
+
+  /// Ask page: the question asked last, as a title above the answer, in the quotation marks of the language.
+  ///
+  /// In en, this message translates to:
+  /// **'“{question}”'**
+  String questionAsked(String question);
+
+  /// Ask page: one line above a placeholder of the answer while the server searches and answers. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching your documents …'**
+  String get questionSearching;
+
+  /// Ask page: the whole answer when the server finds nothing that fits the question (found: false). The app's own fixed sentence, shown instead of the server's text, without sources. The assistant speaks in the first person.
+  ///
+  /// In en, this message translates to:
+  /// **'I can\'t find anything about that in your documents.'**
+  String get questionNotFound;
+
+  /// Ask page: heading above the numbered sources of an answer, the passages of the documents the answer comes from. Not the issuer of a document. One word.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get questionSources;
+
+  /// Ask page: screen reader text of a reference like [1] in the answer text; a tap opens the source with that number below the answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show source {number}'**
+  String questionShowSource(int number);
+
+  /// Ask page, a source: in place of the document date when the document has none; after the type, e.g. 'Lab report · no date'. Lower case inside the row.
+  ///
+  /// In en, this message translates to:
+  /// **'no date'**
+  String get questionNoDate;
+
+  /// Ask page, a source: in place of the issuer (who issued the document, e.g. a lab or a practice) when it is not known. Not a source of the answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Issuer unknown'**
+  String get questionIssuerUnknown;
+
+  /// Ask page: screen reader text of the row of one source, read instead of its single texts. A double tap opens the entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Source {number}: {type}, {date}, {issuer}'**
+  String questionSourceLabel(
+    int number,
+    String type,
+    String date,
+    String issuer,
+  );
+
+  /// Ask page: screen reader hint of a source row, what a double tap does: it opens the entry of the document. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Open entry'**
+  String get questionOpenEntry;
+
+  /// Ask page: screen reader text of the arrow button of a source while its text is hidden. Names the number, so that the buttons of several sources differ.
+  ///
+  /// In en, this message translates to:
+  /// **'Show passage of source {number}'**
+  String questionShowPassageOf(int number);
+
+  /// Ask page: screen reader text of the arrow button of a source while its text is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide passage of source {number}'**
+  String questionHidePassageOf(int number);
+
+  /// Ask page: tooltip of the arrow button of a source while its text is hidden. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Show passage'**
+  String get questionShowPassage;
+
+  /// Ask page: tooltip of the arrow button of a source while its text is shown. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide passage'**
+  String get questionHidePassage;
+
+  /// Ask page: screen reader text of the progress indicator while the full text of a source loads. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading text'**
+  String get questionLoadingText;
+
+  /// Ask page, an opened source: the passage of the document the answer is based on, in the quotation marks of the language. Shown when the full text can't be loaded or the passage isn't found in it.
+  ///
+  /// In en, this message translates to:
+  /// **'“{excerpt}”'**
+  String questionExcerpt(String excerpt);
+
+  /// Ask page, an opened source: one small line above the passage when the entry was deleted after the answer. No button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry no longer exists.'**
+  String get questionEntryGone;
+
+  /// Ask page, an opened source: one small line above the passage when the full text of the entry can't be loaded; commonTryAgain follows on the same row.
+  ///
+  /// In en, this message translates to:
+  /// **'The full text can\'t be loaded right now.'**
+  String get questionTextUnavailable;
 }
 
 class _AppLocalizationsDelegate

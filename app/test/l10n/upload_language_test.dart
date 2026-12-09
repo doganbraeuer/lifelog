@@ -1,7 +1,8 @@
-// The upload page in English: the English texts are there and no German is
-// left. German stays as before (upload_screen_test, voice_note_test,
-// states_test, limits_test). File names and what the user typed or said
-// stay as they are.
+// The upload page, the voice note and the questions in English: the English
+// texts are there and no German is left. German stays as before
+// (upload_screen_test, voice_note_test, states_test, limits_test,
+// question_screen_test). File names, what the user typed or said, answers,
+// excerpts and issuers stay as they are.
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -10,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_client.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/model/answer.dart';
 import 'package:lifelog/model/server_status.dart';
 import 'package:lifelog/platform/file_chooser.dart';
 import 'package:lifelog/uploads/upload_queue.dart';
@@ -17,15 +19,18 @@ import 'package:lifelog/uploads/upload_queue.dart';
 import '../helpers.dart';
 import 'frame_language_test.dart' show usePhoneInEnglish;
 
-/// German letters and quotation marks, and German words of the upload page
-/// that have none.
+/// German letters and quotation marks, and German words of the upload page,
+/// the questions and the original that have none.
 final _german = RegExp(
   '[äöüßÄÖÜ„]|'
-  r'\b(abbrechen|auswahl|bilder|bis|datei|dateien|diktieren|dokument|'
-  r'dokumente|dokumentinhalt|eingeben|eintrag|erlaubt|erneut|foto|'
-  r'gesendet|hochladen|importieren|keine|lesen|markiert|nicht|noch|oder|'
-  r'schon|sprachnotiz|sprachnotizen|speichern|und|versuchen|verwerfen|'
-  r'vorhanden|weiteres|werden|wird|zeichen|zeitleiste|zur)\b',
+  r'\b(abbrechen|anzeigen|aufnahme|ausblenden|auswahl|bild|bilder|bis|'
+  r'datei|dateien|dateityp|datum|deine|deinen|diktieren|dokument|'
+  r'dokumente|dokumentinhalt|eingeben|eintrag|erlaubt|erneut|foto|frage|'
+  r'fragen|fundstelle|ganze|ganzes|geladen|gesendet|hochladen|'
+  r'importieren|kann|keine|leer|lesen|markiert|nicht|noch|oder|ohne|'
+  r'quelle|quellen|schon|seite|sprachnotiz|sprachnotizen|speichern|stelle|'
+  r'stopp|suche|textstelle|unbekannt|und|versuchen|verwerfen|vorhanden|'
+  r'vorherige|weiteres|werden|wird|zeichen|zeitleiste|zur)\b',
   caseSensitive: false,
 );
 
@@ -41,14 +46,24 @@ void expectNoGerman(WidgetTester tester, {List<String> content = const []}) {
       find.byType(TextField),
     )) ...[?field.decoration?.labelText, ?field.decoration?.hintText],
   ];
+  // Longest first, so a short piece (e.g. „.“) does not break a long one.
+  final pieces = [...content]..sort((a, b) => b.length - a.length);
   for (final text in texts) {
     var rest = text;
-    for (final typed in content) {
+    for (final typed in pieces) {
       rest = rest.replaceAll(typed, '');
     }
     expect(rest, isNot(contains(_german)), reason: 'still German: "$text"');
   }
 }
+
+/// The [Semantics] widgets whose label contains [label].
+Finder semanticsLabelled(Pattern label) => find.byWidgetPredicate(
+  (w) =>
+      w is Semantics &&
+      w.properties.label != null &&
+      label.allMatches(w.properties.label!).isNotEmpty,
+);
 
 /// The app with the phone in English, on the upload page of „Health“.
 Future<void> openUploadInEnglish(
@@ -590,6 +605,199 @@ void main() {
         final text = notice(reason).textIn(en).replaceAll('befund.pdf', '');
         expect(text, isNot(contains(_german)), reason: reason.name);
       }
+    });
+  });
+
+  group('questions', () {
+    /// A question the sample documents answer with sources, as a user
+    /// would type it: content, never translated.
+    const hit = 'Welchen Hämoglobinwert hatte ich im Oktober?';
+
+    /// The app with the phone in English, on the „Ask“ page of „Health“.
+    Future<void> openAskInEnglish(
+      WidgetTester tester,
+      MockApiClient mock,
+    ) async {
+      usePhoneInEnglish(tester);
+      await tester.pumpWidget(testApp(mock));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Health'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Ask'),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> ask(WidgetTester tester, String question) async {
+      await tester.enterText(find.byType(TextField), question);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send question'));
+      await tester.pumpAndSettle();
+    }
+
+    /// What an answer shows from the documents: the answer text around the
+    /// references, issuers and excerpts. The references themselves are
+    /// read as „Show source n“.
+    List<String> contentOf(Answer answer) => [
+      hit,
+      for (final piece in answer.answer.split(RegExp(r'\[[\d,\s]+\]')))
+        if (piece.trim().isNotEmpty) piece,
+      for (final source in answer.sources) ...[?source.issuer, source.excerpt],
+    ];
+
+    testWidgets('before a question: title, field, send button and the text', (
+      tester,
+    ) async {
+      await openAskInEnglish(tester, fastMock());
+
+      expect(find.widgetWithText(AppBar, 'Ask'), findsOneWidget);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.decoration?.labelText, 'Your question');
+      expect(
+        field.decoration?.hintText,
+        'e.g. What was my hemoglobin level in October?',
+      );
+      expect(find.byTooltip('Send question'), findsOneWidget);
+      expect(
+        find.text(
+          'The answer is based only on the documents you uploaded and names '
+          'the passages it comes from.',
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester);
+    });
+
+    testWidgets('while it searches', (tester) async {
+      final mock = MockApiClient(
+        delay: const Duration(seconds: 1),
+        uploadDelay: Duration.zero,
+      )..useToken(MockApiClient().signInForTest('admin'));
+      await openAskInEnglish(tester, mock);
+      await tester.enterText(find.byType(TextField), hit);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Send question'));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('Searching your documents …'), findsOneWidget);
+      expectNoGerman(tester, content: [hit]);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('an answer: the question in quotes, the sources and their '
+        'screen reader texts', (tester) async {
+      final mock = fastMock();
+      final answer = await mock.ask(hit, module: 'health');
+      final first = answer.sources.first;
+      await openAskInEnglish(tester, mock);
+      await ask(tester, hit);
+
+      expect(find.text('“$hit”'), findsOneWidget);
+      expect(find.text('Sources'), findsOneWidget);
+      expect(
+        semanticsLabelled(RegExp('^Source ${first.number}: .+, .+, .+\$')),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Semantics &&
+              w.properties.hintOverrides?.onTapHint == 'Open entry',
+        ),
+        findsNWidgets(answer.sources.length),
+      );
+      expect(
+        semanticsLabelled('Show passage of source ${first.number}'),
+        findsOneWidget,
+      );
+      // The reference in the answer text, as a screen reader reads it.
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is RichText &&
+              w.text.toPlainText().contains('Show source ${first.number}'),
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: contentOf(answer));
+
+      await tester.tap(find.byTooltip('Show passage').first);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Hide passage'), findsOneWidget);
+      expect(
+        semanticsLabelled('Hide passage of source ${first.number}'),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: contentOf(answer));
+    });
+
+    testWidgets('the full text can\'t be loaded: the line, „Try again“ and '
+        'the excerpt in quotes', (tester) async {
+      final mock = fastMock();
+      final answer = await mock.ask(hit, module: 'health');
+      await openAskInEnglish(tester, mock);
+      await ask(tester, hit);
+
+      mock.simulateError = true;
+      await tester.tap(find.byTooltip('Show passage').first);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text("The full text can't be loaded right now."),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('“${answer.sources.first.excerpt}”'), findsOneWidget);
+      expectNoGerman(tester, content: contentOf(answer));
+      mock.simulateError = false;
+    });
+
+    testWidgets('the entry was deleted after the answer', (tester) async {
+      final mock = fastMock();
+      final answer = await mock.ask(hit, module: 'health');
+      await openAskInEnglish(tester, mock);
+      await ask(tester, hit);
+
+      await mock.deleteEntry(answer.sources.first.entryId);
+      await tester.tap(find.byTooltip('Show passage').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('This entry no longer exists.'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+      expectNoGerman(tester, content: contentOf(answer));
+    });
+
+    testWidgets('nothing found: the app\'s own sentence, not the server\'s', (
+      tester,
+    ) async {
+      const question = 'Wie war das Wetter in Paris?';
+      await openAskInEnglish(tester, fastMock());
+      await ask(tester, question);
+
+      expect(
+        find.text("I can't find anything about that in your documents."),
+        findsOneWidget,
+      );
+      expect(find.text(notFoundAnswer), findsNothing);
+      expect(find.text('Sources'), findsNothing);
+      expectNoGerman(tester, content: [question]);
+    });
+
+    testWidgets('an error: the message and „Try again“', (tester) async {
+      final mock = fastMock();
+      await openAskInEnglish(tester, mock);
+      mock.simulateError = true;
+      await ask(tester, hit);
+
+      expect(find.text('Try again'), findsOneWidget);
+      expectNoGerman(tester, content: [hit]);
+      mock.simulateError = false;
     });
   });
 }

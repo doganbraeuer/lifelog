@@ -1,7 +1,7 @@
-// The German texts of the upload page are exactly the ones the code had
-// before they moved to app_de.arb. Copied word for word from the removed
-// strings, so that a typo in app_de.arb fails here even where no screen
-// test looks.
+// The German texts of the upload page, the voice note and the questions are
+// exactly the ones the code had before they moved to app_de.arb. Copied word
+// for word from the removed strings, so that a typo in app_de.arb fails here
+// even where no screen test looks.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/uploads/upload_queue.dart';
@@ -191,6 +191,58 @@ void main() {
       );
       expect(de.commonTryAgain, 'Erneut versuchen');
       expect(de.voiceDiscard, 'Verwerfen');
+    });
+  });
+
+  group('questions', () {
+    test('title, field, send button and the text before a question', () {
+      expect(de.navAsk, 'Fragen');
+      expect(de.questionLabel, 'Deine Frage');
+      expect(
+        de.questionHint,
+        'z. B. Welchen Hämoglobinwert hatte ich im Oktober?',
+      );
+      expect(de.questionSend, 'Frage senden');
+      expect(
+        de.questionIntro,
+        'Die Antwort stützt sich nur auf deine hochgeladenen Dokumente '
+        'und nennt die Stellen, aus denen sie stammt.',
+      );
+    });
+
+    test('the question, the search and the answer', () {
+      expect(de.questionAsked('Blutdruck?'), '„Blutdruck?“');
+      expect(de.questionSearching, 'Suche in deinen Dokumenten …');
+      expect(
+        de.questionNotFound,
+        'Dazu finde ich nichts in deinen Dokumenten.',
+      );
+      expect(de.questionSources, 'Quellen');
+      expect(de.questionShowSource(2), 'Quelle 2 anzeigen');
+    });
+
+    test('a source: row, screen reader and passage', () {
+      expect(de.questionNoDate, 'ohne Datum');
+      expect(de.questionIssuerUnknown, 'Quelle unbekannt');
+      expect(
+        de.questionSourceLabel(1, 'Laborbefund', '14.10.2026', 'Labor Berger'),
+        'Quelle 1: Laborbefund, 14.10.2026, Labor Berger',
+      );
+      expect(de.questionOpenEntry, 'Eintrag öffnen');
+      expect(de.questionShowPassageOf(3), 'Textstelle von Quelle 3 anzeigen');
+      expect(de.questionHidePassageOf(3), 'Textstelle von Quelle 3 ausblenden');
+      expect(de.questionShowPassage, 'Textstelle anzeigen');
+      expect(de.questionHidePassage, 'Textstelle ausblenden');
+      expect(de.questionLoadingText, 'Text wird geladen');
+      expect(
+        de.questionExcerpt('Hämoglobin 14,2 g/dl'),
+        '„Hämoglobin 14,2 g/dl“',
+      );
+      expect(de.questionEntryGone, 'Der Eintrag ist nicht mehr vorhanden.');
+      expect(
+        de.questionTextUnavailable,
+        'Der ganze Text kann gerade nicht geladen werden.',
+      );
     });
   });
 }

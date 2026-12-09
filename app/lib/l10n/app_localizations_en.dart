@@ -1969,4 +1969,87 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceRecording => 'Recording';
+
+  @override
+  String get questionLabel => 'Your question';
+
+  @override
+  String get questionHint => 'e.g. What was my hemoglobin level in October?';
+
+  @override
+  String get questionSend => 'Send question';
+
+  @override
+  String get questionIntro =>
+      'The answer is based only on the documents you uploaded and names the passages it comes from.';
+
+  @override
+  String questionAsked(String question) {
+    return '“$question”';
+  }
+
+  @override
+  String get questionSearching => 'Searching your documents …';
+
+  @override
+  String get questionNotFound =>
+      'I can\'t find anything about that in your documents.';
+
+  @override
+  String get questionSources => 'Sources';
+
+  @override
+  String questionShowSource(int number) {
+    return 'Show source $number';
+  }
+
+  @override
+  String get questionNoDate => 'no date';
+
+  @override
+  String get questionIssuerUnknown => 'Issuer unknown';
+
+  @override
+  String questionSourceLabel(
+    int number,
+    String type,
+    String date,
+    String issuer,
+  ) {
+    return 'Source $number: $type, $date, $issuer';
+  }
+
+  @override
+  String get questionOpenEntry => 'Open entry';
+
+  @override
+  String questionShowPassageOf(int number) {
+    return 'Show passage of source $number';
+  }
+
+  @override
+  String questionHidePassageOf(int number) {
+    return 'Hide passage of source $number';
+  }
+
+  @override
+  String get questionShowPassage => 'Show passage';
+
+  @override
+  String get questionHidePassage => 'Hide passage';
+
+  @override
+  String get questionLoadingText => 'Loading text';
+
+  @override
+  String questionExcerpt(String excerpt) {
+    return '“$excerpt”';
+  }
+
+  @override
+  String get questionEntryGone => 'This entry no longer exists.';
+
+  @override
+  String get questionTextUnavailable =>
+      'The full text can\'t be loaded right now.';
 }
