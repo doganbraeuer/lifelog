@@ -2958,5 +2958,66 @@
   "uploadTranscriptNumbers": "Numbers and units are marked. Please check them especially carefully.",
   "@uploadTranscriptNumbers": {
     "description": "Upload page: bold second line of the card uploadTranscriptNotice; numbers and units are highlighted in the field."
+  },
+  "uploadNoticeNotPossible": "Not possible: {fileName} – {reason}",
+  "@uploadNoticeNotPossible": {
+    "description": "Upload page, card after sending, below uploadNotPossible: one line per file that could not be uploaded, with the reason.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "description": "The name of the file as on the phone, never translated.",
+        "example": "scan_2.jpg"
+      },
+      "reason": {
+        "type": "String",
+        "description": "Why: either a short phrase from the app (uploadReasonFileMissing, uploadReasonTooLarge, uploadReasonNotStored; lower case, no full stop) or an error message of the server (one or two full sentences, e.g. errorUnsupportedFileType).",
+        "example": "larger than 10 MB"
+      }
+    }
+  },
+  "uploadReasonFileMissing": "file no longer there",
+  "@uploadReasonFileMissing": {
+    "description": "Upload page: the reason in uploadNoticeNotPossible when a chosen file was deleted (or the phone cleared the app's copy) before it could be sent. A short phrase, lower case, no full stop."
+  },
+  "uploadReasonTooLarge": "larger than 10 MB",
+  "@uploadReasonTooLarge": {
+    "description": "Upload page: the reason in uploadNoticeNotPossible when a file is larger than the server accepts. A short phrase, lower case, no full stop. '10 MB' is the limit of the server; keep the number."
+  },
+  "uploadReasonNotStored": "couldn't be stored on the phone",
+  "@uploadReasonNotStored": {
+    "description": "Upload page: the reason in uploadNoticeNotPossible when the app could not keep its own copy of the file on the phone until sending (e.g. the phone's storage is full). A short phrase, lower case, no full stop."
+  },
+  "uploadNoticeDuplicate": "{fileName}: already uploaded",
+  "@uploadNoticeDuplicate": {
+    "description": "Upload page, card after sending, below uploadDuplicates: a file that was uploaded before and has been read; uploadOpenExisting follows. Not an error.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "description": "The name of the file as on the phone, never translated.",
+        "example": "lab_report.pdf"
+      }
+    }
+  },
+  "uploadNoticeDuplicateProcessing": "{fileName}: already uploaded, still being processed",
+  "@uploadNoticeDuplicateProcessing": {
+    "description": "Upload page, card after sending, below uploadDuplicates: a file that was uploaded before and is still being read on the server.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "description": "The name of the file as on the phone, never translated.",
+        "example": "lab_report.pdf"
+      }
+    }
+  },
+  "uploadNoticeDuplicateFailed": "{fileName}: already uploaded, failed – try again in the timeline",
+  "@uploadNoticeDuplicateFailed": {
+    "description": "Upload page, card after sending, below uploadDuplicates: a file that was uploaded before but could not be read; it can be sent to be read again from its row in the timeline.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "description": "The name of the file as on the phone, never translated.",
+        "example": "lab_report.pdf"
+      }
+    }
   }
 }

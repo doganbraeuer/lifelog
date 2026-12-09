@@ -65,6 +65,7 @@ void main() {
           numbersIn(l.errorFilesTooLarge(2, 'a.pdf, b.pdf')),
           contains(fileLimit),
         );
+        expect(numbersIn(l.uploadReasonTooLarge), contains(fileLimit));
         expect(numbersIn(l.errorFileTooLarge), contains(fileLimit));
         expect(numbersIn(l.errorTextTooLong), contains(maxTextLength));
         expect(numbersIn(l.errorAudioTooLong), contains(minutes));

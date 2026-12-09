@@ -8,9 +8,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_client.dart';
+import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/model/server_status.dart';
 import 'package:lifelog/platform/file_chooser.dart';
+import 'package:lifelog/uploads/upload_queue.dart';
 
 import '../helpers.dart';
 import 'frame_language_test.dart' show usePhoneInEnglish;
@@ -393,8 +395,10 @@ void main() {
 
       expect(find.text('No new file sent.'), findsOneWidget);
       expect(find.text('1 already uploaded'), findsOneWidget);
+      expect(find.text('doppelt.pdf: already uploaded'), findsOneWidget);
       expect(find.text('Open existing entry'), findsOneWidget);
       expect(find.text('Go to timeline'), findsNothing);
+      expectNoGerman(tester, content: ['doppelt.pdf']);
     });
 
     testWidgets('a file the server refuses: „1 not possible“', (tester) async {
@@ -408,6 +412,12 @@ void main() {
 
       expect(find.textContaining('1 file sent.'), findsOneWidget);
       expect(find.text('1 not possible'), findsOneWidget);
+      // The whole line in English, the server's reason too.
+      expect(
+        find.text("Not possible: kaputt.pdf – This file type isn't supported."),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: ['kaputt.pdf', 'gut.pdf']);
     });
 
     testWidgets('an older server read several files at once: check them', (
@@ -440,6 +450,58 @@ void main() {
       );
       expect(find.text('Try again'), findsOneWidget);
       expectNoGerman(tester, content: ['limitreached.pdf', 'b.pdf']);
+    });
+  });
+
+  group('queue lines', () {
+    QueueNotice notice(QueueNoticeReason reason) => QueueNotice(
+      reason: reason,
+      fileName: 'befund.pdf',
+      error: reason == QueueNoticeReason.rejected
+          ? const ApiException(
+              httpStatus: 422,
+              code: ErrorCode.unreadable,
+              message: 'Die Datei lässt sich nicht lesen.',
+            )
+          : null,
+    );
+
+    test('every reason in English', () {
+      expect(
+        notice(QueueNoticeReason.fileMissing).textIn(en),
+        'Not possible: befund.pdf – file no longer there',
+      );
+      expect(
+        notice(QueueNoticeReason.tooLarge).textIn(en),
+        'Not possible: befund.pdf – larger than 10 MB',
+      );
+      expect(
+        notice(QueueNoticeReason.notStored).textIn(en),
+        "Not possible: befund.pdf – couldn't be stored on the phone",
+      );
+      expect(
+        notice(QueueNoticeReason.rejected).textIn(en),
+        'Not possible: befund.pdf – ${en.errorUnreadable}',
+      );
+      expect(
+        notice(QueueNoticeReason.duplicate).textIn(en),
+        'befund.pdf: already uploaded',
+      );
+      expect(
+        notice(QueueNoticeReason.duplicateProcessing).textIn(en),
+        'befund.pdf: already uploaded, still being processed',
+      );
+      expect(
+        notice(QueueNoticeReason.duplicateFailed).textIn(en),
+        'befund.pdf: already uploaded, failed – try again in the timeline',
+      );
+    });
+
+    test('no German left in any reason', () {
+      for (final reason in QueueNoticeReason.values) {
+        final text = notice(reason).textIn(en).replaceAll('befund.pdf', '');
+        expect(text, isNot(contains(_german)), reason: reason.name);
+      }
     });
   });
 }

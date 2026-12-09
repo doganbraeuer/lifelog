@@ -3,6 +3,8 @@
 // strings, so that a typo in app_de.arb fails here even where no screen
 // test looks.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/api_exception.dart';
+import 'package:lifelog/uploads/upload_queue.dart';
 
 import '../helpers.dart';
 
@@ -119,6 +121,56 @@ void main() {
       expect(de.uploadDuplicates(1), '1 schon vorhanden');
       expect(de.uploadNotPossible(2), '2 nicht möglich');
       expect(de.uploadOpenExisting, 'Vorhandenen Eintrag öffnen');
+    });
+  });
+
+  group('upload queue: one line per reason', () {
+    QueueNotice notice(QueueNoticeReason reason, {ApiException? error}) =>
+        QueueNotice(reason: reason, fileName: 'befund.pdf', error: error);
+
+    test('not possible, for the reasons of the app', () {
+      expect(
+        notice(QueueNoticeReason.fileMissing).textIn(de),
+        'nicht möglich: befund.pdf – Datei nicht mehr vorhanden',
+      );
+      expect(
+        notice(QueueNoticeReason.tooLarge).textIn(de),
+        'nicht möglich: befund.pdf – größer als 10 MB',
+      );
+      expect(
+        notice(QueueNoticeReason.notStored).textIn(de),
+        'nicht möglich: befund.pdf – konnte nicht zwischengespeichert werden',
+      );
+    });
+
+    test('not possible, with the server’s reason', () {
+      expect(
+        notice(
+          QueueNoticeReason.rejected,
+          error: const ApiException(
+            httpStatus: 413,
+            code: ErrorCode.fileTooLarge,
+            message: 'Die Datei ist größer als 10 MB.',
+          ),
+        ).textIn(de),
+        'nicht möglich: befund.pdf – Die Datei ist größer als 10 MB.',
+      );
+    });
+
+    test('already uploaded: read, being read, failed', () {
+      expect(
+        notice(QueueNoticeReason.duplicate).textIn(de),
+        'befund.pdf: schon hochgeladen',
+      );
+      expect(
+        notice(QueueNoticeReason.duplicateProcessing).textIn(de),
+        'befund.pdf: schon hochgeladen, wird noch verarbeitet',
+      );
+      expect(
+        notice(QueueNoticeReason.duplicateFailed).textIn(de),
+        'befund.pdf: schon hochgeladen, fehlgeschlagen – in der Zeitleiste '
+        'erneut versuchen',
+      );
     });
   });
 }

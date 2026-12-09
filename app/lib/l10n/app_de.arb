@@ -502,5 +502,12 @@
   "uploadOpenExisting": "Vorhandenen Eintrag öffnen",
   "uploadProcessing": "Das Dokument wird ausgewertet.\nDas kann bis zu einer Minute dauern.",
   "uploadTranscriptNotice": "Erkannter Text aus deiner Sprachnotiz. Bitte prüfen und bei Bedarf korrigieren, bevor du speicherst.",
-  "uploadTranscriptNumbers": "Zahlen und Einheiten sind markiert. Bitte besonders genau prüfen."
+  "uploadTranscriptNumbers": "Zahlen und Einheiten sind markiert. Bitte besonders genau prüfen.",
+  "uploadNoticeNotPossible": "nicht möglich: {fileName} – {reason}",
+  "uploadReasonFileMissing": "Datei nicht mehr vorhanden",
+  "uploadReasonTooLarge": "größer als 10 MB",
+  "uploadReasonNotStored": "konnte nicht zwischengespeichert werden",
+  "uploadNoticeDuplicate": "{fileName}: schon hochgeladen",
+  "uploadNoticeDuplicateProcessing": "{fileName}: schon hochgeladen, wird noch verarbeitet",
+  "uploadNoticeDuplicateFailed": "{fileName}: schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen"
 }

@@ -1937,4 +1937,33 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get uploadTranscriptNumbers =>
       'Zahlen und Einheiten sind markiert. Bitte besonders genau prüfen.';
+
+  @override
+  String uploadNoticeNotPossible(String fileName, String reason) {
+    return 'nicht möglich: $fileName – $reason';
+  }
+
+  @override
+  String get uploadReasonFileMissing => 'Datei nicht mehr vorhanden';
+
+  @override
+  String get uploadReasonTooLarge => 'größer als 10 MB';
+
+  @override
+  String get uploadReasonNotStored => 'konnte nicht zwischengespeichert werden';
+
+  @override
+  String uploadNoticeDuplicate(String fileName) {
+    return '$fileName: schon hochgeladen';
+  }
+
+  @override
+  String uploadNoticeDuplicateProcessing(String fileName) {
+    return '$fileName: schon hochgeladen, wird noch verarbeitet';
+  }
+
+  @override
+  String uploadNoticeDuplicateFailed(String fileName) {
+    return '$fileName: schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen';
+  }
 }

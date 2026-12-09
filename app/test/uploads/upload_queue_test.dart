@@ -140,8 +140,9 @@ void main() {
       expect(mock.sentNames, ['ok.pdf']);
       expect(queue.total, 1);
       expect(queue.notices.single.kind, QueueNoticeKind.notPossible);
+      expect(queue.notices.single.reason, QueueNoticeReason.tooLarge);
       expect(
-        queue.notices.single.text,
+        queue.notices.single.textIn(de),
         'nicht möglich: riesig.pdf – größer als 10 MB',
       );
     });
@@ -175,7 +176,8 @@ void main() {
         () => testPdf('doppelt.pdf'),
       );
       expect(notice.kind, QueueNoticeKind.duplicate);
-      expect(notice.text, 'doppelt.pdf: schon hochgeladen');
+      expect(notice.reason, QueueNoticeReason.duplicate);
+      expect(notice.textIn(de), 'doppelt.pdf: schon hochgeladen');
       expect(notice.entryId, isNotNull);
     });
 
@@ -185,8 +187,10 @@ void main() {
         () => testPdf('laeuft.pdf'),
         background: true,
       );
+      expect(notice.kind, QueueNoticeKind.duplicate);
+      expect(notice.reason, QueueNoticeReason.duplicateProcessing);
       expect(
-        notice.text,
+        notice.textIn(de),
         'laeuft.pdf: schon hochgeladen, wird noch verarbeitet',
       );
       expect(notice.entryId, isNull);
@@ -200,8 +204,10 @@ void main() {
           () => testPdf('unreadable.pdf'),
           background: true,
         );
+        expect(notice.kind, QueueNoticeKind.duplicate);
+        expect(notice.reason, QueueNoticeReason.duplicateFailed);
         expect(
-          notice.text,
+          notice.textIn(de),
           'unreadable.pdf: schon hochgeladen, fehlgeschlagen – in der '
           'Zeitleiste erneut versuchen',
         );
@@ -221,7 +227,8 @@ void main() {
       await queue.add([testPdf('alt.pdf')], module: 'health');
       await idle(queue);
 
-      expect(queue.notices.single.text, 'alt.pdf: schon hochgeladen');
+      expect(queue.notices.single.reason, QueueNoticeReason.duplicate);
+      expect(queue.notices.single.textIn(de), 'alt.pdf: schon hochgeladen');
       expect(queue.notices.single.entryId, 'e-1');
     });
   });
@@ -238,6 +245,7 @@ void main() {
 
       expect(mock.sentNames, ['x.pdf', 'ok.pdf']);
       expect(queue.sent, 1);
+      expect(queue.notices.single.reason, QueueNoticeReason.rejected);
       expect(
         queue.notices.single.textIn(de),
         startsWith('nicht möglich: x.pdf – Dieser Dateityp'),
@@ -261,11 +269,10 @@ void main() {
         queue.notices.single.textIn(de),
         'nicht möglich: gross.pdf – Die Datei ist größer als 10 MB.',
       );
-      // The reason follows the app's language; the frame „nicht möglich“
-      // is a screen text and stays German until i18n PR 5.
+      // The whole line follows the app's language, the server's reason too.
       expect(
         queue.notices.single.textIn(en),
-        'nicht möglich: gross.pdf – The file is larger than 10 MB.',
+        'Not possible: gross.pdf – The file is larger than 10 MB.',
       );
       expect(queue.isDone, isTrue);
     });
@@ -287,8 +294,9 @@ void main() {
       await idle(queue);
 
       expect(mock.sentNames, ['da.pdf']);
+      expect(queue.notices.single.reason, QueueNoticeReason.fileMissing);
       expect(
-        queue.notices.single.text,
+        queue.notices.single.textIn(de),
         'nicht möglich: weg.pdf – Datei nicht mehr vorhanden',
       );
       expect(queue.isDone, isTrue);
@@ -304,8 +312,9 @@ void main() {
       await idle(queue);
 
       expect(mock.sentNames, ['ok.pdf']);
+      expect(queue.notices.single.reason, QueueNoticeReason.fileMissing);
       expect(
-        queue.notices.single.text,
+        queue.notices.single.textIn(de),
         'nicht möglich: geloescht.jpg – Datei nicht mehr vorhanden',
       );
     });
@@ -460,8 +469,9 @@ void main() {
       await idle(queue);
 
       expect(mock.sentNames, ['ok.pdf']);
+      expect(queue.notices.single.reason, QueueNoticeReason.notStored);
       expect(
-        queue.notices.single.text,
+        queue.notices.single.textIn(de),
         'nicht möglich: kaputt.pdf – konnte nicht zwischengespeichert werden',
       );
     });

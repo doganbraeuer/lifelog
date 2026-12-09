@@ -3061,6 +3061,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Numbers and units are marked. Please check them especially carefully.'**
   String get uploadTranscriptNumbers;
+
+  /// Upload page, card after sending, below uploadNotPossible: one line per file that could not be uploaded, with the reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Not possible: {fileName} – {reason}'**
+  String uploadNoticeNotPossible(String fileName, String reason);
+
+  /// Upload page: the reason in uploadNoticeNotPossible when a chosen file was deleted (or the phone cleared the app's copy) before it could be sent. A short phrase, lower case, no full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'file no longer there'**
+  String get uploadReasonFileMissing;
+
+  /// Upload page: the reason in uploadNoticeNotPossible when a file is larger than the server accepts. A short phrase, lower case, no full stop. '10 MB' is the limit of the server; keep the number.
+  ///
+  /// In en, this message translates to:
+  /// **'larger than 10 MB'**
+  String get uploadReasonTooLarge;
+
+  /// Upload page: the reason in uploadNoticeNotPossible when the app could not keep its own copy of the file on the phone until sending (e.g. the phone's storage is full). A short phrase, lower case, no full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'couldn\'t be stored on the phone'**
+  String get uploadReasonNotStored;
+
+  /// Upload page, card after sending, below uploadDuplicates: a file that was uploaded before and has been read; uploadOpenExisting follows. Not an error.
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName}: already uploaded'**
+  String uploadNoticeDuplicate(String fileName);
+
+  /// Upload page, card after sending, below uploadDuplicates: a file that was uploaded before and is still being read on the server.
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName}: already uploaded, still being processed'**
+  String uploadNoticeDuplicateProcessing(String fileName);
+
+  /// Upload page, card after sending, below uploadDuplicates: a file that was uploaded before but could not be read; it can be sent to be read again from its row in the timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName}: already uploaded, failed – try again in the timeline'**
+  String uploadNoticeDuplicateFailed(String fileName);
 }
 
 class _AppLocalizationsDelegate

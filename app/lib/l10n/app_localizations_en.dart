@@ -1921,4 +1921,33 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get uploadTranscriptNumbers =>
       'Numbers and units are marked. Please check them especially carefully.';
+
+  @override
+  String uploadNoticeNotPossible(String fileName, String reason) {
+    return 'Not possible: $fileName – $reason';
+  }
+
+  @override
+  String get uploadReasonFileMissing => 'file no longer there';
+
+  @override
+  String get uploadReasonTooLarge => 'larger than 10 MB';
+
+  @override
+  String get uploadReasonNotStored => 'couldn\'t be stored on the phone';
+
+  @override
+  String uploadNoticeDuplicate(String fileName) {
+    return '$fileName: already uploaded';
+  }
+
+  @override
+  String uploadNoticeDuplicateProcessing(String fileName) {
+    return '$fileName: already uploaded, still being processed';
+  }
+
+  @override
+  String uploadNoticeDuplicateFailed(String fileName) {
+    return '$fileName: already uploaded, failed – try again in the timeline';
+  }
 }

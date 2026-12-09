@@ -68,26 +68,57 @@ enum QueueNoticeKind {
   notPossible,
 }
 
+/// Why a file got a line under the queue card instead of simply being sent.
+enum QueueNoticeReason {
+  /// The chosen file, or the queue's copy of it, is gone.
+  fileMissing,
+
+  /// Over 10 MB; the app does not copy it.
+  tooLarge,
+
+  /// The copy for the queue could not be written.
+  notStored,
+
+  /// The server refused the file; [QueueNotice.error] says why.
+  rejected,
+
+  /// `409 DUPLICATE`, the existing entry is read (or an older backend did
+  /// not say its status).
+  duplicate,
+
+  /// `409 DUPLICATE`, the existing entry is still being read.
+  duplicateProcessing,
+
+  /// `409 DUPLICATE`, reading the existing entry failed.
+  duplicateFailed;
+
+  QueueNoticeKind get kind => switch (this) {
+    duplicate ||
+    duplicateProcessing ||
+    duplicateFailed => QueueNoticeKind.duplicate,
+    fileMissing ||
+    tooLarge ||
+    notStored ||
+    rejected => QueueNoticeKind.notPossible,
+  };
+}
+
 /// One line under the queue card: „befund.pdf: schon hochgeladen“ or
-/// „nicht möglich: befund.pdf – Grund“.
+/// „nicht möglich: befund.pdf – Grund“. It keeps the [reason], not the
+/// sentence; [textIn] words it in the app's language when it is shown.
 @immutable
 class QueueNotice {
   const QueueNotice({
-    required this.kind,
+    required this.reason,
     required this.fileName,
-    this.text,
     this.error,
     this.entryId,
-  }) : assert((text == null) != (error == null));
+  }) : assert((reason == QueueNoticeReason.rejected) == (error != null));
 
-  final QueueNoticeKind kind;
+  final QueueNoticeReason reason;
   final String fileName;
 
-  /// The German line as shown, for lines the app words itself (screen
-  /// texts, i18n PR 5). `null` if [error] gives the reason.
-  final String? text;
-
-  /// The server's error for a file that is not possible; its text comes
+  /// The server's error for [QueueNoticeReason.rejected]; its text comes
   /// from error_texts.dart when the line is shown.
   final ApiException? error;
 
@@ -95,9 +126,34 @@ class QueueNotice {
   /// öffnen“).
   final String? entryId;
 
+  QueueNoticeKind get kind => reason.kind;
+
   /// The line in the language of [l].
-  String textIn(AppLocalizations l) =>
-      text ?? 'nicht möglich: $fileName – ${errorText(l, error!)}';
+  String textIn(AppLocalizations l) => switch (reason) {
+    QueueNoticeReason.fileMissing => l.uploadNoticeNotPossible(
+      fileName,
+      l.uploadReasonFileMissing,
+    ),
+    QueueNoticeReason.tooLarge => l.uploadNoticeNotPossible(
+      fileName,
+      l.uploadReasonTooLarge,
+    ),
+    QueueNoticeReason.notStored => l.uploadNoticeNotPossible(
+      fileName,
+      l.uploadReasonNotStored,
+    ),
+    QueueNoticeReason.rejected => l.uploadNoticeNotPossible(
+      fileName,
+      errorText(l, error!),
+    ),
+    QueueNoticeReason.duplicate => l.uploadNoticeDuplicate(fileName),
+    QueueNoticeReason.duplicateProcessing => l.uploadNoticeDuplicateProcessing(
+      fileName,
+    ),
+    QueueNoticeReason.duplicateFailed => l.uploadNoticeDuplicateFailed(
+      fileName,
+    ),
+  };
 }
 
 /// Why sending stopped before the queue was empty.
@@ -285,12 +341,12 @@ class UploadQueue extends ChangeNotifier {
         bytes = await file.readAsBytes();
       } catch (_) {
         if (generation != _generation) return;
-        _notPossible(file.name, 'Datei nicht mehr vorhanden');
+        _notPossible(file.name, QueueNoticeReason.fileMissing);
         continue;
       }
       if (generation != _generation) return;
       if (bytes.length > maxFileSize) {
-        _notPossible(file.name, 'größer als 10 MB');
+        _notPossible(file.name, QueueNoticeReason.tooLarge);
         continue;
       }
       final id = '${DateTime.now().microsecondsSinceEpoch}_${_counter++}';
@@ -298,7 +354,7 @@ class UploadQueue extends ChangeNotifier {
         await _storage.writeFile(id, bytes);
       } catch (_) {
         if (generation != _generation) return;
-        _notPossible(file.name, 'konnte nicht zwischengespeichert werden');
+        _notPossible(file.name, QueueNoticeReason.notStored);
         continue;
       }
       if (generation != _generation) return;
@@ -314,16 +370,10 @@ class UploadQueue extends ChangeNotifier {
     _send();
   }
 
-  /// A file the app itself cannot send; [reason] is its German wording
-  /// (screen text, i18n PR 5). Errors from the server go to [_failed].
-  void _notPossible(String fileName, String reason) {
-    _notices.add(
-      QueueNotice(
-        kind: QueueNoticeKind.notPossible,
-        fileName: fileName,
-        text: 'nicht möglich: $fileName – $reason',
-      ),
-    );
+  /// A file the app itself cannot send, for [reason]. Errors from the
+  /// server go to [_failed].
+  void _notPossible(String fileName, QueueNoticeReason reason) {
+    _notices.add(QueueNotice(reason: reason, fileName: fileName));
     notifyListeners();
   }
 
@@ -343,7 +393,7 @@ class UploadQueue extends ChangeNotifier {
           if (bytes == null) {
             // The copy is gone (iOS emptied the cache): no crash, next file.
             _remove(item);
-            _notPossible(item.fileName, 'Datei nicht mehr vorhanden');
+            _notPossible(item.fileName, QueueNoticeReason.fileMissing);
             continue;
           }
           final entry = await _api.upload(
@@ -412,7 +462,7 @@ class UploadQueue extends ChangeNotifier {
     _remove(item);
     _notices.add(
       QueueNotice(
-        kind: QueueNoticeKind.notPossible,
+        reason: QueueNoticeReason.rejected,
         fileName: item.fileName,
         error: error,
       ),
@@ -451,16 +501,12 @@ class UploadQueue extends ChangeNotifier {
     final status = error.entryStatus;
     final entryId = error.details['entryId'];
     return QueueNotice(
-      kind: QueueNoticeKind.duplicate,
-      fileName: fileName,
-      text: switch (status) {
-        EntryStatus.failed =>
-          '$fileName: schon hochgeladen, fehlgeschlagen – in der Zeitleiste '
-              'erneut versuchen',
-        EntryStatus.processing =>
-          '$fileName: schon hochgeladen, wird noch verarbeitet',
-        _ => '$fileName: schon hochgeladen',
+      reason: switch (status) {
+        EntryStatus.failed => QueueNoticeReason.duplicateFailed,
+        EntryStatus.processing => QueueNoticeReason.duplicateProcessing,
+        _ => QueueNoticeReason.duplicate,
       },
+      fileName: fileName,
       entryId:
           (status == null || status == EntryStatus.ready) && entryId is String
           ? entryId
