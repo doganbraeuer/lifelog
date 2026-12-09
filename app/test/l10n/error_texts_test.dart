@@ -540,6 +540,54 @@ void main() {
       expect(errorText(de, e), 'Unerwartete Antwort des Servers.');
       expect(errorText(en, e), 'Unexpected answer from the server.');
     });
+
+    // The upload page's own check of the chosen files: FILE_TOO_LARGE with
+    // details.fileNames. The names go into the text in every language.
+    test('FILE_TOO_LARGE with details.fileNames: one file, several', () {
+      final one = error(
+        ErrorCode.fileTooLarge,
+        'riesig.pdf ist größer als 10 MB und wurde nicht übernommen.',
+        {
+          'fileNames': ['riesig.pdf'],
+        },
+      );
+      expect(
+        errorText(de, one),
+        'riesig.pdf ist größer als 10 MB und wurde nicht übernommen.',
+      );
+      expect(
+        errorText(en, one),
+        'riesig.pdf is larger than 10 MB and was not added.',
+      );
+      final two = error(
+        ErrorCode.fileTooLarge,
+        '2 Dateien sind größer als 10 MB und wurden nicht übernommen: '
+        'a.pdf, b.jpg.',
+        {
+          'fileNames': ['a.pdf', 'b.jpg'],
+        },
+      );
+      expect(
+        errorText(de, two),
+        '2 Dateien sind größer als 10 MB und wurden nicht übernommen: '
+        'a.pdf, b.jpg.',
+      );
+      expect(
+        errorText(en, two),
+        '2 files are larger than 10 MB and were not added: a.pdf, b.jpg.',
+      );
+    });
+
+    test('FILE_TOO_LARGE with an empty details.fileNames: like the '
+        "server's 413", () {
+      final e = error(
+        ErrorCode.fileTooLarge,
+        'Die Datei ist größer als 10 MB.',
+        {'fileNames': <String>[]},
+      );
+      expect(errorText(de, e), 'Die Datei ist größer als 10 MB.');
+      expect(errorText(en, e), 'The file is larger than 10 MB.');
+    });
   });
 
   group('field errors with reason, one backend text: the ARB text', () {

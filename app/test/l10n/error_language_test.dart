@@ -34,8 +34,7 @@ class NameRejectingApi extends GuardedApiClient {
       );
 }
 
-/// The app with the phone in English, on [tab] of „Health“ (the other pages
-/// than the routines still have German screen texts).
+/// The app with the phone in English, on [tab] of „Health“.
 Future<void> openInEnglish(
   WidgetTester tester,
   ApiClient api, {
@@ -127,7 +126,14 @@ void main() {
     final chooser = FakeFileChooser()
       ..pdfs = [testPdf('limitreached.pdf'), testPdf('b.pdf')];
     await openInEnglish(tester, fastMock(), tab: 'Upload', chooser: chooser);
-    await uploadPdfs(tester, 2);
+    // The upload page is English since i18n PR 6.
+    await tester.tap(find.text('Choose PDFs'));
+    await tester.pumpAndSettle();
+    final upload = find.widgetWithText(FilledButton, 'Upload (2)');
+    await tester.ensureVisible(upload);
+    await tester.pumpAndSettle();
+    await tester.tap(upload);
+    await tester.pumpAndSettle();
 
     final card = find.byKey(const Key('queueCard'));
     expect(

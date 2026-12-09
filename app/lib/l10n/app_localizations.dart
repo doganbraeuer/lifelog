@@ -1436,6 +1436,12 @@ abstract class AppLocalizations {
   /// **'Choosing didn\'t work. Please try again.'**
   String get errorPickFailed;
 
+  /// Error message on the upload screen: chosen photos or PDFs over 10 MB were not put into the list of files to upload; the others were. One file: its name starts the sentence. Several: how many, then their names. '10 MB' is the limit of the server; keep the number as it is.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{fileNames} is larger than 10 MB and was not added.} other{{count} files are larger than 10 MB and were not added: {fileNames}.}}'**
+  String errorFilesTooLarge(int count, String fileNames);
+
   /// Error message on the upload screen: the phone does not allow the app to use the microphone for a voice note.
   ///
   /// In en, this message translates to:
@@ -2180,7 +2186,7 @@ abstract class AppLocalizations {
   /// **'Routines'**
   String get navRoutines;
 
-  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the page for adding photos, PDFs, text and voice notes. A verb.
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for adding photos, PDFs, text and voice notes. Four tabs share one row, at most about 10 characters. A verb.
   ///
   /// In en, this message translates to:
   /// **'Upload'**
@@ -2863,6 +2869,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{reviewed, plural, =1{1 entry checked} other{{reviewed} entries checked}}, {skipped} skipped.'**
   String reviewSeriesResult(int reviewed, int skipped);
+
+  /// Upload page: privacy notice in a card at the top, always shown. Says where documents and voice notes go. 'Google Gemini' is a product name, never translated. The privacy notice is the item consentPrivacyNotice in the settings; Settings is settingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents and voice notes are sent to Google Gemini (paid version) to be read. More about this in the privacy notice under Settings.'**
+  String get uploadCloudNotice;
+
+  /// Upload page: first button, opens the camera. Button, at most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get uploadTakePhoto;
+
+  /// Upload page: button that opens the phone's photo gallery to choose one or more pictures of documents. Button, at most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose photos'**
+  String get uploadChoosePhotos;
+
+  /// Upload page: button that opens the phone's files to choose one or more PDF files. Button, at most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose PDFs'**
+  String get uploadChoosePdfs;
+
+  /// Upload page: button that opens a field to type, paste or dictate the content of a document instead of a photo. Button, at most about 25 characters. uploadAllowedWithDictation names this button; keep both the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Type text'**
+  String get uploadTypeText;
+
+  /// Upload page: small line below the buttons, when voice notes do not work right now. The file types are names, never translated. '10 MB' and '100,000' are limits of the server; keep the numbers, written as numbers are written in this language.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to 100,000 characters.'**
+  String get uploadAllowed;
+
+  /// Upload page: like uploadAllowed, when voice notes work: the second sentence says that the text can also be spoken after tapping the button uploadTypeText (quoted with its exact text). '5 minutes' is the longest recording; keep the number.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to 100,000 characters. Under “Type text” you can also dictate the text (up to 5 minutes).'**
+  String get uploadAllowedWithDictation;
+
+  /// Upload page: next to a spinner while the gallery makes the chosen pictures smaller, which takes a while for many photos.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing photos …'**
+  String get uploadPreparingPhotos;
+
+  /// Upload page, after uploadTypeText: label of the large text field for the content of a document. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Document text'**
+  String get uploadTextLabel;
+
+  /// Upload page: grey hint inside the empty field uploadTextLabel, when voice notes do not work right now.
+  ///
+  /// In en, this message translates to:
+  /// **'Type or paste the document\'s text'**
+  String get uploadTextHint;
+
+  /// Upload page: grey hint inside the empty field uploadTextLabel, when the text can also be spoken (microphone button in the field).
+  ///
+  /// In en, this message translates to:
+  /// **'Type, paste or dictate the document\'s text'**
+  String get uploadTextHintDictation;
+
+  /// Upload page: tooltip and screen reader text of the microphone button in the text field. Starts a recording that is turned into text.
+  ///
+  /// In en, this message translates to:
+  /// **'Record voice note'**
+  String get uploadRecordVoiceNote;
+
+  /// Upload page: small grey line below the text field when the server can't turn speech into text right now. uploadCheckAgain is next to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice notes aren\'t available right now.'**
+  String get uploadSpeechUnavailable;
+
+  /// Upload page: text button next to uploadSpeechUnavailable; asks the server again whether voice notes work. Button, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get uploadCheckAgain;
+
+  /// Upload page: main button in the bar below the text field; sends the typed text, which then opens as a new entry. Button, at most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get uploadImport;
+
+  /// Upload page, list of chosen files: tooltip and screen reader text of the X next to a file; takes it out of the list (nothing was sent yet).
+  ///
+  /// In en, this message translates to:
+  /// **'Remove file'**
+  String get uploadRemoveFile;
+
+  /// Upload page, below the list of chosen files: button that opens the camera to add one more photo. Three buttons share a row and wrap; at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Another photo'**
+  String get uploadAnotherPhoto;
+
+  /// Upload page, below the list of chosen files: button that opens the gallery to add more pictures. Three buttons share a row and wrap; at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photos'**
+  String get uploadAddPhotos;
+
+  /// Upload page, below the list of chosen files: button that adds more PDF files. Three buttons share a row and wrap; at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Add PDFs'**
+  String get uploadAddPdfs;
+
+  /// Upload page, below the list of chosen files: main button that sends all of them. Button, at most about 20 characters plus the number.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload ({count})'**
+  String uploadSelection(int count);
+
+  /// Upload page, below the list of chosen files: text button that empties the list without asking (nothing was sent yet). Button, at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard all'**
+  String get uploadDiscardAll;
+
+  /// Upload page: card below the list of chosen files from 50 files on. How long the server will take to read them, and that the app must stay open while it sends them (reading on the server goes on without the app). Only one branch, because count is always 50 or more; add branches if this language needs them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{count} files: Reading takes about {from} to {to} minutes. The app has to stay open while they are sent; reading goes on on the server.}}'**
+  String uploadLongBatch(int count, int from, int to);
+
+  /// Upload page: title of the card while the chosen files are sent one after another, above a progress bar. 'Sent' only: the server reads them later.
+  ///
+  /// In en, this message translates to:
+  /// **'{sent} of {total} sent'**
+  String uploadProgress(int sent, int total);
+
+  /// Upload page: title of the card once every chosen file has been sent. 0: none was new or possible (the lines below say why).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No new file sent.} =1{1 file sent. It is now being read in the background. You can follow it in the timeline.} other{{count} files sent. They are now being read in the background. You can follow them in the timeline.}}'**
+  String uploadDone(int count);
+
+  /// Upload page, card after sending several files to an older server that read them at once: asks to check what was read.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the new entries in the timeline.'**
+  String get uploadCheckNewEntries;
+
+  /// Upload page, card after sending: text button that switches to the timeline. Button, at most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to timeline'**
+  String get uploadGoToTimeline;
+
+  /// Upload page, card after sending: small heading above the lines of files that were uploaded before and so were not added again (not an error).
+  ///
+  /// In en, this message translates to:
+  /// **'{count} already uploaded'**
+  String uploadDuplicates(int count);
+
+  /// Upload page, card after sending: small heading above the lines of files that could not be uploaded, each with the reason.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} not possible'**
+  String uploadNotPossible(int count);
+
+  /// Upload page: text button below a file or text that was uploaded before; opens the entry that already exists. Button, at most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Open existing entry'**
+  String get uploadOpenExisting;
+
+  /// Upload page: below a calm animation while a typed text is being read on the server. Two lines.
+  ///
+  /// In en, this message translates to:
+  /// **'The document is being read.\nThis can take up to a minute.'**
+  String get uploadProcessing;
+
+  /// Upload page: card above the text field after a voice note was turned into text. The text is a machine's guess and must be checked before saving.
+  ///
+  /// In en, this message translates to:
+  /// **'Text recognized from your voice note. Please check it and change it if needed before you save.'**
+  String get uploadTranscriptNotice;
+
+  /// Upload page: bold second line of the card uploadTranscriptNotice; numbers and units are highlighted in the field.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers and units are marked. Please check them especially carefully.'**
+  String get uploadTranscriptNumbers;
 }
 
 class _AppLocalizationsDelegate

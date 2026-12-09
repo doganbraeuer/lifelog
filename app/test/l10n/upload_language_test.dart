@@ -1,0 +1,454 @@
+// The upload page in English: the English texts are there and no German is
+// left. German stays as before (upload_screen_test, voice_note_test,
+// states_test, limits_test). File names and what the user typed or said
+// stay as they are.
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/api_client.dart';
+import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/model/server_status.dart';
+import 'package:lifelog/platform/file_chooser.dart';
+
+import '../helpers.dart';
+import 'frame_language_test.dart' show usePhoneInEnglish;
+
+/// German letters and quotation marks, and German words of the upload page
+/// that have none.
+final _german = RegExp(
+  '[äöüßÄÖÜ„]|'
+  r'\b(abbrechen|auswahl|bilder|bis|datei|dateien|diktieren|dokument|'
+  r'dokumente|dokumentinhalt|eingeben|eintrag|erlaubt|erneut|foto|'
+  r'gesendet|hochladen|importieren|keine|lesen|markiert|nicht|noch|oder|'
+  r'schon|sprachnotiz|sprachnotizen|speichern|und|versuchen|verwerfen|'
+  r'vorhanden|weiteres|werden|wird|zeichen|zeitleiste|zur)\b',
+  caseSensitive: false,
+);
+
+/// Nothing on the screen is German except [content] (file names, typed or
+/// spoken text).
+void expectNoGerman(WidgetTester tester, {List<String> content = const []}) {
+  final texts = [
+    for (final text in tester.widgetList<RichText>(find.byType(RichText)))
+      text.text.toPlainText(),
+    for (final tip in tester.widgetList<Tooltip>(find.byType(Tooltip)))
+      tip.message ?? '',
+    for (final field in tester.widgetList<TextField>(
+      find.byType(TextField),
+    )) ...[?field.decoration?.labelText, ?field.decoration?.hintText],
+  ];
+  for (final text in texts) {
+    var rest = text;
+    for (final typed in content) {
+      rest = rest.replaceAll(typed, '');
+    }
+    expect(rest, isNot(contains(_german)), reason: 'still German: "$text"');
+  }
+}
+
+/// The app with the phone in English, on the upload page of „Health“.
+Future<void> openUploadInEnglish(
+  WidgetTester tester, {
+  MockApiClient? mock,
+  FakeFileChooser? chooser,
+  FakeVoiceRecorder? recorder,
+}) async {
+  usePhoneInEnglish(tester);
+  await tester.pumpWidget(
+    testApp(mock ?? fastMock(), chooser: chooser, recorder: recorder),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Health'));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('Upload'),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls [finder] into view and taps it.
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// „Choose PDFs“, then „Upload (n)“.
+Future<void> uploadPdfsInEnglish(WidgetTester tester, int count) async {
+  await tester.tap(find.text('Choose PDFs'));
+  await tester.pumpAndSettle();
+  await tapVisible(
+    tester,
+    find.widgetWithText(FilledButton, 'Upload ($count)'),
+  );
+}
+
+const _english = (
+  notice:
+      'Documents and voice notes are sent to Google Gemini (paid version) '
+      'to be read. More about this in the privacy notice under Settings.',
+  allowed:
+      'You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to '
+      '100,000 characters.',
+  dictation:
+      'You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to '
+      '100,000 characters. Under “Type text” you can also dictate the text '
+      '(up to 5 minutes).',
+);
+
+void main() {
+  group('choice', () {
+    testWidgets('title, notice, the four buttons and the dictation hint', (
+      tester,
+    ) async {
+      await openUploadInEnglish(tester);
+
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text('Upload')),
+        findsOneWidget,
+      );
+      expect(find.text(_english.notice), findsOneWidget);
+      for (final label in [
+        'Take photo',
+        'Choose photos',
+        'Choose PDFs',
+        'Type text',
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(find.text(_english.dictation), findsOneWidget);
+      expectNoGerman(tester);
+    });
+
+    testWidgets('voice notes off: the hint without dictation', (tester) async {
+      final mock = fastMock()..speechStatus = SpeechStatus.off;
+      await openUploadInEnglish(tester, mock: mock);
+
+      expect(find.text(_english.allowed), findsOneWidget);
+      expectNoGerman(tester);
+    });
+
+    testWidgets('the gallery prepares the photos', (tester) async {
+      final chooser = _SlowGallery();
+      await openUploadInEnglish(tester, chooser: chooser);
+
+      await tester.tap(find.text('Choose photos'));
+      await tester.pump();
+      expect(find.text('Preparing photos …'), findsOneWidget);
+      expectNoGerman(tester);
+
+      chooser.gallery.complete([]);
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('selection list', () {
+    testWidgets('buttons, tooltip and a file over 10 MB with its name', (
+      tester,
+    ) async {
+      final chooser = FakeFileChooser()
+        ..pdfs = [
+          SizedFile('riesig.pdf', maxFileSize + 1),
+          testPdf('befund.pdf'),
+          testPdf('laborwerte.pdf'),
+        ];
+      await openUploadInEnglish(tester, chooser: chooser);
+      await tester.tap(find.text('Choose PDFs'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('riesig.pdf is larger than 10 MB and was not added.'),
+        findsOneWidget,
+      );
+      for (final label in [
+        'Another photo',
+        'Add photos',
+        'Add PDFs',
+        'Upload (2)',
+        'Discard all',
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(find.byTooltip('Remove file'), findsNWidgets(2));
+      expectNoGerman(
+        tester,
+        content: ['riesig.pdf', 'befund.pdf', 'laborwerte.pdf'],
+      );
+    });
+
+    testWidgets('several files over 10 MB: how many and their names', (
+      tester,
+    ) async {
+      final chooser = FakeFileChooser()
+        ..pdfs = [
+          SizedFile('a.pdf', maxFileSize + 1),
+          SizedFile('b.pdf', 20 * 1024 * 1024),
+        ];
+      await openUploadInEnglish(tester, chooser: chooser);
+      await tester.tap(find.text('Choose PDFs'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          '2 files are larger than 10 MB and were not added: a.pdf, b.pdf.',
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: ['a.pdf', 'b.pdf']);
+    });
+
+    testWidgets('from 50 files: how long reading takes', (tester) async {
+      final names = [for (var i = 0; i < 50; i++) 'd$i.pdf'];
+      final chooser = FakeFileChooser()
+        ..pdfs = [for (final name in names) testPdf(name)];
+      await openUploadInEnglish(tester, chooser: chooser);
+      await tester.tap(find.text('Choose PDFs'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          '50 files: Reading takes about 17 to 50 minutes. The app has to '
+          'stay open while they are sent; reading goes on on the server.',
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: names);
+    });
+  });
+
+  group('text input', () {
+    testWidgets('field, microphone and the bar', (tester) async {
+      await openUploadInEnglish(tester);
+      await tester.tap(find.text('Type text'));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.decoration?.labelText, 'Document text');
+      expect(
+        field.decoration?.hintText,
+        'Type, paste or dictate the document\'s text',
+      );
+      expect(find.byTooltip('Record voice note'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Add'), findsOneWidget);
+      expectNoGerman(tester);
+    });
+
+    testWidgets('voice notes unavailable: the line and „Check again“', (
+      tester,
+    ) async {
+      final mock = fastMock()..speechStatus = SpeechStatus.unavailable;
+      await openUploadInEnglish(tester, mock: mock);
+      await tester.tap(find.text('Type text'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Voice notes aren't available right now."), findsOne);
+      expect(find.text('Check again'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).decoration?.hintText,
+        "Type or paste the document's text",
+      );
+      expectNoGerman(tester);
+    });
+
+    testWidgets('while the text is read', (tester) async {
+      final mock = MockApiClient(
+        delay: Duration.zero,
+        uploadDelay: const Duration(seconds: 2),
+        transcriptionDelay: Duration.zero,
+      );
+      await openUploadInEnglish(tester, mock: mock);
+      await tester.tap(find.text('Type text'));
+      await tester.pumpAndSettle();
+      const typed = 'Blutdruck 130 zu 85';
+      await tester.enterText(find.byType(TextField), typed);
+      await tester.pump();
+      await tester.tap(find.text('Add'));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.text('The document is being read.\nThis can take up to a minute.'),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: [typed]);
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a text added before: the error and „Open existing entry“', (
+      tester,
+    ) async {
+      const typed = 'Blutdruck 130 zu 85, Puls 64';
+      final mock = fastMock();
+      await mock.importText(typed, module: 'health');
+      await openUploadInEnglish(tester, mock: mock);
+      await tester.tap(find.text('Type text'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), typed);
+      await tester.pump();
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("You've already added this."), findsOneWidget);
+      expect(find.text('Open existing entry'), findsOneWidget);
+      expect(find.text('Add'), findsOneWidget);
+      expectNoGerman(tester, content: [typed]);
+    });
+
+    testWidgets('after a voice note: the notice and „Save“', (tester) async {
+      await openUploadInEnglish(tester, recorder: FakeVoiceRecorder());
+      await tester.tap(find.text('Type text'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Record voice note'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byIcon(Icons.stop));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Text recognized from your voice note. Please check it and change '
+          'it if needed before you save.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Numbers and units are marked. Please check them especially '
+          'carefully.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
+      expectNoGerman(tester, content: [MockApiClient.sampleTranscript]);
+    });
+  });
+
+  group('queue card', () {
+    testWidgets('progress, then the result in the plural', (tester) async {
+      final mock = MockApiClient(
+        delay: const Duration(milliseconds: 500),
+        backgroundDelay: const Duration(hours: 1),
+      );
+      turnOffAnimations(tester);
+      final names = ['a.pdf', 'b.pdf', 'c.pdf'];
+      final chooser = FakeFileChooser()
+        ..pdfs = [for (final name in names) testPdf(name)];
+      await openUploadInEnglish(tester, mock: mock, chooser: chooser);
+      await tester.tap(find.text('Choose PDFs'));
+      await tester.pumpAndSettle();
+      final upload = find.widgetWithText(FilledButton, 'Upload (3)');
+      await tester.ensureVisible(upload);
+      await tester.pumpAndSettle();
+      await tester.tap(upload);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('1 of 3 sent'), findsOneWidget);
+      expectNoGerman(tester, content: names);
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          '3 files sent. They are now being read in the background. You can '
+          'follow them in the timeline.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Go to timeline'), findsOneWidget);
+      expectNoGerman(tester, content: names);
+    });
+
+    testWidgets('one file: the result in the singular', (tester) async {
+      final chooser = FakeFileChooser()..pdfs = [testPdf('a.pdf')];
+      await openUploadInEnglish(tester, chooser: chooser);
+      await uploadPdfsInEnglish(tester, 1);
+
+      expect(
+        find.text(
+          '1 file sent. It is now being read in the background. You can '
+          'follow it in the timeline.',
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester);
+    });
+
+    testWidgets('nothing new: „No new file sent.“, the duplicate with '
+        '„Open existing entry“', (tester) async {
+      final mock = fastMock();
+      final file = testPdf('doppelt.pdf');
+      await mock.upload(file.bytes, file.name, module: 'health');
+      final chooser = FakeFileChooser()..pdfs = [testPdf('doppelt.pdf')];
+      await openUploadInEnglish(tester, mock: mock, chooser: chooser);
+      await uploadPdfsInEnglish(tester, 1);
+
+      expect(find.text('No new file sent.'), findsOneWidget);
+      expect(find.text('1 already uploaded'), findsOneWidget);
+      expect(find.text('Open existing entry'), findsOneWidget);
+      expect(find.text('Go to timeline'), findsNothing);
+    });
+
+    testWidgets('a file the server refuses: „1 not possible“', (tester) async {
+      final chooser = FakeFileChooser()
+        ..pdfs = [
+          ChosenFile(bytes: Uint8List.fromList([1, 2, 3]), name: 'kaputt.pdf'),
+          testPdf('gut.pdf'),
+        ];
+      await openUploadInEnglish(tester, chooser: chooser);
+      await uploadPdfsInEnglish(tester, 2);
+
+      expect(find.textContaining('1 file sent.'), findsOneWidget);
+      expect(find.text('1 not possible'), findsOneWidget);
+    });
+
+    testWidgets('an older server read several files at once: check them', (
+      tester,
+    ) async {
+      final chooser = FakeFileChooser()
+        ..pdfs = [testPdf('a.pdf'), testPdf('b.pdf')];
+      await openUploadInEnglish(tester, mock: LegacyMock(), chooser: chooser);
+      await uploadPdfsInEnglish(tester, 2);
+
+      expect(
+        find.text('Please check the new entries in the timeline.'),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: ['a.pdf', 'b.pdf']);
+    });
+
+    testWidgets('the daily limit: the reason and „Try again“', (tester) async {
+      final chooser = FakeFileChooser()
+        ..pdfs = [testPdf('limitreached.pdf'), testPdf('b.pdf')];
+      await openUploadInEnglish(tester, chooser: chooser);
+      await uploadPdfsInEnglish(tester, 2);
+
+      expect(find.text('0 of 2 sent'), findsOneWidget);
+      expect(
+        find.text(
+          "You've reached your daily limit. You can continue tomorrow.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsOneWidget);
+      expectNoGerman(tester, content: ['limitreached.pdf', 'b.pdf']);
+    });
+  });
+}
+
+/// The gallery takes its time to scale the photos down, until [gallery]
+/// completes.
+class _SlowGallery extends FakeFileChooser {
+  final gallery = Completer<List<PickedFile>>();
+
+  @override
+  Future<List<PickedFile>> pickImages() => gallery.future;
+}

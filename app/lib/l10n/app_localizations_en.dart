@@ -887,6 +887,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorPickFailed => 'Choosing didn\'t work. Please try again.';
 
   @override
+  String errorFilesTooLarge(int count, String fileNames) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count files are larger than 10 MB and were not added: $fileNames.',
+      one: '$fileNames is larger than 10 MB and was not added.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get errorMicrophoneDenied =>
       'No access to the microphone. Please allow it in the phone\'s settings.';
 
@@ -1778,4 +1790,135 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0, $skipped skipped.';
   }
+
+  @override
+  String get uploadCloudNotice =>
+      'Documents and voice notes are sent to Google Gemini (paid version) to be read. More about this in the privacy notice under Settings.';
+
+  @override
+  String get uploadTakePhoto => 'Take photo';
+
+  @override
+  String get uploadChoosePhotos => 'Choose photos';
+
+  @override
+  String get uploadChoosePdfs => 'Choose PDFs';
+
+  @override
+  String get uploadTypeText => 'Type text';
+
+  @override
+  String get uploadAllowed =>
+      'You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to 100,000 characters.';
+
+  @override
+  String get uploadAllowedWithDictation =>
+      'You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to 100,000 characters. Under “Type text” you can also dictate the text (up to 5 minutes).';
+
+  @override
+  String get uploadPreparingPhotos => 'Preparing photos …';
+
+  @override
+  String get uploadTextLabel => 'Document text';
+
+  @override
+  String get uploadTextHint => 'Type or paste the document\'s text';
+
+  @override
+  String get uploadTextHintDictation =>
+      'Type, paste or dictate the document\'s text';
+
+  @override
+  String get uploadRecordVoiceNote => 'Record voice note';
+
+  @override
+  String get uploadSpeechUnavailable =>
+      'Voice notes aren\'t available right now.';
+
+  @override
+  String get uploadCheckAgain => 'Check again';
+
+  @override
+  String get uploadImport => 'Add';
+
+  @override
+  String get uploadRemoveFile => 'Remove file';
+
+  @override
+  String get uploadAnotherPhoto => 'Another photo';
+
+  @override
+  String get uploadAddPhotos => 'Add photos';
+
+  @override
+  String get uploadAddPdfs => 'Add PDFs';
+
+  @override
+  String uploadSelection(int count) {
+    return 'Upload ($count)';
+  }
+
+  @override
+  String get uploadDiscardAll => 'Discard all';
+
+  @override
+  String uploadLongBatch(int count, int from, int to) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count files: Reading takes about $from to $to minutes. The app has to stay open while they are sent; reading goes on on the server.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String uploadProgress(int sent, int total) {
+    return '$sent of $total sent';
+  }
+
+  @override
+  String uploadDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count files sent. They are now being read in the background. You can follow them in the timeline.',
+      one: '1 file sent. It is now being read in the background. You can follow it in the timeline.',
+      zero: 'No new file sent.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get uploadCheckNewEntries =>
+      'Please check the new entries in the timeline.';
+
+  @override
+  String get uploadGoToTimeline => 'Go to timeline';
+
+  @override
+  String uploadDuplicates(int count) {
+    return '$count already uploaded';
+  }
+
+  @override
+  String uploadNotPossible(int count) {
+    return '$count not possible';
+  }
+
+  @override
+  String get uploadOpenExisting => 'Open existing entry';
+
+  @override
+  String get uploadProcessing =>
+      'The document is being read.\nThis can take up to a minute.';
+
+  @override
+  String get uploadTranscriptNotice =>
+      'Text recognized from your voice note. Please check it and change it if needed before you save.';
+
+  @override
+  String get uploadTranscriptNumbers =>
+      'Numbers and units are marked. Please check them especially carefully.';
 }

@@ -23,6 +23,8 @@
 //   text per field.
 // - App-only codes say their case in details.cause (ErrorCause); without a
 //   cause German shows `message`, other languages the code's usual text.
+// - FILE_TOO_LARGE from the app's own check of the chosen files carries
+//   details.fileNames; the names go into its text in every language.
 import '../api/api_exception.dart';
 import '../model/entry.dart';
 import '../session/password_rules.dart';
@@ -31,6 +33,7 @@ import 'app_localizations.dart';
 /// The text for [error] in the language of [l].
 String errorText(AppLocalizations l, ApiException error) {
   final details = error.details;
+  final fileNames = _fileNames(details);
   String server(String own) => _server(l, error.message, own);
   String generic() => server(l.errorGeneric(error.code));
   return switch (error.code) {
@@ -72,6 +75,10 @@ String errorText(AppLocalizations l, ApiException error) {
     ErrorCode.entryNotFound => l.errorEntryNotFound,
     ErrorCode.factNotFound => l.errorFactNotFound,
     ErrorCode.duplicate => server(l.errorDuplicate),
+    ErrorCode.fileTooLarge when fileNames != null => l.errorFilesTooLarge(
+      fileNames.length,
+      fileNames.join(', '),
+    ),
     ErrorCode.fileTooLarge when details.containsKey('maxChars') =>
       l.errorTextTooLong,
     ErrorCode.fileTooLarge => server(l.errorFileTooLarge),
@@ -191,6 +198,17 @@ String _server(AppLocalizations l, String message, String own) =>
 /// `message` is German (docs/API.md), so only German may show it.
 bool _isGerman(AppLocalizations l) =>
     l.localeName.split(RegExp('[_-]')).first == 'de';
+
+/// `details.fileNames` of FILE_TOO_LARGE from the app's own check of the
+/// chosen files (upload page; never sent by the backend). `null` if missing
+/// or empty.
+List<String>? _fileNames(Map<String, dynamic> details) =>
+    switch (details['fileNames']) {
+      final List<Object?> names when names.isNotEmpty => [
+        for (final name in names) '$name',
+      ],
+      _ => null,
+    };
 
 String? _reason(Map<String, dynamic> details) => switch (details['reason']) {
   final String reason when reason.isNotEmpty => reason,

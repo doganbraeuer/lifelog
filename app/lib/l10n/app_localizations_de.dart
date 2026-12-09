@@ -894,6 +894,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Auswahl hat nicht geklappt. Bitte noch einmal versuchen.';
 
   @override
+  String errorFilesTooLarge(int count, String fileNames) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Dateien sind größer als 10 MB und wurden nicht übernommen: $fileNames.',
+      one: '$fileNames ist größer als 10 MB und wurde nicht übernommen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get errorMicrophoneDenied =>
       'Kein Zugriff auf das Mikrofon. Bitte in den Einstellungen des Geräts erlauben.';
 
@@ -1794,4 +1806,135 @@ class AppLocalizationsDe extends AppLocalizations {
   String reviewSeriesResult(int reviewed, int skipped) {
     return '$reviewed geprüft, $skipped übersprungen.';
   }
+
+  @override
+  String get uploadCloudNotice =>
+      'Dokumente und Sprachnotizen werden zur Auswertung an Google Gemini gesendet (bezahlte Version). Mehr dazu in der Einwilligung unter Einstellungen.';
+
+  @override
+  String get uploadTakePhoto => 'Foto aufnehmen';
+
+  @override
+  String get uploadChoosePhotos => 'Bilder auswählen';
+
+  @override
+  String get uploadChoosePdfs => 'PDFs auswählen';
+
+  @override
+  String get uploadTypeText => 'Text eingeben';
+
+  @override
+  String get uploadAllowed =>
+      'Erlaubt sind JPEG, PNG, HEIC, WebP und PDF bis 10 MB oder Text bis 100 000 Zeichen.';
+
+  @override
+  String get uploadAllowedWithDictation =>
+      'Erlaubt sind JPEG, PNG, HEIC, WebP und PDF bis 10 MB oder Text bis 100 000 Zeichen. Unter „Text eingeben“ kannst du den Text auch diktieren (bis 5 Minuten).';
+
+  @override
+  String get uploadPreparingPhotos => 'Bilder werden vorbereitet …';
+
+  @override
+  String get uploadTextLabel => 'Dokumentinhalt';
+
+  @override
+  String get uploadTextHint => 'Text des Dokuments eingeben oder einfügen';
+
+  @override
+  String get uploadTextHintDictation =>
+      'Text des Dokuments eingeben, einfügen oder diktieren';
+
+  @override
+  String get uploadRecordVoiceNote => 'Sprachnotiz aufnehmen';
+
+  @override
+  String get uploadSpeechUnavailable =>
+      'Sprachnotizen sind gerade nicht verfügbar.';
+
+  @override
+  String get uploadCheckAgain => 'Erneut prüfen';
+
+  @override
+  String get uploadImport => 'Importieren';
+
+  @override
+  String get uploadRemoveFile => 'Datei entfernen';
+
+  @override
+  String get uploadAnotherPhoto => 'Weiteres Foto';
+
+  @override
+  String get uploadAddPhotos => 'Bilder hinzufügen';
+
+  @override
+  String get uploadAddPdfs => 'PDFs hinzufügen';
+
+  @override
+  String uploadSelection(int count) {
+    return 'Hochladen ($count)';
+  }
+
+  @override
+  String get uploadDiscardAll => 'Auswahl verwerfen';
+
+  @override
+  String uploadLongBatch(int count, int from, int to) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Dateien: Das Lesen dauert etwa $from bis $to Minuten. Zum Senden muss die App offen bleiben, das Lesen läuft auf dem Server weiter.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String uploadProgress(int sent, int total) {
+    return '$sent von $total gesendet';
+  }
+
+  @override
+  String uploadDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Dateien gesendet. Sie werden jetzt im Hintergrund gelesen. Den Stand siehst du in der Zeitleiste.',
+      one: '1 Datei gesendet. Sie wird jetzt im Hintergrund gelesen. Den Stand siehst du in der Zeitleiste.',
+      zero: 'Keine neue Datei gesendet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get uploadCheckNewEntries =>
+      'Bitte prüfe die neuen Einträge in der Zeitleiste.';
+
+  @override
+  String get uploadGoToTimeline => 'Zur Zeitleiste';
+
+  @override
+  String uploadDuplicates(int count) {
+    return '$count schon vorhanden';
+  }
+
+  @override
+  String uploadNotPossible(int count) {
+    return '$count nicht möglich';
+  }
+
+  @override
+  String get uploadOpenExisting => 'Vorhandenen Eintrag öffnen';
+
+  @override
+  String get uploadProcessing =>
+      'Das Dokument wird ausgewertet.\nDas kann bis zu einer Minute dauern.';
+
+  @override
+  String get uploadTranscriptNotice =>
+      'Erkannter Text aus deiner Sprachnotiz. Bitte prüfen und bei Bedarf korrigieren, bevor du speicherst.';
+
+  @override
+  String get uploadTranscriptNumbers =>
+      'Zahlen und Einheiten sind markiert. Bitte besonders genau prüfen.';
 }

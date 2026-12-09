@@ -1463,6 +1463,22 @@
   "@errorPickFailed": {
     "description": "Error message on the upload screen: taking a photo or choosing a file failed for another reason."
   },
+  "errorFilesTooLarge": "{count, plural, =1{{fileNames} is larger than 10 MB and was not added.} other{{count} files are larger than 10 MB and were not added: {fileNames}.}}",
+  "@errorFilesTooLarge": {
+    "description": "Error message on the upload screen: chosen photos or PDFs over 10 MB were not put into the list of files to upload; the others were. One file: its name starts the sentence. Several: how many, then their names. '10 MB' is the limit of the server; keep the number as it is.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many chosen files are too large, 1 or more.",
+        "example": "2"
+      },
+      "fileNames": {
+        "type": "String",
+        "description": "The names of the files as on the phone, never translated; several are separated by commas.",
+        "example": "scan_1.jpg, scan_2.jpg"
+      }
+    }
+  },
   "errorMicrophoneDenied": "No access to the microphone. Please allow it in the phone's settings.",
   "@errorMicrophoneDenied": {
     "description": "Error message on the upload screen: the phone does not allow the app to use the microphone for a voice note."
@@ -2065,7 +2081,7 @@
   },
   "navUpload": "Upload",
   "@navUpload": {
-    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the page for adding photos, PDFs, text and voice notes. A verb."
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for adding photos, PDFs, text and voice notes. Four tabs share one row, at most about 10 characters. A verb."
   },
   "navAsk": "Ask",
   "@navAsk": {
@@ -2757,5 +2773,190 @@
         "example": "2"
       }
     }
+  },
+  "uploadCloudNotice": "Documents and voice notes are sent to Google Gemini (paid version) to be read. More about this in the privacy notice under Settings.",
+  "@uploadCloudNotice": {
+    "description": "Upload page: privacy notice in a card at the top, always shown. Says where documents and voice notes go. 'Google Gemini' is a product name, never translated. The privacy notice is the item consentPrivacyNotice in the settings; Settings is settingsTitle."
+  },
+  "uploadTakePhoto": "Take photo",
+  "@uploadTakePhoto": {
+    "description": "Upload page: first button, opens the camera. Button, at most about 25 characters."
+  },
+  "uploadChoosePhotos": "Choose photos",
+  "@uploadChoosePhotos": {
+    "description": "Upload page: button that opens the phone's photo gallery to choose one or more pictures of documents. Button, at most about 25 characters."
+  },
+  "uploadChoosePdfs": "Choose PDFs",
+  "@uploadChoosePdfs": {
+    "description": "Upload page: button that opens the phone's files to choose one or more PDF files. Button, at most about 25 characters."
+  },
+  "uploadTypeText": "Type text",
+  "@uploadTypeText": {
+    "description": "Upload page: button that opens a field to type, paste or dictate the content of a document instead of a photo. Button, at most about 25 characters. uploadAllowedWithDictation names this button; keep both the same."
+  },
+  "uploadAllowed": "You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to 100,000 characters.",
+  "@uploadAllowed": {
+    "description": "Upload page: small line below the buttons, when voice notes do not work right now. The file types are names, never translated. '10 MB' and '100,000' are limits of the server; keep the numbers, written as numbers are written in this language."
+  },
+  "uploadAllowedWithDictation": "You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to 100,000 characters. Under “Type text” you can also dictate the text (up to 5 minutes).",
+  "@uploadAllowedWithDictation": {
+    "description": "Upload page: like uploadAllowed, when voice notes work: the second sentence says that the text can also be spoken after tapping the button uploadTypeText (quoted with its exact text). '5 minutes' is the longest recording; keep the number."
+  },
+  "uploadPreparingPhotos": "Preparing photos …",
+  "@uploadPreparingPhotos": {
+    "description": "Upload page: next to a spinner while the gallery makes the chosen pictures smaller, which takes a while for many photos."
+  },
+  "uploadTextLabel": "Document text",
+  "@uploadTextLabel": {
+    "description": "Upload page, after uploadTypeText: label of the large text field for the content of a document. At most about 25 characters."
+  },
+  "uploadTextHint": "Type or paste the document's text",
+  "@uploadTextHint": {
+    "description": "Upload page: grey hint inside the empty field uploadTextLabel, when voice notes do not work right now."
+  },
+  "uploadTextHintDictation": "Type, paste or dictate the document's text",
+  "@uploadTextHintDictation": {
+    "description": "Upload page: grey hint inside the empty field uploadTextLabel, when the text can also be spoken (microphone button in the field)."
+  },
+  "uploadRecordVoiceNote": "Record voice note",
+  "@uploadRecordVoiceNote": {
+    "description": "Upload page: tooltip and screen reader text of the microphone button in the text field. Starts a recording that is turned into text."
+  },
+  "uploadSpeechUnavailable": "Voice notes aren't available right now.",
+  "@uploadSpeechUnavailable": {
+    "description": "Upload page: small grey line below the text field when the server can't turn speech into text right now. uploadCheckAgain is next to it."
+  },
+  "uploadCheckAgain": "Check again",
+  "@uploadCheckAgain": {
+    "description": "Upload page: text button next to uploadSpeechUnavailable; asks the server again whether voice notes work. Button, at most about 15 characters."
+  },
+  "uploadImport": "Add",
+  "@uploadImport": {
+    "description": "Upload page: main button in the bar below the text field; sends the typed text, which then opens as a new entry. Button, at most about 15 characters."
+  },
+  "uploadRemoveFile": "Remove file",
+  "@uploadRemoveFile": {
+    "description": "Upload page, list of chosen files: tooltip and screen reader text of the X next to a file; takes it out of the list (nothing was sent yet)."
+  },
+  "uploadAnotherPhoto": "Another photo",
+  "@uploadAnotherPhoto": {
+    "description": "Upload page, below the list of chosen files: button that opens the camera to add one more photo. Three buttons share a row and wrap; at most about 20 characters."
+  },
+  "uploadAddPhotos": "Add photos",
+  "@uploadAddPhotos": {
+    "description": "Upload page, below the list of chosen files: button that opens the gallery to add more pictures. Three buttons share a row and wrap; at most about 20 characters."
+  },
+  "uploadAddPdfs": "Add PDFs",
+  "@uploadAddPdfs": {
+    "description": "Upload page, below the list of chosen files: button that adds more PDF files. Three buttons share a row and wrap; at most about 20 characters."
+  },
+  "uploadSelection": "Upload ({count})",
+  "@uploadSelection": {
+    "description": "Upload page, below the list of chosen files: main button that sends all of them. Button, at most about 20 characters plus the number.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many files are in the list, 1 or more.",
+        "example": "3"
+      }
+    }
+  },
+  "uploadDiscardAll": "Discard all",
+  "@uploadDiscardAll": {
+    "description": "Upload page, below the list of chosen files: text button that empties the list without asking (nothing was sent yet). Button, at most about 20 characters."
+  },
+  "uploadLongBatch": "{count, plural, other{{count} files: Reading takes about {from} to {to} minutes. The app has to stay open while they are sent; reading goes on on the server.}}",
+  "@uploadLongBatch": {
+    "description": "Upload page: card below the list of chosen files from 50 files on. How long the server will take to read them, and that the app must stay open while it sends them (reading on the server goes on without the app). Only one branch, because count is always 50 or more; add branches if this language needs them.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many files are in the list, 50 or more.",
+        "example": "60"
+      },
+      "from": {
+        "type": "int",
+        "description": "The shortest time in minutes, about a third of count.",
+        "example": "20"
+      },
+      "to": {
+        "type": "int",
+        "description": "The longest time in minutes, the same as count.",
+        "example": "60"
+      }
+    }
+  },
+  "uploadProgress": "{sent} of {total} sent",
+  "@uploadProgress": {
+    "description": "Upload page: title of the card while the chosen files are sent one after another, above a progress bar. 'Sent' only: the server reads them later.",
+    "placeholders": {
+      "sent": {
+        "type": "int",
+        "description": "Files done so far, whatever came of them.",
+        "example": "3"
+      },
+      "total": {
+        "type": "int",
+        "description": "Files in this round.",
+        "example": "12"
+      }
+    }
+  },
+  "uploadDone": "{count, plural, =0{No new file sent.} =1{1 file sent. It is now being read in the background. You can follow it in the timeline.} other{{count} files sent. They are now being read in the background. You can follow them in the timeline.}}",
+  "@uploadDone": {
+    "description": "Upload page: title of the card once every chosen file has been sent. 0: none was new or possible (the lines below say why).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many files the server accepted.",
+        "example": "3"
+      }
+    }
+  },
+  "uploadCheckNewEntries": "Please check the new entries in the timeline.",
+  "@uploadCheckNewEntries": {
+    "description": "Upload page, card after sending several files to an older server that read them at once: asks to check what was read."
+  },
+  "uploadGoToTimeline": "Go to timeline",
+  "@uploadGoToTimeline": {
+    "description": "Upload page, card after sending: text button that switches to the timeline. Button, at most about 20 characters."
+  },
+  "uploadDuplicates": "{count} already uploaded",
+  "@uploadDuplicates": {
+    "description": "Upload page, card after sending: small heading above the lines of files that were uploaded before and so were not added again (not an error).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many such files, 1 or more.",
+        "example": "1"
+      }
+    }
+  },
+  "uploadNotPossible": "{count} not possible",
+  "@uploadNotPossible": {
+    "description": "Upload page, card after sending: small heading above the lines of files that could not be uploaded, each with the reason.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many such files, 1 or more.",
+        "example": "1"
+      }
+    }
+  },
+  "uploadOpenExisting": "Open existing entry",
+  "@uploadOpenExisting": {
+    "description": "Upload page: text button below a file or text that was uploaded before; opens the entry that already exists. Button, at most about 25 characters."
+  },
+  "uploadProcessing": "The document is being read.\nThis can take up to a minute.",
+  "@uploadProcessing": {
+    "description": "Upload page: below a calm animation while a typed text is being read on the server. Two lines."
+  },
+  "uploadTranscriptNotice": "Text recognized from your voice note. Please check it and change it if needed before you save.",
+  "@uploadTranscriptNotice": {
+    "description": "Upload page: card above the text field after a voice note was turned into text. The text is a machine's guess and must be checked before saving."
+  },
+  "uploadTranscriptNumbers": "Numbers and units are marked. Please check them especially carefully.",
+  "@uploadTranscriptNumbers": {
+    "description": "Upload page: bold second line of the card uploadTranscriptNotice; numbers and units are highlighted in the field."
   }
 }
