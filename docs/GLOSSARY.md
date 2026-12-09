@@ -206,6 +206,7 @@ docs/API.md, section 1 "Language of a request".
 | – | `details.min` (proposed, i18n, 2026-12-04: the inclusive lower limit of a field error with `details.reason`; none for an exclusive limit such as `amount` > 0) |
 | – | `details.reason` (proposed, i18n, 2026-12-04; only together with `details.field`, for `INVALID_REQUEST` and `WEAK_PASSWORD`): `required`, `wrong_type`, `too_short`, `too_long`, `too_many`, `out_of_range`, `invalid_format`, `unknown_value`, `unknown_field`, `not_allowed`, `duplicate`, `before_start`, `requires_amount`, `control_characters`, `no_change`, `in_future`. Not the `verification.reason` of an entry, and not `details.cause` of the app's own codes |
 | – | `details.cause` (app only, since i18n PR 2, 2026-12-04; never sent by the backend): which case of an app-only code, so that the app picks its text: `NETWORK_ERROR` `timeout`/`offline`, `PICK_FAILED` `access_denied`/`failed`, `RECORDING_FAILED` `microphone_denied`/`start`/`save`; for `UNEXPECTED_RESPONSE` the free debug text of an incomplete answer. Dart: `ErrorCause`, `ApiException.cause` (`api/api_exception.dart`) |
+| – | `details.fileNames` (app only, since i18n PR 6, 2026-12-09; never sent by the backend): for `FILE_TOO_LARGE` from the selection list of the upload page, the names of the chosen files over 10 MB, so that the app names them in its language (ARB key `errorFilesTooLarge`; the German `message` lists them as before) |
 | – | `details.routineId` (since 2026-11-23, for `ROUTINE_NAME_TAKEN`) |
 | – | `details.logId` (since 2026-11-23, for `ROUTINE_LOG_EXISTS`) |
 | – | `details.suggestionId` (proposed, stage 2, for `ROUTINE_SUGGESTION_NOT_FOUND`) |
@@ -371,7 +372,7 @@ Tight places: tab labels about 10 characters, the large button
 | 3 von 12 gesendet | 3 of 12 sent | upload progress |
 | Typ | Type | entry |
 | Quelle | Issued by | the `issuer`; not „Quellen“ of an answer |
-| Quelle unbekannt | Issuer unknown | entry |
+| Quelle unbekannt | Issuer unknown | entry; also a source of an answer without an issuer |
 | Volltext | Full text | entry |
 | Erkannte Angaben | Details found | the `facts`; „Keine Angaben erkannt.“ → „No details found.“ |
 | Angaben | Document | entry, section with type, document date and issuer |
@@ -399,18 +400,33 @@ Tight places: tab labels about 10 characters, the large button
 | Foto aufnehmen | Take photo | upload |
 | Bilder auswählen / PDFs auswählen | Choose photos / Choose PDFs | upload |
 | Text eingeben | Type text | upload |
+| Erlaubt sind … bis 10 MB oder Text bis 100 000 Zeichen. | You can add … up to 10 MB, or text up to 100,000 characters. | upload; the numbers are text in every ARB file, `upload_numbers_test` checks them against the limits |
+| Dokumentinhalt | Document text | label of the text field |
+| Sprachnotiz | voice note | a spoken note turned into text; „Sprachnotizen sind gerade nicht verfügbar.“ → „Voice notes aren't available right now.“ |
 | Sprachnotiz aufnehmen | Record voice note | upload |
-| Aufnahme läuft / Stopp | Recording / Stop | voice note |
+| Aufnahme läuft / Stopp | Recording / Stop | voice note; „Aufnahme läuft · höchstens 5 Minuten“ → „Recording · at most 5 minutes“ |
 | Importieren | Add | saves a typed or spoken text |
 | Hochladen (n) | Upload (n) | selection list |
 | Weiteres Foto / Datei entfernen / Auswahl verwerfen | Another photo / Remove file / Discard all | selection list |
-| schon vorhanden | already added | duplicate in the upload queue |
+| Bilder hinzufügen / PDFs hinzufügen | Add photos / Add PDFs | selection list |
+| 3 von 12 gesendet | 3 of 12 sent | upload queue; „sent“ only, the server reads them later |
+| schon vorhanden | already uploaded | count of duplicates in the upload queue: „1 schon vorhanden“ → „1 already uploaded“ (before i18n PR 6 proposed as „already added“) |
+| schon hochgeladen | already uploaded | a line of the upload queue: „befund.pdf: schon hochgeladen“ → „befund.pdf: already uploaded“ |
+| nicht möglich | not possible | upload queue: „1 nicht möglich“ → „1 not possible“; a line „nicht möglich: befund.pdf – Datei nicht mehr vorhanden“ → „Not possible: befund.pdf – file no longer there“ |
+| Vorhandenen Eintrag öffnen | Open existing entry | duplicate in the upload queue or the text import |
 | Zur Zeitleiste | Go to timeline | after uploading |
 | Deine Frage | Your question | question field |
-| Frage senden | Send | button |
+| Frage senden | Send question | tooltip and screen reader of the send icon (before i18n PR 6 proposed as „Send“) |
+| „…“ um Frage und Textstelle | “…” | question above the answer and an excerpt; the quotation marks are part of the ARB text, so each language uses its own |
+| Suche in deinen Dokumenten … | Searching your documents … | while the answer is prepared |
 | Quellen | Sources | the `sources` of an answer |
+| Quelle 2 anzeigen | Show source 2 | screen reader of a reference [2] in the answer text; „Quelle“ here is a source of the answer, never the issuer |
 | Textstelle anzeigen / ausblenden | Show passage / Hide passage | source |
-| Dazu finde ich nichts in deinen Dokumenten. | I can't find anything about that in your documents. | the app's own sentence for `found: false` |
+| Textstelle von Quelle 1 anzeigen / ausblenden | Show passage of source 1 / Hide passage of source 1 | screen reader of the arrow of a source |
+| Dazu finde ich nichts in deinen Dokumenten. | I can't find anything about that in your documents. | the app's own sentence for `found: false`; the app shows it instead of the server's `answer` (since i18n PR 6) |
+| Stelle im Original | place in original | the place of a value, screen reader: „Stelle im Original: 14,2 g/dl“ → „Place in original: 14,2 g/dl“; „Diese Stelle kann nicht angezeigt werden.“ → „This place can't be shown.“ |
+| Fundstelle 1 von 2 · Seite 1 | Match 1 of 2 · Page 1 | bar of the place in original; „Vorherige / Nächste Fundstelle“ → „Previous / Next match“. In the UI „Fundstelle“ is a match in the original, not the `source` of an answer and not the code name `Location` |
+| Ganzes Original öffnen | Open full original | place in original: the whole file instead of the place |
 | Routine / Neue Routine / Routine bearbeiten | Routine / New routine / Edit routine | routines |
 | Heute / Weitere Routinen | Today / Other routines | routines list |
 | Noch keine Routinen | No routines yet | routines list |
@@ -621,7 +637,7 @@ the text layer of a PDF, or OCR for photos and scans.
 | Grund, warum nicht geprüft (App) | verification reason | Dart `VerificationReason` (one value per `reason`, plus `unknown`) |
 | Status eines Felds (App) | field check status | Dart `FieldCheckStatus` (`confirmed`, `unconfirmed`, `correctedConfirmed`, `correctedUnconfirmed`, `unknown`) |
 | Fundstelle in einer Datei / in einem Text-Import (App) | page location / text location | Dart `PageLocation`, `TextLocation` (both a `Location`) |
-| Fundstelle im Original zeigen, Sprung ins Original (App) | show in original | Dart `OriginalLocationScreen`; `app/lib/screens/original_location_screen.dart`; screen reader hint from the ARB key `verificationShowInOriginal` („Im Original zeigen“; before: `showInOriginalHint`) |
+| Fundstelle im Original zeigen, Sprung ins Original (App) | show in original | Dart `OriginalLocationScreen`; `app/lib/screens/original_location_screen.dart`; screen reader hint from the ARB key `verificationShowInOriginal` („Im Original zeigen“; before: `showInOriginalHint`); the button and tooltip „Ganzes Original öffnen“ from the ARB key `originalOpenWhole` (before: the constant `openWholeOriginalLabel`) |
 | Foto bzw. Text-Import mit markierter Fundstelle (App) | photo location view / text location view | Dart `PhotoLocationView`, `TextLocationView` |
 | Markierung der Fundstellen auf einer Seite oder einem Foto (App) | location overlay | Dart `LocationOverlay`, `LocationMarksPainter`, `fittedPageRect`, `locationRect`, `focusTransform`; `app/lib/widgets/location_overlay.dart` |
 | als Bild gerenderte PDF-Seite (App) | rendered PDF page | Dart `RenderedPdfPage`, `PdfViewer.renderPage` |
@@ -1002,5 +1018,5 @@ the Dart names below are those in the code.
 | Abfragen, solange etwas gelesen wird | polling | Dart `pollPauses` (5, 10, 20, 30 s; only in the foreground); the entry view asks every 5 s | „Wird verarbeitet“, „Das Lesen dauert etwa 20 bis 60 Sekunden. Du kannst die App schließen.“, „Wird erneut verarbeitet.“, „Als geprüft markiert.“ |
 | gewählte Datei (Bild oder PDF) | picked file | Dart `PickedFile` (`name`, `path`, `length()`, `readAsBytes()`; read late), `ChosenFile`; `FileChooser.pickImages`, `FileChooser.pickPdfs` (several at once) | „Bilder auswählen“, „PDFs auswählen“, „Bilder werden vorbereitet …“ |
 | Auswahlliste vor dem Hochladen | selection list | (`screens/upload_screen.dart`; from `longBatch` = 50 files a hint how long it takes) | „Hochladen (n)“, „Weiteres Foto“, „Bilder hinzufügen“, „PDFs hinzufügen“, „Datei entfernen“, „Auswahl verwerfen“ |
-| Warteschlange auf dem Handy | upload queue | Dart `UploadQueue` (`uploads/upload_queue.dart`; one file per POST with `mode=background`), `QueueItem`, `QueueNotice` (`QueueNoticeKind.duplicate`, `.notPossible`), `QueuePause` (`QueuePauseReason.limit`, `.connection`), `UploadQueue.onLegacySingleUpload` (an older backend answered `201` without `status` for a single file: it opens for review as before) | „schon vorhanden“, „nicht möglich“, „Datei nicht mehr vorhanden“, „schon hochgeladen“, „schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen“, „schon hochgeladen, wird noch verarbeitet“, „Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es erneut versuchst.“, „Bitte prüfe die neuen Einträge in der Zeitleiste.“, „Zur Zeitleiste“ |
+| Warteschlange auf dem Handy | upload queue | Dart `UploadQueue` (`uploads/upload_queue.dart`; one file per POST with `mode=background`), `QueueItem`, `QueueNotice` (`QueueNoticeKind.duplicate`, `.notPossible`; since i18n PR 6 with a `QueueNoticeReason` instead of a stored German sentence: `fileMissing`, `tooLarge`, `notStored`, `rejected` (with the server's `error`), `duplicate`, `duplicateProcessing`, `duplicateFailed`; the kind follows from the reason, `textIn(l)` builds the line in the app's language), `QueuePause` (`QueuePauseReason.limit`, `.connection`), `UploadQueue.onLegacySingleUpload` (an older backend answered `201` without `status` for a single file: it opens for review as before) | „schon vorhanden“, „nicht möglich“, „Datei nicht mehr vorhanden“, „schon hochgeladen“, „schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen“, „schon hochgeladen, wird noch verarbeitet“, „Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es erneut versuchst.“, „Bitte prüfe die neuen Einträge in der Zeitleiste.“, „Zur Zeitleiste“ |
 | Ablage der Warteschlange | queue storage | Dart `QueueStorage`, `FileQueueStorage` (folder `upload_queue/` with `queue.json`), `QueueBase` (`.applicationSupport`, `.applicationCache`), `queueBaseDirectory` (iOS: cache, not in the iCloud backup; Android: application support) | |

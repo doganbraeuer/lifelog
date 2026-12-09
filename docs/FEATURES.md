@@ -1075,7 +1075,8 @@ stored words of the original.
 
 Answers a question about the user's own documents, only from what is in
 them, always with the sources. If nothing matches, the answer is always
-„Dazu finde ich nichts in deinen Dokumenten.“
+„Dazu finde ich nichts in deinen Dokumenten.“ (in English „I can't find
+anything about that in your documents.“), in the app's language.
 
 ### Where
 
@@ -1173,6 +1174,13 @@ Tab „Fragen“.
 - `sources` only lists the chunks the answer cites; the numbers match the
   references (they can have gaps, e.g. 1 and 3). Date and issuer of a source
   show the current, corrected values.
+- **Nothing found in the app:** with `found: false` the app shows its own
+  sentence from the ARB file (`questionNotFound`) in the app's language,
+  whatever the server's `answer` says, and no sources, even if some came
+  along (since i18n PR 6, 2026-12-09). So an English app never shows the
+  backend's German sentence. The quotation marks around the question and
+  the excerpt are part of the ARB text too („…“ in German, “…” in
+  English).
 - The threshold 0.82 was calibrated with `cmd/calibrate` on the demo data
   (45 questions): relevant questions scored 0.830–0.902, unrelated ones up
   to 0.808 ([docs/calibration](calibration/)).
@@ -1398,10 +1406,12 @@ overview.
   English if the app does not have it) or one of the app's languages, each
   named in itself; a language no native speaker has reviewed yet shows
   „(Entwurf)“. Applies at once; documents and what you type are never
-  translated. So far the login, the password, the consent, the settings,
-  the modules screen, the tab bar, the routines with their reminders, the
-  timeline, the entry with its verification and the correction dialogs are
-  translated; upload, questions and the original follow.
+  translated. Every screen of the app is translated (since i18n PR 6,
+  2026-12-09): login, password, consent, settings, modules screen, tab
+  bar, routines with their reminders, timeline, entry with its
+  verification, correction dialogs, upload with the upload queue and the
+  voice note, questions and the original. Texts the backend sends
+  (answers, its `message`) follow in PR 7.
 - „Abmelden“ → „Abmelden?“ → „Abmelden“.
 - Only in debug builds („Nur in der Entwicklerversion“): „Nächste
   Erinnerung jetzt zeigen“ shows the reminder of a routine at once: the
