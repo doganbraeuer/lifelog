@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
+import '../l10n/l10n.dart';
 
-/// Shows an [ApiException] with its message and a button to try again.
-/// The message comes from the backend (or from the client) and according
-/// to the API is meant for display.
+/// Shows an [ApiException] with its text in the app's language (from
+/// error_texts.dart) and a button to try again.
 class ErrorView extends StatelessWidget {
   const ErrorView({super.key, required this.error, this.onRetry});
 
@@ -29,7 +30,7 @@ class ErrorView extends StatelessWidget {
               color: Theme.of(context).colorScheme.error,
             ),
             const SizedBox(height: 12),
-            Text(error.message, textAlign: TextAlign.center),
+            Text(errorText(context.l10n, error), textAlign: TextAlign.center),
             if (onRetry != null) ...[
               const SizedBox(height: 16),
               FilledButton.tonal(

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
+import '../l10n/l10n.dart';
 import '../session/consent_text.dart';
 import '../session/session_controller.dart';
 
@@ -25,10 +27,11 @@ class _ConsentScreenState extends State<ConsentScreen> {
   Future<void> _agree() async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
     try {
       await SessionScope.of(context).recordConsent();
     } on ApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      messenger.showSnackBar(SnackBar(content: Text(errorText(l10n, e))));
       if (mounted) setState(() => _busy = false);
     }
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
 import '../model/entry.dart';
 import 'module_definition.dart';
 
@@ -9,11 +10,11 @@ import 'module_definition.dart';
 /// (docs/API.md); `nutrition`, `recipes` and `sport` still need to be agreed
 /// with Dogan and the backend. Inactive modules have no types yet; they are
 /// only defined once the module is built.
-const defaultModules = <ModuleDefinition>[
+final defaultModules = <ModuleDefinition>[
   ModuleDefinition(
     id: 'health',
-    name: 'Gesundheit',
-    description: 'Befunde, Arztbriefe, Laborwerte',
+    label: (l) => l.moduleHealth,
+    description: (l) => l.moduleHealthDescription,
     icon: Icons.monitor_heart_outlined,
     color: Colors.teal,
     active: true,
@@ -25,25 +26,25 @@ const defaultModules = <ModuleDefinition>[
     types: [
       TypeDefinition(
         id: 'doctor_letter',
-        name: 'Arztbrief',
+        label: (l) => l.typeDoctorLetter,
         icon: Icons.description_outlined,
         color: Color(0xFFF5A623), // orange as in the icon
       ),
       TypeDefinition(
         id: 'lab_report',
-        name: 'Laborbefund',
+        label: (l) => l.typeLabReport,
         icon: Icons.science_outlined,
         color: Color(0xFF2F80ED), // blue as in the icon
       ),
       TypeDefinition(
         id: 'prescription',
-        name: 'Rezept',
+        label: (l) => l.typePrescription,
         icon: Icons.medication_outlined,
         color: Color(0xFF7E57C2), // violet
       ),
       TypeDefinition(
         id: 'other',
-        name: 'Sonstiges',
+        label: (l) => l.typeOther,
         icon: Icons.insert_drive_file_outlined,
         // no color of its own: module color (teal)
       ),
@@ -51,8 +52,8 @@ const defaultModules = <ModuleDefinition>[
   ),
   ModuleDefinition(
     id: 'nutrition',
-    name: 'Ernährung',
-    description: 'Mahlzeiten und Nährwerte',
+    label: (l) => l.moduleNutrition,
+    description: (l) => l.moduleNutritionDescription,
     icon: Icons.eco_outlined,
     color: Color(0xFF8DC63F), // light apple green, clearly unlike teal
     active: false,
@@ -60,8 +61,8 @@ const defaultModules = <ModuleDefinition>[
   ),
   ModuleDefinition(
     id: 'recipes',
-    name: 'Rezepte',
-    description: 'Kochrezepte sammeln',
+    label: (l) => l.moduleRecipes,
+    description: (l) => l.moduleRecipesDescription,
     icon: Icons.menu_book_outlined,
     color: Colors.orange,
     active: false,
@@ -69,8 +70,8 @@ const defaultModules = <ModuleDefinition>[
   ),
   ModuleDefinition(
     id: 'sport',
-    name: 'Sport',
-    description: 'Training und Wettkämpfe',
+    label: (l) => l.moduleSport,
+    description: (l) => l.moduleSportDescription,
     icon: Icons.directions_run,
     color: Colors.blue,
     active: false,
@@ -118,10 +119,10 @@ class ModuleCatalog {
   /// Allowed types of a module; empty if the module is unknown.
   List<TypeDefinition> types(String moduleId) => byId(moduleId)?.types ?? [];
 
-  /// Display name of a type. Unknown types (e.g. from a newer backend) are
-  /// shown unchanged.
-  String typeName(String moduleId, String typeId) =>
-      byId(moduleId)?.typeById(typeId)?.name ?? typeId;
+  /// Display name of a type in the language of [l]. Unknown types (e.g.
+  /// from a newer backend) are shown unchanged, as their code.
+  String typeName(AppLocalizations l, String moduleId, String typeId) =>
+      byId(moduleId)?.typeById(typeId)?.label(l) ?? typeId;
 
   /// Icon of a type; [unknownIcon] for an unknown type or none (an entry
   /// that is not read yet).
@@ -138,13 +139,20 @@ class ModuleCatalog {
   }
 }
 
-/// How the app names an entry: the name of its type; without a type (not
-/// read yet, docs/API.md section 2) the name of the original file, and
-/// without that „Dokument“.
-String entryTitle(ModuleCatalog catalog, EntrySummary entry) {
-  if (entry.type case final type?) return catalog.typeName(entry.module, type);
+/// How the app names an entry in the language of [l]: the name of its type;
+/// without a type (not read yet, docs/API.md section 2) the name of the
+/// original file, and without that [AppLocalizations.entryTitleFallback]
+/// („Dokument“).
+String entryTitle(
+  AppLocalizations l,
+  ModuleCatalog catalog,
+  EntrySummary entry,
+) {
+  if (entry.type case final type?) {
+    return catalog.typeName(l, entry.module, type);
+  }
   final fileName = entry.fileName?.trim() ?? '';
-  return fileName.isEmpty ? 'Dokument' : fileName;
+  return fileName.isEmpty ? l.entryTitleFallback : fileName;
 }
 
 /// Provides the [ModuleCatalog] to all pages and dialogs.

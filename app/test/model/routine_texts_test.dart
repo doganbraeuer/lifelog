@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/l10n/routine_labels.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
 import 'package:lifelog/model/routine_texts.dart';
+
+import '../helpers.dart';
 
 void main() {
   group('formatAmount', () {
@@ -192,12 +195,12 @@ void main() {
     }
 
     test('interval labels for the form', () {
-      expect(intervalLabel(Frequency.hourly, 1), 'jede Stunde');
-      expect(intervalLabel(Frequency.hourly, 2), 'alle 2 Stunden');
-      expect(intervalLabel(Frequency.daily, 1), 'jeden Tag');
-      expect(intervalLabel(Frequency.daily, 3), 'jeden 3. Tag');
-      expect(intervalLabel(Frequency.weekly, 1), 'jede Woche');
-      expect(intervalLabel(Frequency.weekly, 2), 'jede 2. Woche');
+      expect(intervalLabel(de, Frequency.hourly, 1), 'jede Stunde');
+      expect(intervalLabel(de, Frequency.hourly, 2), 'alle 2 Stunden');
+      expect(intervalLabel(de, Frequency.daily, 1), 'jeden Tag');
+      expect(intervalLabel(de, Frequency.daily, 3), 'jeden 3. Tag');
+      expect(intervalLabel(de, Frequency.weekly, 1), 'jede Woche');
+      expect(intervalLabel(de, Frequency.weekly, 2), 'jede 2. Woche');
     });
 
     test('the preview with start and end', () {
@@ -256,11 +259,11 @@ void main() {
   group('labels and dates', () {
     test('status labels from the glossary', () {
       expect(
-        [for (final s in RoutineStatus.values) routineStatusLabel(s)],
+        [for (final s in RoutineStatus.values) s.label(de)],
         ['geplant', 'aktiv', 'pausiert', 'beendet'],
       );
       expect(
-        [for (final s in OccurrenceStatus.values) occurrenceStatusLabel(s)],
+        [for (final s in OccurrenceStatus.values) s.label(de)],
         ['offen', 'erledigt', 'ausgelassen', 'pausiert'],
       );
     });

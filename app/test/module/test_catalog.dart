@@ -10,31 +10,31 @@ ModuleCatalog testCatalog() {
   return ModuleCatalog([
     ModuleDefinition(
       id: health.id,
-      name: health.name,
+      label: health.label,
       description: health.description,
       icon: health.icon,
       color: health.color,
       active: true,
       types: [
         ...health.types,
-        const TypeDefinition(
+        TypeDefinition(
           id: 'vaccination_card',
-          name: 'Impfpass',
+          label: (_) => 'Impfpass',
           icon: Icons.vaccines_outlined,
         ),
       ],
     ),
-    const ModuleDefinition(
+    ModuleDefinition(
       id: 'sport',
-      name: 'Sport',
-      description: '',
+      label: (_) => 'Sport',
+      description: (_) => '',
       icon: Icons.directions_run,
       color: Colors.blue,
       active: false,
       types: [
         TypeDefinition(
           id: 'training',
-          name: 'Training',
+          label: (_) => 'Training',
           icon: Icons.fitness_center,
         ),
       ],

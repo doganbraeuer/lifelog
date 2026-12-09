@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api/api_exception.dart';
 import '../api/mock_api_client.dart';
-import '../session/password_rules.dart';
+import '../l10n/error_texts.dart';
+import '../l10n/l10n.dart';
 import '../session/session_controller.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/password_field.dart';
@@ -51,7 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = loginErrorText(e);
+        _error = errorText(context.l10n, e);
         // A wrong password is typed again from scratch.
         _password.clear();
       });
@@ -167,22 +168,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 }
-
-/// Text for an error at login. Wrong credentials always get the same
-/// sentence; a lockout adds the wait in minutes.
-String loginErrorText(ApiException error) => switch (error.code) {
-  ErrorCode.invalidCredentials => 'Benutzername oder Passwort stimmt nicht.',
-  ErrorCode.tooManyAttempts => tooManyAttemptsText(error),
-  _ => error.message,
-};
-
-/// The server's message plus „Bitte warte etwa N Minuten.“ if it sent the
-/// wait.
-String tooManyAttemptsText(ApiException error) =>
-    switch (error.retryAfterSeconds) {
-      final seconds? => '${error.message} ${waitHint(seconds)}',
-      null => error.message,
-    };
 
 class _NoticeCard extends StatelessWidget {
   const _NoticeCard({required this.text});

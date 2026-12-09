@@ -35,13 +35,3 @@ String? checkNewPassword({
   }
   return null;
 }
-
-/// Wait after too many failed attempts as a German sentence, in whole
-/// minutes rounded up and at least 1: „Bitte warte etwa 1 Minute.“,
-/// „Bitte warte etwa 3 Minuten.“
-String waitHint(int seconds) {
-  final minutes = (seconds / 60).ceil().clamp(1, 1 << 30);
-  return minutes == 1
-      ? 'Bitte warte etwa 1 Minute.'
-      : 'Bitte warte etwa $minutes Minuten.';
-}

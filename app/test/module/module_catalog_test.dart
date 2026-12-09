@@ -4,6 +4,8 @@ import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/module/module_definition.dart';
 import 'package:lifelog/module/module_catalog.dart';
 
+import '../helpers.dart';
+
 void main() {
   final catalog = ModuleCatalog.defaults();
 
@@ -53,19 +55,19 @@ void main() {
 
   group('lookup', () {
     test('module by ID', () {
-      expect(catalog.byId('health')?.name, 'Gesundheit');
-      expect(catalog.byId('nutrition')?.name, 'Ernährung');
+      expect(catalog.byId('health')?.label(de), 'Gesundheit');
+      expect(catalog.byId('nutrition')?.label(de), 'Ernährung');
       expect(catalog.byId('garden'), isNull);
     });
 
     test('type name and icon', () {
-      expect(catalog.typeName('health', 'lab_report'), 'Laborbefund');
+      expect(catalog.typeName(de, 'health', 'lab_report'), 'Laborbefund');
       expect(catalog.typeIcon('health', 'lab_report'), Icons.science_outlined);
     });
 
     test('unknown type or unknown module: ID and fallback icon', () {
-      expect(catalog.typeName('health', 'roentgenbild'), 'roentgenbild');
-      expect(catalog.typeName('garden', 'lab_report'), 'lab_report');
+      expect(catalog.typeName(de, 'health', 'roentgenbild'), 'roentgenbild');
+      expect(catalog.typeName(de, 'garden', 'lab_report'), 'lab_report');
       expect(
         catalog.typeIcon('garden', 'lab_report'),
         ModuleCatalog.unknownIcon,
@@ -76,16 +78,16 @@ void main() {
     test('a type only applies in its module', () {
       // „prescription“ is a medical prescription in health; sport does not
       // know it, so there is only the raw value there.
-      expect(catalog.typeName('health', 'prescription'), 'Rezept');
+      expect(catalog.typeName(de, 'health', 'prescription'), 'Rezept');
       expect(catalog.byId('sport')!.typeById('prescription'), isNull);
     });
   });
 
   test('duplicate module IDs are rejected', () {
-    const module = ModuleDefinition(
+    final module = ModuleDefinition(
       id: 'doppelt',
-      name: 'Doppelt',
-      description: '',
+      label: (_) => 'Doppelt',
+      description: (_) => '',
       icon: Icons.star,
       color: Colors.red,
       types: [],
@@ -97,19 +99,23 @@ void main() {
   test('a new module is just a new item', () {
     final withGarden = ModuleCatalog([
       ...defaultModules,
-      const ModuleDefinition(
+      ModuleDefinition(
         id: 'garden',
-        name: 'Garten',
-        description: 'Pflanzen und Ernten',
+        label: (_) => 'Garten',
+        description: (_) => 'Pflanzen und Ernten',
         icon: Icons.yard_outlined,
         color: Colors.lime,
         types: [
-          TypeDefinition(id: 'seeds', name: 'Saatgut', icon: Icons.grass),
+          TypeDefinition(
+            id: 'seeds',
+            label: (_) => 'Saatgut',
+            icon: Icons.grass,
+          ),
         ],
         active: true,
       ),
     ]);
-    expect(withGarden.typeName('garden', 'seeds'), 'Saatgut');
+    expect(withGarden.typeName(de, 'garden', 'seeds'), 'Saatgut');
     expect(withGarden.modules, hasLength(5));
   });
 
@@ -125,10 +131,13 @@ void main() {
     );
 
     test('type name, else file name, else „Dokument“', () {
-      expect(entryTitle(catalog, entry('lab_report', 'a.pdf')), 'Laborbefund');
-      expect(entryTitle(catalog, entry(null, 'befund.pdf')), 'befund.pdf');
-      expect(entryTitle(catalog, entry(null, null)), 'Dokument');
-      expect(entryTitle(catalog, entry(null, '  ')), 'Dokument');
+      expect(
+        entryTitle(de, catalog, entry('lab_report', 'a.pdf')),
+        'Laborbefund',
+      );
+      expect(entryTitle(de, catalog, entry(null, 'befund.pdf')), 'befund.pdf');
+      expect(entryTitle(de, catalog, entry(null, null)), 'Dokument');
+      expect(entryTitle(de, catalog, entry(null, '  ')), 'Dokument');
     });
 
     test('without a type: unknown icon and the module color', () {

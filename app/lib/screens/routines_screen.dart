@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
@@ -163,7 +166,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         );
         occurrence = list.occurrences.where(sameOccurrence).firstOrNull;
       } on ApiException catch (e) {
-        if (mounted) _show(e.message);
+        if (mounted) _show(errorText(context.l10n, e));
         return;
       }
     }
@@ -263,7 +266,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
       _sync?.cancelReminderOf(routine.id, occurrence.dueAt);
       _report(routine, result);
     } on ApiException catch (e) {
-      if (mounted) _show(e.message);
+      if (mounted) _show(errorText(context.l10n, e));
     } finally {
       if (mounted) setState(() => _busy.remove(routine.id));
     }
@@ -289,7 +292,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   void _report(Routine routine, LogResult result) {
     final log = result.log;
     if (log == null) {
-      _show(result.alreadyLoggedMessage!);
+      _show(errorText(context.l10n, result.alreadyLogged!));
       return;
     }
     final what = log.status == LogStatus.done ? 'erledigt' : 'ausgelassen';
@@ -340,7 +343,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     try {
       await widget.api.deleteRoutineLog(routine.id, log.id);
     } on ApiException catch (e) {
-      if (mounted) _show(e.message);
+      if (mounted) _show(errorText(context.l10n, e));
     }
     if (mounted) _changed();
   }
@@ -429,7 +432,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
                   Icons.error_outline,
                   color: theme.colorScheme.error,
                 ),
-                title: Text(error.message),
+                title: Text(errorText(context.l10n, error)),
                 trailing: TextButton(
                   onPressed: reload,
                   child: const Text('Erneut versuchen'),
@@ -693,15 +696,18 @@ class _OtherRoutineTile extends StatelessWidget {
   /// Tap: the routine's detail.
   final VoidCallback onOpen;
 
-  String _state() {
+  String _state(Locale locale) {
     switch (routine.status) {
       case RoutineStatus.paused:
         final until = routine.pauseOn(today)?.until;
-        return until == null ? 'pausiert' : 'pausiert bis ${until.display}';
+        return until == null
+            ? 'pausiert'
+            : 'pausiert bis ${formatDate(until, locale)}';
       case RoutineStatus.upcoming:
-        return 'beginnt am ${routine.startDate.display}';
+        return 'beginnt am ${formatDate(routine.startDate, locale)}';
       case RoutineStatus.ended:
-        return 'beendet am ${routine.endDate?.display ?? ''}';
+        final end = routine.endDate;
+        return 'beendet am ${end == null ? '' : formatDate(end, locale)}';
       case RoutineStatus.active:
         final next = this.next;
         return next == null
@@ -719,7 +725,8 @@ class _OtherRoutineTile extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         title: Text(routine.name, style: theme.textTheme.titleLarge),
         subtitle: Text(
-          '${_state()}\n${capitalize(describeSchedule(routine.schedule))}',
+          '${_state(context.appLocale)}\n'
+          '${capitalize(describeSchedule(routine.schedule))}',
           style: theme.textTheme.bodyLarge,
         ),
         isThreeLine: true,

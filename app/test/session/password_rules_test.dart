@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/l10n/error_texts.dart';
 import 'package:lifelog/session/password_rules.dart';
+
+import '../helpers.dart';
 
 String? check(
   String next, {
@@ -57,15 +60,15 @@ void main() {
 
   group('waitHint', () {
     test('singular for one minute, plural otherwise, rounded up', () {
-      expect(waitHint(1), 'Bitte warte etwa 1 Minute.');
-      expect(waitHint(60), 'Bitte warte etwa 1 Minute.');
-      expect(waitHint(61), 'Bitte warte etwa 2 Minuten.');
-      expect(waitHint(180), 'Bitte warte etwa 3 Minuten.');
-      expect(waitHint(900), 'Bitte warte etwa 15 Minuten.');
+      expect(waitHint(de, 1), 'Bitte warte etwa 1 Minute.');
+      expect(waitHint(de, 60), 'Bitte warte etwa 1 Minute.');
+      expect(waitHint(de, 61), 'Bitte warte etwa 2 Minuten.');
+      expect(waitHint(de, 180), 'Bitte warte etwa 3 Minuten.');
+      expect(waitHint(de, 900), 'Bitte warte etwa 15 Minuten.');
     });
 
     test('0 seconds still says one minute', () {
-      expect(waitHint(0), 'Bitte warte etwa 1 Minute.');
+      expect(waitHint(de, 0), 'Bitte warte etwa 1 Minute.');
     });
   });
 }

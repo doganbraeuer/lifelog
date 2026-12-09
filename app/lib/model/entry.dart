@@ -44,7 +44,8 @@ enum EntryStatus {
 }
 
 /// Why reading a failed entry failed (`error`): code and German message, the
-/// same as a synchronous upload answers.
+/// same as a synchronous upload answers. Shown through `entryErrorText` in
+/// `lib/l10n/error_texts.dart`.
 class EntryError {
   const EntryError({required this.code, required this.message});
 

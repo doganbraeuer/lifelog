@@ -1,21 +1,8 @@
-import '../api/api_client.dart';
-import 'entry.dart';
+import 'dart:ui';
 
-/// German month names for display (without `intl`).
-const monthNames = [
-  'Januar',
-  'Februar',
-  'März',
-  'April',
-  'Mai',
-  'Juni',
-  'Juli',
-  'August',
-  'September',
-  'Oktober',
-  'November',
-  'Dezember',
-];
+import '../api/api_client.dart';
+import '../l10n/formats.dart';
+import 'entry.dart';
 
 /// Title of the group for entries without a document date.
 const noDateTitle = 'Ohne Datum';
@@ -45,7 +32,13 @@ class TimelineGroup {
 ///   group [notReadyTitle] at the top, in the order of the backend, for
 ///   both sorts. An entry without a known status (older backend) counts as
 ///   read.
-List<TimelineGroup> groupTimeline(List<EntrySummary> entries, Sort sort) {
+/// - The month titles are in the language [locale] (`formatMonthYear`):
+///   de „Oktober 2026“, en „October 2026“.
+List<TimelineGroup> groupTimeline(
+  List<EntrySummary> entries,
+  Sort sort,
+  Locale locale,
+) {
   final groups = <(String, List<EntrySummary>)>[];
   final notReady = <EntrySummary>[];
   final withoutDate = <EntrySummary>[];
@@ -54,7 +47,7 @@ List<TimelineGroup> groupTimeline(List<EntrySummary> entries, Sort sort) {
       notReady.add(entry);
       continue;
     }
-    final title = _monthTitle(entry, sort);
+    final title = _monthTitle(entry, sort, locale);
     if (title == null) {
       withoutDate.add(entry);
     } else if (groups.isNotEmpty && groups.last.$1 == title) {
@@ -73,14 +66,14 @@ List<TimelineGroup> groupTimeline(List<EntrySummary> entries, Sort sort) {
   ];
 }
 
-String? _monthTitle(EntrySummary entry, Sort sort) {
+String? _monthTitle(EntrySummary entry, Sort sort, Locale locale) {
   switch (sort) {
     case Sort.documentDate:
       final date = entry.documentDate;
       if (date == null) return null;
-      return '${monthNames[date.month - 1]} ${date.year}';
+      return formatMonthYear(date.year, date.month, locale);
     case Sort.importedAt:
       final local = entry.importedAt.toLocal();
-      return '${monthNames[local.month - 1]} ${local.year}';
+      return formatMonthYear(local.year, local.month, locale);
   }
 }

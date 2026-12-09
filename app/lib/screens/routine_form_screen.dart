@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
+import '../l10n/formats.dart';
+import '../l10n/l10n.dart';
+import '../l10n/routine_labels.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/routine_texts.dart';
@@ -181,7 +185,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _errors[_partOf(e)] = e.message;
+        _errors[_partOf(e)] = errorText(context.l10n, e);
       });
     }
   }
@@ -382,7 +386,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
               ),
               Expanded(
                 child: Text(
-                  intervalLabel(_frequency, _interval),
+                  intervalLabel(context.l10n, _frequency, _interval),
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleLarge,
                 ),
@@ -501,7 +505,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                       });
                     }
                   },
-            child: Text('Beginn: ${_start.display}'),
+            child: Text('Beginn: ${formatDate(_start, context.appLocale)}'),
           ),
           ?error(_Part.start),
           const SizedBox(height: 12),
@@ -527,7 +531,9 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
                           }
                         },
                   child: Text(
-                    _end == null ? 'Ende: ohne' : 'Ende: ${_end!.display}',
+                    _end == null
+                        ? 'Ende: ohne'
+                        : 'Ende: ${formatDate(_end!, context.appLocale)}',
                   ),
                 ),
               ),
