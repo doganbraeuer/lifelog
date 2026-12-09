@@ -283,7 +283,7 @@ void main() {
     void expectEnglishNotice(WidgetTester tester) {
       final english = consentParagraphs(en);
       expect(english, hasLength(7));
-      for (final text in [...english, 'Version 2026-11-26']) {
+      for (final text in [...english, 'Version 2026-12-09']) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
       for (final text in [
@@ -322,7 +322,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // The same version as in German.
-      expect(mock.userForTest('admin').consentVersion, '2026-11-26');
+      expect(mock.userForTest('admin').consentVersion, '2026-12-09');
       expect(find.text('Before you start'), findsNothing);
     });
 

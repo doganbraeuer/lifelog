@@ -1225,7 +1225,7 @@ App start
 │     ├── 401 ────────────────────────► „Anmelden“ + „Bitte melde dich erneut an.“
 │     ├── no network / 5xx ───────────► error with „Erneut versuchen“ (token kept)
 │     ├── mustChangePassword ─────────► „Eigenes Passwort festlegen“
-│     ├── consentVersion ≠ 2026-11-26 ► „Bevor du startest“
+│     ├── consentVersion ≠ 2026-12-09 ► „Bevor du startest“
 │     └── otherwise ──────────────────► „Lifelog“ (modules), ⚙ „Einstellungen“
 ```
 
@@ -1355,7 +1355,12 @@ new version. Read-only under „Einstellungen“ → „Hinweis zum Datenschutz�
 
 - The text is in the ARB files (`app/lib/l10n/app_<language>.arb`,
   `consentP1` to `consentP7`), its version (`consentVersion =
-  "2026-11-26"`) in `app/lib/session/consent_text.dart`.
+  "2026-12-09"`) in `app/lib/session/consent_text.dart`.
+- Version 2026-12-09 (until then 2026-11-26) corrects „Wie lange“: instead
+  of „Es gibt keine Sicherungskopie“ it names the nightly encrypted backup
+  on the server in Germany (kept 14 days, docs/SERVER.md), and that deleted
+  data is gone from the backups after 14 days at the latest. Everybody
+  agrees once more.
 - Version 2026-11-26 (until then 2026-11-23) adds [routines](#16-routines)
   (API.md §5, 2026-11-23, point 13): routines and their logs (done,
   skipped, amounts) are stored in MongoDB Atlas in Frankfurt and do not go

@@ -1271,7 +1271,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get consentP5 =>
-      'Wie lange: Nach der Testphase löschen wir alles, außer du möchtest dein Konto behalten. Es gibt keine Sicherungskopie. Bei einem technischen Fehler können Daten verloren gehen.';
+      'Wie lange: Nach der Testphase löschen wir alles, außer du möchtest dein Konto behalten. Damit bei einem technischen Fehler nichts verloren geht, sichern wir die Datenbank jede Nacht verschlüsselt auf unserem Server in Deutschland. Jede Sicherung wird nach 14 Tagen gelöscht. Was du löschst, ist also spätestens nach 14 Tagen auch aus den Sicherungen verschwunden.';
 
   @override
   String consentP6(String email) {
