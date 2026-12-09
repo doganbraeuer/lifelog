@@ -606,8 +606,8 @@ class _SourceCardState extends State<_SourceCard> {
             ],
           ),
           // The height glides along instead of the sources below jumping.
-          AnimatedSize(
-            duration: motionDuration(context, Durations.medium2),
+          GlidingSize(
+            duration: Durations.medium2,
             curve: Easing.emphasizedDecelerate,
             alignment: Alignment.topCenter,
             onEnd: _expansionEnded,

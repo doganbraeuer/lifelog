@@ -18,6 +18,42 @@ bool motionDisabled(BuildContext context) =>
 Duration motionDuration(BuildContext context, Duration duration) =>
     motionDisabled(context) ? Duration.zero : duration;
 
+/// [AnimatedSize] while animations are on: the size glides to the new one.
+/// With „Animationen entfernen“ the size changes at once, without an
+/// AnimatedSize: one with `Duration.zero` finishes inside its own layout and
+/// asks for a new layout there, which Flutter reports as an error in debug
+/// builds.
+class GlidingSize extends StatelessWidget {
+  const GlidingSize({
+    super.key,
+    required this.duration,
+    required this.curve,
+    this.alignment = Alignment.center,
+    this.onEnd,
+    required this.child,
+  });
+
+  final Duration duration;
+  final Curve curve;
+  final AlignmentGeometry alignment;
+
+  /// Called when the size has glided to its end; not with animations off.
+  final VoidCallback? onEnd;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (motionDisabled(context)) return child;
+    return AnimatedSize(
+      duration: duration,
+      curve: curve,
+      alignment: alignment,
+      onEnd: onEnd,
+      child: child,
+    );
+  }
+}
+
 /// Soft switch between states in the style of "fade through": the old one
 /// fades out quickly, the new one fades in and grows slightly from 92 % to
 /// 100 %. The child needs its own `Key` per state, otherwise there is no

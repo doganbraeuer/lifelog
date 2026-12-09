@@ -399,8 +399,8 @@ class _UploadScreenState extends State<UploadScreen> {
                 ),
                 // The error card appears and disappears softly; the height
                 // glides along instead of the content below jumping.
-                AnimatedSize(
-                  duration: motionDuration(context, Durations.medium2),
+                GlidingSize(
+                  duration: Durations.medium2,
                   curve: Easing.emphasizedDecelerate,
                   alignment: Alignment.topCenter,
                   child: FadeThroughSwitcher(
