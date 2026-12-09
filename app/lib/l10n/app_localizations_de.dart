@@ -1734,4 +1734,59 @@ class AppLocalizationsDe extends AppLocalizations {
   String verificationEngineCheckedAt(String engine, String dateTime) {
     return 'Programm: $engine · Geprüft: $dateTime';
   }
+
+  @override
+  String correctionDetected(String type) {
+    return '$type (erkannt)';
+  }
+
+  @override
+  String get correctionPickDate => 'Datum wählen';
+
+  @override
+  String get correctionRemoveDate => 'Datum entfernen';
+
+  @override
+  String correctionRestoreDate(String date) {
+    return 'Erkanntes Datum wiederherstellen: $date';
+  }
+
+  @override
+  String get correctionRestoreNoDate =>
+      'Erkanntes Datum wiederherstellen: kein Datum';
+
+  @override
+  String get correctionPickDocumentDate => 'Dokumentdatum wählen';
+
+  @override
+  String get correctionIssuerHelp => 'Leer lassen, um die Quelle zu entfernen.';
+
+  @override
+  String get correctionValue => 'Wert';
+
+  @override
+  String get correctionUnit => 'Einheit';
+
+  @override
+  String get correctionValueHelp => 'Genau wie auf dem Dokument, z. B. „<0,5“.';
+
+  @override
+  String get correctionUnitHelp => 'Leer lassen, wenn es keine Einheit gibt.';
+
+  @override
+  String get correctionClearIssuer => 'Quelle leeren';
+
+  @override
+  String get correctionClearValue => 'Wert leeren';
+
+  @override
+  String get correctionClearUnit => 'Einheit leeren';
+
+  @override
+  String correctionUseDetected(String value) {
+    return 'Erkannten Wert übernehmen: $value';
+  }
+
+  @override
+  String get correctionUseDetectedEmpty => 'Erkannten Wert übernehmen: leer';
 }

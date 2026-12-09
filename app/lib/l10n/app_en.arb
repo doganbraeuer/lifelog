@@ -2656,5 +2656,90 @@
         "example": "Nov 3, 2026, 7:42 PM"
       }
     }
+  },
+  "correctionDetected": "{type} (detected)",
+  "@correctionDetected": {
+    "description": "Dialog correctionType: the type in the list that Lifelog detected at first, if the user changed the type before.",
+    "placeholders": {
+      "type": {
+        "type": "String",
+        "description": "Name of the type in the app's language.",
+        "example": "Lab report"
+      }
+    }
+  },
+  "correctionPickDate": "Choose date",
+  "@correctionPickDate": {
+    "description": "Choice after correctionDocumentDate (bottom sheet): opens the date picker."
+  },
+  "correctionRemoveDate": "Remove date",
+  "@correctionRemoveDate": {
+    "description": "Choice after correctionDocumentDate: the entry gets no document date."
+  },
+  "correctionRestoreDate": "Restore detected date: {date}",
+  "@correctionRestoreDate": {
+    "description": "Choice after correctionDocumentDate: back to the date Lifelog detected at first.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The detected date in the app's language.",
+        "example": "Oct 14, 2026"
+      }
+    }
+  },
+  "correctionRestoreNoDate": "Restore detected date: no date",
+  "@correctionRestoreNoDate": {
+    "description": "Choice after correctionDocumentDate: like correctionRestoreDate, if Lifelog detected no date at first."
+  },
+  "correctionPickDocumentDate": "Choose document date",
+  "@correctionPickDocumentDate": {
+    "description": "Date picker after correctionPickDate: its title."
+  },
+  "correctionIssuerHelp": "Leave empty to remove the issuer.",
+  "@correctionIssuerHelp": {
+    "description": "Dialog correctionIssuer: help below the text field."
+  },
+  "correctionValue": "Value",
+  "@correctionValue": {
+    "description": "Dialog correctionFact: label of the text field for the value of a detail found."
+  },
+  "correctionUnit": "Unit",
+  "@correctionUnit": {
+    "description": "Dialog correctionFact: label of the text field for the unit of a detail found."
+  },
+  "correctionValueHelp": "Exactly as on the document, e.g. “<0.5”.",
+  "@correctionValueHelp": {
+    "description": "Dialog correctionFact: help below the value field. The example is how a value is written on a document in this language."
+  },
+  "correctionUnitHelp": "Leave empty if there is no unit.",
+  "@correctionUnitHelp": {
+    "description": "Dialog correctionFact: help below the unit field."
+  },
+  "correctionClearIssuer": "Clear issuer",
+  "@correctionClearIssuer": {
+    "description": "Dialog correctionIssuer: tooltip of the button that empties the text field."
+  },
+  "correctionClearValue": "Clear value",
+  "@correctionClearValue": {
+    "description": "Dialog correctionFact: tooltip of the button that empties the value field."
+  },
+  "correctionClearUnit": "Clear unit",
+  "@correctionClearUnit": {
+    "description": "Dialog correctionFact: tooltip of the button that empties the unit field."
+  },
+  "correctionUseDetected": "Use detected value: {value}",
+  "@correctionUseDetected": {
+    "description": "Correction dialogs: button below a field the user changed before; puts back what Lifelog detected at first.",
+    "placeholders": {
+      "value": {
+        "type": "String",
+        "description": "What Lifelog detected, as on the document; never translated.",
+        "example": "6,3"
+      }
+    }
+  },
+  "correctionUseDetectedEmpty": "Use detected value: empty",
+  "@correctionUseDetectedEmpty": {
+    "description": "Correction dialogs: like correctionUseDetected, if Lifelog detected nothing there."
   }
 }

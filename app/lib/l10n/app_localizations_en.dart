@@ -1713,4 +1713,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String verificationEngineCheckedAt(String engine, String dateTime) {
     return 'Program: $engine · Checked: $dateTime';
   }
+
+  @override
+  String correctionDetected(String type) {
+    return '$type (detected)';
+  }
+
+  @override
+  String get correctionPickDate => 'Choose date';
+
+  @override
+  String get correctionRemoveDate => 'Remove date';
+
+  @override
+  String correctionRestoreDate(String date) {
+    return 'Restore detected date: $date';
+  }
+
+  @override
+  String get correctionRestoreNoDate => 'Restore detected date: no date';
+
+  @override
+  String get correctionPickDocumentDate => 'Choose document date';
+
+  @override
+  String get correctionIssuerHelp => 'Leave empty to remove the issuer.';
+
+  @override
+  String get correctionValue => 'Value';
+
+  @override
+  String get correctionUnit => 'Unit';
+
+  @override
+  String get correctionValueHelp => 'Exactly as on the document, e.g. “<0.5”.';
+
+  @override
+  String get correctionUnitHelp => 'Leave empty if there is no unit.';
+
+  @override
+  String get correctionClearIssuer => 'Clear issuer';
+
+  @override
+  String get correctionClearValue => 'Clear value';
+
+  @override
+  String get correctionClearUnit => 'Clear unit';
+
+  @override
+  String correctionUseDetected(String value) {
+    return 'Use detected value: $value';
+  }
+
+  @override
+  String get correctionUseDetectedEmpty => 'Use detected value: empty';
 }

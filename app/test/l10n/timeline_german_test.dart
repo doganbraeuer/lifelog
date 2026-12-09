@@ -353,4 +353,46 @@ void main() {
       );
     });
   });
+
+  // Titles of the dialogs: correctionType, correctionIssuer and
+  // correctionFact in the group 'entry'.
+  group('correction dialogs', () {
+    test('type and document date', () {
+      expect(de.correctionDetected('Laborbefund'), 'Laborbefund (erkannt)');
+      expect(de.correctionPickDate, 'Datum wählen');
+      expect(de.correctionRemoveDate, 'Datum entfernen');
+      expect(
+        de.correctionRestoreDate('14.10.2026'),
+        'Erkanntes Datum wiederherstellen: 14.10.2026',
+      );
+      expect(
+        de.correctionRestoreNoDate,
+        'Erkanntes Datum wiederherstellen: kein Datum',
+      );
+      expect(de.correctionPickDocumentDate, 'Dokumentdatum wählen');
+    });
+
+    test('issuer, value and unit', () {
+      expect(
+        de.correctionIssuerHelp,
+        'Leer lassen, um die Quelle zu entfernen.',
+      );
+      expect(de.correctionValue, 'Wert');
+      expect(de.correctionUnit, 'Einheit');
+      expect(
+        de.correctionValueHelp,
+        'Genau wie auf dem Dokument, z. B. „<0,5“.',
+      );
+      expect(de.correctionUnitHelp, 'Leer lassen, wenn es keine Einheit gibt.');
+      expect(de.errorFieldFactValueEmpty, 'Der Wert darf nicht leer sein.');
+    });
+
+    test('clear buttons and the detected value', () {
+      expect(de.correctionClearIssuer, 'Quelle leeren');
+      expect(de.correctionClearValue, 'Wert leeren');
+      expect(de.correctionClearUnit, 'Einheit leeren');
+      expect(de.correctionUseDetected('6,3'), 'Erkannten Wert übernehmen: 6,3');
+      expect(de.correctionUseDetectedEmpty, 'Erkannten Wert übernehmen: leer');
+    });
+  });
 }

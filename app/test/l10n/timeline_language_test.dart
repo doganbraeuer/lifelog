@@ -111,12 +111,12 @@ List<String> contentOf(Entry entry) => [
   ?entry.verification.engine,
 ];
 
-/// The pencil's dialog is saved (its texts follow in step C).
+/// „Save“ in the pencil's dialog.
 Future<void> saveDialog(WidgetTester tester) async {
   await tester.tap(
     find.descendant(
       of: find.byType(AlertDialog),
-      matching: find.byType(FilledButton),
+      matching: find.widgetWithText(FilledButton, 'Save'),
     ),
   );
   await tester.pumpAndSettle();
@@ -909,6 +909,147 @@ void main() {
         isSemantics(hint: 'Show in original', hasTapAction: true),
       );
       semantics.dispose();
+    });
+  });
+
+  group('correction dialogs', () {
+    Finder inDialog(Finder finder) =>
+        find.descendant(of: find.byType(AlertDialog), matching: finder);
+
+    Future<void> openOther(WidgetTester tester) async {
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      unawaited(
+        tester
+            .state<TimelineScreenState>(find.byType(TimelineScreen))
+            .openEntry(otherId),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('type: title, the detected type, „Cancel“ and „Save“', (
+      tester,
+    ) async {
+      final mock = fastMock();
+      await mock.correct(labReportId, const EntryPatch(type: 'doctor_letter'));
+      final lab = await mock.getEntry(labReportId);
+      await openEntryInEnglish(tester, mock, labReportId);
+
+      await tester.tap(find.byTooltip('Change type'));
+      await tester.pumpAndSettle();
+      expect(inDialog(find.text('Change type')), findsOneWidget);
+      expect(inDialog(find.text('Type')), findsOneWidget);
+      expect(inDialog(find.text('Cancel')), findsOneWidget);
+      expect(inDialog(find.text('Save')), findsOneWidget);
+      expectNoGerman(tester, content: contentOf(lab));
+
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      expect(find.text('Lab report (detected)'), findsWidgets);
+      expectNoGerman(tester, content: contentOf(lab));
+    });
+
+    testWidgets('document date: the choices and the date picker', (
+      tester,
+    ) async {
+      final mock = fastMock();
+      await mock.correct(
+        labReportId,
+        EntryPatch(documentDate: Value(PlainDate(2026, 10, 15))),
+      );
+      await mock.correct(
+        otherId,
+        EntryPatch(documentDate: Value(PlainDate(2026, 10, 1))),
+      );
+      final lab = await mock.getEntry(labReportId);
+      await openEntryInEnglish(tester, mock, labReportId);
+
+      await tester.tap(find.byTooltip('Change document date'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose date'), findsOneWidget);
+      expect(find.text('Remove date'), findsOneWidget);
+      expect(find.text('Restore detected date: Oct 14, 2026'), findsOneWidget);
+      expectNoGerman(tester, content: contentOf(lab));
+
+      await tester.tap(find.text('Choose date'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose document date'), findsOneWidget);
+      expectNoGerman(tester, content: contentOf(lab));
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await openOther(tester);
+      await tester.tap(find.byTooltip('Change document date'));
+      await tester.pumpAndSettle();
+      expect(find.text('Restore detected date: no date'), findsOneWidget);
+    });
+
+    testWidgets('issuer: label, help, clear button and the detected value', (
+      tester,
+    ) async {
+      final mock = fastMock();
+      await mock.correct(
+        labReportId,
+        const EntryPatch(issuer: Value('Labor Beispiel')),
+      );
+      await mock.correct(
+        otherId,
+        const EntryPatch(issuer: Value('Praxis Beispiel')),
+      );
+      final lab = await mock.getEntry(labReportId);
+      await openEntryInEnglish(tester, mock, labReportId);
+
+      await tester.tap(find.byTooltip('Change issuer'));
+      await tester.pumpAndSettle();
+      expect(inDialog(find.text('Change issuer')), findsOneWidget);
+      expect(inDialog(find.text('Issued by')), findsOneWidget);
+      expect(find.text('Leave empty to remove the issuer.'), findsOneWidget);
+      expect(find.byTooltip('Clear issuer'), findsOneWidget);
+      expect(
+        find.text('Use detected value: Labor Muster GmbH, Salzburg'),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: contentOf(lab));
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await openOther(tester);
+      await tester.tap(find.byTooltip('Change issuer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Use detected value: empty'), findsOneWidget);
+    });
+
+    testWidgets('a detail: value, unit, help, clear buttons, and an empty '
+        'value', (tester) async {
+      final mock = fastMock();
+      await mock.correct(
+        labReportId,
+        const EntryPatch(facts: [FactPatch('f2', unit: Value('g/l'))]),
+      );
+      final lab = await mock.getEntry(labReportId);
+      await openEntryInEnglish(tester, mock, labReportId);
+
+      await tester.tap(find.byTooltip('Change Leukozyten'));
+      await tester.pumpAndSettle();
+      expect(inDialog(find.text('Change Leukozyten')), findsOneWidget);
+      expect(inDialog(find.text('Value')), findsOneWidget);
+      expect(inDialog(find.text('Unit')), findsOneWidget);
+      expect(
+        find.text('Exactly as on the document, e.g. “<0.5”.'),
+        findsOneWidget,
+      );
+      expect(find.text('Leave empty if there is no unit.'), findsOneWidget);
+      expect(find.byTooltip('Clear value'), findsOneWidget);
+      expect(find.byTooltip('Clear unit'), findsOneWidget);
+      expect(find.text('Use detected value: 6,3'), findsOneWidget);
+      expect(find.text('Use detected value: G/l'), findsOneWidget);
+      expectNoGerman(tester, content: contentOf(lab));
+
+      await tester.tap(find.byTooltip('Clear value'));
+      await tester.pumpAndSettle();
+      await saveDialog(tester);
+      expect(find.text("The value can't be empty."), findsOneWidget);
+      expectNoGerman(tester, content: contentOf(lab));
     });
   });
 }

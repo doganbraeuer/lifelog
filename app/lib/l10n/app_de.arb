@@ -452,5 +452,21 @@
   "verificationShowInOriginal": "Im Original zeigen",
   "verificationEngine": "Programm: {engine}",
   "verificationCheckedAt": "Geprüft: {dateTime}",
-  "verificationEngineCheckedAt": "Programm: {engine} · Geprüft: {dateTime}"
+  "verificationEngineCheckedAt": "Programm: {engine} · Geprüft: {dateTime}",
+  "correctionDetected": "{type} (erkannt)",
+  "correctionPickDate": "Datum wählen",
+  "correctionRemoveDate": "Datum entfernen",
+  "correctionRestoreDate": "Erkanntes Datum wiederherstellen: {date}",
+  "correctionRestoreNoDate": "Erkanntes Datum wiederherstellen: kein Datum",
+  "correctionPickDocumentDate": "Dokumentdatum wählen",
+  "correctionIssuerHelp": "Leer lassen, um die Quelle zu entfernen.",
+  "correctionValue": "Wert",
+  "correctionUnit": "Einheit",
+  "correctionValueHelp": "Genau wie auf dem Dokument, z. B. „<0,5“.",
+  "correctionUnitHelp": "Leer lassen, wenn es keine Einheit gibt.",
+  "correctionClearIssuer": "Quelle leeren",
+  "correctionClearValue": "Wert leeren",
+  "correctionClearUnit": "Einheit leeren",
+  "correctionUseDetected": "Erkannten Wert übernehmen: {value}",
+  "correctionUseDetectedEmpty": "Erkannten Wert übernehmen: leer"
 }

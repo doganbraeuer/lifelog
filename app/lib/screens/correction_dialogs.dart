@@ -62,20 +62,20 @@ class _TypeDialogState extends State<_TypeDialog> {
       for (final t in catalog.types(widget.moduleId)) t.id,
       widget.current,
     };
-    String name(String type) =>
-        catalog.typeName(context.l10n, widget.moduleId, type);
+    final l = context.l10n;
+    String name(String type) => catalog.typeName(l, widget.moduleId, type);
     return AlertDialog(
-      title: const Text('Typ korrigieren'),
+      title: Text(l.correctionType),
       content: DropdownButtonFormField<String>(
         initialValue: _selection,
-        decoration: const InputDecoration(labelText: 'Typ'),
+        decoration: InputDecoration(labelText: l.entryFieldType),
         items: [
           for (final type in types)
             DropdownMenuItem(
               value: type,
               child: Text(
                 type == widget.recognized
-                    ? '${name(type)} (erkannt)'
+                    ? l.correctionDetected(name(type))
                     : name(type),
               ),
             ),
@@ -85,11 +85,11 @@ class _TypeDialogState extends State<_TypeDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l.commonCancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _selection),
-          child: const Text('Speichern'),
+          child: Text(l.commonSave),
         ),
       ],
     );
@@ -118,33 +118,38 @@ Future<Value<PlainDate?>?> showDocumentDateDialog(
   final action = await showModalBottomSheet<_DateAction>(
     context: context,
     showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.calendar_month_outlined),
-            title: const Text('Datum wählen'),
-            onTap: () => Navigator.pop(context, _DateAction.pick),
-          ),
-          if (current != null)
+    builder: (context) {
+      final l = context.l10n;
+      return SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             ListTile(
-              leading: const Icon(Icons.event_busy_outlined),
-              title: const Text('Datum entfernen'),
-              onTap: () => Navigator.pop(context, _DateAction.remove),
+              leading: const Icon(Icons.calendar_month_outlined),
+              title: Text(l.correctionPickDate),
+              onTap: () => Navigator.pop(context, _DateAction.pick),
             ),
-          if (recognized != null)
-            ListTile(
-              leading: const Icon(Icons.undo),
-              title: Text(
-                'Erkanntes Datum wiederherstellen: '
-                '${recognized.value == null ? 'kein Datum' : formatDate(recognized.value!, context.appLocale)}',
+            if (current != null)
+              ListTile(
+                leading: const Icon(Icons.event_busy_outlined),
+                title: Text(l.correctionRemoveDate),
+                onTap: () => Navigator.pop(context, _DateAction.remove),
               ),
-              onTap: () => Navigator.pop(context, _DateAction.restore),
-            ),
-        ],
-      ),
-    ),
+            if (recognized != null)
+              ListTile(
+                leading: const Icon(Icons.undo),
+                title: Text(switch (recognized.value) {
+                  final date? => l.correctionRestoreDate(
+                    formatDate(date, context.appLocale),
+                  ),
+                  null => l.correctionRestoreNoDate,
+                }),
+                onTap: () => Navigator.pop(context, _DateAction.restore),
+              ),
+          ],
+        ),
+      );
+    },
   );
   if (action == null || !context.mounted) return null;
 
@@ -159,7 +164,7 @@ Future<Value<PlainDate?>?> showDocumentDateDialog(
         initialDate: initialPickerDate(current, DateTime.now()),
         firstDate: firstPickerDate,
         lastDate: lastPickerDate,
-        helpText: 'Dokumentdatum wählen',
+        helpText: context.l10n.correctionPickDocumentDate,
       );
       // Only take year, month and day, no time zone (see PlainDate).
       return chosen == null ? null : Value(PlainDate.fromDateTime(chosen));
@@ -224,16 +229,18 @@ class _IssuerDialogState extends State<_IssuerDialog> {
   @override
   Widget build(BuildContext context) {
     final correction = widget.correction;
+    final l = context.l10n;
     return AlertDialog(
-      title: const Text('Quelle korrigieren'),
+      title: Text(l.correctionIssuer),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _DialogTextField(
             controller: _field,
-            label: 'Quelle',
-            help: 'Leer lassen, um die Quelle zu entfernen.',
+            label: l.entryFieldIssuer,
+            help: l.correctionIssuerHelp,
+            clearTooltip: l.correctionClearIssuer,
           ),
           if (correction != null)
             _UseRecognized(
@@ -245,14 +252,14 @@ class _IssuerDialogState extends State<_IssuerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l.commonCancel),
         ),
         FilledButton(
           onPressed: () {
             final text = _field.text.trim();
             Navigator.pop(context, Value(text.isEmpty ? null : text));
           },
-          child: const Text('Speichern'),
+          child: Text(l.commonSave),
         ),
       ],
     );
@@ -297,7 +304,9 @@ class _FactDialog extends StatefulWidget {
 class _FactDialogState extends State<_FactDialog> {
   late final _value = TextEditingController(text: widget.fact.value);
   late final _unit = TextEditingController(text: widget.fact.unit ?? '');
-  String? _valueError;
+
+  /// „Speichern“ with an empty value: the field says so.
+  var _valueEmpty = false;
 
   @override
   void dispose() {
@@ -309,7 +318,7 @@ class _FactDialogState extends State<_FactDialog> {
   void _save() {
     final value = _value.text.trim();
     if (value.isEmpty) {
-      setState(() => _valueError = 'Der Wert darf nicht leer sein.');
+      setState(() => _valueEmpty = true);
       return;
     }
     final unitText = _unit.text.trim();
@@ -333,8 +342,9 @@ class _FactDialogState extends State<_FactDialog> {
   Widget build(BuildContext context) {
     final valueCorrection = widget.valueCorrection;
     final unitCorrection = widget.unitCorrection;
+    final l = context.l10n;
     return AlertDialog(
-      title: Text('${widget.fact.name} korrigieren'),
+      title: Text(l.correctionFact(widget.fact.name)),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -342,9 +352,10 @@ class _FactDialogState extends State<_FactDialog> {
           children: [
             _DialogTextField(
               controller: _value,
-              label: 'Wert',
-              error: _valueError,
-              help: 'Genau wie auf dem Dokument, z. B. „<0,5“.',
+              label: l.correctionValue,
+              error: _valueEmpty ? l.errorFieldFactValueEmpty : null,
+              help: l.correctionValueHelp,
+              clearTooltip: l.correctionClearValue,
             ),
             if (valueCorrection != null)
               _UseRecognized(
@@ -354,8 +365,9 @@ class _FactDialogState extends State<_FactDialog> {
             const SizedBox(height: 16),
             _DialogTextField(
               controller: _unit,
-              label: 'Einheit',
-              help: 'Leer lassen, wenn es keine Einheit gibt.',
+              label: l.correctionUnit,
+              help: l.correctionUnitHelp,
+              clearTooltip: l.correctionClearUnit,
             ),
             if (unitCorrection != null)
               _UseRecognized(
@@ -368,9 +380,9 @@ class _FactDialogState extends State<_FactDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Abbrechen'),
+          child: Text(l.commonCancel),
         ),
-        FilledButton(onPressed: _save, child: const Text('Speichern')),
+        FilledButton(onPressed: _save, child: Text(l.commonSave)),
       ],
     );
   }
@@ -385,12 +397,17 @@ class _DialogTextField extends StatelessWidget {
   const _DialogTextField({
     required this.controller,
     required this.label,
+    required this.clearTooltip,
     this.help,
     this.error,
   });
 
   final TextEditingController controller;
   final String label;
+
+  /// Tooltip of the clear button, e.g. „Wert leeren“: a sentence of its own
+  /// per field, as other languages cannot always put the label in.
+  final String clearTooltip;
   final String? help;
   final String? error;
 
@@ -406,7 +423,7 @@ class _DialogTextField extends StatelessWidget {
         errorText: error,
         suffixIcon: IconButton(
           icon: const Icon(Icons.clear),
-          tooltip: '$label leeren',
+          tooltip: clearTooltip,
           onPressed: controller.clear,
         ),
       ),
@@ -423,10 +440,14 @@ class _UseRecognized extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return TextButton.icon(
       onPressed: accept,
       icon: const Icon(Icons.undo, size: 18),
-      label: Text('Erkannten Wert übernehmen: ${recognized ?? 'leer'}'),
+      label: Text(switch (recognized) {
+        final value? => l.correctionUseDetected(value),
+        null => l.correctionUseDetectedEmpty,
+      }),
     );
   }
 }

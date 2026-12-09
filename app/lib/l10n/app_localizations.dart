@@ -2761,6 +2761,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Program: {engine} · Checked: {dateTime}'**
   String verificationEngineCheckedAt(String engine, String dateTime);
+
+  /// Dialog correctionType: the type in the list that Lifelog detected at first, if the user changed the type before.
+  ///
+  /// In en, this message translates to:
+  /// **'{type} (detected)'**
+  String correctionDetected(String type);
+
+  /// Choice after correctionDocumentDate (bottom sheet): opens the date picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose date'**
+  String get correctionPickDate;
+
+  /// Choice after correctionDocumentDate: the entry gets no document date.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove date'**
+  String get correctionRemoveDate;
+
+  /// Choice after correctionDocumentDate: back to the date Lifelog detected at first.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore detected date: {date}'**
+  String correctionRestoreDate(String date);
+
+  /// Choice after correctionDocumentDate: like correctionRestoreDate, if Lifelog detected no date at first.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore detected date: no date'**
+  String get correctionRestoreNoDate;
+
+  /// Date picker after correctionPickDate: its title.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose document date'**
+  String get correctionPickDocumentDate;
+
+  /// Dialog correctionIssuer: help below the text field.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to remove the issuer.'**
+  String get correctionIssuerHelp;
+
+  /// Dialog correctionFact: label of the text field for the value of a detail found.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get correctionValue;
+
+  /// Dialog correctionFact: label of the text field for the unit of a detail found.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit'**
+  String get correctionUnit;
+
+  /// Dialog correctionFact: help below the value field. The example is how a value is written on a document in this language.
+  ///
+  /// In en, this message translates to:
+  /// **'Exactly as on the document, e.g. “<0.5”.'**
+  String get correctionValueHelp;
+
+  /// Dialog correctionFact: help below the unit field.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty if there is no unit.'**
+  String get correctionUnitHelp;
+
+  /// Dialog correctionIssuer: tooltip of the button that empties the text field.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear issuer'**
+  String get correctionClearIssuer;
+
+  /// Dialog correctionFact: tooltip of the button that empties the value field.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear value'**
+  String get correctionClearValue;
+
+  /// Dialog correctionFact: tooltip of the button that empties the unit field.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear unit'**
+  String get correctionClearUnit;
+
+  /// Correction dialogs: button below a field the user changed before; puts back what Lifelog detected at first.
+  ///
+  /// In en, this message translates to:
+  /// **'Use detected value: {value}'**
+  String correctionUseDetected(String value);
+
+  /// Correction dialogs: like correctionUseDetected, if Lifelog detected nothing there.
+  ///
+  /// In en, this message translates to:
+  /// **'Use detected value: empty'**
+  String get correctionUseDetectedEmpty;
 }
 
 class _AppLocalizationsDelegate
