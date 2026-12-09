@@ -1439,8 +1439,10 @@ overview.
 - A new language plans the [reminders](#16-routines) again, because the
   phone keeps their text.
 - Every request carries `Accept-Language` with the app's language (`de`,
-  `en`), also from the reminder buttons in the background; the backend does
-  not evaluate it yet (docs/API.md, "Language of a request").
+  `en`), also from the reminder buttons in the background; the backend
+  answers questions, the sentence for "nothing found" included, in that
+  language and passes it to the transcription as a hint (docs/API.md,
+  "Language of a request").
 - A new language is a new ARB file, with no change to the app's code
   (app/README, "Add a language"). So that it stays that way, CI runs
   `dart run tool/check_ui_literals.dart` (since i18n PR 8): it fails on a
