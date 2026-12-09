@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -349,34 +350,40 @@ class TimelineScreenState extends State<TimelineScreen> {
             onPressed: _toggleOrder,
           ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(28),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  // The names of the enums are the values of the select.
-                  l.timelineSortLine(_sort.name, _order.name),
-                  // On the module color of the app bar, like its title.
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onPrimaryContainer,
-                  ),
-                ),
-              ),
-              // Progress bar when a list is already there and is being
-              // reloaded, or while „Alle erneut versuchen“ runs.
-              SizedBox(
-                height: 4,
-                child: (_loading && _entries != null) || _retrying
-                    ? const LinearProgressIndicator()
-                    : null,
-              ),
-            ],
-          ),
-        ),
+        bottom: _sortLine(context),
       ),
       body: _content(),
+    );
+  }
+
+  /// The line below the app bar: how the list is sorted, below it the
+  /// progress bar. As high as its text ([_sortLineHeight]).
+  PreferredSizeWidget _sortLine(BuildContext context) {
+    final theme = Theme.of(context);
+    // The names of the enums are the values of the select.
+    final text = context.l10n.timelineSortLine(_sort.name, _order.name);
+    // On the module color of the app bar, like its title.
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onPrimaryContainer,
+    );
+    return PreferredSize(
+      preferredSize: Size.fromHeight(_sortLineHeight(context, text, style)),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: _sortLineGap),
+            child: Text(text, style: style, textAlign: TextAlign.center),
+          ),
+          // Progress bar when a list is already there and is being
+          // reloaded, or while „Alle erneut versuchen“ runs.
+          SizedBox(
+            height: _sortLineBar,
+            child: (_loading && _entries != null) || _retrying
+                ? const LinearProgressIndicator()
+                : null,
+          ),
+        ],
+      ),
     );
   }
 
@@ -469,6 +476,43 @@ class TimelineScreenState extends State<TimelineScreen> {
       children: lines,
     );
   }
+}
+
+/// Height of the line below the app bar at normal font size, as before.
+const _sortLineMinHeight = 28.0;
+
+/// Space between the text of that line and its progress bar.
+const _sortLineGap = 6.0;
+
+/// Height of the progress bar below it.
+const _sortLineBar = 4.0;
+
+/// Height of the line below the app bar with [text] in [style]: the text as
+/// the [Text] lays it out, at the phone's font size and wrapped at the width
+/// of the screen, plus the gap, the progress bar and 2 dp above the text.
+/// At normal font size that is [_sortLineMinHeight], as before; with large
+/// text or in a long language the line grows instead of overflowing.
+double _sortLineHeight(BuildContext context, String text, TextStyle? style) {
+  var effective = DefaultTextStyle.of(context).style.merge(style);
+  if (MediaQuery.boldTextOf(context)) {
+    effective = effective.merge(const TextStyle(fontWeight: FontWeight.bold));
+  }
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: effective),
+    textAlign: TextAlign.center,
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.maybeLocaleOf(context),
+  );
+  // The app bar keeps clear of a notch at the sides.
+  painter.layout(
+    maxWidth:
+        MediaQuery.sizeOf(context).width -
+        MediaQuery.paddingOf(context).horizontal,
+  );
+  final height = painter.height;
+  painter.dispose();
+  return max(_sortLineMinHeight, height + _sortLineGap + _sortLineBar + 2);
 }
 
 /// Width of the left column with line and dots.

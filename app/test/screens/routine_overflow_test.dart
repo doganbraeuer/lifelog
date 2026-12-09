@@ -44,8 +44,8 @@ class RoutineCase {
 
 final today = PlainDate(2026, 11, 4);
 
-/// The app on the tab „Routinen“. The timeline is not built, so its own
-/// overflow (frame_overflow_test) does not count here.
+/// The app on the tab „Routinen“, without building the timeline first
+/// (frame_overflow_test lays that out).
 Future<void> showList(
   WidgetTester tester,
   AppLocalizations l, {

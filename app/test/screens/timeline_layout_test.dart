@@ -19,6 +19,8 @@ import 'package:lifelog/widgets/navigation.dart';
 import 'package:lifelog/widgets/status_icon.dart';
 
 import '../helpers.dart';
+import 'frame_overflow_test.dart' show useSmallPhone;
+import 'routine_overflow_test.dart' show loadRoboto;
 
 const labIssuer = 'Labor Muster GmbH, Salzburg';
 const unknown = 'Quelle unbekannt';
@@ -164,6 +166,57 @@ void main() {
           // The date sits on that line too, even if the title wraps.
           expect(date.dy, moreOrLessEquals(dot, epsilon: 1), reason: issuer);
         }
+      });
+    }
+  });
+
+  group('line below the app bar of the timeline', () {
+    const line = 'Dokumentdatum · neueste zuerst';
+
+    // Android's font: in the square letters of flutter_test the line would
+    // wrap on a phone of 360 dp even at normal font size.
+    setUpAll(loadRoboto);
+
+    /// The timeline on a phone of 360 dp with the font size [scale].
+    Future<void> showOnSmallPhone(WidgetTester tester, double scale) async {
+      useSmallPhone(tester, scale);
+      await tester.pumpWidget(testApp(fastMock()));
+      await tester.pumpAndSettle();
+      await openHealth(tester);
+    }
+
+    double lineHeight(WidgetTester tester) => tester
+        .widget<AppBar>(
+          find.ancestor(of: find.text(line), matching: find.byType(AppBar)),
+        )
+        .bottom!
+        .preferredSize
+        .height;
+
+    testWidgets('normal font size: 28 dp as before', (tester) async {
+      await showOnSmallPhone(tester, 1);
+      expect(lineHeight(tester), 28);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final scale in [1.5, 2.0]) {
+      testWidgets('font size $scale: as high as its text, which may wrap', (
+        tester,
+      ) async {
+        await showOnSmallPhone(tester, scale);
+        final text = tester.getSize(find.text(line)).height;
+        // The text, 6 dp below it, the progress bar of 4 dp and 2 dp above.
+        expect(lineHeight(tester), moreOrLessEquals(text + 12));
+        expect(lineHeight(tester), greaterThan(28));
+        // The whole text is inside the app bar, above the progress bar.
+        final appBar = tester.getRect(
+          find.ancestor(of: find.text(line), matching: find.byType(AppBar)),
+        );
+        expect(
+          tester.getRect(find.text(line)).bottom,
+          lessThanOrEqualTo(appBar.bottom - 10),
+        );
+        expect(tester.takeException(), isNull);
       });
     }
   });

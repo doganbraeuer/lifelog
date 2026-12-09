@@ -58,9 +58,10 @@ Future<ClockMock> mockWithAllStates() async {
 
 String storedAs(IconSize size) => jsonEncode({'iconSize': size.name});
 
-/// 360 dp wide, tall enough for the whole timeline; font size [scale].
+/// 360 dp wide, tall enough for the whole timeline; font size [scale]. With
+/// large text the line below the app bar may take two lines.
 void usePhone(WidgetTester tester, {double scale = 1.0}) {
-  tester.view.physicalSize = const Size(360, 2400);
+  tester.view.physicalSize = const Size(360, 2800);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = scale;

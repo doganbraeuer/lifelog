@@ -55,7 +55,6 @@ class FrameScreen {
     this.passwordChange = false,
     this.consent = true,
     this.tap,
-    this.knownOverflowAt,
   });
 
   final String name;
@@ -70,10 +69,6 @@ class FrameScreen {
 
   /// What to tap after the start, if anything.
   final Finder Function(AppLocalizations l)? tap;
-
-  /// Font size at which it overflows for a reason outside the frame: the
-  /// test is skipped there.
-  final double? knownOverflowAt;
 }
 
 final screens = [
@@ -94,10 +89,6 @@ final screens = [
     'health with the tab bar',
     ModuleShell,
     tap: (l) => find.text(l.moduleHealth),
-    // The timeline, not the frame, and in German before the ARB files too:
-    // the line with the sort order below its app bar has a fixed height of
-    // 28 dp, 6 too few at this size (timeline_screen.dart).
-    knownOverflowAt: 2.0,
   ),
 ];
 
@@ -139,7 +130,7 @@ void main() {
             );
             expect(tester.takeException(), isNull);
             await scrollToEnd(tester);
-          }, skip: screen.knownOverflowAt == scale);
+          });
         }
       });
     }
