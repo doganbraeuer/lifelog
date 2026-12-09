@@ -1,7 +1,7 @@
-// The German texts of the upload page, the voice note and the questions are
-// exactly the ones the code had before they moved to app_de.arb. Copied word
-// for word from the removed strings, so that a typo in app_de.arb fails here
-// even where no screen test looks.
+// The German texts of the upload page, the voice note, the questions and the
+// original are exactly the ones the code had before they moved to
+// app_de.arb. Copied word for word from the removed strings, so that a typo
+// in app_de.arb fails here even where no screen test looks.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/uploads/upload_queue.dart';
@@ -242,6 +242,36 @@ void main() {
       expect(
         de.questionTextUnavailable,
         'Der ganze Text kann gerade nicht geladen werden.',
+      );
+    });
+  });
+
+  group('original', () {
+    test('the whole original', () {
+      expect(
+        de.originalImageUnavailable,
+        'Das Bild kann auf diesem Gerät nicht angezeigt werden.',
+      );
+      expect(
+        de.originalTypeUnavailable('application/zip'),
+        'Dieser Dateityp (application/zip) kann nicht angezeigt werden.',
+      );
+      expect(de.originalTextEmpty, 'Die Textdatei ist leer.');
+    });
+
+    test('the place in the original', () {
+      expect(de.originalOpenWhole, 'Ganzes Original öffnen');
+      expect(
+        de.originalLocationLabel('14,2 g/dl'),
+        'Stelle im Original: 14,2 g/dl',
+      );
+      expect(de.originalMatch(1, 2), 'Fundstelle 1 von 2');
+      expect(de.originalPage(3), 'Seite 3');
+      expect(de.originalPreviousMatch, 'Vorherige Fundstelle');
+      expect(de.originalNextMatch, 'Nächste Fundstelle');
+      expect(
+        de.originalLocationUnavailable,
+        'Diese Stelle kann nicht angezeigt werden.',
       );
     });
   });

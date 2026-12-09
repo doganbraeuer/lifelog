@@ -207,7 +207,7 @@ void main() {
         find.text('Diese Stelle kann nicht angezeigt werden.'),
         findsOneWidget,
       );
-      await tester.tap(find.text(openWholeOriginalLabel));
+      await tester.tap(find.text('Ganzes Original öffnen'));
       await tester.pumpAndSettle();
       expect(find.byType(OriginalFileScreen), findsOneWidget);
     });
@@ -414,7 +414,7 @@ void main() {
       await openEntry(tester, noteId);
       await tapValue(tester, '64 /min');
 
-      await tester.tap(find.byTooltip(openWholeOriginalLabel));
+      await tester.tap(find.byTooltip('Ganzes Original öffnen'));
       await tester.pumpAndSettle();
       expect(find.byType(OriginalFileScreen), findsOneWidget);
       expect(find.text('text.txt'), findsOneWidget);

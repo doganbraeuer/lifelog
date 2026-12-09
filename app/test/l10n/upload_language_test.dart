@@ -1,8 +1,8 @@
-// The upload page, the voice note and the questions in English: the English
-// texts are there and no German is left. German stays as before
-// (upload_screen_test, voice_note_test, states_test, limits_test,
-// question_screen_test). File names, what the user typed or said, answers,
-// excerpts and issuers stay as they are.
+// The upload page, the voice note, the questions and the original in
+// English: the English texts are there and no German is left. German stays
+// as before (upload_screen_test, voice_note_test, states_test, limits_test,
+// question_screen_test, original_*_screen_test). File names, what the user
+// typed or said, answers, excerpts, issuers and MIME types stay as they are.
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -12,8 +12,12 @@ import 'package:lifelog/api/api_client.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/model/answer.dart';
+import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/server_status.dart';
+import 'package:lifelog/module/module_catalog.dart';
 import 'package:lifelog/platform/file_chooser.dart';
+import 'package:lifelog/screens/entry_screen.dart';
+import 'package:lifelog/screens/original_file_screen.dart';
 import 'package:lifelog/uploads/upload_queue.dart';
 
 import '../helpers.dart';
@@ -798,6 +802,148 @@ void main() {
       expect(find.text('Try again'), findsOneWidget);
       expectNoGerman(tester, content: [hit]);
       mock.simulateError = false;
+    });
+  });
+
+  group('original', () {
+    /// The entry [id] in English, with a fake PDF viewer.
+    Future<void> openEntryInEnglish(
+      WidgetTester tester,
+      String id, {
+      FakePdfViewer? viewer,
+    }) async {
+      useLargeScreen(tester);
+      await tester.pumpWidget(
+        ModuleCatalogScope(
+          catalog: ModuleCatalog.defaults(),
+          child: localizedApp(
+            EntryScreen(
+              api: fastMock(),
+              entryId: id,
+              pdfViewer: viewer ?? FakePdfViewer(),
+            ),
+            locale: const Locale('en'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    /// The original file [file] in English.
+    Future<void> showFileInEnglish(
+      WidgetTester tester,
+      String fileName,
+      FileContent file,
+    ) async {
+      await tester.pumpWidget(
+        localizedApp(
+          OriginalFileScreen(
+            api: fastMock(),
+            entryId: labReportId,
+            fileName: fileName,
+            preloaded: file,
+            pdfViewer: FakePdfViewer(),
+          ),
+          locale: const Locale('en'),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // „Ramipril 5 mg“ is on page 1 and on page 2 of the prescription.
+    const content = ['Ramipril', '5 mg'];
+
+    testWidgets('the bar: match, page, the arrows and the whole original', (
+      tester,
+    ) async {
+      await openEntryInEnglish(tester, prescriptionId);
+      await tester.tap(find.text('5 mg'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Match 1 of 2 · Page 1'), findsOneWidget);
+      expect(find.byTooltip('Previous match'), findsOneWidget);
+      expect(find.byTooltip('Next match'), findsOneWidget);
+      expect(find.byTooltip('Open full original'), findsOneWidget);
+      expect(
+        semanticsLabelled(RegExp(r'^Place in original: 5 mg$')),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: content);
+
+      await tester.tap(find.byTooltip('Next match'));
+      await tester.pumpAndSettle();
+      expect(find.text('Match 2 of 2 · Page 2'), findsOneWidget);
+    });
+
+    testWidgets('a place that can\'t be shown: the line and the button', (
+      tester,
+    ) async {
+      await openEntryInEnglish(
+        tester,
+        prescriptionId,
+        viewer: FakePdfViewer()..pageCount = 1,
+      );
+      await tester.tap(find.text('5 mg'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Next match'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("This place can't be shown."), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Open full original'),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: content);
+    });
+
+    testWidgets('a file type the app can\'t show', (tester) async {
+      await showFileInEnglish(
+        tester,
+        'archive.zip',
+        FileContent(
+          bytes: Uint8List.fromList([80, 75, 3, 4]),
+          mimeType: 'application/zip',
+        ),
+      );
+
+      expect(
+        find.text("This file type (application/zip) can't be shown."),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: ['archive.zip']);
+    });
+
+    testWidgets('an empty text file', (tester) async {
+      await showFileInEnglish(
+        tester,
+        'text.txt',
+        FileContent(bytes: Uint8List(0), mimeType: 'text/plain'),
+      );
+
+      expect(find.text('The text file is empty.'), findsOneWidget);
+      expectNoGerman(tester, content: ['text.txt']);
+    });
+
+    testWidgets('an image the phone can\'t decode', (tester) async {
+      await showFileInEnglish(
+        tester,
+        'photo.png',
+        FileContent(
+          bytes: Uint8List.fromList([1, 2, 3, 4]),
+          mimeType: 'image/png',
+        ),
+      );
+      final message = find.text("This image can't be shown on this device.");
+      // Decoding runs for real; fake time does not move it on.
+      for (var i = 0; i < 50 && message.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+
+      expect(message, findsOneWidget);
+      expectNoGerman(tester, content: ['photo.png']);
     });
   });
 }

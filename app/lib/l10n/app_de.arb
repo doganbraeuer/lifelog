@@ -536,5 +536,15 @@
   "questionLoadingText": "Text wird geladen",
   "questionExcerpt": "„{excerpt}“",
   "questionEntryGone": "Der Eintrag ist nicht mehr vorhanden.",
-  "questionTextUnavailable": "Der ganze Text kann gerade nicht geladen werden."
+  "questionTextUnavailable": "Der ganze Text kann gerade nicht geladen werden.",
+  "originalImageUnavailable": "Das Bild kann auf diesem Gerät nicht angezeigt werden.",
+  "originalTypeUnavailable": "Dieser Dateityp ({mimeType}) kann nicht angezeigt werden.",
+  "originalTextEmpty": "Die Textdatei ist leer.",
+  "originalOpenWhole": "Ganzes Original öffnen",
+  "originalLocationLabel": "Stelle im Original: {value}",
+  "originalMatch": "Fundstelle {index} von {count}",
+  "originalPage": "Seite {page}",
+  "originalPreviousMatch": "Vorherige Fundstelle",
+  "originalNextMatch": "Nächste Fundstelle",
+  "originalLocationUnavailable": "Diese Stelle kann nicht angezeigt werden."
 }

@@ -3270,6 +3270,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The full text can\'t be loaded right now.'**
   String get questionTextUnavailable;
+
+  /// Original and place in original: shown instead of a photo the phone can't decode (e.g. HEIC on an older phone).
+  ///
+  /// In en, this message translates to:
+  /// **'This image can\'t be shown on this device.'**
+  String get originalImageUnavailable;
+
+  /// Original: shown instead of a file the app can't display.
+  ///
+  /// In en, this message translates to:
+  /// **'This file type ({mimeType}) can\'t be shown.'**
+  String originalTypeUnavailable(String mimeType);
+
+  /// Original of a text import: shown when the stored text has no characters.
+  ///
+  /// In en, this message translates to:
+  /// **'The text file is empty.'**
+  String get originalTextEmpty;
+
+  /// Place in original: tooltip of the icon in the title bar, and button below originalLocationUnavailable or originalImageUnavailable. Opens the whole original file, not only the place of the value. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Open full original'**
+  String get originalOpenWhole;
+
+  /// Place in original: screen reader text of the page or text with the place of a value marked.
+  ///
+  /// In en, this message translates to:
+  /// **'Place in original: {value}'**
+  String originalLocationLabel(String value);
+
+  /// Place in original: bar at the bottom when a value was found in several places of the original; between two arrow buttons, followed by ' · ' and originalPage for a PDF. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Match {index} of {count}'**
+  String originalMatch(int index, int count);
+
+  /// Place in original: the page of the PDF in the bar at the bottom, alone or after originalMatch. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page}'**
+  String originalPage(int page);
+
+  /// Place in original: tooltip of the left arrow in the bar at the bottom; shows the place found before. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous match'**
+  String get originalPreviousMatch;
+
+  /// Place in original: tooltip of the right arrow in the bar at the bottom; shows the next place found. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Next match'**
+  String get originalNextMatch;
+
+  /// Place in original: shown when the page of a value can't be shown (page missing, the PDF can't be drawn, unknown file type); originalOpenWhole follows as a button.
+  ///
+  /// In en, this message translates to:
+  /// **'This place can\'t be shown.'**
+  String get originalLocationUnavailable;
 }
 
 class _AppLocalizationsDelegate

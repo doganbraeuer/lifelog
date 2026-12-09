@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../platform/pdf_viewer.dart';
 import '../widgets/error_view.dart';
@@ -84,10 +85,10 @@ class _OriginalFileScreenState extends State<OriginalFileScreen> {
           child: Image.memory(
             file.bytes,
             fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Padding(
-              padding: EdgeInsets.all(24),
+            errorBuilder: (context, _, _) => Padding(
+              padding: const EdgeInsets.all(24),
               child: Text(
-                'Das Bild kann auf diesem Gerät nicht angezeigt werden.',
+                context.l10n.originalImageUnavailable,
                 textAlign: TextAlign.center,
               ),
             ),
@@ -99,7 +100,7 @@ class _OriginalFileScreenState extends State<OriginalFileScreen> {
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Text(
-          'Dieser Dateityp (${file.mimeType}) kann nicht angezeigt werden.',
+          context.l10n.originalTypeUnavailable(file.mimeType),
           textAlign: TextAlign.center,
         ),
       ),
@@ -125,7 +126,7 @@ class _TextView extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = decoded(bytes);
     if (text.trim().isEmpty) {
-      return const Center(child: Text('Die Textdatei ist leer.'));
+      return Center(child: Text(context.l10n.originalTextEmpty));
     }
     return Scrollbar(
       child: SingleChildScrollView(

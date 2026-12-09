@@ -2068,4 +2068,44 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get questionTextUnavailable =>
       'Der ganze Text kann gerade nicht geladen werden.';
+
+  @override
+  String get originalImageUnavailable =>
+      'Das Bild kann auf diesem Gerät nicht angezeigt werden.';
+
+  @override
+  String originalTypeUnavailable(String mimeType) {
+    return 'Dieser Dateityp ($mimeType) kann nicht angezeigt werden.';
+  }
+
+  @override
+  String get originalTextEmpty => 'Die Textdatei ist leer.';
+
+  @override
+  String get originalOpenWhole => 'Ganzes Original öffnen';
+
+  @override
+  String originalLocationLabel(String value) {
+    return 'Stelle im Original: $value';
+  }
+
+  @override
+  String originalMatch(int index, int count) {
+    return 'Fundstelle $index von $count';
+  }
+
+  @override
+  String originalPage(int page) {
+    return 'Seite $page';
+  }
+
+  @override
+  String get originalPreviousMatch => 'Vorherige Fundstelle';
+
+  @override
+  String get originalNextMatch => 'Nächste Fundstelle';
+
+  @override
+  String get originalLocationUnavailable =>
+      'Diese Stelle kann nicht angezeigt werden.';
 }

@@ -3184,5 +3184,78 @@
   "questionTextUnavailable": "The full text can't be loaded right now.",
   "@questionTextUnavailable": {
     "description": "Ask page, an opened source: one small line above the passage when the full text of the entry can't be loaded; commonTryAgain follows on the same row."
+  },
+  "originalImageUnavailable": "This image can't be shown on this device.",
+  "@originalImageUnavailable": {
+    "description": "Original and place in original: shown instead of a photo the phone can't decode (e.g. HEIC on an older phone)."
+  },
+  "originalTypeUnavailable": "This file type ({mimeType}) can't be shown.",
+  "@originalTypeUnavailable": {
+    "description": "Original: shown instead of a file the app can't display.",
+    "placeholders": {
+      "mimeType": {
+        "type": "String",
+        "description": "The technical file type, never translated.",
+        "example": "application/zip"
+      }
+    }
+  },
+  "originalTextEmpty": "The text file is empty.",
+  "@originalTextEmpty": {
+    "description": "Original of a text import: shown when the stored text has no characters."
+  },
+  "originalOpenWhole": "Open full original",
+  "@originalOpenWhole": {
+    "description": "Place in original: tooltip of the icon in the title bar, and button below originalLocationUnavailable or originalImageUnavailable. Opens the whole original file, not only the place of the value. Short."
+  },
+  "originalLocationLabel": "Place in original: {value}",
+  "@originalLocationLabel": {
+    "description": "Place in original: screen reader text of the page or text with the place of a value marked.",
+    "placeholders": {
+      "value": {
+        "type": "String",
+        "description": "The value as the entry shows it, from the document, never translated.",
+        "example": "14,2 g/dl"
+      }
+    }
+  },
+  "originalMatch": "Match {index} of {count}",
+  "@originalMatch": {
+    "description": "Place in original: bar at the bottom when a value was found in several places of the original; between two arrow buttons, followed by ' · ' and originalPage for a PDF. At most about 20 characters.",
+    "placeholders": {
+      "index": {
+        "type": "int",
+        "description": "The place shown, counted from 1.",
+        "example": "1"
+      },
+      "count": {
+        "type": "int",
+        "description": "How many places were found, at least 2.",
+        "example": "2"
+      }
+    }
+  },
+  "originalPage": "Page {page}",
+  "@originalPage": {
+    "description": "Place in original: the page of the PDF in the bar at the bottom, alone or after originalMatch. Short.",
+    "placeholders": {
+      "page": {
+        "type": "int",
+        "description": "The page number, counted from 1.",
+        "example": "3"
+      }
+    }
+  },
+  "originalPreviousMatch": "Previous match",
+  "@originalPreviousMatch": {
+    "description": "Place in original: tooltip of the left arrow in the bar at the bottom; shows the place found before. Short."
+  },
+  "originalNextMatch": "Next match",
+  "@originalNextMatch": {
+    "description": "Place in original: tooltip of the right arrow in the bar at the bottom; shows the next place found. Short."
+  },
+  "originalLocationUnavailable": "This place can't be shown.",
+  "@originalLocationUnavailable": {
+    "description": "Place in original: shown when the page of a value can't be shown (page missing, the PDF can't be drawn, unknown file type); originalOpenWhole follows as a button."
   }
 }
