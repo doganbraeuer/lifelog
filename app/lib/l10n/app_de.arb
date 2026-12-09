@@ -468,5 +468,6 @@
   "correctionClearValue": "Wert leeren",
   "correctionClearUnit": "Einheit leeren",
   "correctionUseDetected": "Erkannten Wert übernehmen: {value}",
-  "correctionUseDetectedEmpty": "Erkannten Wert übernehmen: leer"
+  "correctionUseDetectedEmpty": "Erkannten Wert übernehmen: leer",
+  "reviewSeriesResult": "{reviewed} geprüft, {skipped} übersprungen."
 }

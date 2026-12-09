@@ -2741,5 +2741,21 @@
   "correctionUseDetectedEmpty": "Use detected value: empty",
   "@correctionUseDetectedEmpty": {
     "description": "Correction dialogs: like correctionUseDetected, if Lifelog detected nothing there."
+  },
+  "reviewSeriesResult": "{reviewed, plural, =1{1 entry checked} other{{reviewed} entries checked}}, {skipped} skipped.",
+  "@reviewSeriesResult": {
+    "description": "Timeline: message at the bottom after the series of timelineReviewAll ends: how many entries were marked as checked and how many skipped.",
+    "placeholders": {
+      "reviewed": {
+        "type": "int",
+        "description": "How many entries were marked as checked.",
+        "example": "3"
+      },
+      "skipped": {
+        "type": "int",
+        "description": "How many entries were skipped.",
+        "example": "2"
+      }
+    }
   }
 }

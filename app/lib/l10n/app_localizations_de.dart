@@ -1789,4 +1789,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get correctionUseDetectedEmpty => 'Erkannten Wert übernehmen: leer';
+
+  @override
+  String reviewSeriesResult(int reviewed, int skipped) {
+    return '$reviewed geprüft, $skipped übersprungen.';
+  }
 }

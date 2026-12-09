@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../platform/pdf_viewer.dart';
 import 'entry_screen.dart';
 
@@ -11,8 +12,8 @@ class ReviewSeriesResult {
   final int reviewed;
   final int skipped;
 
-  /// E.g. „3 geprüft, 2 übersprungen.“
-  String get message => '$reviewed geprüft, $skipped übersprungen.';
+  /// The message after the series, e.g. „3 geprüft, 2 übersprungen.“
+  String message(AppLocalizations l) => l.reviewSeriesResult(reviewed, skipped);
 }
 
 /// „Alle prüfen (n)“: the entries that ask for a review, one after another

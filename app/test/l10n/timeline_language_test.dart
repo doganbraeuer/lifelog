@@ -546,24 +546,41 @@ void main() {
       expect(find.text('Marked as checked.'), findsOneWidget);
     });
 
-    testWidgets('a series from „Check all“: position, „Skip“ and „Checked“', (
-      tester,
-    ) async {
+    testWidgets('a series from „Check all“: position, „Skip“, „Checked“ and '
+        'the message at the end', (tester) async {
       final mock = fastMock();
-      final toCheck = (await mock.listEntries(module: 'health'))
-          .where((e) => e.needsOpenReview)
-          .length;
+      final toCheck = [
+        for (final e in await mock.listEntries(module: 'health'))
+          if (e.needsOpenReview) e,
+      ];
+      expect(toCheck, hasLength(6));
       await openTimelineInEnglish(tester, mock);
 
-      await tester.tap(find.text('Check all ($toCheck)'));
+      await tester.tap(find.text('Check all (6)'));
       await tester.pumpAndSettle();
-      expect(find.text('1 of $toCheck'), findsOneWidget);
+      expect(find.text('1 of 6'), findsOneWidget);
       expect(find.text('Skip'), findsOneWidget);
       expect(find.text('Checked'), findsOneWidget);
+      expectNoGerman(
+        tester,
+        content: contentOf(await mock.getEntry(toCheck.first.id)),
+      );
 
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
-      expect(find.text('2 of $toCheck'), findsOneWidget);
+      for (var i = 2; i <= 6; i++) {
+        expect(find.text('$i of 6'), findsOneWidget);
+        await tester.tap(find.text('Checked'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('5 entries checked, 1 skipped.'), findsOneWidget);
+      expectNoGerman(tester);
+    });
+
+    test('the message after a series: singular and plural', () {
+      expect(en.reviewSeriesResult(1, 0), '1 entry checked, 0 skipped.');
+      expect(en.reviewSeriesResult(3, 2), '3 entries checked, 2 skipped.');
+      expect(en.reviewSeriesResult(0, 2), '0 entries checked, 2 skipped.');
     });
 
     testWidgets('being read: „Processing“ and how long it takes', (

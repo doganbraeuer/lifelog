@@ -273,7 +273,9 @@ class TimelineScreenState extends State<TimelineScreen> {
     );
     if (!mounted) return;
     if (result != null) {
-      message.showSnackBar(SnackBar(content: Text(result.message)));
+      message.showSnackBar(
+        SnackBar(content: Text(result.message(context.l10n))),
+      );
     }
     reload();
   }

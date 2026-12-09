@@ -2857,6 +2857,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use detected value: empty'**
   String get correctionUseDetectedEmpty;
+
+  /// Timeline: message at the bottom after the series of timelineReviewAll ends: how many entries were marked as checked and how many skipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{reviewed, plural, =1{1 entry checked} other{{reviewed} entries checked}}, {skipped} skipped.'**
+  String reviewSeriesResult(int reviewed, int skipped);
 }
 
 class _AppLocalizationsDelegate

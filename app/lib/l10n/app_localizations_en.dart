@@ -1767,4 +1767,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get correctionUseDetectedEmpty => 'Use detected value: empty';
+
+  @override
+  String reviewSeriesResult(int reviewed, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      reviewed,
+      locale: localeName,
+      other: '$reviewed entries checked',
+      one: '1 entry checked',
+    );
+    return '$_temp0, $skipped skipped.';
+  }
 }

@@ -395,4 +395,12 @@ void main() {
       expect(de.correctionUseDetectedEmpty, 'Erkannten Wert übernehmen: leer');
     });
   });
+
+  group('review series', () {
+    test('the message at the end, without singular or plural', () {
+      expect(de.reviewSeriesResult(3, 2), '3 geprüft, 2 übersprungen.');
+      expect(de.reviewSeriesResult(1, 0), '1 geprüft, 0 übersprungen.');
+      expect(de.reviewSeriesResult(0, 1), '0 geprüft, 1 übersprungen.');
+    });
+  });
 }
