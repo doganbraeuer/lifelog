@@ -94,6 +94,19 @@ func (m *memData) ListSummaries(_ context.Context, userID, module string, status
 	return list, nil
 }
 
+func (m *memData) SeriesEntries(_ context.Context, userID, module string) ([]core.Entry, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.record("SeriesEntries", userID)
+	list := []core.Entry{}
+	for _, e := range m.entries {
+		if e.UserID == userID && e.Module == module && core.StatusOrReady(e.Status) == core.EntryReady {
+			list = append(list, e)
+		}
+	}
+	return list, nil
+}
+
 func (m *memData) GetEntry(_ context.Context, userID, id string) (core.Entry, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -567,6 +580,9 @@ func TestSeparation_EveryRoutePassesTheUser(t *testing.T) {
 		"POST /api/v1/entries": {func(t *testing.T, _ dataOfA) *http.Request {
 			return textForm(t, [2]string{"text", "Notiz von B"})
 		}, http.StatusCreated},
+		"GET /api/v1/series": {func(*testing.T, dataOfA) *http.Request {
+			return jsonRequest(http.MethodGet, "/api/v1/series", "")
+		}, http.StatusOK},
 		"GET /api/v1/entries/{id}": {func(_ *testing.T, a dataOfA) *http.Request {
 			return jsonRequest(http.MethodGet, "/api/v1/entries/"+a.entry, "")
 		}, http.StatusNotFound},

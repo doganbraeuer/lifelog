@@ -271,6 +271,31 @@ func (s *Store) ListSummaries(ctx context.Context, userID, module string, status
 	return list, nil
 }
 
+// SeriesEntries returns the user's read entries of a module with what the
+// values over time need (docs/API.md 3.32): facts, verification, date and
+// review. The full text is left out: it can be long and is not needed.
+// Unsorted; core.BuildSeries sorts.
+func (s *Store) SeriesEntries(ctx context.Context, userID, module string) ([]core.Entry, error) {
+	uid, err := ownerID(userID)
+	if err != nil {
+		return nil, err
+	}
+	filter := bson.D{{Key: "userId", Value: uid}, {Key: "module", Value: module}, readyOnly}
+	cur, err := s.entries.Find(ctx, filter, options.Find().SetProjection(bson.D{{Key: "fullText", Value: 0}}))
+	if err != nil {
+		return nil, fmt.Errorf("read entries for series: %w", err)
+	}
+	var docs []entryDoc
+	if err := cur.All(ctx, &docs); err != nil {
+		return nil, fmt.Errorf("read entries for series: %w", err)
+	}
+	list := make([]core.Entry, 0, len(docs))
+	for _, d := range docs {
+		list = append(list, d.toCore())
+	}
+	return list, nil
+}
+
 // CountEntries returns how many entries the user has (cmd/users list).
 func (s *Store) CountEntries(ctx context.Context, userID string) (int64, error) {
 	uid, err := ownerID(userID)

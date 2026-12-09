@@ -1,0 +1,266 @@
+package core
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func ptrS(s string) *string { return &s }
+
+// seriesLabEntry: a ready lab report with confirmed facts.
+func seriesLabEntry(id, date string, facts ...Fact) Entry {
+	e := Entry{ID: id, Module: "health", Type: "lab_report", DocumentDate: ptrS(date),
+		ImportedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), Status: EntryReady, Facts: facts}
+	e.Verification.Status = VerificationChecked
+	for _, f := range facts {
+		e.Verification.Fields = append(e.Verification.Fields, FieldCheck{Field: "facts." + f.ID, Status: FieldConfirmed})
+	}
+	return e
+}
+
+func fact(id, name, value, unit, ref string) Fact {
+	f := Fact{ID: id, Name: name, Value: value}
+	if unit != "" {
+		f.Unit = ptrS(unit)
+	}
+	if ref != "" {
+		f.Reference = ptrS(ref)
+	}
+	return f
+}
+
+func numbers(s Series) []any {
+	var out []any
+	for _, p := range s.Points {
+		if p.Number == nil {
+			out = append(out, nil)
+		} else {
+			out = append(out, *p.Number)
+		}
+	}
+	return out
+}
+
+func find(t *testing.T, all []Series, key string) Series {
+	t.Helper()
+	for _, s := range all {
+		if s.Key == key {
+			return s
+		}
+	}
+	var keys []string
+	for _, s := range all {
+		keys = append(keys, s.Key)
+	}
+	t.Fatalf("no series %q, have %v", key, keys)
+	return Series{}
+}
+
+func TestBuildSeries_SynonymsAndOrder(t *testing.T) {
+	got := BuildSeries([]Entry{
+		seriesLabEntry("c", "2026-10-28", fact("f1", "Hämoglobin (Hb)", "14,2", "g/dl", "13,5 - 17,5")),
+		seriesLabEntry("a", "2026-01-20", fact("f3", "Hb", "13,1", "g/dl", "13,5-17,5")),
+		seriesLabEntry("b", "2026-05-02", fact("f2", "HGB", "13.8", "g/dl", "")),
+	})
+	if len(got) != 1 {
+		t.Fatalf("want one series, got %d: %+v", len(got), got)
+	}
+	s := got[0]
+	if s.Key != "=haemoglobin|g/dl" || s.Name != "Hämoglobin (Hb)" || strOrEmpty(s.Unit) != "g/dl" {
+		t.Errorf("series %q %q %q", s.Key, s.Name, strOrEmpty(s.Unit))
+	}
+	if !slices.Equal(numbers(s), []any{13.1, 13.8, 14.2}) {
+		t.Errorf("numbers %v, want oldest first", numbers(s))
+	}
+	p := s.Points[0]
+	if p.EntryID != "a" || p.FactID != "f3" || p.Date != "2026-01-20" || *p.Low != 13.5 || *p.High != 17.5 || p.Converted {
+		t.Errorf("first point %+v", p)
+	}
+	if s.Points[1].Low != nil || s.Points[1].High != nil {
+		t.Error("a point without a range has no band")
+	}
+}
+
+// The dangerous pairs never end up in one series, even when they share the
+// beginning of the name.
+func TestSeriesSynonyms_KeepApart(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"Hb", "HbA1c"}, {"Eisen", "Ferritin"}, {"LDL", "HDL"}, {"Glukose", "HbA1c"},
+		{"Kreatinin", "Harnstoff"}, {"Hämoglobin", "Hämatokrit"}, {"GOT", "GPT"},
+		{"Glukose", "Glukose im Urin"}, {"Leukozyten", "Leukozyten im Urin"}, {"GFR", "Kreatinin"},
+	} {
+		if seriesName(pair[0]) == seriesName(pair[1]) {
+			t.Errorf("%q and %q in one series", pair[0], pair[1])
+		}
+	}
+	// No name belongs to two values.
+	seen := map[string]string{}
+	for canonical, names := range SeriesSynonyms {
+		for _, n := range names {
+			if n != normalizeName(n) {
+				t.Errorf("%q: write it normalized (%q)", n, normalizeName(n))
+			}
+			if other, ok := seen[n]; ok && other != canonical {
+				t.Errorf("%q in %s and %s", n, other, canonical)
+			}
+			seen[n] = canonical
+		}
+	}
+	// An unknown name stands for itself, also if it looks like a canonical
+	// key.
+	if seriesName("haemoglobin") != "=haemoglobin" || seriesName("Neuwert") != "~neuwert" || seriesName("=haemoglobin") == "=haemoglobin" {
+		t.Error("prefix of known values")
+	}
+	if seriesName("  LEUKOZYTEN ") != seriesName("wbc") {
+		t.Error("case and spaces")
+	}
+}
+
+func TestBuildSeries_Units(t *testing.T) {
+	got := BuildSeries([]Entry{
+		seriesLabEntry("a", "2026-01-01", fact("f1", "Hb", "142", "g/l", "135 - 175")),
+		seriesLabEntry("b", "2026-02-01", fact("f1", "Hb", "14,0", "g/dL", "13,5 - 17,5")),
+		// Hb in mmol/l: another kind of unit, never converted.
+		seriesLabEntry("c", "2026-03-01", fact("f1", "Hb", "8,7", "mmol/l", "")),
+		seriesLabEntry("d", "2026-04-01", fact("f1", "Hb", "8,9", "mmol/l", "")),
+		// Cells: G/l and /nl are the same unit.
+		seriesLabEntry("e", "2026-01-01", fact("f2", "Leukozyten", "6,8", "G/l", "4,0 - 10,0")),
+		seriesLabEntry("f", "2026-02-01", fact("f2", "Leukozyten", "7,1", "/nl", "")),
+	})
+	hb := find(t, got, "=haemoglobin|g/dL")
+	if !slices.Equal(numbers(hb), []any{14.2, 14.0}) {
+		t.Errorf("g/l → g/dl: %v", numbers(hb))
+	}
+	first := hb.Points[0]
+	if !first.Converted || *first.Low != 13.5 || *first.High != 17.5 || first.Value != "142" || strOrEmpty(first.Unit) != "g/l" {
+		t.Errorf("converted point %+v (value and unit stay as printed)", first)
+	}
+	if hb.Points[1].Converted {
+		t.Error("the newest point is in the unit of the series")
+	}
+	molar := find(t, got, "=haemoglobin|mmol/l")
+	if !slices.Equal(numbers(molar), []any{8.7, 8.9}) {
+		t.Errorf("mmol/l: %v", numbers(molar))
+	}
+	leuko := find(t, got, "=leukocytes|/nl")
+	if !slices.Equal(numbers(leuko), []any{6.8, 7.1}) || leuko.Points[0].Converted {
+		t.Errorf("G/l = /nl: %v, converted %v", numbers(leuko), leuko.Points[0].Converted)
+	}
+}
+
+func TestBuildSeries_WhichValuesCount(t *testing.T) {
+	unconfirmed := seriesLabEntry("u", "2026-02-01", fact("f1", "CRP", "1,2", "mg/dl", ""))
+	unconfirmed.Verification.Fields[0].Status = FieldUnconfirmed
+	reviewed := unconfirmed
+	reviewed.ID = "r"
+	reviewed.DocumentDate = ptrS("2026-03-01")
+	now := time.Now()
+	reviewed.ReviewedAt = &now
+	corrected := seriesLabEntry("k", "2026-04-01", fact("f1", "CRP", "0,8", "mg/dl", ""))
+	corrected.Verification.Fields[0].Status = FieldCorrectedConfirmed
+	noDate := seriesLabEntry("n", "2026-05-01", fact("f1", "CRP", "0,7", "mg/dl", ""))
+	noDate.DocumentDate = nil
+	failed := seriesLabEntry("x", "2026-06-01", fact("f1", "CRP", "0,6", "mg/dl", ""))
+	failed.Status = EntryFailed
+	first := seriesLabEntry("a", "2026-01-01", fact("f1", "CRP", "1,5", "mg/dl", ""))
+
+	crp := find(t, BuildSeries([]Entry{unconfirmed, reviewed, corrected, noDate, failed, first}), "=crp|mg/dl")
+	var ids []string
+	for _, p := range crp.Points {
+		ids = append(ids, p.EntryID)
+	}
+	if !slices.Equal(ids, []string{"a", "r", "k"}) {
+		t.Errorf("points from %v, want a (confirmed), r (reviewed), k (corrected and confirmed)", ids)
+	}
+}
+
+func TestBuildSeries_OnePointAndTexts(t *testing.T) {
+	got := BuildSeries([]Entry{
+		seriesLabEntry("a", "2026-01-01", fact("f1", "CRP", "<0,5", "mg/dl", "< 0,5"), fact("f2", "Ferritin", "80", "ng/ml", "")),
+		seriesLabEntry("b", "2026-02-01", fact("f1", "CRP", "0,9", "mg/dl", "< 0,5")),
+	})
+	if len(got) != 1 {
+		t.Fatalf("Ferritin has one point and is left out; got %d series", len(got))
+	}
+	if !slices.Equal(numbers(got[0]), []any{nil, 0.9}) {
+		t.Errorf("„<0,5“ is no number: %v", numbers(got[0]))
+	}
+	if p := got[0].Points[0]; p.Low != nil || *p.High != 0.5 {
+		t.Errorf("„< 0,5“ → only high: %+v", p)
+	}
+	if BuildSeries(nil) == nil {
+		t.Error("never nil")
+	}
+}
+
+func TestBuildSeries_SortedByName(t *testing.T) {
+	var entries []Entry
+	for i, d := range []string{"2026-01-01", "2026-02-01"} {
+		id := string(rune('a' + i))
+		entries = append(entries, seriesLabEntry(id, d,
+			fact("f1", "Kalium", "4", "mmol/l", ""), fact("f2", "crp", "1", "mg/dl", ""), fact("f3", "Natrium", "140", "mmol/l", "")))
+	}
+	var names []string
+	for _, s := range BuildSeries(entries) {
+		names = append(names, s.Name)
+	}
+	if !slices.Equal(names, []string{"crp", "Kalium", "Natrium"}) {
+		t.Errorf("order %v", names)
+	}
+}
+
+func TestParseNumber(t *testing.T) {
+	for in, want := range map[string]any{
+		"14,2": 14.2, "14.2": 14.2, "128": 128.0, "-1,5": -1.5, " 6,8 ": 6.8, "0.123": 0.123, "1,234": 1.234, "−2": -2.0,
+		"<0,5": nil, ">90": nil, "negativ": nil, "+": nil, "120/80": nil, "1.234,5": nil, "1.234": nil, "": nil, "14,2 g/dl": nil, "1,2,3": nil,
+	} {
+		got := ParseNumber(in)
+		if (got == nil) != (want == nil) || got != nil && *got != want.(float64) {
+			t.Errorf("ParseNumber(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+func TestParseReference(t *testing.T) {
+	f := func(v *float64) any {
+		if v == nil {
+			return nil
+		}
+		return *v
+	}
+	for in, want := range map[string][2]any{
+		"13,5 - 17,5": {13.5, 17.5}, "13,5-17,5": {13.5, 17.5}, "4,0 – 10,0": {4.0, 10.0}, "4 bis 10": {4.0, 10.0},
+		"-2 - 2": {-2.0, 2.0}, "< 0,5": {nil, 0.5}, "<=5": {nil, 5.0}, "≤ 5": {nil, 5.0}, "> 60": {60.0, nil}, "≥60": {60.0, nil},
+		"negativ": {nil, nil}, "siehe Befund": {nil, nil}, "10 - 4": {nil, nil}, "1.000 - 2.000": {nil, nil},
+	} {
+		low, high := ParseReference(ptrS(in))
+		if f(low) != want[0] || f(high) != want[1] {
+			t.Errorf("ParseReference(%q) = %v, %v; want %v", in, f(low), f(high), want)
+		}
+	}
+	if l, h := ParseReference(nil); l != nil || h != nil {
+		t.Error("nil")
+	}
+}
+
+func TestNormalizeUnit(t *testing.T) {
+	for in, want := range map[string]string{
+		"g/dL": "g/dl", " mg / dl ": "mg/dl", "μmol/l": "µmol/l", "umol/L": "µmol/l", "ug/l": "µg/l",
+		"G/l": "G/l", "x 10^9/L": "x10^9/l", "/ul": "/µl", "uU/ml": "µU/ml", "%": "%",
+	} {
+		if got := normalizeUnit(in); got != want {
+			t.Errorf("normalizeUnit(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if g1, _ := unitGroupOf(ptrS("G/l")); g1 == func() string { g, _ := unitGroupOf(ptrS("g/l")); return g }() {
+		t.Error("G/l (cells) is not g/l (grams)")
+	}
+	if g, f := unitGroupOf(ptrS("%")); g != "%" || f != 0 {
+		t.Errorf("unknown unit: %q %v", g, f)
+	}
+	if !strings.HasPrefix(func() string { g, _ := unitGroupOf(ptrS("mmol/l")); return g }(), "#") {
+		t.Error("known unit group")
+	}
+}

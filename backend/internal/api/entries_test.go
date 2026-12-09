@@ -44,6 +44,21 @@ func (s *fakeStore) ListSummaries(_ context.Context, _ string, module string, st
 	return list, s.err
 }
 
+func (s *fakeStore) SeriesEntries(_ context.Context, _ string, module string) ([]core.Entry, error) {
+	s.calls++
+	s.askedModule = module
+	if s.err != nil {
+		return nil, s.err
+	}
+	list := []core.Entry{}
+	for _, e := range s.entries {
+		if e.Module == module && core.StatusOrReady(e.Status) == core.EntryReady {
+			list = append(list, e)
+		}
+	}
+	return list, nil
+}
+
 func (s *fakeStore) GetEntry(_ context.Context, _ string, id string) (core.Entry, bool, error) {
 	s.calls++
 	if s.err != nil {

@@ -1,0 +1,370 @@
+package core
+
+import (
+	"math"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Values over time (docs/API.md 3.32, statistics G): the checked lab
+// values of a user's documents, grouped into series for charts.
+//
+// Nothing here assesses a value (CLAUDE.md): no trend, no average, no
+// "too high". The only computations are grouping, reading numbers as
+// printed and converting between prefixes of the same unit, which is
+// plain arithmetic and the same for every substance.
+
+// Series is one value (e.g. haemoglobin) in one unit, over time.
+type Series struct {
+	Key    string  // canonical name + "|" + unit of the series
+	Name   string  // as printed in the newest point
+	Unit   *string // unit of the series (that of the newest point); nil without a unit
+	Points []SeriesPoint
+}
+
+// SeriesPoint is one value of one document. Value, Unit, Reference and Flag
+// are as printed; Number, Low and High are in the unit of the series.
+type SeriesPoint struct {
+	EntryID   string
+	FactID    string
+	Date      string // documentDate, YYYY-MM-DD
+	Value     string
+	Unit      *string
+	Reference *string
+	Flag      *string
+	Number    *float64 // nil if Value is no plain number ("<0,5", "negativ")
+	Low       *float64 // nil if open or not readable
+	High      *float64
+	Converted bool // Unit differs from the unit of the series
+
+	name       string    // as printed, for Series.Name
+	importedAt time.Time // for the order on the same date
+	order      int       // position of the fact in the entry
+	factor     float64   // prefix factor of Unit to the base unit; 0 without
+}
+
+// MinSeriesPoints: a series needs at least this many points; one value is
+// no course.
+const MinSeriesPoints = 2
+
+// BuildSeries groups the facts of entries into series (API.md 3.32). Only
+// facts of ready entries with a document date count, and only checked
+// values: the field was found in the original (confirmed or
+// corrected_confirmed), or the user reviewed the entry. The result is
+// sorted by name, then unit, and never nil.
+func BuildSeries(entries []Entry) []Series {
+	groups := map[string][]SeriesPoint{}
+	for _, e := range entries {
+		if StatusOrReady(e.Status) != EntryReady || e.DocumentDate == nil || !isDate(*e.DocumentDate) {
+			continue
+		}
+		confirmed := confirmedFacts(e)
+		for i, f := range e.Facts {
+			if e.ReviewedAt == nil && !confirmed[f.ID] {
+				continue
+			}
+			unitGroup, factor := unitGroupOf(f.Unit)
+			key := seriesName(f.Name) + "|" + unitGroup
+			groups[key] = append(groups[key], SeriesPoint{
+				EntryID:    e.ID,
+				FactID:     f.ID,
+				Date:       *e.DocumentDate,
+				Value:      f.Value,
+				Unit:       f.Unit,
+				Reference:  f.Reference,
+				Flag:       f.Flag,
+				name:       strings.TrimSpace(f.Name),
+				importedAt: e.ImportedAt,
+				order:      i,
+				factor:     factor,
+			})
+		}
+	}
+
+	out := []Series{}
+	for key, points := range groups {
+		if len(points) < MinSeriesPoints {
+			continue
+		}
+		sort.SliceStable(points, func(i, j int) bool {
+			a, b := points[i], points[j]
+			if a.Date != b.Date {
+				return a.Date < b.Date
+			}
+			if !a.importedAt.Equal(b.importedAt) {
+				return a.importedAt.Before(b.importedAt)
+			}
+			if a.EntryID != b.EntryID {
+				return a.EntryID < b.EntryID
+			}
+			return a.order < b.order
+		})
+		newest := points[len(points)-1]
+		for i := range points {
+			p := &points[i]
+			// Same prefix factor (or no known unit): nothing to convert.
+			scale := 1.0
+			if p.factor != 0 && newest.factor != 0 && p.factor != newest.factor {
+				scale = p.factor / newest.factor
+				p.Converted = true
+			}
+			p.Number = scaled(ParseNumber(p.Value), scale)
+			low, high := ParseReference(p.Reference)
+			p.Low, p.High = scaled(low, scale), scaled(high, scale)
+		}
+		name, _, _ := strings.Cut(key, "|")
+		s := Series{Name: newest.name, Unit: trimmed(newest.Unit), Points: points}
+		s.Key = name + "|" + strOrEmpty(s.Unit)
+		out = append(out, s)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name)
+		if a != b {
+			return a < b
+		}
+		return strOrEmpty(out[i].Unit) < strOrEmpty(out[j].Unit)
+	})
+	return out
+}
+
+// confirmedFacts: the IDs of the facts whose current value was found in the
+// original.
+func confirmedFacts(e Entry) map[string]bool {
+	out := map[string]bool{}
+	for _, fc := range e.Verification.Fields {
+		id, ok := strings.CutPrefix(fc.Field, "facts.")
+		if ok && (fc.Status == FieldConfirmed || fc.Status == FieldCorrectedConfirmed) {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+func isDate(s string) bool {
+	_, err := time.Parse("2006-01-02", s)
+	return err == nil
+}
+
+func scaled(v *float64, factor float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	// Round away the noise of the division (14.200000000000001), keeping
+	// far more digits than any lab prints.
+	r := math.Round(*v*factor*1e9) / 1e9
+	return &r
+}
+
+func trimmed(s *string) *string {
+	if s == nil || strings.TrimSpace(*s) == "" {
+		return nil
+	}
+	t := strings.TrimSpace(*s)
+	return &t
+}
+
+func strOrEmpty(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// ---------------------------------------------------------------------
+// Names
+// ---------------------------------------------------------------------
+
+// SeriesSynonyms maps a canonical value to the names labs print for it.
+// Names are compared after normalizeName (lower case, single spaces). Only
+// exact names are merged: a list entry is a deliberate statement that two
+// spellings mean the same measurement. Never add a name that could also
+// mean something else (TestSeriesSynonyms_KeepApart lists pairs that must
+// stay apart, e.g. "hb" and "hba1c").
+var SeriesSynonyms = map[string][]string{
+	"haemoglobin":    {"hb", "hgb", "hämoglobin", "haemoglobin", "hemoglobin", "hämoglobin (hb)", "hb (hämoglobin)"},
+	"haematocrit":    {"hkt", "hk", "hct", "hämatokrit", "haematocrit", "hematocrit", "hämatokrit (hkt)"},
+	"erythrocytes":   {"ery", "erys", "erythrozyten", "erythrocytes", "rbc"},
+	"leukocytes":     {"leuko", "leukos", "leukozyten", "leukocytes", "wbc"},
+	"thrombocytes":   {"thrombo", "thrombos", "thrombozyten", "thrombocytes", "plt", "platelets"},
+	"mcv":            {"mcv"},
+	"mch":            {"mch", "hbe"},
+	"mchc":           {"mchc"},
+	"crp":            {"crp", "c-reaktives protein", "c-reaktives protein (crp)", "c-reactive protein"},
+	"creatinine":     {"krea", "crea", "kreatinin", "creatinin", "creatinine"},
+	"urea":           {"harnstoff", "urea"},
+	"uric_acid":      {"harnsäure", "uric acid"},
+	"glucose":        {"glukose", "glucose", "blutzucker"},
+	"hba1c":          {"hba1c", "hba 1c", "hba1c (ifcc)"},
+	"cholesterol":    {"cholesterin", "gesamtcholesterin", "cholesterin gesamt", "cholesterol", "total cholesterol"},
+	"ldl":            {"ldl", "ldl-cholesterin", "ldl cholesterin", "ldl-c"},
+	"hdl":            {"hdl", "hdl-cholesterin", "hdl cholesterin", "hdl-c"},
+	"triglycerides":  {"triglyceride", "triglyzeride", "triglycerides", "tg"},
+	"got":            {"got", "ast", "asat", "got (asat)", "asat (got)"},
+	"gpt":            {"gpt", "alt", "alat", "gpt (alat)", "alat (gpt)"},
+	"ggt":            {"ggt", "gamma-gt", "γ-gt", "gamma-glutamyltransferase"},
+	"tsh":            {"tsh", "tsh basal", "tsh, basal"},
+	"ferritin":       {"ferritin"},
+	"iron":           {"eisen", "fe", "iron"},
+	"sodium":         {"natrium", "na", "sodium"},
+	"potassium":      {"kalium", "k", "potassium"},
+	"vitamin_d":      {"vitamin d", "25-oh-vitamin d", "25-oh-vitamin d3", "25(oh)d", "vitamin d (25-oh)"},
+	"vitamin_b12":    {"vitamin b12", "cobalamin"},
+	"blood_pressure": {"blutdruck"},
+	"pulse":          {"puls", "herzfrequenz"},
+}
+
+// synonymIndex: normalized name → canonical value.
+var synonymIndex = func() map[string]string {
+	m := map[string]string{}
+	for canonical, names := range SeriesSynonyms {
+		for _, n := range names {
+			m[normalizeName(n)] = canonical
+		}
+	}
+	return m
+}()
+
+var spaces = regexp.MustCompile(`\s+`)
+
+// normalizeName: lower case, trimmed, single spaces.
+func normalizeName(s string) string {
+	return spaces.ReplaceAllString(strings.ToLower(strings.TrimSpace(s)), " ")
+}
+
+// seriesName is the name part of the group key: "=" and the canonical
+// value of a known synonym, otherwise "~" and the normalized name. The two
+// prefixes keep an unknown name from ever colliding with a known value.
+func seriesName(name string) string {
+	n := normalizeName(name)
+	if c, ok := synonymIndex[n]; ok {
+		return "=" + c
+	}
+	return "~" + n
+}
+
+// ---------------------------------------------------------------------
+// Units
+// ---------------------------------------------------------------------
+
+// unitFactors: units that differ only by a prefix, as factor to a base
+// unit per group. Converting inside a group is the same for every
+// substance (g/l and g/dl, µmol/l and mmol/l). Between groups there is no
+// conversion: mg/dl ↔ mmol/l would need the molar mass of the substance.
+// U and IU are different groups on purpose.
+var unitFactors = map[string]struct {
+	group  string
+	factor float64
+}{
+	// mass per volume, base g/l
+	"g/l": {"mass", 1}, "g/dl": {"mass", 10}, "mg/dl": {"mass", 1e-2}, "mg/l": {"mass", 1e-3},
+	"µg/ml": {"mass", 1e-3}, "µg/dl": {"mass", 1e-5}, "µg/l": {"mass", 1e-6}, "ng/ml": {"mass", 1e-6},
+	"ng/dl": {"mass", 1e-8}, "ng/l": {"mass", 1e-9}, "pg/ml": {"mass", 1e-9},
+	// amount per volume, base mol/l
+	"mol/l": {"molar", 1}, "mmol/l": {"molar", 1e-3}, "µmol/l": {"molar", 1e-6},
+	"nmol/l": {"molar", 1e-9}, "pmol/l": {"molar", 1e-12},
+	// cells per volume, base /l
+	"G/l": {"cells", 1e9}, "/nl": {"cells", 1e9}, "10^9/l": {"cells", 1e9}, "x10^9/l": {"cells", 1e9},
+	"Tsd/µl": {"cells", 1e9}, "10^3/µl": {"cells", 1e9}, "T/l": {"cells", 1e12}, "/pl": {"cells", 1e12},
+	"10^12/l": {"cells", 1e12}, "x10^12/l": {"cells", 1e12}, "Mio/µl": {"cells", 1e12},
+	"10^6/µl": {"cells", 1e12}, "/µl": {"cells", 1e6},
+	// enzyme units per volume, base U/l
+	"U/l": {"enzyme", 1}, "mU/l": {"enzyme", 1e-3}, "U/ml": {"enzyme", 1e3}, "µU/ml": {"enzyme", 1e-3},
+	// international units per volume, base IU/l
+	"IU/l": {"iu", 1}, "mIU/l": {"iu", 1e-3}, "IU/ml": {"iu", 1e3}, "µIU/ml": {"iu", 1e-3},
+}
+
+// normalizeUnit: no spaces, the micro sign for both µ and μ, "u" before g,
+// mol, U and IU read as µ, and the volume (after "/") in lower case. The
+// numerator keeps its case: "G/l" (cells) is not "g/l" (grams).
+func normalizeUnit(s string) string {
+	s = strings.Join(strings.Fields(s), "")
+	s = strings.ReplaceAll(s, "μ", "µ")
+	s = strings.ReplaceAll(s, "×", "x")
+	num, den, ok := strings.Cut(s, "/")
+	if !ok {
+		return s
+	}
+	for _, unit := range []string{"g", "mol", "U", "IU"} {
+		if num == "u"+unit {
+			num = "µ" + unit
+		}
+	}
+	den = strings.ToLower(den)
+	if den == "ul" {
+		den = "µl"
+	}
+	return num + "/" + den
+}
+
+// unitGroupOf returns the group part of the key and the prefix factor of a
+// unit. A known unit gives its group and factor; any other unit stands for
+// itself (factor 0: never converted); no unit gives "" and 0.
+func unitGroupOf(unit *string) (string, float64) {
+	if unit == nil || strings.TrimSpace(*unit) == "" {
+		return "", 0
+	}
+	n := normalizeUnit(*unit)
+	if u, ok := unitFactors[n]; ok {
+		return "#" + u.group, u.factor
+	}
+	return n, 0
+}
+
+// ---------------------------------------------------------------------
+// Numbers
+// ---------------------------------------------------------------------
+
+var plainNumber = regexp.MustCompile(`^[+-]?\d+(?:[.,]\d+)?$`)
+
+// ParseNumber reads a value printed as a plain decimal number, with "," or
+// "." as decimal separator ("14,2", "14.2", "128", "-1,5"). Everything else
+// gives nil: "<0,5", "negativ", "120/80", "1.234,5". A dot followed by
+// exactly three digits after a non-zero integer part ("1.234") is
+// ambiguous (thousands or decimals) and gives nil too.
+func ParseNumber(s string) *float64 {
+	s = strings.TrimSpace(strings.ReplaceAll(s, "−", "-"))
+	if !plainNumber.MatchString(s) {
+		return nil
+	}
+	if intPart, frac, ok := strings.Cut(strings.TrimLeft(s, "+-"), "."); ok && len(frac) == 3 && strings.TrimLeft(intPart, "0") != "" {
+		return nil
+	}
+	v, err := strconv.ParseFloat(strings.Replace(s, ",", ".", 1), 64)
+	if err != nil {
+		return nil
+	}
+	return &v
+}
+
+var (
+	rangeBoth  = regexp.MustCompile(`^([+-]?\d+(?:[.,]\d+)?)\s*(?:-|–|—|bis)\s*([+-]?\d+(?:[.,]\d+)?)$`)
+	rangeUpper = regexp.MustCompile(`^(?:<|<=|≤)\s*([+-]?\d+(?:[.,]\d+)?)$`)
+	rangeLower = regexp.MustCompile(`^(?:>|>=|≥)\s*([+-]?\d+(?:[.,]\d+)?)$`)
+)
+
+// ParseReference reads a reference range printed as "a - b" (also "–",
+// "—", "bis"), "< b", "<= b", "≤ b", "> a", ">= a" or "≥ a". Anything else
+// gives nil for both; the app then shows the text.
+func ParseReference(ref *string) (low, high *float64) {
+	if ref == nil {
+		return nil, nil
+	}
+	s := strings.TrimSpace(strings.ReplaceAll(*ref, "−", "-"))
+	if m := rangeBoth.FindStringSubmatch(s); m != nil {
+		low, high = ParseNumber(m[1]), ParseNumber(m[2])
+		if low == nil || high == nil || *low > *high {
+			return nil, nil
+		}
+		return low, high
+	}
+	if m := rangeUpper.FindStringSubmatch(s); m != nil {
+		return nil, ParseNumber(m[1])
+	}
+	if m := rangeLower.FindStringSubmatch(s); m != nil {
+		return ParseNumber(m[1]), nil
+	}
+	return nil, nil
+}

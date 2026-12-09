@@ -3810,8 +3810,8 @@ builds the series from the entries on every request.
 
 A value counts as a number if it is a decimal number with `,` or `.` as
 decimal separator (`14,2`, `14.2`, `128`, `-1,5`). Everything else is kept
-as text and not drawn: `<0,5`, `>90`, `negativ`, `+`, `1.234,5` (ambiguous),
-`120/80`. Such points have `number: null`; the app lists them below the
+as text and not drawn: `<0,5`, `>90`, `negativ`, `+`, `120/80`, and the
+ambiguous `1.234,5` and `1.234` (thousands or decimals?). Such points have `number: null`; the app lists them below the
 chart.
 
 The reference range is parsed the same way, if it is printed in the
@@ -3826,7 +3826,7 @@ print different ranges, so there is no common range per series.
 {
   "series": [
     {
-      "key": "haemoglobin|g/dl",
+      "key": "=haemoglobin|g/dl",
       "name": "Hämoglobin",
       "unit": "g/dl",
       "points": [
@@ -3891,13 +3891,13 @@ in its language.
 | `flag` | String or `null` | The lab's own mark as printed (`H`, `L`, `*`, `+` …), see [fields](#fields); never computed by the backend |
 | `number` | Number or `null` | The value as a number in the unit of the series; `null` if it is not a number (see above), then it is not drawn |
 | `low`, `high` | Number or `null` | The range as numbers in the unit of the series, for the band in the chart; `null` where open or not readable |
-| `converted` | Boolean | `true` if `unit` differs from the unit of the series, i.e. `number`, `low` and `high` were converted by a prefix factor. The app marks such a point („umgerechnet“) |
+| `converted` | Boolean | `true` if `number`, `low` and `high` were converted by a prefix factor from `unit` (e.g. g/l → g/dl). The app marks such a point („umgerechnet“). Spellings of the same unit (G/l and /nl) are not a conversion |
 
 **Errors**
 
 | HTTP | Code | Note |
 |---|---|---|
-| 400 | `INVALID_REQUEST` | Unknown `module`; `details.field: "module"`, `details.reason: "unknown_value"` |
+| 400 | `INVALID_PARAMETER` | Unknown `module`; `details.parameter`, `details.value` (as in [3.2](#32-list-entries-for-the-timeline)) |
 | 500 | `INTERNAL_ERROR` | |
 
 **Not part of this proposal (later)**
