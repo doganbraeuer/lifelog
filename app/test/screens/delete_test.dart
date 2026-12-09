@@ -72,7 +72,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(EntryScreen), findsOneWidget);
-    expect(find.textContaining('Fehler aufgetreten'), findsOneWidget);
+    expect(find.textContaining('etwas schiefgegangen'), findsOneWidget);
     // The button can be used again.
     final button = tester.widget<IconButton>(
       find.ancestor(

@@ -173,8 +173,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Im Backend ist ein Fehler aufgetreten. '
-        'Bitte später noch einmal versuchen.',
+        'Da ist im Backend etwas schiefgegangen. '
+        'Bitte versuche es später noch einmal.',
       ),
       findsWidgets,
     );

@@ -7,11 +7,15 @@
 //
 // - Fixed: backend and mock send one and the same text, or details pick it
 //   (ENTRY_NOT_READY by status, ROUTINE_LIMIT_REACHED by limit). The text
-//   comes from the ARB files in every language.
-// - Server wording: the meaning is fixed, but backend and mock word it
-//   differently, or the backend has several texts. German shows `message`
-//   as before; other languages get their own sentence. With an empty
-//   `message` German gets its ARB text too.
+//   comes from the ARB files in every language. Since 2026-12-09 also
+//   QUESTION_MISSING, QUESTION_TOO_LONG, EXTRACTION_FAILED and
+//   INTERNAL_ERROR, and every code of a failed entry: the mock now uses the
+//   backend's texts.
+// - Server wording: the meaning is fixed, but the backend has several texts
+//   for the code, one per endpoint (INVALID_ID, FILE_MISSING, UNREADABLE,
+//   MODEL_UNAVAILABLE, …). German shows `message` as before; other
+//   languages get their own sentence. With an empty `message` German gets
+//   its ARB text too.
 // - Generic: the meaning itself varies (INVALID_PARAMETER, INVALID_REQUEST
 //   without a field, unknown codes). German shows `message`, other languages
 //   errorGeneric with the code.
@@ -70,8 +74,8 @@ String errorText(AppLocalizations l, ApiException error) {
       ),
       _ => generic(),
     },
-    ErrorCode.questionMissing => server(l.errorQuestionMissing),
-    ErrorCode.questionTooLong => server(l.errorQuestionTooLong),
+    ErrorCode.questionMissing => l.errorQuestionMissing,
+    ErrorCode.questionTooLong => l.errorQuestionTooLong,
     ErrorCode.entryNotFound => l.errorEntryNotFound,
     ErrorCode.factNotFound => l.errorFactNotFound,
     ErrorCode.duplicate => server(l.errorDuplicate),
@@ -84,8 +88,8 @@ String errorText(AppLocalizations l, ApiException error) {
     ErrorCode.fileTooLarge => server(l.errorFileTooLarge),
     ErrorCode.unsupportedFileType => server(l.errorUnsupportedFileType),
     ErrorCode.unreadable => server(l.errorUnreadable),
-    ErrorCode.internalError => server(l.errorInternal),
-    ErrorCode.extractionFailed => server(l.errorExtractionFailed),
+    ErrorCode.internalError => l.errorInternal,
+    ErrorCode.extractionFailed => l.errorExtractionFailed,
     ErrorCode.modelUnavailable => server(l.errorModelUnavailable),
     ErrorCode.entryNotReady =>
       error.entryStatus == EntryStatus.failed
@@ -139,16 +143,16 @@ String errorText(AppLocalizations l, ApiException error) {
 }
 
 /// Why reading [error]'s entry failed (`error` of a failed entry), in the
-/// language of [l]. All four codes are worded differently by backend and
-/// mock, so German shows the server's text.
+/// language of [l]. The backend has one text per code (core.EntryError),
+/// and the mock uses the same, so all four are fixed texts. An unknown code
+/// shows the server's text in German.
 String entryErrorText(AppLocalizations l, EntryError error) {
-  String server(String own) => _server(l, error.message, own);
   return switch (error.code) {
-    ErrorCode.unreadable => server(l.errorEntryUnreadable),
-    ErrorCode.extractionFailed => server(l.errorExtractionFailed),
-    ErrorCode.modelUnavailable => server(l.errorEntryModelUnavailable),
-    ErrorCode.internalError => server(l.errorInternal),
-    _ => server(l.errorGeneric(error.code)),
+    ErrorCode.unreadable => l.errorEntryUnreadable,
+    ErrorCode.extractionFailed => l.errorExtractionFailed,
+    ErrorCode.modelUnavailable => l.errorEntryModelUnavailable,
+    ErrorCode.internalError => l.errorInternal,
+    _ => _server(l, error.message, l.errorGeneric(error.code)),
   };
 }
 

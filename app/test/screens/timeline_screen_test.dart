@@ -77,7 +77,7 @@ void main() {
     mock.simulateError = true;
     await openHealth(tester);
 
-    expect(find.textContaining('Fehler aufgetreten'), findsOneWidget);
+    expect(find.textContaining('etwas schiefgegangen'), findsOneWidget);
     expect(find.text(labIssuer), findsNothing);
 
     mock.simulateError = false;

@@ -372,7 +372,7 @@ class MockApiClient implements ApiClient {
       throw ApiException(
         httpStatus: 400,
         code: ErrorCode.invalidId,
-        message: 'Die ID ist ungültig.',
+        message: 'Diese Eintrag-ID ist ungültig.',
       );
     }
     final json = _entries[id.toLowerCase()];
@@ -407,7 +407,7 @@ class MockApiClient implements ApiClient {
       throw const ApiException(
         httpStatus: 400,
         code: ErrorCode.fileMissing,
-        message: 'Es wurde keine Datei mitgeschickt.',
+        message: 'Die Datei ist leer.',
       );
     }
     if (bytes.length > maxFileSize) {
@@ -597,7 +597,7 @@ class MockApiClient implements ApiClient {
     httpStatus: 422,
     code: ErrorCode.unreadable,
     message:
-        'In der Datei ist kein Dokument erkennbar. '
+        'Darauf ist kein lesbares Dokument zu erkennen. '
         'Versuche es mit einem schärferen Foto.',
   );
 
@@ -605,8 +605,8 @@ class MockApiClient implements ApiClient {
     httpStatus: 502,
     code: ErrorCode.extractionFailed,
     message:
-        'Das Dokument konnte nicht ausgewertet werden. '
-        'Bitte später noch einmal versuchen.',
+        'Das Dokument konnte nicht ausgelesen werden. '
+        'Bitte versuche es noch einmal.',
   );
 
   /// Creates a new entry together with its original file. With a
@@ -1186,7 +1186,7 @@ class MockApiClient implements ApiClient {
       throw const ApiException(
         httpStatus: 400,
         code: ErrorCode.questionMissing,
-        message: 'Bitte gib eine Frage ein.',
+        message: 'Bitte stelle eine Frage.',
       );
     }
     // As in the backend, without details (docs/API.md 3.6).
@@ -1195,14 +1195,14 @@ class MockApiClient implements ApiClient {
         httpStatus: 400,
         code: ErrorCode.questionTooLong,
         message:
-            'Die Frage darf höchstens $maxQuestionLength Zeichen lang '
-            'sein.',
+            'Die Frage ist zu lang. Erlaubt sind höchstens '
+            '$maxQuestionLength Zeichen.',
       );
     }
     final moduleId = _checkModule(module);
     final words = _words(question).where((w) => !_stopWords.contains(w));
     if (words.contains('limitreached')) throw _limitReached;
-    if (words.contains('modelerror')) throw _modelUnavailable;
+    if (words.contains('modelerror')) throw _searchUnavailable;
 
     // Instead of vector search: a simple word search in the lines of the
     // full text. A line scores per question word contained in one of its
@@ -1785,12 +1785,23 @@ class MockApiClient implements ApiClient {
   // Shared
   // ---------------------------------------------------------------------
 
+  /// Reading a document: the text of a failed entry in the backend
+  /// (core.EntryErrorModelUnavailable).
   static const _modelUnavailable = ApiException(
     httpStatus: 503,
     code: ErrorCode.modelUnavailable,
     message:
-        'Der Auswertungsdienst ist gerade nicht erreichbar. '
-        'Bitte später noch einmal versuchen.',
+        'Die Texterkennung ist gerade nicht erreichbar. '
+        'Bitte versuche es später noch einmal.',
+  );
+
+  /// Asking a question: the backend's text of POST /questions.
+  static const _searchUnavailable = ApiException(
+    httpStatus: 503,
+    code: ErrorCode.modelUnavailable,
+    message:
+        'Die Suche ist gerade nicht erreichbar. '
+        'Bitte versuche es später noch einmal.',
   );
 
   /// Waits, then checks the token like the backend: first `401`, then `403`
@@ -1806,8 +1817,8 @@ class MockApiClient implements ApiClient {
         httpStatus: 500,
         code: ErrorCode.internalError,
         message:
-            'Im Backend ist ein Fehler aufgetreten. '
-            'Bitte später noch einmal versuchen.',
+            'Da ist im Backend etwas schiefgegangen. '
+            'Bitte versuche es später noch einmal.',
       );
     }
     if (access == _Access.public) return null;
