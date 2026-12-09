@@ -15,7 +15,8 @@ import 'app_language.dart';
 // `context.appLocale` (lib/l10n/l10n.dart). For German every result equals
 // the function the screens used before (PlainDate.display, the former
 // formatLocalTimestamp, formatLocalTime, formatSize, monthNames,
-// weekdayLabels, formatAmount and parseAmount), so the switch changes
+// weekdayLabels, formatAmount and parseAmount, and the date of the
+// timeline joined with the time of the import), so the switch changes
 // nothing visible; test/l10n/formats_test.dart compares them.
 //
 // Below the MaterialApp flutter_localizations loads the date data; code
@@ -65,13 +66,29 @@ String formatDate(PlainDate date, Locale locale) => DateFormat(
 String formatDateTime(DateTime timestamp, Locale locale) {
   final local = timestamp.toLocal();
   final date = DateFormat(_datePattern(locale), _intl(locale)).format(local);
+  return _joinDateTime(date, formatTime(timestamp, locale), locale);
+}
+
+/// A plain date with the time of day of [timestamp] in the device's local
+/// time, joined like [formatDateTime]: de `14.10.2026, 19:42`, en
+/// `Oct 14, 2026, 19:42`. For a document date set from the day of the
+/// import, with the time of the import. The date is never converted into a
+/// time zone.
+String formatDateAndTime(PlainDate date, DateTime timestamp, Locale locale) =>
+    _joinDateTime(
+      formatDate(date, locale),
+      formatTime(timestamp, locale),
+      locale,
+    );
+
+/// Joins a date and a time as the language does it (CLDR date-time pattern
+/// of the medium length).
+String _joinDateTime(String date, String time, Locale locale) {
   final joined = _dateSymbols(locale).DATETIMEFORMATS[2].replaceAllMapped(
     RegExp("'([^']*)'"),
     (match) => match[1]!.isEmpty ? "'" : match[1]!,
   );
-  return joined
-      .replaceAll('{1}', date)
-      .replaceAll('{0}', formatTime(timestamp, locale));
+  return joined.replaceAll('{1}', date).replaceAll('{0}', time);
 }
 
 /// The time of day in the device's local time, always 24 hours: `19:42`.
