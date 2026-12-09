@@ -65,6 +65,9 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
+  # Only for tool/check_ui_literals.dart: reads the syntax tree of lib/ to
+  # find texts the user sees that are fixed in the code. Not in the app.
+  analyzer: ^14.7.0
 
 # App-Icons für Android und iOS. Erzeugen mit: dart run flutter_launcher_icons
 # Die Bilder unter assets/icon/ werden nur dafür gebraucht und stehen deshalb

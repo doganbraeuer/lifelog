@@ -1,0 +1,39 @@
+# Exceptions for tool/check_ui_literals.dart: string literals in lib/ that
+# may stay in the code although they have letters where the user sees them,
+# or German characters.
+#
+# One per line: <file> | <literal> | <reason>
+# - <file> relative to app/, with /.
+# - <literal> exactly as written between its quotes; the parts of 'a' 'b'
+#   joined, $x and ${x} as in the code. The check prints this line for every
+#   finding.
+# - <reason> why it is not a text for the ARB files. Never " | " inside it.
+# A line matches every occurrence of the literal in that file. A line that
+# matches nothing any more fails the check: remove it.
+
+# The app's name, never translated (docs/GLOSSARY.md).
+lib/main.dart | Lifelog | App name, never translated (docs/GLOSSARY.md): app bar while offline, and MaterialApp.title.
+lib/screens/modules_screen.dart | Lifelog | App name, never translated (docs/GLOSSARY.md).
+
+# German `message` of an ApiException the app makes itself. Never shown:
+# details.cause or details.fileNames picks the text (lib/l10n/error_texts.dart).
+lib/api/http_api_client.dart | Der Server antwortet nicht. Bitte später noch einmal versuchen. | Fallback message, never shown: details.cause picks the text.
+lib/api/http_api_client.dart | Keine Verbindung zum Server. Bitte prüfe die Internetverbindung. | Fallback message, never shown: details.cause picks the text.
+lib/api/http_api_client.dart | Die Antwort des Servers ist unvollständig. | Fallback message, never shown: details.cause picks the text.
+lib/screens/upload_screen.dart | Kein Zugriff auf Kamera oder Fotos. Bitte in den Einstellungen des Geräts erlauben. | Fallback message, never shown: details.cause picks the text.
+lib/screens/upload_screen.dart | ${tooLarge.single} ist größer als 10 MB und wurde nicht übernommen. | Fallback message, never shown: details.fileNames picks the text.
+lib/screens/upload_screen.dart | ${tooLarge.length} Dateien sind größer als 10 MB und wurden nicht übernommen: ${tooLarge.join(', ')}. | Fallback message, never shown: details.fileNames picks the text.
+lib/screens/upload_screen.dart | Kein Zugriff auf das Mikrofon. Bitte in den Einstellungen des Geräts erlauben. | Fallback message, never shown: details.cause picks the text.
+
+# Language rules: the plural of a unit the user typed, one table per
+# language (app/README, "Add a language").
+lib/l10n/language_rules.dart | Gläser | German plural of a unit the user typed; table of the German language rules.
+lib/l10n/language_rules.dart | Hübe | German plural of a unit the user typed; table of the German language rules.
+
+# Reading German document text to find the sources of an answer; not UI.
+lib/model/source_marks.dart | ä | Folds umlauts to match words of German document text; not UI.
+lib/model/source_marks.dart | ö | Folds umlauts to match words of German document text; not UI.
+lib/model/source_marks.dart | ü | Folds umlauts to match words of German document text; not UI.
+lib/model/source_marks.dart | ß | Folds umlauts to match words of German document text; not UI.
+lib/model/source_marks.dart | \n|[.!?]+["“”»«)]*(?:\s*\[\d+(?:\s*,\s*\d+)*\])*(?=\s|$) | Regex for the end of a sentence in document text, with German quotation marks; not UI.
+lib/model/source_marks.dart | (?:ae|ä) | Regex for month names with an umlaut in document text; not UI.
