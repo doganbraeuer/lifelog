@@ -333,6 +333,94 @@ void main() {
     });
   });
 
+  group('voice note', () {
+    /// „Type text“, then the microphone. No pumpAndSettle afterwards: the
+    /// clock ticks while recording.
+    Future<void> tapMicrophone(WidgetTester tester) async {
+      await tester.tap(find.text('Type text'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Record voice note'));
+      await tester.pump();
+    }
+
+    String? microphoneLabel(WidgetTester tester) =>
+        tester.widget<Icon>(find.byIcon(Icons.mic)).semanticLabel;
+
+    testWidgets('starting, then recording: the line, „Stop“, „Cancel“ and '
+        'the microphone for the screen reader', (tester) async {
+      final recorder = _SlowRecorder();
+      await openUploadInEnglish(tester, recorder: recorder);
+      await tapMicrophone(tester);
+
+      expect(find.text('Starting recording …'), findsOneWidget);
+      expect(microphoneLabel(tester), isNull);
+      expectNoGerman(tester);
+
+      recorder.ready.complete();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 7));
+
+      expect(find.text('0:07'), findsOneWidget);
+      expect(find.text('Recording · at most 5 minutes'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Stop'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Cancel'), findsOneWidget);
+      expect(microphoneLabel(tester), 'Recording');
+      expectNoGerman(tester);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(recorder.hasFile, isFalse);
+    });
+
+    testWidgets('while it is turned into text', (tester) async {
+      final mock = MockApiClient(
+        delay: Duration.zero,
+        uploadDelay: Duration.zero,
+        transcriptionDelay: const Duration(seconds: 2),
+      );
+      await openUploadInEnglish(
+        tester,
+        mock: mock,
+        recorder: FakeVoiceRecorder(),
+      );
+      await tapMicrophone(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Stop'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(
+        find.text(
+          'Your voice note is being turned into text.\n'
+          'This can take up to two minutes.',
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester);
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('it could not be turned into text: „Try again“ and '
+        '„Discard“', (tester) async {
+      final recorder = FakeVoiceRecorder()..fileName = 'note_modelerror.m4a';
+      await openUploadInEnglish(tester, recorder: recorder);
+      await tapMicrophone(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Stop'));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(FilledButton, 'Try again'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Discard'), findsOneWidget);
+      expectNoGerman(tester);
+
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(recorder.hasFile, isFalse);
+    });
+  });
+
   group('queue card', () {
     testWidgets('progress, then the result in the plural', (tester) async {
       final mock = MockApiClient(
@@ -513,4 +601,15 @@ class _SlowGallery extends FakeFileChooser {
 
   @override
   Future<List<PickedFile>> pickImages() => gallery.future;
+}
+
+/// The microphone takes its time to start, until [ready] completes.
+class _SlowRecorder extends FakeVoiceRecorder {
+  final ready = Completer<void>();
+
+  @override
+  Future<void> start() async {
+    await ready.future;
+    await super.start();
+  }
 }

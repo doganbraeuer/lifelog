@@ -173,4 +173,24 @@ void main() {
       );
     });
   });
+
+  group('voice note', () {
+    test('recording: the line, the buttons and the microphone', () {
+      expect(de.voiceRecordingLimit, 'Aufnahme läuft · höchstens 5 Minuten');
+      expect(de.voiceStarting, 'Aufnahme startet …');
+      expect(de.voiceStop, 'Stopp');
+      expect(de.commonCancel, 'Abbrechen');
+      expect(de.voiceRecording, 'Aufnahme läuft');
+    });
+
+    test('turning it into text, and after an error', () {
+      expect(
+        de.voiceTranscribing,
+        'Die Sprachnotiz wird in Text umgewandelt.\n'
+        'Das kann bis zu zwei Minuten dauern.',
+      );
+      expect(de.commonTryAgain, 'Erneut versuchen');
+      expect(de.voiceDiscard, 'Verwerfen');
+    });
+  });
 }

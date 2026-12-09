@@ -509,5 +509,11 @@
   "uploadReasonNotStored": "konnte nicht zwischengespeichert werden",
   "uploadNoticeDuplicate": "{fileName}: schon hochgeladen",
   "uploadNoticeDuplicateProcessing": "{fileName}: schon hochgeladen, wird noch verarbeitet",
-  "uploadNoticeDuplicateFailed": "{fileName}: schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen"
+  "uploadNoticeDuplicateFailed": "{fileName}: schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen",
+  "voiceRecordingLimit": "Aufnahme läuft · höchstens 5 Minuten",
+  "voiceStarting": "Aufnahme startet …",
+  "voiceStop": "Stopp",
+  "voiceDiscard": "Verwerfen",
+  "voiceTranscribing": "Die Sprachnotiz wird in Text umgewandelt.\nDas kann bis zu zwei Minuten dauern.",
+  "voiceRecording": "Aufnahme läuft"
 }

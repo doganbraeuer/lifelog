@@ -1950,4 +1950,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String uploadNoticeDuplicateFailed(String fileName) {
     return '$fileName: already uploaded, failed – try again in the timeline';
   }
+
+  @override
+  String get voiceRecordingLimit => 'Recording · at most 5 minutes';
+
+  @override
+  String get voiceStarting => 'Starting recording …';
+
+  @override
+  String get voiceStop => 'Stop';
+
+  @override
+  String get voiceDiscard => 'Discard';
+
+  @override
+  String get voiceTranscribing =>
+      'Your voice note is being turned into text.\nThis can take up to two minutes.';
+
+  @override
+  String get voiceRecording => 'Recording';
 }

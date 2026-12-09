@@ -69,6 +69,7 @@ void main() {
         expect(numbersIn(l.errorFileTooLarge), contains(fileLimit));
         expect(numbersIn(l.errorTextTooLong), contains(maxTextLength));
         expect(numbersIn(l.errorAudioTooLong), contains(minutes));
+        expect(numbersIn(l.voiceRecordingLimit), contains(minutes));
         expect(numbersIn(l.errorQuestionTooLong), contains(maxQuestionLength));
       });
     }

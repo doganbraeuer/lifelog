@@ -3103,6 +3103,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{fileName}: already uploaded, failed – try again in the timeline'**
   String uploadNoticeDuplicateFailed(String fileName);
+
+  /// Upload page, voice note: one line below the running time while the microphone records. The 5 is the fixed limit of a recording (maxRecordingSeconds in the code); a test checks it. Keep the middle dot or use the separator usual in your language.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording · at most 5 minutes'**
+  String get voiceRecordingLimit;
+
+  /// Upload page, voice note: the same line as voiceRecordingLimit for the moment before the microphone is ready. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting recording …'**
+  String get voiceStarting;
+
+  /// Upload page, voice note: button that ends the recording and sends it to be turned into text. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get voiceStop;
+
+  /// Upload page, voice note: button after a failed attempt to turn the recording into text; deletes the recording and closes the voice note. Next to commonTryAgain. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get voiceDiscard;
+
+  /// Upload page, voice note: two lines below a progress indicator while the server turns the recording into text. Keep the line break.
+  ///
+  /// In en, this message translates to:
+  /// **'Your voice note is being turned into text.\nThis can take up to two minutes.'**
+  String get voiceTranscribing;
+
+  /// Upload page, voice note: screen reader label of the pulsing microphone while it records. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get voiceRecording;
 }
 
 class _AppLocalizationsDelegate
