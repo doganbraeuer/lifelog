@@ -2057,7 +2057,7 @@
   },
   "navTimeline": "Timeline",
   "@navTimeline": {
-    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the list of all entries by date."
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the list of all entries by date. Four tabs share one row, at most about 10 characters."
   },
   "navRoutines": "Routines",
   "@navRoutines": {
@@ -2070,5 +2070,133 @@
   "navAsk": "Ask",
   "@navAsk": {
     "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the page for questions about the user's documents. A verb."
+  },
+  "timelineSortBy": "Sort by",
+  "@timelineSortBy": {
+    "description": "Timeline: tooltip and screen reader text of the sort button in the app bar. It opens a menu with timelineSortDocumentDate and timelineSortImportedAt. At most about 20 characters."
+  },
+  "timelineSortDocumentDate": "By document date",
+  "@timelineSortDocumentDate": {
+    "description": "Timeline, menu of the sort button: sort the entries by the date written on the document. Menu item, at most about 25 characters."
+  },
+  "timelineSortImportedAt": "By date added",
+  "@timelineSortImportedAt": {
+    "description": "Timeline, menu of the sort button: sort the entries by the day and time they were added to the app (uploaded, typed or spoken). Menu item, at most about 25 characters."
+  },
+  "timelineOrderDescTooltip": "Newest first (tap: oldest first)",
+  "@timelineOrderDescTooltip": {
+    "description": "Timeline: tooltip and screen reader text of the arrow button in the app bar while the newest entries come first. In brackets what a tap does. At most about 40 characters."
+  },
+  "timelineOrderAscTooltip": "Oldest first (tap: newest first)",
+  "@timelineOrderAscTooltip": {
+    "description": "Timeline: tooltip and screen reader text of the arrow button in the app bar while the oldest entries come first. In brackets what a tap does. At most about 40 characters."
+  },
+  "timelineSortLine": "{sort, select, documentDate{Document date} other{Date added}} · {order, select, desc{newest first} other{oldest first}}",
+  "@timelineSortLine": {
+    "description": "Timeline: small line below the title in the app bar that says how the entries are sorted, e.g. 'Document date · newest first'. Wraps with large text; should fit in one line of about 35 characters.",
+    "placeholders": {
+      "sort": {
+        "type": "String",
+        "description": "The sort: documentDate (the date on the document) or importedAt (when the entry was added to the app).",
+        "example": "documentDate"
+      },
+      "order": {
+        "type": "String",
+        "description": "The order: desc (newest first) or asc (oldest first).",
+        "example": "desc"
+      }
+    }
+  },
+  "timelineReviewAll": "Check all ({count})",
+  "@timelineReviewAll": {
+    "description": "Timeline: button above the list. Opens the entries whose details the user should still check, one after another. Button, at most about 20 characters plus the number.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many entries ask to be checked, 1 or more.",
+        "example": "3"
+      }
+    }
+  },
+  "timelineRetryAll": "Try all again ({count})",
+  "@timelineRetryAll": {
+    "description": "Timeline: button above the list, shown from 2 entries whose reading failed. Sends all of them to be read again. Button, at most about 25 characters plus the number.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many entries failed, 2 or more.",
+        "example": "2"
+      }
+    }
+  },
+  "timelineRetried": "{count, plural, =1{1 entry is being processed again.} other{{count} entries are being processed again.}}",
+  "@timelineRetried": {
+    "description": "Timeline: message at the bottom after timelineRetryAll: how many failed entries are being read again.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many entries were sent again.",
+        "example": "2"
+      }
+    }
+  },
+  "timelineRetriedStopped": "{count, plural, =1{1 entry is being processed again.} other{{count} entries are being processed again.}} {error}",
+  "@timelineRetriedStopped": {
+    "description": "Timeline: like timelineRetried, if sending them again stopped early, e.g. at the daily limit. The message of the error follows.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many entries were sent again before it stopped; can be 0.",
+        "example": "1"
+      },
+      "error": {
+        "type": "String",
+        "description": "The error message that stopped it, one or two full sentences, e.g. errorLimitReached.",
+        "example": "You've reached your daily limit. You can continue tomorrow."
+      }
+    }
+  },
+  "timelineFailedFallback": "Reading didn't work.",
+  "@timelineFailedFallback": {
+    "description": "Timeline: line below the title of an entry whose reading failed, if the server gives no reason (older server). Red, at most two lines."
+  },
+  "timelineIssuerUnknown": "Issuer unknown",
+  "@timelineIssuerUnknown": {
+    "description": "Timeline: line below the title of a read entry if no issuer (doctor, lab, hospital) was found on the document. At most about 25 characters."
+  },
+  "timelineImportedAt": "Added: {dateTime}",
+  "@timelineImportedAt": {
+    "description": "Timeline, when sorted by date added: line below the issuer with the day and time the entry was added to the app.",
+    "placeholders": {
+      "dateTime": {
+        "type": "String",
+        "description": "Date and time, already in the app's language.",
+        "example": "Nov 3, 2026, 19:42"
+      }
+    }
+  },
+  "timelineNoDate": "no date",
+  "@timelineNoDate": {
+    "description": "Timeline: in place of the date of a read entry without a document date, in italics on the right of its title. Lower case, at most about 12 characters."
+  },
+  "timelineGroupNotReady": "Not ready yet",
+  "@timelineGroupNotReady": {
+    "description": "Timeline: header of the group at the top with the entries that are still being read or whose reading failed. At most about 25 characters."
+  },
+  "timelineGroupNoDate": "No date",
+  "@timelineGroupNoDate": {
+    "description": "Timeline, sorted by document date: header of the group at the end with the entries without a document date. At most about 25 characters."
+  },
+  "timelineEmptyTitle": "No documents yet.",
+  "@timelineEmptyTitle": {
+    "description": "Timeline: title below a large icon when the module has no entries yet."
+  },
+  "timelineEmptyText": "Upload a photo, a PDF or a text. It will then show up here in the timeline.",
+  "@timelineEmptyText": {
+    "description": "Timeline: explanation below timelineEmptyTitle."
+  },
+  "timelineEmptyUpload": "Upload document",
+  "@timelineEmptyUpload": {
+    "description": "Timeline: button below timelineEmptyText that opens the upload page. Button, at most about 25 characters."
   }
 }

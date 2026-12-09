@@ -2168,7 +2168,7 @@ abstract class AppLocalizations {
   /// **'Home'**
   String get navHome;
 
-  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text. Four tabs share one row, at most about 10 characters. Opens the list of all entries by date.
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the list of all entries by date. Four tabs share one row, at most about 10 characters.
   ///
   /// In en, this message translates to:
   /// **'Timeline'**
@@ -2191,6 +2191,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ask'**
   String get navAsk;
+
+  /// Timeline: tooltip and screen reader text of the sort button in the app bar. It opens a menu with timelineSortDocumentDate and timelineSortImportedAt. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get timelineSortBy;
+
+  /// Timeline, menu of the sort button: sort the entries by the date written on the document. Menu item, at most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'By document date'**
+  String get timelineSortDocumentDate;
+
+  /// Timeline, menu of the sort button: sort the entries by the day and time they were added to the app (uploaded, typed or spoken). Menu item, at most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'By date added'**
+  String get timelineSortImportedAt;
+
+  /// Timeline: tooltip and screen reader text of the arrow button in the app bar while the newest entries come first. In brackets what a tap does. At most about 40 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first (tap: oldest first)'**
+  String get timelineOrderDescTooltip;
+
+  /// Timeline: tooltip and screen reader text of the arrow button in the app bar while the oldest entries come first. In brackets what a tap does. At most about 40 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest first (tap: newest first)'**
+  String get timelineOrderAscTooltip;
+
+  /// Timeline: small line below the title in the app bar that says how the entries are sorted, e.g. 'Document date · newest first'. Wraps with large text; should fit in one line of about 35 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'{sort, select, documentDate{Document date} other{Date added}} · {order, select, desc{newest first} other{oldest first}}'**
+  String timelineSortLine(String sort, String order);
+
+  /// Timeline: button above the list. Opens the entries whose details the user should still check, one after another. Button, at most about 20 characters plus the number.
+  ///
+  /// In en, this message translates to:
+  /// **'Check all ({count})'**
+  String timelineReviewAll(int count);
+
+  /// Timeline: button above the list, shown from 2 entries whose reading failed. Sends all of them to be read again. Button, at most about 25 characters plus the number.
+  ///
+  /// In en, this message translates to:
+  /// **'Try all again ({count})'**
+  String timelineRetryAll(int count);
+
+  /// Timeline: message at the bottom after timelineRetryAll: how many failed entries are being read again.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry is being processed again.} other{{count} entries are being processed again.}}'**
+  String timelineRetried(int count);
+
+  /// Timeline: like timelineRetried, if sending them again stopped early, e.g. at the daily limit. The message of the error follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry is being processed again.} other{{count} entries are being processed again.}} {error}'**
+  String timelineRetriedStopped(int count, String error);
+
+  /// Timeline: line below the title of an entry whose reading failed, if the server gives no reason (older server). Red, at most two lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading didn\'t work.'**
+  String get timelineFailedFallback;
+
+  /// Timeline: line below the title of a read entry if no issuer (doctor, lab, hospital) was found on the document. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Issuer unknown'**
+  String get timelineIssuerUnknown;
+
+  /// Timeline, when sorted by date added: line below the issuer with the day and time the entry was added to the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Added: {dateTime}'**
+  String timelineImportedAt(String dateTime);
+
+  /// Timeline: in place of the date of a read entry without a document date, in italics on the right of its title. Lower case, at most about 12 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'no date'**
+  String get timelineNoDate;
+
+  /// Timeline: header of the group at the top with the entries that are still being read or whose reading failed. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Not ready yet'**
+  String get timelineGroupNotReady;
+
+  /// Timeline, sorted by document date: header of the group at the end with the entries without a document date. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'No date'**
+  String get timelineGroupNoDate;
+
+  /// Timeline: title below a large icon when the module has no entries yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No documents yet.'**
+  String get timelineEmptyTitle;
+
+  /// Timeline: explanation below timelineEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload a photo, a PDF or a text. It will then show up here in the timeline.'**
+  String get timelineEmptyText;
+
+  /// Timeline: button below timelineEmptyText that opens the upload page. Button, at most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload document'**
+  String get timelineEmptyUpload;
 }
 
 class _AppLocalizationsDelegate

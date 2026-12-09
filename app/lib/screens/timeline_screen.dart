@@ -302,46 +302,50 @@ class TimelineScreenState extends State<TimelineScreen> {
     }
     if (!mounted) return;
     setState(() => _retrying = false);
-    final done = retried == 1
-        ? '1 Eintrag wird erneut verarbeitet.'
-        : '$retried Einträge werden erneut verarbeitet.';
     message.showSnackBar(
-      SnackBar(content: Text(stopped == null ? done : '$done $stopped')),
+      SnackBar(
+        content: Text(
+          stopped == null
+              ? l10n.timelineRetried(retried)
+              : l10n.timelineRetriedStopped(retried, stopped),
+        ),
+      ),
     );
     reload();
   }
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     final descending = _order == SortOrder.desc;
     return Scaffold(
       appBar: moduleAppBar(
         context,
-        title: 'Zeitleiste',
+        title: l.navTimeline,
         actions: [
           MockBanner(visible: widget.api.isMock),
           PopupMenuButton<Sort>(
             icon: const Icon(Icons.sort),
-            tooltip: 'Sortieren nach',
+            tooltip: l.timelineSortBy,
             onSelected: _chooseSort,
             itemBuilder: (_) => [
               CheckedPopupMenuItem(
                 value: Sort.documentDate,
                 checked: _sort == Sort.documentDate,
-                child: const Text('Nach Dokumentdatum'),
+                child: Text(l.timelineSortDocumentDate),
               ),
               CheckedPopupMenuItem(
                 value: Sort.importedAt,
                 checked: _sort == Sort.importedAt,
-                child: const Text('Nach Importdatum'),
+                child: Text(l.timelineSortImportedAt),
               ),
             ],
           ),
           IconButton(
             icon: Icon(descending ? Icons.arrow_downward : Icons.arrow_upward),
             tooltip: descending
-                ? 'Neueste zuerst (tippen: älteste zuerst)'
-                : 'Älteste zuerst (tippen: neueste zuerst)',
+                ? l.timelineOrderDescTooltip
+                : l.timelineOrderAscTooltip,
             onPressed: _toggleOrder,
           ),
         ],
@@ -352,8 +356,8 @@ class TimelineScreenState extends State<TimelineScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text(
-                  '${_sort == Sort.documentDate ? 'Dokumentdatum' : 'Importdatum'}'
-                  ' · ${descending ? 'neueste zuerst' : 'älteste zuerst'}',
+                  // The names of the enums are the values of the select.
+                  l.timelineSortLine(_sort.name, _order.name),
                   // On the module color of the app bar, like its title.
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onPrimaryContainer,
@@ -421,14 +425,14 @@ class TimelineScreenState extends State<TimelineScreen> {
                   key: const Key('reviewAll'),
                   onPressed: _retrying ? null : () => _reviewAll(entries),
                   icon: const Icon(Icons.fact_check_outlined),
-                  label: Text('Alle prüfen ($toReview)'),
+                  label: Text(context.l10n.timelineReviewAll(toReview)),
                 ),
               if (failed >= 2)
                 OutlinedButton.icon(
                   key: const Key('retryAll'),
                   onPressed: _retrying ? null : () => _retryAll(entries),
                   icon: const Icon(Icons.refresh),
-                  label: Text('Alle erneut versuchen ($failed)'),
+                  label: Text(context.l10n.timelineRetryAll(failed)),
                 ),
             ],
           ),
@@ -662,17 +666,20 @@ class _EntryRow extends StatelessWidget {
     final subtitleStyle = textTheme.bodyMedium?.copyWith(
       color: failed ? colors.error : colors.onSurfaceVariant,
     );
+    final l = context.l10n;
     final subtitle = processing
-        ? context.l10n.statusEntryProcessing
+        ? l.statusEntryProcessing
         : failed
         ? switch (entry.error) {
-            final error? => entryErrorText(context.l10n, error),
-            null => 'Das Lesen hat nicht geklappt.',
+            final error? => entryErrorText(l, error),
+            null => l.timelineFailedFallback,
           }
         : [
-            entry.issuer ?? 'Quelle unbekannt',
+            entry.issuer ?? l.timelineIssuerUnknown,
             if (showImport)
-              'Importiert: ${formatDateTime(entry.importedAt, context.appLocale)}',
+              l.timelineImportedAt(
+                formatDateTime(entry.importedAt, context.appLocale),
+              ),
           ].join('\n');
 
     return MergeSemantics(
@@ -770,14 +777,17 @@ class _TitleLine extends StatelessWidget {
       // so it is clear that it is not from the document.
       dateText = Text(
         entry.hasImportDate
-            ? '${formatDate(date, locale)}, '
-                  '${formatTime(entry.importedAt, locale)}'
+            ? formatDateAndTime(date, entry.importedAt, locale)
             : formatDate(date, locale),
         style: dateStyle,
         textAlign: TextAlign.end,
       );
     } else {
-      dateText = Text('ohne Datum', style: italic, textAlign: TextAlign.end);
+      dateText = Text(
+        context.l10n.timelineNoDate,
+        style: italic,
+        textAlign: TextAlign.end,
+      );
     }
     // Centered, not on a common baseline: if the title wraps, the date
     // stays on the middle, where the dot is.
@@ -804,6 +814,7 @@ class _EmptyTimeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = context.l10n;
     final icon =
         ModuleCatalog.of(context).byId(moduleId)?.icon ?? Icons.inbox_outlined;
     // ListView instead of Column, so that pull-to-refresh works here too.
@@ -829,14 +840,13 @@ class _EmptyTimeline extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         Text(
-          'Noch keine Dokumente.',
+          l.timelineEmptyTitle,
           textAlign: TextAlign.center,
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
         Text(
-          'Lade ein Foto, ein PDF oder einen Text hoch. '
-          'Es erscheint dann hier in der Zeitleiste.',
+          l.timelineEmptyText,
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
@@ -848,7 +858,7 @@ class _EmptyTimeline extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: onUpload,
               icon: const Icon(Icons.upload_file),
-              label: const Text('Dokument hochladen'),
+              label: Text(l.timelineEmptyUpload),
             ),
           ),
         ],

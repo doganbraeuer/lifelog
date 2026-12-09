@@ -1334,4 +1334,96 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get navAsk => 'Fragen';
+
+  @override
+  String get timelineSortBy => 'Sortieren nach';
+
+  @override
+  String get timelineSortDocumentDate => 'Nach Dokumentdatum';
+
+  @override
+  String get timelineSortImportedAt => 'Nach Importdatum';
+
+  @override
+  String get timelineOrderDescTooltip =>
+      'Neueste zuerst (tippen: älteste zuerst)';
+
+  @override
+  String get timelineOrderAscTooltip =>
+      'Älteste zuerst (tippen: neueste zuerst)';
+
+  @override
+  String timelineSortLine(String sort, String order) {
+    String _temp0 = intl.Intl.selectLogic(sort, {
+      'documentDate': 'Dokumentdatum',
+      'other': 'Importdatum',
+    });
+    String _temp1 = intl.Intl.selectLogic(order, {
+      'desc': 'neueste zuerst',
+      'other': 'älteste zuerst',
+    });
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String timelineReviewAll(int count) {
+    return 'Alle prüfen ($count)';
+  }
+
+  @override
+  String timelineRetryAll(int count) {
+    return 'Alle erneut versuchen ($count)';
+  }
+
+  @override
+  String timelineRetried(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Einträge werden erneut verarbeitet.',
+      one: '1 Eintrag wird erneut verarbeitet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineRetriedStopped(int count, String error) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Einträge werden erneut verarbeitet.',
+      one: '1 Eintrag wird erneut verarbeitet.',
+    );
+    return '$_temp0 $error';
+  }
+
+  @override
+  String get timelineFailedFallback => 'Das Lesen hat nicht geklappt.';
+
+  @override
+  String get timelineIssuerUnknown => 'Quelle unbekannt';
+
+  @override
+  String timelineImportedAt(String dateTime) {
+    return 'Importiert: $dateTime';
+  }
+
+  @override
+  String get timelineNoDate => 'ohne Datum';
+
+  @override
+  String get timelineGroupNotReady => 'Noch nicht fertig';
+
+  @override
+  String get timelineGroupNoDate => 'Ohne Datum';
+
+  @override
+  String get timelineEmptyTitle => 'Noch keine Dokumente.';
+
+  @override
+  String get timelineEmptyText =>
+      'Lade ein Foto, ein PDF oder einen Text hoch. Es erscheint dann hier in der Zeitleiste.';
+
+  @override
+  String get timelineEmptyUpload => 'Dokument hochladen';
 }

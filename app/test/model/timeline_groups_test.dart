@@ -134,7 +134,7 @@ void main() {
           e('d', null, today),
         ];
         final groups = summary(groupTimeline(list, sort, de));
-        expect(groups.first, '$notReadyTitle: p1, f1, p2');
+        expect(groups.first, 'Noch nicht fertig: p1, f1, p2');
         // Not again in a month group or in „Ohne Datum“.
         expect(groups.skip(1).join(), isNot(matches(RegExp('p1|f1|p2'))));
         expect(groups, hasLength(sort == Sort.documentDate ? 3 : 2));
@@ -147,7 +147,7 @@ void main() {
         pending('p1', EntryStatus.processing),
       ];
       expect(summary(groupTimeline(list, Sort.documentDate, de)), [
-        '$notReadyTitle: p1',
+        'Noch nicht fertig: p1',
         'November 2026: a',
       ]);
     });
@@ -159,7 +159,7 @@ void main() {
         Sort.documentDate,
         de,
       ).map((g) => g.title);
-      expect(titles, isNot(contains(notReadyTitle)));
+      expect(titles, isNot(contains('Noch nicht fertig')));
     });
 
     test('only read entries: no such group', () {
@@ -195,6 +195,28 @@ void main() {
     expect(summary(groupTimeline(list, Sort.documentDate, en)), [
       'October 2026: a',
       'March 2026: b',
+    ]);
+  });
+
+  test('the groups at the top and at the end in English', () {
+    final list = [
+      EntrySummary(
+        id: 'p',
+        module: 'health',
+        type: null,
+        documentDate: null,
+        importedAt: today.toUtc(),
+        issuer: null,
+        status: EntryStatus.processing,
+        statusKnown: true,
+      ),
+      e('a', PlainDate(2026, 10, 14), today),
+      e('d', null, today),
+    ];
+    expect(summary(groupTimeline(list, Sort.documentDate, en)), [
+      'Not ready yet: p',
+      'October 2026: a',
+      'No date: d',
     ]);
   });
 }

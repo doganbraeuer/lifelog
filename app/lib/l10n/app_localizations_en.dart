@@ -1315,4 +1315,94 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navAsk => 'Ask';
+
+  @override
+  String get timelineSortBy => 'Sort by';
+
+  @override
+  String get timelineSortDocumentDate => 'By document date';
+
+  @override
+  String get timelineSortImportedAt => 'By date added';
+
+  @override
+  String get timelineOrderDescTooltip => 'Newest first (tap: oldest first)';
+
+  @override
+  String get timelineOrderAscTooltip => 'Oldest first (tap: newest first)';
+
+  @override
+  String timelineSortLine(String sort, String order) {
+    String _temp0 = intl.Intl.selectLogic(sort, {
+      'documentDate': 'Document date',
+      'other': 'Date added',
+    });
+    String _temp1 = intl.Intl.selectLogic(order, {
+      'desc': 'newest first',
+      'other': 'oldest first',
+    });
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String timelineReviewAll(int count) {
+    return 'Check all ($count)';
+  }
+
+  @override
+  String timelineRetryAll(int count) {
+    return 'Try all again ($count)';
+  }
+
+  @override
+  String timelineRetried(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries are being processed again.',
+      one: '1 entry is being processed again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timelineRetriedStopped(int count, String error) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries are being processed again.',
+      one: '1 entry is being processed again.',
+    );
+    return '$_temp0 $error';
+  }
+
+  @override
+  String get timelineFailedFallback => 'Reading didn\'t work.';
+
+  @override
+  String get timelineIssuerUnknown => 'Issuer unknown';
+
+  @override
+  String timelineImportedAt(String dateTime) {
+    return 'Added: $dateTime';
+  }
+
+  @override
+  String get timelineNoDate => 'no date';
+
+  @override
+  String get timelineGroupNotReady => 'Not ready yet';
+
+  @override
+  String get timelineGroupNoDate => 'No date';
+
+  @override
+  String get timelineEmptyTitle => 'No documents yet.';
+
+  @override
+  String get timelineEmptyText =>
+      'Upload a photo, a PDF or a text. It will then show up here in the timeline.';
+
+  @override
+  String get timelineEmptyUpload => 'Upload document';
 }
