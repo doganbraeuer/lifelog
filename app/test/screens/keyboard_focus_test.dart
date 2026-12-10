@@ -53,7 +53,7 @@ void main() {
 
     await goTo(tester, 'Fragen');
     await askQuestion(tester, 'Hämoglobin');
-    await goTo(tester, 'Hochladen');
+    await goTo(tester, 'Upload');
     await importText(tester, 'Notiz 12.11.2026: Zahnarzt-Kontrolle.');
     expect(find.byType(EntryScreen), findsOneWidget);
 
@@ -72,7 +72,7 @@ void main() {
     await tester.pumpAndSettle();
     await openHealth(tester);
 
-    await goTo(tester, 'Hochladen');
+    await goTo(tester, 'Upload');
     await importText(tester, 'Notiz: doppelt');
     expect(find.text('Diesen Text hast du schon importiert.'), findsOneWidget);
     await tester.tap(find.text('Vorhandenen Eintrag öffnen'));

@@ -100,7 +100,7 @@ Future<void> showUpload(
 }) => showTab(
   tester,
   l,
-  l.navUpload,
+  l.navUploadTab,
   mock: mock,
   chooser: chooser,
   recorder: recorder,

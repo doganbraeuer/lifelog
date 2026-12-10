@@ -518,7 +518,8 @@ void main() {
         expect(navItem(tab), findsOneWidget, reason: tab);
       }
       // Only in the bar: the pages themselves come in a later step.
-      for (final tab in ['Zeitleiste', 'Routinen', 'Hochladen', 'Fragen']) {
+      // („Upload“ is the same in German.)
+      for (final tab in ['Zeitleiste', 'Routinen', 'Fragen']) {
         expect(navItem(tab), findsNothing, reason: tab);
       }
 

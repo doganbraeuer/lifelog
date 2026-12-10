@@ -224,12 +224,12 @@ void main() {
       final haptics = recordHaptics(tester);
       await goToTimeline(tester, fastMock());
 
-      await tester.tap(navItem('Hochladen'));
+      await tester.tap(navItem('Upload'));
       await tester.pumpAndSettle();
       expect(haptics, [chooser]);
 
       // The same tab again: no change, no haptics.
-      await tester.tap(navItem('Hochladen'));
+      await tester.tap(navItem('Upload'));
       await tester.pumpAndSettle();
       expect(haptics, [chooser]);
 
@@ -255,7 +255,7 @@ void main() {
       await tester.pumpWidget(testApp(fastMock(), chooser: chooser));
       await tester.pumpAndSettle();
       await openHealth(tester);
-      await tester.tap(navItem('Hochladen'));
+      await tester.tap(navItem('Upload'));
       await tester.pumpAndSettle();
       haptics.clear();
 

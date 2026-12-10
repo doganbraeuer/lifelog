@@ -103,7 +103,7 @@ abstract interface class ApiClient {
   Future<Answer> ask(String question, {required String module});
 
   /// `GET /series` (3.32): the checked values of a module grouped into
-  /// series over time, for the charts on „Verlauf“.
+  /// series over time, for the charts on „Werte“.
   Future<List<Series>> listSeries({required String module});
 
   /// `POST /transcriptions` with the field `audio`: turn a recording into

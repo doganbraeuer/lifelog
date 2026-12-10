@@ -1329,10 +1329,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navUpload => 'Upload';
 
   @override
+  String get navUploadTab => 'Upload';
+
+  @override
   String get navAsk => 'Ask';
 
   @override
-  String get navSeries => 'Charts';
+  String get navSeries => 'Values';
+
+  @override
+  String get seriesTitle => 'Values over time';
 
   @override
   String get seriesEmptyTitle => 'No values over time yet';

@@ -1348,10 +1348,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get navUpload => 'Hochladen';
 
   @override
+  String get navUploadTab => 'Upload';
+
+  @override
   String get navAsk => 'Fragen';
 
   @override
-  String get navSeries => 'Verlauf';
+  String get navSeries => 'Werte';
+
+  @override
+  String get seriesTitle => 'Werte im Verlauf';
 
   @override
   String get seriesEmptyTitle => 'Noch kein Verlauf';

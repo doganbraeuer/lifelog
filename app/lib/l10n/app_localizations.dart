@@ -2198,17 +2198,29 @@ abstract class AppLocalizations {
   /// **'Upload'**
   String get navUpload;
 
+  /// Tab in the bar at the bottom of a module that opens the page 'Upload' (navUpload, which stays the title of that page); also its tooltip and screen reader text. Shorter than navUpload where needed: five tabs share one row, and on a small phone with large text a label has room for about 7 characters (German „Upload“ instead of „Hochladen“, which was cut off; nav_labels_test.dart).
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get navUploadTab;
+
   /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for questions about the user's documents. Five tabs share one row, at most about 9 characters. A verb.
   ///
   /// In en, this message translates to:
   /// **'Ask'**
   String get navAsk;
 
-  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: lab values over time as charts (statistics). Five tabs share one row, at most about 9 characters. Does not suggest an assessment (not 'Trends').
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text: lab values over time as charts (statistics). Five tabs share one row, at most about 9 characters. Does not suggest an assessment (not 'Trends'). Not the same word as the 30-day history of a routine (routine detail).
   ///
   /// In en, this message translates to:
-  /// **'Charts'**
+  /// **'Values'**
   String get navSeries;
+
+  /// Title of the page the tab 'Values' opens: lab values over time as charts. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Values over time'**
+  String get seriesTitle;
 
   /// Page 'Charts' without any series: title of the notice. At most about 30 characters.
   ///

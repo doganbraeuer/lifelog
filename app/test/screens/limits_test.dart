@@ -32,7 +32,7 @@ void main() {
   ) async {
     final chooser = FakeFileChooser()
       ..pdfs = [testPdf('limitreached.pdf'), testPdf('b.pdf')];
-    await goTo(tester, 'Hochladen', chooser: chooser);
+    await goTo(tester, 'Upload', chooser: chooser);
     await uploadPdfs(tester, 2);
 
     final card = find.byKey(const Key('queueCard'));
@@ -54,7 +54,7 @@ void main() {
     // In the background the server accepts the file; reading it fails
     // later and shows up in the timeline (failed), not here.
     final chooser = FakeFileChooser()..pdfs = [testPdf('modelerror.pdf')];
-    await goTo(tester, 'Hochladen', chooser: chooser);
+    await goTo(tester, 'Upload', chooser: chooser);
     await uploadPdfs(tester, 1);
 
     expect(find.textContaining('1 Datei gesendet.'), findsOneWidget);
@@ -73,7 +73,7 @@ void main() {
 
   testWidgets('voice note: the limit message', (tester) async {
     final recorder = FakeVoiceRecorder()..fileName = 'limitreached.m4a';
-    await goTo(tester, 'Hochladen', recorder: recorder);
+    await goTo(tester, 'Upload', recorder: recorder);
     await tester.tap(find.text('Text eingeben'));
     await tester.pumpAndSettle();
 
