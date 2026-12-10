@@ -48,7 +48,7 @@ var languages = map[string]language{
 	},
 	LanguageEnglish: {
 		name:     "English",
-		style:    `Address the person directly and informally as "you" ("your"). Write dates the English way (e.g. 14 October 2026).`,
+		style:    `Address the person directly and informally as "you" ("your"). Write dates the way the app shows them (e.g. Oct 14, 2026).`,
 		notFound: "I can't find anything about that in your documents.",
 	},
 }

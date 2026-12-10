@@ -57,7 +57,7 @@ func TestLanguageStyle(t *testing.T) {
 	if !strings.Contains(LanguageStyle("de"), "„du“") || !strings.Contains(LanguageStyle("de"), "14.10.2026") {
 		t.Errorf("de: %q", LanguageStyle("de"))
 	}
-	if !strings.Contains(LanguageStyle("en"), "14 October 2026") {
+	if !strings.Contains(LanguageStyle("en"), "Oct 14, 2026") {
 		t.Errorf("en: %q", LanguageStyle("en"))
 	}
 	if LanguageStyle("fr") != genericStyle || LanguageName("fr") != "English" {

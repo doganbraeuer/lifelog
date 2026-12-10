@@ -1954,12 +1954,14 @@ Limits:
   (M4A), mono, 16 kHz, about 32 kbit/s. A minute is then about 240 KB.
 - Language (proposal, i18n, 2026-12-04): a hint taken from
   `Accept-Language` ([language of a request](#language-of-a-request);
-  without the header `de`). With Gemini it is a hint in the prompt, with
-  Whisper the parameter `language`. It only tells the speech recognition
-  which language to expect: the text is never translated, and a recording
-  in another language is written down as spoken (as well as the model can
-  with the wrong hint). Without the header the hint is German, as before.
-  Whisper is not asked to detect the language.
+  without the header `de`). With Gemini it is a hint in the prompt. With
+  Whisper only `de` is passed as the parameter `language`; for any other
+  hint Whisper detects the language itself (`auto`), because a fixed
+  other language makes it translate the speech. It only tells the speech
+  recognition which language to expect: the text is never translated, and
+  a recording in another language is written down as spoken (as well as
+  the model can with the wrong hint). Without the header the hint is
+  German, as before.
 
 The call is **synchronous** and can take up to about 120 seconds (time
 limit of the backend). The app sets its HTTP timeout for this call to at
@@ -2011,7 +2013,7 @@ least 130 seconds and shows a loading indicator.
    silence ("Untertitel im Auftrag des ZDF").
 4. Whisper (whisper.cpp, model large-v3-turbo, running locally as its own
    server) with voice activity detection (only parts with speech are
-   decoded), language from the hint of `Accept-Language` (see above),
+   decoded), language `de` or, for any other hint, `auto` (see above),
    temperature 0, and for German a list of general medical terms as prompt
    (`whisper.Vocabulary`, since 2026-11-12; see docs/speech/README.md; it
    is German sample text and would pull other languages towards German).
