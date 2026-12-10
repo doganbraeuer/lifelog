@@ -41,6 +41,10 @@ class Series {
       if (p.number != null) p,
   ];
 
+  /// `true` if a point is a pair (blood pressure): the chart draws a second
+  /// line for the lower values.
+  bool get hasPairs => points.any((p) => p.number2 != null);
+
   /// `true` if every drawn point has a complete range, so that the chart
   /// can show a band. Labs print different ranges; a band with gaps would
   /// suggest a range where the document has none.
@@ -62,6 +66,7 @@ class SeriesPoint {
     required this.reference,
     required this.flag,
     required this.number,
+    this.number2,
     required this.low,
     required this.high,
     required this.converted,
@@ -78,6 +83,8 @@ class SeriesPoint {
     reference: readStringOrNull(json, 'reference'),
     flag: readStringOrNull(json, 'flag'),
     number: readDoubleOrNull(json, 'number'),
+    // Optional: a backend before pairs (blood pressure) does not send it.
+    number2: readDoubleOrNull(json, 'number2'),
     low: readDoubleOrNull(json, 'low'),
     high: readDoubleOrNull(json, 'high'),
     converted: readBool(json, 'converted'),
@@ -104,6 +111,10 @@ class SeriesPoint {
   /// The value in the unit of the series; `null` if it is no plain number
   /// (`<0,5`, `negativ`): such a point is listed, not drawn.
   final double? number;
+
+  /// Only for a pair in mmHg printed as `135/85` (blood pressure): the lower
+  /// value; [number] is then the upper one. Drawn as a second line.
+  final double? number2;
 
   /// The range in the unit of the series; `null` where open or unreadable.
   final double? low;

@@ -36,6 +36,10 @@ type SeriesPoint struct {
 	Reference *string
 	Flag      *string
 	Number    *float64 // nil if Value is no plain number ("<0,5", "negativ")
+	// Number2: the second number of a pair printed as "135/85" in mmHg
+	// (blood pressure: Number the upper, Number2 the lower value); nil
+	// otherwise. Two numbers as printed, no assessment.
+	Number2   *float64
 	Low       *float64 // nil if open or not readable
 	High      *float64
 	Converted bool // Unit differs from the unit of the series
@@ -111,7 +115,11 @@ func BuildSeries(entries []Entry) []Series {
 				scale = p.factor / newest.factor
 				p.Converted = true
 			}
-			p.Number = scaled(ParseNumber(p.Value), scale)
+			if first, second, ok := ParsePair(p.Value, p.Unit); ok {
+				p.Number, p.Number2 = first, second
+			} else {
+				p.Number = scaled(ParseNumber(p.Value), scale)
+			}
 			low, high := ParseReference(p.Reference)
 			p.Low, p.High = scaled(low, scale), scaled(high, scale)
 		}
@@ -337,6 +345,27 @@ func ParseNumber(s string) *float64 {
 		return nil
 	}
 	return &v
+}
+
+var pairNumber = regexp.MustCompile(`^(\d+(?:[.,]\d+)?)\s*/\s*(\d+(?:[.,]\d+)?)$`)
+
+// ParsePair reads a pair of numbers printed as "135/85" (also "135 / 85")
+// when the unit is mmHg: a blood pressure, upper and lower value. Any other
+// unit gives ok = false, so "1/2" or a date is never read as a pair. The
+// pair is never converted (mmHg has no prefixes in unitFactors).
+func ParsePair(value string, unit *string) (first, second *float64, ok bool) {
+	if unit == nil || !strings.EqualFold(strings.Join(strings.Fields(*unit), ""), "mmHg") {
+		return nil, nil, false
+	}
+	m := pairNumber.FindStringSubmatch(strings.TrimSpace(value))
+	if m == nil {
+		return nil, nil, false
+	}
+	first, second = ParseNumber(m[1]), ParseNumber(m[2])
+	if first == nil || second == nil {
+		return nil, nil, false
+	}
+	return first, second, true
 }
 
 var (

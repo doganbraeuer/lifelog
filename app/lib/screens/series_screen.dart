@@ -237,6 +237,15 @@ class SeriesDetailScreen extends StatelessWidget {
               ),
               text: l10n.seriesBandLegend,
             ),
+          if (drawn.length >= 2 && series.hasPairs)
+            _Legend(
+              swatch: Icon(
+                Icons.horizontal_rule,
+                size: 16,
+                color: theme.colorScheme.tertiary,
+              ),
+              text: l10n.seriesPairLegend,
+            ),
           if (drawn.length >= 2 && flagged)
             _Legend(
               swatch: Icon(
@@ -380,14 +389,22 @@ class SeriesChart extends StatelessWidget {
     final band = series.hasBand;
 
     final spots = [for (final p in drawn) FlSpot(dayOf(p.date), p.number!)];
+    final firstDay = spots.first.x.round(), lastDay = spots.last.x.round();
     var minX = spots.first.x, maxX = spots.last.x;
     if (minX == maxX) {
       minX -= 1;
       maxX += 1;
     }
+    // Blood pressure: the lower values as a second line, bar 1.
+    final lowers = [
+      for (final p in drawn)
+        if (p.number2 != null) p,
+    ];
+    final firstEdge = lowers.isEmpty ? 1 : 2;
     final ys = [
       for (final p in drawn) ...[
         p.number!,
+        ?p.number2,
         if (band) ...[p.low!, p.high!],
       ],
     ];
@@ -430,14 +447,31 @@ class SeriesChart extends StatelessWidget {
               },
             ),
           ),
+          if (lowers.isNotEmpty)
+            LineChartBarData(
+              spots: [
+                for (final p in lowers) FlSpot(dayOf(p.date), p.number2!),
+              ],
+              color: colors.tertiary,
+              barWidth: 2,
+              dashArray: const [6, 4],
+              dotData: FlDotData(
+                getDotPainter: (spot, _, _, _) => FlDotCirclePainter(
+                  radius: 4,
+                  color: colors.tertiary,
+                  strokeWidth: 2,
+                  strokeColor: colors.surface,
+                ),
+              ),
+            ),
           if (band) edge((p) => p.low!),
           if (band) edge((p) => p.high!),
         ],
         betweenBarsData: [
           if (band)
             BetweenBarsData(
-              fromIndex: 1,
-              toIndex: 2,
+              fromIndex: firstEdge,
+              toIndex: firstEdge + 1,
               color: _bandColor(colors),
             ),
         ],
@@ -454,25 +488,43 @@ class SeriesChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 48,
-              getTitlesWidget: (value, meta) => Text(
-                formatLocalizedAmount(
-                  double.parse(value.toStringAsFixed(2)),
-                  locale,
-                ),
-                style: small,
-              ),
+              // Not at the padded edges: there the label would be an odd
+              // number (140,3) right on top of a round one.
+              getTitlesWidget: (value, meta) =>
+                  value == meta.min || value == meta.max
+                  ? const SizedBox.shrink()
+                  : Text(
+                      formatLocalizedAmount(
+                        double.parse(value.toStringAsFixed(2)),
+                        locale,
+                      ),
+                      style: small,
+                    ),
             ),
           ),
-          // Only the first and the last date: more would overlap.
+          // Only the first and the last date of a value, kept inside the
+          // chart: more would overlap, and a date between them would have
+          // no value.
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 28,
-              interval: maxX - minX,
-              getTitlesWidget: (value, meta) => Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(formatDate(dateOfDay(value), locale), style: small),
-              ),
+              interval: 1,
+              getTitlesWidget: (value, meta) {
+                final day = value.round();
+                if (value != day || (day != firstDay && day != lastDay)) {
+                  return const SizedBox.shrink();
+                }
+                return SideTitleWidget(
+                  meta: meta,
+                  space: 6,
+                  fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
+                  child: Text(
+                    formatDate(dateOfDay(value), locale),
+                    style: small,
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -494,9 +546,11 @@ class SeriesChart extends StatelessWidget {
           touchCallback: (event, response) {
             if (event is! FlTapUpEvent) return;
             final hit = response?.lineBarSpots
-                ?.where((s) => s.barIndex == 0)
+                ?.where((s) => s.barIndex < firstEdge)
                 .firstOrNull;
-            if (hit != null) onTapPoint(drawn[hit.spotIndex].entryId);
+            if (hit == null) return;
+            final list = hit.barIndex == 0 ? drawn : lowers;
+            onTapPoint(list[hit.spotIndex].entryId);
           },
         ),
       ),

@@ -1375,6 +1375,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shaded: the reference range printed on each document';
 
   @override
+  String get seriesPairLegend =>
+      'Solid line: upper value, dashed line: lower value (e.g. 135/85)';
+
+  @override
   String get seriesFlagLegend => 'Red dot: marked by the lab';
 
   @override

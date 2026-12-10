@@ -29,6 +29,7 @@ List<Series> mockSeries(Iterable<Map<String, dynamic>> entries, String module) {
       final unit = (f['unit'] as String?)?.trim();
       final reference = f['reference'] as String?;
       final (low, high) = parseReference(reference);
+      final pair = parsePair(f['value'] as String, unit);
       final point = SeriesPoint.fromJson({
         'entryId': e['id'],
         'factId': id,
@@ -37,7 +38,8 @@ List<Series> mockSeries(Iterable<Map<String, dynamic>> entries, String module) {
         'unit': unit,
         'reference': reference,
         'flag': f['flag'],
-        'number': parseNumber(f['value'] as String),
+        'number': pair?.$1 ?? parseNumber(f['value'] as String),
+        'number2': pair?.$2,
         'low': low,
         'high': high,
         'converted': false,
@@ -108,6 +110,20 @@ double? parseNumber(String value) {
     return null;
   }
   return double.tryParse(s.replaceFirst(',', '.'));
+}
+
+final _pair = RegExp(r'^(\d+(?:[.,]\d+)?)\s*/\s*(\d+(?:[.,]\d+)?)$');
+
+/// Like the backend (core.ParsePair): `135/85` in mmHg is a blood pressure,
+/// upper and lower value. Any other unit gives `null`.
+(double, double)? parsePair(String value, String? unit) {
+  if (unit?.replaceAll(' ', '').toLowerCase() != 'mmhg') return null;
+  final m = _pair.firstMatch(value.trim());
+  if (m == null) return null;
+  final first = parseNumber(m.group(1)!);
+  final second = parseNumber(m.group(2)!);
+  if (first == null || second == null) return null;
+  return (first, second);
 }
 
 final _rangeBoth = RegExp(

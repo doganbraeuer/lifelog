@@ -2258,6 +2258,12 @@ abstract class AppLocalizations {
   /// **'Shaded: the reference range printed on each document'**
   String get seriesBandLegend;
 
+  /// Chart of a value printed as a pair such as a blood pressure 135/85 mmHg: legend of the two lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid line: upper value, dashed line: lower value (e.g. 135/85)'**
+  String get seriesPairLegend;
+
   /// Chart of a value: legend of the larger red dots, values the lab marked on the document (e.g. H or L).
   ///
   /// In en, this message translates to:

@@ -55,6 +55,7 @@ type seriesPointJSON struct {
 	Reference *string  `json:"reference"`
 	Flag      *string  `json:"flag"`
 	Number    *float64 `json:"number"`
+	Number2   *float64 `json:"number2"`
 	Low       *float64 `json:"low"`
 	High      *float64 `json:"high"`
 	Converted bool     `json:"converted"`
@@ -67,7 +68,7 @@ func seriesToJSON(list []core.Series) seriesListJSON {
 		for _, p := range s.Points {
 			js.Points = append(js.Points, seriesPointJSON{
 				EntryID: p.EntryID, FactID: p.FactID, Date: p.Date, Value: p.Value, Unit: p.Unit,
-				Reference: p.Reference, Flag: p.Flag, Number: p.Number, Low: p.Low, High: p.High,
+				Reference: p.Reference, Flag: p.Flag, Number: p.Number, Number2: p.Number2, Low: p.Low, High: p.High,
 				Converted: p.Converted,
 			})
 		}

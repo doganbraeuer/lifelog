@@ -195,6 +195,56 @@ void main() {
     expect(chart.data.betweenBarsData, isEmpty);
   });
 
+  testWidgets('blood pressure 135/85: two lines, no band', (tester) async {
+    final bp = Series(
+      key: '=blood_pressure|mmHg',
+      name: 'Blutdruck',
+      unit: 'mmHg',
+      points: [
+        SeriesPoint.fromJson({
+          'entryId': labReport,
+          'factId': 'f2',
+          'date': '2026-09-02',
+          'value': '128/82',
+          'unit': 'mmHg',
+          'reference': null,
+          'flag': null,
+          'number': 128,
+          'number2': 82,
+          'low': null,
+          'high': null,
+          'converted': false,
+        }),
+        SeriesPoint.fromJson({
+          'entryId': labReport,
+          'factId': 'f1',
+          'date': '2026-11-05',
+          'value': '135/85',
+          'unit': 'mmHg',
+          'reference': null,
+          'flag': null,
+          'number': 135,
+          'number2': 85,
+          'low': null,
+          'high': null,
+          'converted': false,
+        }),
+      ],
+    );
+    await openSeries(tester, SeriesMock([bp]));
+    await tester.tap(find.text('Blutdruck (mmHg)'));
+    await tester.pumpAndSettle();
+
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
+    final bars = chart.data.lineBarsData;
+    expect(bars, hasLength(2));
+    expect([for (final s in bars[0].spots) s.y], [128, 135]);
+    expect([for (final s in bars[1].spots) s.y], [82, 85]);
+    expect(chart.data.betweenBarsData, isEmpty);
+    expect(find.textContaining('gestrichelt: unterer Wert'), findsOneWidget);
+    expect(find.text('135/85 mmHg'), findsOneWidget);
+  });
+
   testWidgets('a tap on a value opens the entry', (tester) async {
     await openSeries(tester, SeriesMock([haemoglobin]));
     await tester.tap(find.text('Hämoglobin (g/dl)'));

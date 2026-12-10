@@ -93,6 +93,10 @@ void main() {
     expect(parseReference('> 60'), (60.0, null));
     expect(parseReference('10 - 4'), (null, null));
     expect(parseReference(null), (null, null));
+    expect(parsePair('135/85', 'mmHg'), (135.0, 85.0));
+    expect(parsePair('135 / 85', 'mm Hg'), (135.0, 85.0));
+    expect(parsePair('1/2', 'Tbl'), isNull);
+    expect(parsePair('120/80', null), isNull);
   });
 
   test('mockSeries: same name and unit, checked values, two points', () {

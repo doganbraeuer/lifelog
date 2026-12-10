@@ -3815,6 +3815,12 @@ as text and not drawn: `<0,5`, `>90`, `negativ`, `+`, `120/80`, and the
 ambiguous `1.234,5` and `1.234` (thousands or decimals?). Such points have `number: null`; the app lists them below the
 chart.
 
+**Pairs.** A value printed as two numbers with a slash (`135/85`,
+`135 / 85`) in the unit mmHg is a blood pressure: `number` is the upper,
+`number2` the lower value, both as printed. Only for mmHg, so `1/2` or a
+date is never read as a pair. A pair has no band (`low` and `high` are
+`null`); the app draws two lines.
+
 The reference range is parsed the same way, if it is printed in the
 form `a - b`, `a–b`, `< b`, `<= b`, `> a` or `>= a`; otherwise `low` and
 `high` are `null` and the app shows `reference` as text. Each point keeps
@@ -3840,6 +3846,7 @@ print different ranges, so there is no common range per series.
           "reference": "13,5 - 17,5",
           "flag": "L",
           "number": 13.1,
+          "number2": null,
           "low": 13.5,
           "high": 17.5,
           "converted": false
@@ -3853,6 +3860,7 @@ print different ranges, so there is no common range per series.
           "reference": "135 - 175",
           "flag": null,
           "number": 14.2,
+          "number2": null,
           "low": 13.5,
           "high": 17.5,
           "converted": true
@@ -3891,6 +3899,7 @@ in its language.
 | `reference` | String or `null` | The reference range as printed |
 | `flag` | String or `null` | The lab's own mark as printed (`H`, `L`, `*`, `+` …), see [fields](#fields); never computed by the backend |
 | `number` | Number or `null` | The value as a number in the unit of the series; `null` if it is not a number (see above), then it is not drawn |
+| `number2` | Number or `null` | Only for a pair in mmHg (`135/85`): the lower value; `number` is then the upper one. `null` otherwise |
 | `low`, `high` | Number or `null` | The range as numbers in the unit of the series, for the band in the chart; `null` where open or not readable |
 | `converted` | Boolean | `true` if `number`, `low` and `high` were converted by a prefix factor from `unit` (e.g. g/l → g/dl). The app marks such a point („umgerechnet“). Spellings of the same unit (G/l and /nl) are not a conversion |
 

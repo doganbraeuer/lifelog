@@ -369,6 +369,7 @@
   "seriesNoChart": "Zu wenige Zahlen für ein Diagramm. Die Werte stehen unten.",
   "seriesChartSemantics": "Diagramm von {name} mit {count} Werten. Die Werte stehen unten.",
   "seriesBandLegend": "Fläche: Referenzbereich laut dem jeweiligen Befund",
+  "seriesPairLegend": "Durchgezogen: oberer Wert, gestrichelt: unterer Wert (z. B. 135/85)",
   "seriesFlagLegend": "Roter Punkt: vom Labor markiert",
   "seriesValues": "Werte",
   "seriesReference": "Referenz {reference}",

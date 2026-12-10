@@ -2130,6 +2130,10 @@
   "@seriesBandLegend": {
     "description": "Chart of a value: legend of the shaded band. Each point has the range of its own document."
   },
+  "seriesPairLegend": "Solid line: upper value, dashed line: lower value (e.g. 135/85)",
+  "@seriesPairLegend": {
+    "description": "Chart of a value printed as a pair such as a blood pressure 135/85 mmHg: legend of the two lines."
+  },
   "seriesFlagLegend": "Red dot: marked by the lab",
   "@seriesFlagLegend": {
     "description": "Chart of a value: legend of the larger red dots, values the lab marked on the document (e.g. H or L)."

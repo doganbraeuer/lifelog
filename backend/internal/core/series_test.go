@@ -211,6 +211,39 @@ func TestBuildSeries_SortedByName(t *testing.T) {
 	}
 }
 
+// Blood pressure „135/85“ in mmHg: two numbers, upper and lower value.
+func TestBuildSeries_BloodPressure(t *testing.T) {
+	got := BuildSeries([]Entry{
+		seriesLabEntry("a", "2026-09-02", fact("f1", "Blutdruck", "128/82", "mmHg", "")),
+		seriesLabEntry("b", "2026-11-05", fact("f1", "Blutdruck", "135 / 85", "mmHg", "")),
+	})
+	bp := find(t, got, "=blood_pressure|mmHg")
+	if !slices.Equal(numbers(bp), []any{128.0, 135.0}) {
+		t.Errorf("upper values %v", numbers(bp))
+	}
+	if *bp.Points[0].Number2 != 82 || *bp.Points[1].Number2 != 85 {
+		t.Errorf("lower values %v, %v", *bp.Points[0].Number2, *bp.Points[1].Number2)
+	}
+}
+
+func TestParsePair(t *testing.T) {
+	mmHg, kg := ptrS("mmHg"), ptrS("kg")
+	if a, b, ok := ParsePair("120/80", ptrS(" mmhg ")); !ok || *a != 120 || *b != 80 {
+		t.Errorf("120/80 mmhg: %v %v %v", a, b, ok)
+	}
+	for _, c := range []struct {
+		value string
+		unit  *string
+	}{
+		{"120/80", kg}, {"120/80", nil}, {"1/2", ptrS("Tbl")}, {"120", mmHg},
+		{"120/80/60", mmHg}, {"<120/80", mmHg}, {"120-80", mmHg},
+	} {
+		if _, _, ok := ParsePair(c.value, c.unit); ok {
+			t.Errorf("%q %v must not be a pair", c.value, c.unit)
+		}
+	}
+}
+
 func TestParseNumber(t *testing.T) {
 	for in, want := range map[string]any{
 		"14,2": 14.2, "14.2": 14.2, "128": 128.0, "-1,5": -1.5, " 6,8 ": 6.8, "0.123": 0.123, "1,234": 1.234, "−2": -2.0,

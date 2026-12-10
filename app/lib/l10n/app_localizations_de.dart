@@ -1394,6 +1394,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Fläche: Referenzbereich laut dem jeweiligen Befund';
 
   @override
+  String get seriesPairLegend =>
+      'Durchgezogen: oberer Wert, gestrichelt: unterer Wert (z. B. 135/85)';
+
+  @override
   String get seriesFlagLegend => 'Roter Punkt: vom Labor markiert';
 
   @override

@@ -41,8 +41,8 @@ func TestSeries_Response(t *testing.T) {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
 	want := `{"series":[{"key":"=haemoglobin|g/dl","name":"Hb","unit":"g/dl","points":[` +
-		`{"entryId":"6727a1f3c2b4e5d6f7a8b9c0","factId":"f1","date":"2026-01-20","value":"142","unit":"g/l","reference":null,"flag":null,"number":14.2,"low":null,"high":null,"converted":true},` +
-		`{"entryId":"6750a1b2c3d4e5f6a7b8c9d0","factId":"f1","date":"2026-10-28","value":"14,0","unit":"g/dl","reference":null,"flag":null,"number":14,"low":null,"high":null,"converted":false}]}]}`
+		`{"entryId":"6727a1f3c2b4e5d6f7a8b9c0","factId":"f1","date":"2026-01-20","value":"142","unit":"g/l","reference":null,"flag":null,"number":14.2,"number2":null,"low":null,"high":null,"converted":true},` +
+		`{"entryId":"6750a1b2c3d4e5f6a7b8c9d0","factId":"f1","date":"2026-10-28","value":"14,0","unit":"g/dl","reference":null,"flag":null,"number":14,"number2":null,"low":null,"high":null,"converted":false}]}]}`
 	if got := strings.TrimSpace(rec.Body.String()); got != want {
 		t.Errorf("body\n%s\nwant\n%s", got, want)
 	}
