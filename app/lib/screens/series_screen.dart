@@ -11,7 +11,7 @@ import '../widgets/error_view.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 
-/// Tab „Verlauf“ of a module: the values that occur in at least two checked
+/// Tab „Werte“ of a module: the values that occur in at least two checked
 /// documents (docs/API.md 3.32), one row per series. A tap opens the chart.
 ///
 /// Only what is printed in the documents: no trend, no average, no
@@ -86,7 +86,7 @@ class SeriesScreenState extends State<SeriesScreen> {
     return Scaffold(
       appBar: moduleAppBar(
         context,
-        title: context.l10n.navSeries,
+        title: context.l10n.seriesTitle,
         actions: [MockBanner(visible: widget.api.isMock)],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(4),

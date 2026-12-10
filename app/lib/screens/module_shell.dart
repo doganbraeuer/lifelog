@@ -93,7 +93,7 @@ class _ModuleShellState extends State<ModuleShell> {
   /// (see [_KeepAlivePage]).
   final _timeline = GlobalKey<TimelineScreenState>();
 
-  /// Access to „Verlauf“, to reload it after an upload or a correction.
+  /// Access to „Werte“, to reload it after an upload or a correction.
   final _series = GlobalKey<SeriesScreenState>();
 
   @override
@@ -261,7 +261,7 @@ class _ModuleShellState extends State<ModuleShell> {
           NavigationDestination(
             icon: const Icon(Icons.upload_file_outlined),
             selectedIcon: const Icon(Icons.upload_file),
-            label: l10n.navUpload,
+            label: l10n.navUploadTab,
           ),
           NavigationDestination(
             icon: const Icon(Icons.question_answer_outlined),

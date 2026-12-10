@@ -86,7 +86,7 @@ void main() {
       await swipe(tester, toLeft: true);
       expect((visiblePage(tester), selectedTab(tester)), (4, 4));
 
-      // At the end („Verlauf“) it goes no further.
+      // At the end („Werte“) it goes no further.
       await swipe(tester, toLeft: true);
       expect((visiblePage(tester), selectedTab(tester)), (4, 4));
 
@@ -97,7 +97,7 @@ void main() {
     testWidgets('tapping in the bar pages to the page', (tester) async {
       await startApp(tester, fastMock());
 
-      await tester.tap(navItem('Hochladen'));
+      await tester.tap(navItem('Upload'));
       await tester.pumpAndSettle();
       expect((visiblePage(tester), selectedTab(tester)), (2, 2));
 
@@ -184,7 +184,7 @@ void main() {
     testWidgets('chosen file on „Hochladen“', (tester) async {
       final chooser = FakeFileChooser()..pdfs = [testPdf('befund.pdf')];
       await startApp(tester, fastMock(), chooser: chooser);
-      await tester.tap(navItem('Hochladen'));
+      await tester.tap(navItem('Upload'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('PDFs auswählen'));
       await tester.pumpAndSettle();
@@ -228,7 +228,7 @@ void main() {
     final chooser = FakeFileChooser()
       ..pdfs = [testPdf('neu1.pdf'), testPdf('neu2.pdf'), testPdf('neu3.pdf')];
     await startApp(tester, mock, chooser: chooser);
-    await tester.tap(navItem('Hochladen'));
+    await tester.tap(navItem('Upload'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('PDFs auswählen'));
     await tester.pumpAndSettle();
@@ -245,7 +245,7 @@ void main() {
     await tester.tap(navItem('Fragen'));
     await waitForAnimation(tester);
     expect(visiblePage(tester), 3);
-    await tester.tap(navItem('Hochladen'));
+    await tester.tap(navItem('Upload'));
     await waitForAnimation(tester);
     // Still sending (the card may be scrolled out of view).
     expect(
@@ -260,7 +260,7 @@ void main() {
     await tester.tap(navItem('Fragen'));
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
-    await tester.tap(navItem('Hochladen'));
+    await tester.tap(navItem('Upload'));
     await tester.pumpAndSettle();
     expect(find.textContaining('3 Dateien gesendet.'), findsOneWidget);
 
@@ -283,7 +283,7 @@ void main() {
     );
     final chooser = FakeFileChooser()..pdfs = [testPdf('doppelt.pdf')];
     await startApp(tester, mock, chooser: chooser);
-    await tester.tap(navItem('Hochladen'));
+    await tester.tap(navItem('Upload'));
     await tester.pumpAndSettle();
     await uploadPdfs(tester, 1);
 

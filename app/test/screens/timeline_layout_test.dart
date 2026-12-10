@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/module/module_catalog.dart';
 import 'package:lifelog/screens/question_screen.dart';
+import 'package:lifelog/screens/series_screen.dart';
 import 'package:lifelog/screens/routines_screen.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
 import 'package:lifelog/screens/upload_screen.dart';
@@ -222,17 +223,19 @@ void main() {
   });
 
   group('app bar of the module pages', () {
-    testWidgets('light module color on all four pages, title and subtitle '
+    testWidgets('light module color on all five pages, title and subtitle '
         'with a contrast of at least 4.5:1', (tester) async {
       await goToTimeline(tester);
       final scheme = Theme.of(tester.element(find.byType(TimelineScreen)))
           .colorScheme;
 
-      for (final (tab, page) in [
-        ('Zeitleiste', TimelineScreen),
-        ('Routinen', RoutinesScreen),
-        ('Hochladen', UploadScreen),
-        ('Fragen', QuestionScreen),
+      // (tab in the bar, title of the page, page)
+      for (final (tab, pageTitle, page) in [
+        ('Zeitleiste', 'Zeitleiste', TimelineScreen),
+        ('Routinen', 'Routinen', RoutinesScreen),
+        ('Upload', 'Hochladen', UploadScreen),
+        ('Fragen', 'Fragen', QuestionScreen),
+        ('Werte', 'Werte im Verlauf', SeriesScreen),
       ]) {
         await tester.tap(
           find.descendant(
@@ -251,7 +254,7 @@ void main() {
           reason: tab,
         );
         final title = tester.renderObject<RenderParagraph>(
-          find.descendant(of: bar, matching: find.text(tab)),
+          find.descendant(of: bar, matching: find.text(pageTitle)),
         );
         final color = title.text.style!.color!;
         expect(color, scheme.onPrimaryContainer, reason: tab);

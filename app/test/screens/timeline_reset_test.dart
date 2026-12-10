@@ -122,7 +122,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Hochladen'),
+        matching: find.text('Upload'),
       ),
     );
     await tester.pumpAndSettle();

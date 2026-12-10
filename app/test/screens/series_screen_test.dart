@@ -1,4 +1,4 @@
-// Tab „Verlauf“ (docs/API.md 3.32): list of the series, chart with band and
+// Tab „Werte“ (docs/API.md 3.32): list of the series, chart with band and
 // marked points, every value as printed, a tap opens the entry.
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -105,7 +105,7 @@ Future<void> openSeries(WidgetTester tester, MockApiClient mock) async {
   await tester.tap(
     find.descendant(
       of: find.byType(NavigationBar),
-      matching: find.text('Verlauf'),
+      matching: find.text('Werte'),
     ),
   );
   await tester.pumpAndSettle();
@@ -264,7 +264,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
-        matching: find.text('Charts'),
+        matching: find.text('Values'),
       ),
     );
     await tester.pumpAndSettle();

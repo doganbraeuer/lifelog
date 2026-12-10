@@ -151,7 +151,7 @@ void main() {
       await tester.pumpWidget(testApp(mock));
       await tester.pumpAndSettle();
       await openHealth(tester);
-      await tester.tap(navItem('Hochladen'));
+      await tester.tap(navItem('Upload'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Text eingeben'));
       await tester.pumpAndSettle();
@@ -213,7 +213,7 @@ void main() {
       await tester.pumpWidget(testApp(fastMock(), chooser: chooser));
       await tester.pumpAndSettle();
       await openHealth(tester);
-      await tester.tap(navItem('Hochladen'));
+      await tester.tap(navItem('Upload'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('PDFs auswählen'));
       await tester.pumpAndSettle();
@@ -251,7 +251,7 @@ void main() {
       await tester.pump(Durations.extralong4);
       await tester.pumpAndSettle();
 
-      await tester.tap(navItem('Hochladen'));
+      await tester.tap(navItem('Upload'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('PDFs auswählen'));
       await tester.pumpAndSettle();

@@ -173,7 +173,7 @@ void main() {
       tester,
     ) async {
       await startApp(tester);
-      for (final tab in ['Hochladen', 'Fragen']) {
+      for (final tab in ['Upload', 'Fragen']) {
         await openHealth(tester);
         await tester.tap(
           find.descendant(
