@@ -5,6 +5,7 @@ import '../model/entry.dart';
 import '../model/entry_patch.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
+import '../model/series.dart';
 import '../model/server_status.dart';
 import '../model/transcript.dart';
 import '../model/user.dart';
@@ -100,6 +101,10 @@ abstract interface class ApiClient {
   /// `POST /questions`: ask a question, answer with sources. Only documents
   /// of the module are searched.
   Future<Answer> ask(String question, {required String module});
+
+  /// `GET /series` (3.32): the checked values of a module grouped into
+  /// series over time, for the charts on „Verlauf“.
+  Future<List<Series>> listSeries({required String module});
 
   /// `POST /transcriptions` with the field `audio`: turn a recording into
   /// text. Nothing is stored; the app saves the checked text with

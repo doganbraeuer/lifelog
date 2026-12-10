@@ -1332,6 +1332,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navAsk => 'Ask';
 
   @override
+  String get navSeries => 'Charts';
+
+  @override
+  String get seriesEmptyTitle => 'No values over time yet';
+
+  @override
+  String get seriesEmptyText =>
+      'A value appears here as soon as it is in at least two checked documents with a date.';
+
+  @override
+  String seriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count values',
+      one: '1 value',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesLatest(String value, String date) {
+    return 'latest $value on $date';
+  }
+
+  @override
+  String get seriesNoAssessment =>
+      'Only what is printed in your documents, without any assessment.';
+
+  @override
+  String get seriesNoChart =>
+      'Not enough numbers for a chart. The values are listed below.';
+
+  @override
+  String seriesChartSemantics(String name, int count) {
+    return 'Chart of $name with $count values. The values are listed below.';
+  }
+
+  @override
+  String get seriesBandLegend =>
+      'Shaded: the reference range printed on each document';
+
+  @override
+  String get seriesPairLegend =>
+      'Solid line: upper value, dashed line: lower value (e.g. 135/85)';
+
+  @override
+  String get seriesFlagLegend => 'Red dot: marked by the lab';
+
+  @override
+  String get seriesValues => 'Values';
+
+  @override
+  String seriesReference(String reference) {
+    return 'reference $reference';
+  }
+
+  @override
+  String seriesConverted(String value) {
+    return 'converted: $value';
+  }
+
+  @override
+  String seriesFlag(String flag) {
+    return 'Marked by the lab: $flag';
+  }
+
+  @override
   String get timelineSortBy => 'Sort by';
 
   @override

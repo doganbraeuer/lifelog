@@ -976,6 +976,7 @@ timeline can show a date from the import day with the time of the import
 | `DELETE` | `/api/v1/entries/{id}/routine-suggestions/{suggestionId}` | (proposal, stage 2) Reject a routine suggestion |
 | `POST` | `/api/v1/entries/{id}/retry` | (proposal, background uploads) Read a failed entry again |
 | `PUT` | `/api/v1/entries/{id}/review` | (proposal, background uploads) Mark an entry as checked by the user |
+| `GET` | `/api/v1/series` | (proposal, statistics G) Lab values over time, grouped into series |
 
 ### 3.1 Upload and extract a file or text
 
@@ -3760,6 +3761,177 @@ the entry and in „Alle prüfen (n)“.
 | 409 | `ENTRY_NOT_READY` | The entry is `processing` or `failed`; `details.status` |
 | 500 | `INTERNAL_ERROR` | |
 
+### 3.32 Values over time (proposal, statistics G, 2026-12-09)
+
+```http
+GET /api/v1/series?module=health
+```
+
+The lab values of the user's own documents, grouped into series: one series
+per value (e.g. haemoglobin) and unit. The app draws a chart per series
+(„Verlauf“). Nothing is computed beyond grouping, parsing numbers and
+converting between prefixes of the same unit: no trend, no assessment, no
+average (CLAUDE.md: no medical assessments). Nothing is stored; the backend
+builds the series from the entries on every request.
+
+**Request**
+
+| Parameter | Values | Default |
+|---|---|---|
+| `module` | see [modules](#modules) | `health` |
+
+**Which values count**
+
+- Only facts of the user's own `ready` entries of the module, never of a
+  prescription (`type: prescription`): a dose like „Ibuprofen 400 mg“ is
+  no lab value.
+- Only values the app may show as checked: the field is `confirmed` or
+  `corrected_confirmed` in [`verification`](#verification), or the user
+  marked the entry as reviewed (`reviewedAt` set, [3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)).
+  An unconfirmed value of an entry that was not reviewed is left out.
+- Only entries with a `documentDate` (the chart needs a date).
+- The current value counts: after a correction ([3.5](#35-correct-recognized-values)) the corrected one.
+- One entry gives at most one point per series. If two of its values fall
+  into the same series (e.g. „Leukozyten“ in a blood count and in a urine
+  status of one report, both in the same unit group), both are left out:
+  which one belongs to the course is ambiguous.
+
+**Grouping: which values form one series**
+
+1. **Name.** The name is normalized: case does not matter, spaces at the
+   start and end are removed, several spaces count as one. Then a fixed
+   list of synonyms (`core.SeriesSynonyms`) maps common spellings to one
+   value, e.g. „Hb“, „HGB“, „Hämoglobin“, „Hämoglobin (Hb)“ → haemoglobin, „RR“ → blood pressure.
+   Only exact names from the list are merged, never by a similar beginning:
+   „HbA1c“ is never „Hb“, „Eisen“ never „Ferritin“. Tests check these
+   pairs. A name that is not in the list forms its own series.
+2. **Unit.** Units that differ only by a prefix are converted to one unit
+   of the series, e.g. g/l → g/dl (÷ 10), µmol/l → mmol/l (÷ 1000),
+   G/l = /nl = 10^9/l. Cells per µl (`/µl`) stand apart: urine counts
+   are printed per µl too and would otherwise join the blood count. The factor is the same for every substance, so this
+   is safe. Units of a different kind are **never** converted: mg/dl and
+   mmol/l need the molar mass of the substance; a wrong factor would give
+   a wrong value. Such a value forms a series of its own (same name, other
+   unit). A value without a unit only joins a series without a unit.
+3. The unit of a series is the unit of its newest point. Converted points
+   carry `converted: true`; their printed value and unit stay unchanged.
+
+**Numbers**
+
+A value counts as a number if it is a decimal number with `,` or `.` as
+decimal separator (`14,2`, `14.2`, `128`, `-1,5`). Everything else is kept
+as text and not drawn: `<0,5`, `>90`, `negativ`, `+`, and the ambiguous
+`1.234,5` and `1.234`. A comma is always a decimal separator (`1,234` is
+1.234, as in German documents); a dot followed by exactly three digits
+after a non-zero integer part (`1.234`) could be thousands or decimals and
+is therefore no number. `0.123` is a number. Such points have `number: null`; the app lists them below the
+chart.
+
+**Pairs.** A value printed as two numbers with a slash (`135/85`,
+`135 / 85`) in the unit mmHg is a blood pressure: `number` is the upper,
+`number2` the lower value, both as printed. Only for mmHg, so `1/2` or a
+date is never read as a pair. A pair has no band (`low` and `high` are
+`null`); the app draws two lines.
+
+The reference range is parsed the same way, if it is printed in the
+form `a - b`, `a–b`, `< b`, `<= b`, `> a` or `>= a`; otherwise `low` and
+`high` are `null` and the app shows `reference` as text. Each point keeps
+the range of **its own** document: labs measure with different methods and
+print different ranges, so there is no common range per series.
+
+**Response `200 OK`**
+
+```json
+{
+  "series": [
+    {
+      "key": "=haemoglobin|g/dl",
+      "name": "Hämoglobin",
+      "unit": "g/dl",
+      "points": [
+        {
+          "entryId": "6727a1f3c2b4e5d6f7a8b9c0",
+          "factId": "f3",
+          "date": "2026-01-20",
+          "value": "13,1",
+          "unit": "g/dl",
+          "reference": "13,5 - 17,5",
+          "flag": "L",
+          "number": 13.1,
+          "number2": null,
+          "low": 13.5,
+          "high": 17.5,
+          "converted": false,
+          "issuer": "Labor Muster GmbH"
+        },
+        {
+          "entryId": "6750a1b2c3d4e5f6a7b8c9d0",
+          "factId": "f1",
+          "date": "2026-10-28",
+          "value": "142",
+          "unit": "g/l",
+          "reference": "135 - 175",
+          "flag": null,
+          "number": 14.2,
+          "number2": null,
+          "low": 13.5,
+          "high": 17.5,
+          "converted": true,
+          "issuer": "Labor Beispiel, Wien"
+        }
+      ]
+    }
+  ]
+}
+```
+
+**`series[]`**
+
+| Field | Type | Note |
+|---|---|---|
+| `key` | String | Stable within the response, for the app (e.g. as a list key). Not for display, not stored. |
+| `name` | String | The name as printed in the newest document of the series |
+| `unit` | String or `null` | Unit of the series (the numbers of every point are in it); `null` for values without a unit |
+| `points` | List | At least 2 points, oldest `date` first; on the same date by `importedAt` of the entry, then by the order of the facts |
+
+Series with only one point are left out: one value is no course. The list
+is sorted by `name` (case does not matter), then by `unit`.
+
+**`points[]`**
+
+Text fields are exactly as printed in the document (after a correction:
+as corrected). Numbers are in the unit of the series; the app formats them
+in its language.
+
+| Field | Type | Note |
+|---|---|---|
+| `entryId` | String | The entry; the app opens it on a tap |
+| `factId` | String | The fact in the entry (`f1`, …), for the jump to the original |
+| `date` | String | `documentDate` of the entry (`YYYY-MM-DD`) |
+| `value` | String | The value as printed |
+| `unit` | String or `null` | The unit as printed |
+| `reference` | String or `null` | The reference range as printed |
+| `flag` | String or `null` | The lab's own mark as printed (`H`, `L`, `*`, `+` …), see [fields](#fields); never computed by the backend |
+| `number` | Number or `null` | The value as a number in the unit of the series; `null` if it is not a number (see above), then it is not drawn |
+| `number2` | Number or `null` | Only for a pair in mmHg (`135/85`): the lower value; `number` is then the upper one. `null` otherwise |
+| `low`, `high` | Number or `null` | The range as numbers in the unit of the series, for the band in the chart; `null` where open or not readable |
+| `issuer` | String or `null` | Issuer of the entry, so that the app can show whose reference range a point has |
+| `converted` | Boolean | `true` if `number`, `low` and `high` were converted by a prefix factor from `unit` (e.g. g/l → g/dl). The app marks such a point („umgerechnet“). Spellings of the same unit (G/l and /nl) are not a conversion |
+
+**Errors**
+
+| HTTP | Code | Note |
+|---|---|---|
+| 400 | `INVALID_PARAMETER` | Unknown `module`; `details.parameter`, `details.value` (as in [3.2](#32-list-entries-for-the-timeline)) |
+| 500 | `INTERNAL_ERROR` | |
+
+**Not part of this proposal (later)**
+
+- Questions about the series („Wann wurde mein Blutdruck schlechter?“):
+  the model would get the numbers; relations only, never causes.
+- Values from routines (amounts) in the same chart.
+- Converting between kinds of units (mg/dl ↔ mmol/l).
+
 ---
 
 ## 4. Open points
@@ -4060,6 +4232,14 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-09: Values over time (proposal, statistics G, Dogan, to be agreed with Dylan)
+
+- New [3.32](#332-values-over-time-proposal-statistics-g-2026-12-09):
+  `GET /api/v1/series` groups the checked lab values of the user's
+  documents into series for charts. Fixed list of synonyms, conversion only
+  between prefixes of the same unit, each point with the reference range of
+  its own document. No trend, no assessment.
 
 ### 2026-12-04: Multilingual app (proposal, Dylan, to be agreed with Dogan)
 
