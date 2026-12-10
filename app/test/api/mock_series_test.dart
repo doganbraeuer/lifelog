@@ -133,6 +133,28 @@ void main() {
     expect(mockSeries([], 'health'), isEmpty);
   });
 
+  test(
+    'mockSeries: no prescriptions, two values of one entry are left out',
+    () {
+      final rx = entry('r1', '2026-01-01', [fact('Ibuprofen', '400', 'mg')])
+        ..['type'] = 'prescription';
+      final rx2 = entry('r2', '2026-02-01', [fact('Ibuprofen', '400', 'mg')])
+        ..['type'] = 'prescription';
+      expect(mockSeries([rx, rx2], 'health'), isEmpty);
+
+      final twice = entry('a', '2026-01-01', [
+        fact('Leukozyten', '6,5', 'G/l'),
+        {...fact('Leukozyten', '6,9', 'G/l'), 'id': 'f2'},
+      ]);
+      final once = entry('b', '2026-02-01', [fact('Leukozyten', '7,0', 'G/l')]);
+      final third = entry('c', '2026-03-01', [
+        fact('Leukozyten', '7,2', 'G/l'),
+      ]);
+      final series = mockSeries([twice, once, third], 'health');
+      expect([for (final p in series.single.points) p.entryId], ['b', 'c']);
+    },
+  );
+
   test('the sample data of the mock gives series without errors', () async {
     final series = await fastMock().listSeries(module: 'health');
     for (final s in series) {

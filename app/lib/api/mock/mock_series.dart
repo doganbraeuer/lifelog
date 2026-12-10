@@ -7,8 +7,10 @@ import '../../model/series.dart';
 // neither, so `converted` is always false here.
 
 /// The series of the mock's [entries] (stored JSON) in [module]: only ready
-/// entries with a document date, only values that were found in the
-/// original or whose entry was reviewed, at least two points per series.
+/// entries with a document date and no prescriptions, only values that were
+/// found in the original or whose entry was reviewed, one point per entry
+/// and series (two are ambiguous: both left out), at least two points per
+/// series.
 List<Series> mockSeries(Iterable<Map<String, dynamic>> entries, String module) {
   final groups = <String, List<(SeriesPoint, String, String)>>{};
   for (final e in entries) {
@@ -16,7 +18,8 @@ List<Series> mockSeries(Iterable<Map<String, dynamic>> entries, String module) {
     final date = e['documentDate'] as String?;
     if (e['module'] != module ||
         (status != null && status != 'ready') ||
-        date == null) {
+        date == null ||
+        e['type'] == 'prescription') {
       continue;
     }
     final confirmed = _confirmedFacts(e);
@@ -43,6 +46,7 @@ List<Series> mockSeries(Iterable<Map<String, dynamic>> entries, String module) {
         'low': low,
         'high': high,
         'converted': false,
+        'issuer': e['issuer'],
       });
       final key = '${_normalize(name)}|${unit ?? ''}';
       groups.putIfAbsent(key, () => []).add((
@@ -54,7 +58,15 @@ List<Series> mockSeries(Iterable<Map<String, dynamic>> entries, String module) {
   }
 
   final series = <Series>[];
-  for (final MapEntry(:key, value: items) in groups.entries) {
+  for (final MapEntry(:key, value: all) in groups.entries) {
+    final perEntry = <String, int>{};
+    for (final item in all) {
+      perEntry.update(item.$1.entryId, (n) => n + 1, ifAbsent: () => 1);
+    }
+    final items = [
+      for (final item in all)
+        if (perEntry[item.$1.entryId] == 1) item,
+    ];
     if (items.length < 2) continue;
     items.sort((a, b) {
       final byDate = a.$1.date.compareTo(b.$1.date);

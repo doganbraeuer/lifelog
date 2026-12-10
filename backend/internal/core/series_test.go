@@ -244,6 +244,73 @@ func TestParsePair(t *testing.T) {
 	}
 }
 
+// Dylan's review of #67: blood and urine in one report, „TG“, prescriptions,
+// „RR“, issuer, small converted values.
+func TestBuildSeries_ReviewPoints(t *testing.T) {
+	// A blood count and a urine status in one report: „Leukozyten“ twice.
+	// /µl is not in the group of G/l, so the urine value stands apart; the
+	// report still gives no point for G/l if it had two of those.
+	both := seriesLabEntry("a", "2026-01-01",
+		fact("f1", "Leukozyten", "6,5", "G/l", ""), fact("f2", "Leukozyten", "25", "/µl", ""))
+	twice := seriesLabEntry("b", "2026-02-01",
+		fact("f1", "Leukozyten", "6,9", "G/l", ""), fact("f2", "Leukozyten", "7,0", "/nl", ""))
+	third := seriesLabEntry("c", "2026-03-01", fact("f1", "Leukozyten", "7,2", "G/l", ""))
+	urine := seriesLabEntry("d", "2026-03-01", fact("f1", "Leukozyten", "10", "/µl", ""))
+	got := BuildSeries([]Entry{both, twice, third, urine})
+	blood := find(t, got, "=leukocytes|G/l")
+	var ids []string
+	for _, p := range blood.Points {
+		ids = append(ids, p.EntryID)
+	}
+	if !slices.Equal(ids, []string{"a", "c"}) {
+		t.Errorf("blood count from %v, want a and c (b has two values: ambiguous, left out)", ids)
+	}
+	if !slices.Equal(numbers(find(t, got, "=leukocytes|/µl")), []any{25.0, 10.0}) {
+		t.Error("urine /µl is its own series")
+	}
+
+	// „TG“ (also thyroglobulin) never joins the triglycerides.
+	if seriesName("TG") == seriesName("Triglyceride") {
+		t.Error("TG and Triglyceride in one series")
+	}
+	// „RR“ is blood pressure.
+	if seriesName("RR") != seriesName("Blutdruck") {
+		t.Error("RR is not Blutdruck")
+	}
+
+	// Prescriptions give no points.
+	rx := func(id, date string) Entry {
+		e := seriesLabEntry(id, date, fact("f1", "Ibuprofen", "400", "mg", ""))
+		e.Type = TypePrescription
+		return e
+	}
+	if got := BuildSeries([]Entry{rx("x", "2026-01-01"), rx("y", "2026-02-01")}); len(got) != 0 {
+		t.Errorf("prescriptions gave %d series", len(got))
+	}
+
+	// The issuer comes along; a tiny converted value keeps its digits.
+	issued := seriesLabEntry("i", "2026-01-01", fact("f1", "Vitamin B12", "0,012", "µg/l", ""))
+	issued.Issuer = ptrS("Labor Muster GmbH")
+	later := seriesLabEntry("j", "2026-02-01", fact("f1", "Vitamin B12", "250", "pg/ml", ""))
+	b12 := find(t, BuildSeries([]Entry{issued, later}), "=vitamin_b12|pg/ml")
+	if strOrEmpty(b12.Points[0].Issuer) != "Labor Muster GmbH" || b12.Points[1].Issuer != nil {
+		t.Errorf("issuer %v / %v", b12.Points[0].Issuer, b12.Points[1].Issuer)
+	}
+	if *b12.Points[0].Number != 12 {
+		t.Errorf("0,012 µg/l = %v pg/ml, want 12", *b12.Points[0].Number)
+	}
+}
+
+func TestScaled_Relative(t *testing.T) {
+	for _, c := range []struct{ v, f, want float64 }{
+		{142, 0.1, 14.2}, {0.000012, 1e-3, 0.000000012}, {1.23456789e-7, 1, 1.23456789e-7},
+	} {
+		if got := *scaled(&c.v, c.f); got != c.want {
+			t.Errorf("%v × %v = %v, want %v", c.v, c.f, got, c.want)
+		}
+	}
+}
+
 func TestParseNumber(t *testing.T) {
 	for in, want := range map[string]any{
 		"14,2": 14.2, "14.2": 14.2, "128": 128.0, "-1,5": -1.5, " 6,8 ": 6.8, "0.123": 0.123, "1,234": 1.234, "−2": -2.0,

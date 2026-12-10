@@ -273,6 +273,7 @@ class SeriesDetailScreen extends StatelessWidget {
               subtitle: Text(
                 [
                   formatDate(p.date, locale),
+                  ?p.issuer,
                   if (p.reference case final ref?) l10n.seriesReference(ref),
                   if (p.converted && p.number != null)
                     l10n.seriesConverted(

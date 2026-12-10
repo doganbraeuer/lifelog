@@ -3780,26 +3780,33 @@ builds the series from the entries on every request.
 
 **Which values count**
 
-- Only facts of the user's own `ready` entries of the module.
+- Only facts of the user's own `ready` entries of the module, never of a
+  prescription (`type: prescription`): a dose like „Ibuprofen 400 mg“ is
+  no lab value.
 - Only values the app may show as checked: the field is `confirmed` or
   `corrected_confirmed` in [`verification`](#verification), or the user
   marked the entry as reviewed (`reviewedAt` set, [3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)).
   An unconfirmed value of an entry that was not reviewed is left out.
 - Only entries with a `documentDate` (the chart needs a date).
 - The current value counts: after a correction ([3.5](#35-correct-recognized-values)) the corrected one.
+- One entry gives at most one point per series. If two of its values fall
+  into the same series (e.g. „Leukozyten“ in a blood count and in a urine
+  status of one report, both in the same unit group), both are left out:
+  which one belongs to the course is ambiguous.
 
 **Grouping: which values form one series**
 
 1. **Name.** The name is normalized: case does not matter, spaces at the
    start and end are removed, several spaces count as one. Then a fixed
    list of synonyms (`core.SeriesSynonyms`) maps common spellings to one
-   value, e.g. „Hb“, „HGB“, „Hämoglobin“, „Hämoglobin (Hb)“ → haemoglobin.
+   value, e.g. „Hb“, „HGB“, „Hämoglobin“, „Hämoglobin (Hb)“ → haemoglobin, „RR“ → blood pressure.
    Only exact names from the list are merged, never by a similar beginning:
    „HbA1c“ is never „Hb“, „Eisen“ never „Ferritin“. Tests check these
    pairs. A name that is not in the list forms its own series.
 2. **Unit.** Units that differ only by a prefix are converted to one unit
    of the series, e.g. g/l → g/dl (÷ 10), µmol/l → mmol/l (÷ 1000),
-   G/l = /nl = 10^9/l. The factor is the same for every substance, so this
+   G/l = /nl = 10^9/l. Cells per µl (`/µl`) stand apart: urine counts
+   are printed per µl too and would otherwise join the blood count. The factor is the same for every substance, so this
    is safe. Units of a different kind are **never** converted: mg/dl and
    mmol/l need the molar mass of the substance; a wrong factor would give
    a wrong value. Such a value forms a series of its own (same name, other
@@ -3811,8 +3818,11 @@ builds the series from the entries on every request.
 
 A value counts as a number if it is a decimal number with `,` or `.` as
 decimal separator (`14,2`, `14.2`, `128`, `-1,5`). Everything else is kept
-as text and not drawn: `<0,5`, `>90`, `negativ`, `+`, `120/80`, and the
-ambiguous `1.234,5` and `1.234` (thousands or decimals?). Such points have `number: null`; the app lists them below the
+as text and not drawn: `<0,5`, `>90`, `negativ`, `+`, and the ambiguous
+`1.234,5` and `1.234`. A comma is always a decimal separator (`1,234` is
+1.234, as in German documents); a dot followed by exactly three digits
+after a non-zero integer part (`1.234`) could be thousands or decimals and
+is therefore no number. `0.123` is a number. Such points have `number: null`; the app lists them below the
 chart.
 
 **Pairs.** A value printed as two numbers with a slash (`135/85`,
@@ -3849,7 +3859,8 @@ print different ranges, so there is no common range per series.
           "number2": null,
           "low": 13.5,
           "high": 17.5,
-          "converted": false
+          "converted": false,
+          "issuer": "Labor Muster GmbH"
         },
         {
           "entryId": "6750a1b2c3d4e5f6a7b8c9d0",
@@ -3863,7 +3874,8 @@ print different ranges, so there is no common range per series.
           "number2": null,
           "low": 13.5,
           "high": 17.5,
-          "converted": true
+          "converted": true,
+          "issuer": "Labor Beispiel, Wien"
         }
       ]
     }
@@ -3901,6 +3913,7 @@ in its language.
 | `number` | Number or `null` | The value as a number in the unit of the series; `null` if it is not a number (see above), then it is not drawn |
 | `number2` | Number or `null` | Only for a pair in mmHg (`135/85`): the lower value; `number` is then the upper one. `null` otherwise |
 | `low`, `high` | Number or `null` | The range as numbers in the unit of the series, for the band in the chart; `null` where open or not readable |
+| `issuer` | String or `null` | Issuer of the entry, so that the app can show whose reference range a point has |
 | `converted` | Boolean | `true` if `number`, `low` and `high` were converted by a prefix factor from `unit` (e.g. g/l → g/dl). The app marks such a point („umgerechnet“). Spellings of the same unit (G/l and /nl) are not a conversion |
 
 **Errors**

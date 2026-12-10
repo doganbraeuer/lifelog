@@ -70,6 +70,7 @@ class SeriesPoint {
     required this.low,
     required this.high,
     required this.converted,
+    this.issuer,
   });
 
   factory SeriesPoint.fromJson(Map<String, dynamic> json) => SeriesPoint(
@@ -88,6 +89,7 @@ class SeriesPoint {
     low: readDoubleOrNull(json, 'low'),
     high: readDoubleOrNull(json, 'high'),
     converted: readBool(json, 'converted'),
+    issuer: readStringOrNull(json, 'issuer'),
   );
 
   final String entryId;
@@ -123,4 +125,8 @@ class SeriesPoint {
   /// [number], [low] and [high] were converted by a prefix factor from
   /// [unit] (e.g. g/l → g/dl).
   final bool converted;
+
+  /// Issuer of the entry (lab, practice), so that a different range can be
+  /// told apart; `null` if unknown.
+  final String? issuer;
 }

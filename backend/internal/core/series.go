@@ -1,7 +1,6 @@
 package core
 
 import (
-	"math"
 	"regexp"
 	"sort"
 	"strconv"
@@ -42,7 +41,8 @@ type SeriesPoint struct {
 	Number2   *float64
 	Low       *float64 // nil if open or not readable
 	High      *float64
-	Converted bool // Unit differs from the unit of the series
+	Converted bool    // Unit differs from the unit of the series
+	Issuer    *string // issuer of the entry, so the app can show whose range it is
 
 	name       string    // as printed, for Series.Name
 	importedAt time.Time // for the order on the same date
@@ -54,15 +54,27 @@ type SeriesPoint struct {
 // no course.
 const MinSeriesPoints = 2
 
+// TypePrescription: entries of this type (health module) give no series
+// points; their values are doses, not measurements.
+const TypePrescription = "prescription"
+
 // BuildSeries groups the facts of entries into series (API.md 3.32). Only
-// facts of ready entries with a document date count, and only checked
-// values: the field was found in the original (confirmed or
-// corrected_confirmed), or the user reviewed the entry. The result is
-// sorted by name, then unit, and never nil.
+// facts of ready entries with a document date count, never those of a
+// prescription (a dose like "Ibuprofen 400 mg" is no lab value), and only
+// checked values: the field was found in the original (confirmed or
+// corrected_confirmed), or the user reviewed the entry.
+//
+// One entry gives at most one point per series. If two of its facts fall
+// into the same series (a blood count and a urine status both with
+// "Leukozyten"), both are left out: which one belongs to the course is
+// ambiguous, and a wrong point is worse than a missing one.
+//
+// The result is sorted by name, then unit, and never nil.
 func BuildSeries(entries []Entry) []Series {
 	groups := map[string][]SeriesPoint{}
 	for _, e := range entries {
-		if StatusOrReady(e.Status) != EntryReady || e.DocumentDate == nil || !isDate(*e.DocumentDate) {
+		if StatusOrReady(e.Status) != EntryReady || e.DocumentDate == nil || !isDate(*e.DocumentDate) ||
+			e.Type == TypePrescription {
 			continue
 		}
 		confirmed := confirmedFacts(e)
@@ -84,8 +96,12 @@ func BuildSeries(entries []Entry) []Series {
 				importedAt: e.ImportedAt,
 				order:      i,
 				factor:     factor,
+				Issuer:     e.Issuer,
 			})
 		}
+	}
+	for key, points := range groups {
+		groups[key] = withoutAmbiguous(points)
 	}
 
 	out := []Series{}
@@ -138,6 +154,22 @@ func BuildSeries(entries []Entry) []Series {
 	return out
 }
 
+// withoutAmbiguous drops every point of an entry that has more than one
+// point in the series.
+func withoutAmbiguous(points []SeriesPoint) []SeriesPoint {
+	perEntry := map[string]int{}
+	for _, p := range points {
+		perEntry[p.EntryID]++
+	}
+	out := points[:0:0]
+	for _, p := range points {
+		if perEntry[p.EntryID] == 1 {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // confirmedFacts: the IDs of the facts whose current value was found in the
 // original.
 func confirmedFacts(e Entry) map[string]bool {
@@ -160,9 +192,10 @@ func scaled(v *float64, factor float64) *float64 {
 	if v == nil {
 		return nil
 	}
-	// Round away the noise of the division (14.200000000000001), keeping
-	// far more digits than any lab prints.
-	r := math.Round(*v*factor*1e9) / 1e9
+	// Round away the noise of the division (14.200000000000001) to 12
+	// significant digits: relative, so a very small converted value
+	// (0.000012) keeps its digits; far more than any lab prints.
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(*v*factor, 'g', 12, 64), 64)
 	return &r
 }
 
@@ -192,24 +225,25 @@ func strOrEmpty(s *string) string {
 // mean something else (TestSeriesSynonyms_KeepApart lists pairs that must
 // stay apart, e.g. "hb" and "hba1c").
 var SeriesSynonyms = map[string][]string{
-	"haemoglobin":    {"hb", "hgb", "hämoglobin", "haemoglobin", "hemoglobin", "hämoglobin (hb)", "hb (hämoglobin)"},
-	"haematocrit":    {"hkt", "hk", "hct", "hämatokrit", "haematocrit", "hematocrit", "hämatokrit (hkt)"},
-	"erythrocytes":   {"ery", "erys", "erythrozyten", "erythrocytes", "rbc"},
-	"leukocytes":     {"leuko", "leukos", "leukozyten", "leukocytes", "wbc"},
-	"thrombocytes":   {"thrombo", "thrombos", "thrombozyten", "thrombocytes", "plt", "platelets"},
-	"mcv":            {"mcv"},
-	"mch":            {"mch", "hbe"},
-	"mchc":           {"mchc"},
-	"crp":            {"crp", "c-reaktives protein", "c-reaktives protein (crp)", "c-reactive protein"},
-	"creatinine":     {"krea", "crea", "kreatinin", "creatinin", "creatinine"},
-	"urea":           {"harnstoff", "urea"},
-	"uric_acid":      {"harnsäure", "uric acid"},
-	"glucose":        {"glukose", "glucose", "blutzucker"},
-	"hba1c":          {"hba1c", "hba 1c", "hba1c (ifcc)"},
-	"cholesterol":    {"cholesterin", "gesamtcholesterin", "cholesterin gesamt", "cholesterol", "total cholesterol"},
-	"ldl":            {"ldl", "ldl-cholesterin", "ldl cholesterin", "ldl-c"},
-	"hdl":            {"hdl", "hdl-cholesterin", "hdl cholesterin", "hdl-c"},
-	"triglycerides":  {"triglyceride", "triglyzeride", "triglycerides", "tg"},
+	"haemoglobin":  {"hb", "hgb", "hämoglobin", "haemoglobin", "hemoglobin", "hämoglobin (hb)", "hb (hämoglobin)"},
+	"haematocrit":  {"hkt", "hk", "hct", "hämatokrit", "haematocrit", "hematocrit", "hämatokrit (hkt)"},
+	"erythrocytes": {"ery", "erys", "erythrozyten", "erythrocytes", "rbc"},
+	"leukocytes":   {"leuko", "leukos", "leukozyten", "leukocytes", "wbc"},
+	"thrombocytes": {"thrombo", "thrombos", "thrombozyten", "thrombocytes", "plt", "platelets"},
+	"mcv":          {"mcv"},
+	"mch":          {"mch", "hbe"},
+	"mchc":         {"mchc"},
+	"crp":          {"crp", "c-reaktives protein", "c-reaktives protein (crp)", "c-reactive protein"},
+	"creatinine":   {"krea", "crea", "kreatinin", "creatinin", "creatinine"},
+	"urea":         {"harnstoff", "urea"},
+	"uric_acid":    {"harnsäure", "uric acid"},
+	"glucose":      {"glukose", "glucose", "blutzucker"},
+	"hba1c":        {"hba1c", "hba 1c", "hba1c (ifcc)"},
+	"cholesterol":  {"cholesterin", "gesamtcholesterin", "cholesterin gesamt", "cholesterol", "total cholesterol"},
+	"ldl":          {"ldl", "ldl-cholesterin", "ldl cholesterin", "ldl-c"},
+	"hdl":          {"hdl", "hdl-cholesterin", "hdl cholesterin", "hdl-c"},
+	// Not "tg": it also stands for thyroglobulin (ng/ml, the same unit group).
+	"triglycerides":  {"triglyceride", "triglyzeride", "triglycerides"},
 	"got":            {"got", "ast", "asat", "got (asat)", "asat (got)"},
 	"gpt":            {"gpt", "alt", "alat", "gpt (alat)", "alat (gpt)"},
 	"ggt":            {"ggt", "gamma-gt", "γ-gt", "gamma-glutamyltransferase"},
@@ -220,7 +254,7 @@ var SeriesSynonyms = map[string][]string{
 	"potassium":      {"kalium", "k", "potassium"},
 	"vitamin_d":      {"vitamin d", "25-oh-vitamin d", "25-oh-vitamin d3", "25(oh)d", "vitamin d (25-oh)"},
 	"vitamin_b12":    {"vitamin b12", "cobalamin"},
-	"blood_pressure": {"blutdruck"},
+	"blood_pressure": {"blutdruck", "rr", "blood pressure"},
 	"pulse":          {"puls", "herzfrequenz"},
 }
 
@@ -277,7 +311,10 @@ var unitFactors = map[string]struct {
 	"G/l": {"cells", 1e9}, "/nl": {"cells", 1e9}, "10^9/l": {"cells", 1e9}, "x10^9/l": {"cells", 1e9},
 	"Tsd/µl": {"cells", 1e9}, "10^3/µl": {"cells", 1e9}, "T/l": {"cells", 1e12}, "/pl": {"cells", 1e12},
 	"10^12/l": {"cells", 1e12}, "x10^12/l": {"cells", 1e12}, "Mio/µl": {"cells", 1e12},
-	"10^6/µl": {"cells", 1e12}, "/µl": {"cells", 1e6},
+	"10^6/µl": {"cells", 1e12},
+	// Not "/µl": urine sediment counts cells per µl too ("Leukozyten 25 /µl"),
+	// and in the group they would join the blood count ("6,5 G/l"). Per µl
+	// stands for itself.
 	// enzyme units per volume, base U/l
 	"U/l": {"enzyme", 1}, "mU/l": {"enzyme", 1e-3}, "U/ml": {"enzyme", 1e3}, "µU/ml": {"enzyme", 1e-3},
 	// international units per volume, base IU/l
