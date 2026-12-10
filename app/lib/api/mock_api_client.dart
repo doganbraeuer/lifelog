@@ -12,6 +12,7 @@ import '../model/entry.dart';
 import '../model/entry_patch.dart';
 import '../model/json_helpers.dart';
 import '../model/routine.dart';
+import '../model/series.dart';
 import '../model/server_status.dart';
 import '../model/transcript.dart';
 import '../model/user.dart';
@@ -23,6 +24,7 @@ import 'api_exception.dart';
 import 'mime_type.dart';
 import 'mock/mock_data.dart';
 import 'mock/mock_routines.dart';
+import 'mock/mock_series.dart';
 import 'mock/mock_status.dart';
 import 'mock/mock_time_zones.dart';
 import 'mock/mock_verification.dart';
@@ -1177,6 +1179,13 @@ class MockApiClient implements ApiClient {
   // ---------------------------------------------------------------------
 
   static const maxQuestionLength = 500;
+
+  @override
+  Future<List<Series>> listSeries({required String module}) async {
+    await _wait(delay);
+    _runWorker();
+    return mockSeries(_entries.values, _checkModule(module));
+  }
 
   @override
   Future<Answer> ask(String question, {required String module}) async {

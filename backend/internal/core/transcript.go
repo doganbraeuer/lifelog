@@ -34,6 +34,10 @@ var hallucinationPrefixes = []string{
 	"Danke fürs Zuschauen",
 	"Copyright",
 	"©",
+	// The same in English, since recordings can be English (API.md 3.9).
+	"Thanks for watching",
+	"Thank you for watching",
+	"Subtitles by",
 }
 
 // maxHallucinationWords: only segments up to this many words can be

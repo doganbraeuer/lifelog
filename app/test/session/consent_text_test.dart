@@ -7,7 +7,8 @@ import '../helpers.dart';
 
 /// The German notice as the users agree to it as version 2026-12-09:
 /// version 2026-11-26 (as it was in the code before it moved to app_de.arb)
-/// with the new paragraph 5 about the backup.
+/// with the original files on our server (paragraph 2) and the backup
+/// (paragraph 5).
 const _version20261209 = [
   'Lifelog ist eine Testversion aus einem Softwarepraktikum an der '
       'Universität Salzburg (Dylan Müller und Dogan Bräuer, betreut von '
@@ -15,9 +16,10 @@ const _version20261209 = [
       'sein und sind kein ärztlicher Rat.',
   'Was mit deinen Dokumenten passiert: Was du hochlädst, eintippst oder '
       'einsprichst, wird auf unserem Server beim Anbieter netcup in '
-      'Deutschland verarbeitet und in einer Datenbank bei MongoDB Atlas in '
-      'Frankfurt gespeichert. Zum Auslesen und für Antworten schicken wir den '
-      'Inhalt an Google Gemini, bei Sprachnotizen auch die Tonaufnahme '
+      'Deutschland verarbeitet. Die Originaldateien (Fotos, PDFs) speichern '
+      'wir dort verschlüsselt, alles andere (erkannter Text, Werte, Routinen) '
+      'in einer Datenbank bei MongoDB Atlas in Frankfurt. Zum Auslesen und '
+      'für Antworten schicken wir den Inhalt an Google Gemini, bei Sprachnotizen auch die Tonaufnahme '
       'selbst, damit sie in Text umgewandelt wird; die Aufnahme speichern wir '
       'nicht. Wir nutzen die bezahlte Version: Google verwendet die Inhalte '
       'dort nicht zum Verbessern seiner Produkte, speichert sie aber für '
@@ -35,9 +37,9 @@ const _version20261209 = [
       'nötig ist und du vorher zugestimmt hast.',
   'Wie lange: Nach der Testphase löschen wir alles, außer du möchtest dein '
       'Konto behalten. Damit bei einem technischen Fehler nichts verloren '
-      'geht, sichern wir die Datenbank jede Nacht verschlüsselt auf unserem '
-      'Server in Deutschland. Jede Sicherung wird nach 14 Tagen gelöscht. Was '
-      'du löschst, ist also spätestens nach 14 Tagen auch aus den Sicherungen '
+      'geht, sichern wir die Datenbank und die Originaldateien jede Nacht '
+      'verschlüsselt auf unserem Server in Deutschland. Jede Sicherung wird '
+      'nach 14 Tagen gelöscht. Was du löschst, ist also spätestens nach 14 Tagen auch aus den Sicherungen '
       'verschwunden.',
   'Widerruf: Du kannst jederzeit widerrufen. Schreib an '
       'dylan.mueller@stud.plus.ac.at, dann löschen wir dein Konto mit allen '

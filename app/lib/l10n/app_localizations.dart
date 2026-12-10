@@ -2051,7 +2051,7 @@ abstract class AppLocalizations {
   /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 2 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Keep the product names. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
   ///
   /// In en, this message translates to:
-  /// **'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany and stored in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.'**
+  /// **'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany. We store the original files (photos, PDFs) there, encrypted, and everything else (recognized text, values, routines) in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.'**
   String get consentP2;
 
   /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 3 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Keep the product names. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
@@ -2069,7 +2069,7 @@ abstract class AppLocalizations {
   /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 5 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
   ///
   /// In en, this message translates to:
-  /// **'How long: After the test phase we delete everything, unless you want to keep your account. So that nothing is lost if a technical error occurs, we back up the database every night, encrypted, on our server in Germany. Each backup is deleted after 14 days. So whatever you delete is also gone from the backups after 14 days at the latest.'**
+  /// **'How long: After the test phase we delete everything, unless you want to keep your account. So that nothing is lost if a technical error occurs, we back up the database and the original files every night, encrypted, on our server in Germany. Each backup is deleted after 14 days. So whatever you delete is also gone from the backups after 14 days at the latest.'**
   String get consentP5;
 
   /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 6 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
@@ -2180,29 +2180,119 @@ abstract class AppLocalizations {
   /// **'Home'**
   String get navHome;
 
-  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the list of all entries by date. Four tabs share one row, at most about 10 characters.
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the list of all entries by date. Five tabs share one row, at most about 9 characters.
   ///
   /// In en, this message translates to:
   /// **'Timeline'**
   String get navTimeline;
 
-  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the routines with their reminders. Four tabs share one row, at most about 10 characters.
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the routines with their reminders. Five tabs share one row, at most about 9 characters.
   ///
   /// In en, this message translates to:
   /// **'Routines'**
   String get navRoutines;
 
-  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for adding photos, PDFs, text and voice notes. Four tabs share one row, at most about 10 characters. A verb.
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for adding photos, PDFs, text and voice notes. Five tabs share one row, at most about 9 characters. A verb.
   ///
   /// In en, this message translates to:
   /// **'Upload'**
   String get navUpload;
 
-  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for questions about the user's documents. Four tabs share one row, at most about 10 characters. A verb.
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for questions about the user's documents. Five tabs share one row, at most about 9 characters. A verb.
   ///
   /// In en, this message translates to:
   /// **'Ask'**
   String get navAsk;
+
+  /// Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: lab values over time as charts (statistics). Five tabs share one row, at most about 9 characters. Does not suggest an assessment (not 'Trends').
+  ///
+  /// In en, this message translates to:
+  /// **'Charts'**
+  String get navSeries;
+
+  /// Page 'Charts' without any series: title of the notice. At most about 30 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'No values over time yet'**
+  String get seriesEmptyTitle;
+
+  /// Page 'Charts' without any series: why it is empty. Checked: found in the original or marked as checked by the user.
+  ///
+  /// In en, this message translates to:
+  /// **'A value appears here as soon as it is in at least two checked documents with a date.'**
+  String get seriesEmptyText;
+
+  /// Page 'Charts': how many values a series has, in its row.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 value} other{{count} values}}'**
+  String seriesCount(int count);
+
+  /// Page 'Charts': the newest value of a series as printed with its unit, and its document date, in its row after the count.
+  ///
+  /// In en, this message translates to:
+  /// **'latest {value} on {date}'**
+  String seriesLatest(String value, String date);
+
+  /// Page 'Charts' and the chart of a value: note at the end. The app never assesses values (no trend, no 'too high').
+  ///
+  /// In en, this message translates to:
+  /// **'Only what is printed in your documents, without any assessment.'**
+  String get seriesNoAssessment;
+
+  /// Chart of a value: shown instead of the chart when fewer than two values are plain numbers (e.g. '<0,5', 'negative').
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough numbers for a chart. The values are listed below.'**
+  String get seriesNoChart;
+
+  /// Screen reader text of the chart of a value.
+  ///
+  /// In en, this message translates to:
+  /// **'Chart of {name} with {count} values. The values are listed below.'**
+  String seriesChartSemantics(String name, int count);
+
+  /// Chart of a value: legend of the shaded band. Each point has the range of its own document.
+  ///
+  /// In en, this message translates to:
+  /// **'Shaded: the reference range printed on each document'**
+  String get seriesBandLegend;
+
+  /// Chart of a value printed as a pair such as a blood pressure 135/85 mmHg: legend of the two lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid line: upper value, dashed line: lower value (e.g. 135/85)'**
+  String get seriesPairLegend;
+
+  /// Chart of a value: legend of the larger red dots, values the lab marked on the document (e.g. H or L).
+  ///
+  /// In en, this message translates to:
+  /// **'Red dot: marked by the lab'**
+  String get seriesFlagLegend;
+
+  /// Chart of a value: heading of the list of all values, newest first.
+  ///
+  /// In en, this message translates to:
+  /// **'Values'**
+  String get seriesValues;
+
+  /// Chart of a value: the reference range as printed, in the row of a value after its date.
+  ///
+  /// In en, this message translates to:
+  /// **'reference {reference}'**
+  String seriesReference(String reference);
+
+  /// Chart of a value: the value converted into the unit of the series (only between prefixes, e.g. g/l to g/dl), in the row of a value printed in another unit.
+  ///
+  /// In en, this message translates to:
+  /// **'converted: {value}'**
+  String seriesConverted(String value);
+
+  /// Chart of a value: screen reader text of the lab's mark next to a value, as printed.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked by the lab: {flag}'**
+  String seriesFlag(String flag);
 
   /// Timeline: tooltip and screen reader text of the sort button in the app bar. It opens a menu with timelineSortDocumentDate and timelineSortImportedAt. At most about 20 characters.
   ///

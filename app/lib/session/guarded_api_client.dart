@@ -7,6 +7,7 @@ import '../model/entry.dart';
 import '../model/entry_patch.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
+import '../model/series.dart';
 import '../model/server_status.dart';
 import '../model/transcript.dart';
 import '../model/user.dart';
@@ -108,6 +109,10 @@ class GuardedApiClient implements ApiClient {
   @override
   Future<Answer> ask(String question, {required String module}) =>
       _guard(() => inner.ask(question, module: module));
+
+  @override
+  Future<List<Series>> listSeries({required String module}) =>
+      _guard(() => inner.listSeries(module: module));
 
   @override
   Future<Transcript> transcribe(Uint8List bytes, String fileName) =>

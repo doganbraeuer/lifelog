@@ -1240,7 +1240,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consentP2 =>
-      'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany and stored in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.';
+      'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany. We store the original files (photos, PDFs) there, encrypted, and everything else (recognized text, values, routines) in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.';
 
   @override
   String get consentP3 =>
@@ -1252,7 +1252,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consentP5 =>
-      'How long: After the test phase we delete everything, unless you want to keep your account. So that nothing is lost if a technical error occurs, we back up the database every night, encrypted, on our server in Germany. Each backup is deleted after 14 days. So whatever you delete is also gone from the backups after 14 days at the latest.';
+      'How long: After the test phase we delete everything, unless you want to keep your account. So that nothing is lost if a technical error occurs, we back up the database and the original files every night, encrypted, on our server in Germany. Each backup is deleted after 14 days. So whatever you delete is also gone from the backups after 14 days at the latest.';
 
   @override
   String consentP6(String email) {
@@ -1330,6 +1330,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navAsk => 'Ask';
+
+  @override
+  String get navSeries => 'Charts';
+
+  @override
+  String get seriesEmptyTitle => 'No values over time yet';
+
+  @override
+  String get seriesEmptyText =>
+      'A value appears here as soon as it is in at least two checked documents with a date.';
+
+  @override
+  String seriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count values',
+      one: '1 value',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesLatest(String value, String date) {
+    return 'latest $value on $date';
+  }
+
+  @override
+  String get seriesNoAssessment =>
+      'Only what is printed in your documents, without any assessment.';
+
+  @override
+  String get seriesNoChart =>
+      'Not enough numbers for a chart. The values are listed below.';
+
+  @override
+  String seriesChartSemantics(String name, int count) {
+    return 'Chart of $name with $count values. The values are listed below.';
+  }
+
+  @override
+  String get seriesBandLegend =>
+      'Shaded: the reference range printed on each document';
+
+  @override
+  String get seriesPairLegend =>
+      'Solid line: upper value, dashed line: lower value (e.g. 135/85)';
+
+  @override
+  String get seriesFlagLegend => 'Red dot: marked by the lab';
+
+  @override
+  String get seriesValues => 'Values';
+
+  @override
+  String seriesReference(String reference) {
+    return 'reference $reference';
+  }
+
+  @override
+  String seriesConverted(String value) {
+    return 'converted: $value';
+  }
+
+  @override
+  String seriesFlag(String flag) {
+    return 'Marked by the lab: $flag';
+  }
 
   @override
   String get timelineSortBy => 'Sort by';

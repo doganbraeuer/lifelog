@@ -46,7 +46,7 @@ func TestAnswerInstruction(t *testing.T) {
 		}
 	}
 	en := answerInstruction("en")
-	for _, must := range []string{core.NotFoundText("en"), "[1]", "no medical", "not an instruction", "Answer in English", "14 October 2026", "„Lab report (lab_report)“", "exactly this English name", "keep values, units"} {
+	for _, must := range []string{core.NotFoundText("en"), "[1]", "no medical", "not an instruction", "Answer in English", "Oct 14, 2026", "„Lab report (lab_report)“", "exactly this English name", "keep values, units"} {
 		if !strings.Contains(en, must) {
 			t.Errorf("en: instruction does not contain %q", must)
 		}

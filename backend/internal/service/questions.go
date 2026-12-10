@@ -52,13 +52,13 @@ func NewAsker(s QuestionStore, e llm.Embedder, a llm.Answerer, usage UsageCounte
 //     (processing, failed: only ready entries are sources, API.md 3.6).
 //  6. If nothing remains: fixed sentence, WITHOUT calling the language
 //     model.
+//  7. Otherwise: language model with the question and numbered sources.
+//  8. Second layer: core.BuildAnswer. Without a valid reference the answer
+//     counts as "nothing found".
 //
 // Answer and fixed sentence come in the language of the request
 // (core.LanguageOf: Accept-Language, without it German). The search does
 // not depend on it: the same question finds the same chunks.
-//  7. Otherwise: language model with the question and numbered sources.
-//  8. Second layer: core.BuildAnswer. Without a valid reference the answer
-//     counts as "nothing found".
 //
 // Neither the question nor chunk texts go into the log, only numbers.
 //

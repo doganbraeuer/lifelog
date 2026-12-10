@@ -1356,11 +1356,14 @@ new version. Read-only under „Einstellungen“ → „Hinweis zum Datenschutz�
 - The text is in the ARB files (`app/lib/l10n/app_<language>.arb`,
   `consentP1` to `consentP7`), its version (`consentVersion =
   "2026-12-09"`) in `app/lib/session/consent_text.dart`.
-- Version 2026-12-09 (until then 2026-11-26) corrects „Wie lange“: instead
-  of „Es gibt keine Sicherungskopie“ it names the nightly encrypted backup
-  on the server in Germany (kept 14 days, docs/SERVER.md), and that deleted
-  data is gone from the backups after 14 days at the latest. Everybody
-  agrees once more.
+- Version 2026-12-09 (until then 2026-11-26): „Was mit deinen Dokumenten
+  passiert“ says that the original files are stored encrypted on our
+  server at netcup, the rest at MongoDB Atlas (point K, docs/SERVER.md
+  „Original files on disk“). „Wie lange“ names the nightly encrypted
+  backup of both on the server in Germany (kept 14 days) instead of „Es
+  gibt keine Sicherungskopie“, and that deleted data is gone from the
+  backups after 14 days at the latest. Everybody agrees once more; K is
+  switched on only after that.
 - Version 2026-11-26 (until then 2026-11-23) adds [routines](#16-routines)
   (API.md §5, 2026-11-23, point 13): routines and their logs (done,
   skipped, amounts) are stored in MongoDB Atlas in Frankfurt and do not go

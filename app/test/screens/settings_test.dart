@@ -155,13 +155,14 @@ void main() {
 
     for (final part in [
       'beim Anbieter netcup in Deutschland',
-      'bei MongoDB Atlas in Frankfurt gespeichert',
+      'Die Originaldateien (Fotos, PDFs) speichern wir dort verschlüsselt',
+      'in einer Datenbank bei MongoDB Atlas in Frankfurt',
       'bei Sprachnotizen auch die Tonaufnahme selbst',
       'die Aufnahme speichern wir nicht',
       'Sie gehen nicht an Google Gemini',
       'der Name einer Routine in der Mitteilung',
       'Deine Dokumente und Routinen sind nur für dich sichtbar',
-      'sichern wir die Datenbank jede Nacht verschlüsselt',
+      'sichern wir die Datenbank und die Originaldateien jede Nacht',
       'spätestens nach 14 Tagen auch aus den Sicherungen',
     ]) {
       expect(find.textContaining(part), findsOneWidget, reason: part);

@@ -19,6 +19,9 @@ type EntryStore interface {
 	ListSummaries(ctx context.Context, userID, module string, status core.ListStatus) ([]core.EntrySummary, error)
 	GetEntry(ctx context.Context, userID, id string) (e core.Entry, found bool, err error)
 	OpenFile(ctx context.Context, userID, fileID string) (content io.ReadCloser, length int64, err error)
+	// SeriesEntries: the read entries of a module with facts and
+	// verification, for the values over time (API.md 3.32).
+	SeriesEntries(ctx context.Context, userID, module string) ([]core.Entry, error)
 }
 
 // listEntriesHandler answers GET /api/v1/entries (API.md, 3.2): only the

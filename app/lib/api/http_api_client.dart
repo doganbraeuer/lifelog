@@ -11,6 +11,7 @@ import '../model/entry_patch.dart';
 import '../model/json_helpers.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
+import '../model/series.dart';
 import '../model/server_status.dart';
 import '../model/transcript.dart';
 import '../model/user.dart';
@@ -243,6 +244,16 @@ class HttpApiClient implements ApiClient {
       longTimeout,
     );
     return _read(response, Answer.fromJson);
+  }
+
+  @override
+  Future<List<Series>> listSeries({required String module}) async {
+    final uri = _uri('/series').replace(queryParameters: {'module': module});
+    final response = await _send(
+      () => _client.get(uri, headers: _authJsonHeaders),
+      defaultTimeout,
+    );
+    return _read(response, (json) => readList(json, 'series', Series.fromJson));
   }
 
   @override
