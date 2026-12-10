@@ -14,14 +14,15 @@ import '../widgets/navigation.dart';
 import 'entry_screen.dart';
 import 'question_screen.dart';
 import 'routines_screen.dart';
+import 'series_screen.dart';
 import 'upload_screen.dart';
 import 'timeline_screen.dart';
 
 /// The pages of a module, in the order of the navigation bar.
-enum ModulePage { timeline, routines, upload, questions }
+enum ModulePage { timeline, routines, upload, questions, series }
 
 /// Shell of a module with the navigation bar at the bottom (timeline,
-/// routines, upload, questions). All modules use this shell; the „Bereiche“
+/// routines, upload, questions, values over time). All modules use this shell; the „Bereiche“
 /// screen sets the color scheme when opening it.
 ///
 /// The four pages sit in a `PageView` (swipe or navigation bar) and stay
@@ -91,6 +92,9 @@ class _ModuleShellState extends State<ModuleShell> {
   /// when another page is visible right now, because all pages stay alive
   /// (see [_KeepAlivePage]).
   final _timeline = GlobalKey<TimelineScreenState>();
+
+  /// Access to „Verlauf“, to reload it after an upload or a correction.
+  final _series = GlobalKey<SeriesScreenState>();
 
   @override
   void initState() {
@@ -170,6 +174,7 @@ class _ModuleShellState extends State<ModuleShell> {
   void _uploaded(Entry entry) {
     // The timeline starts at the top, so that the new entry is visible.
     _timeline.currentState?.reload(toTop: true);
+    _series.currentState?.reload();
     // Opens for review: „Speichern“ or „Verwerfen“ (wish of 16.11.).
     _openEntry(entry.id, review: true);
   }
@@ -184,6 +189,7 @@ class _ModuleShellState extends State<ModuleShell> {
     );
     // In case something was corrected there.
     _timeline.currentState?.reload();
+    _series.currentState?.reload();
   }
 
   @override
@@ -228,6 +234,14 @@ class _ModuleShellState extends State<ModuleShell> {
               openEntry: _openEntryOnTop,
             ),
           ),
+          _KeepAlivePage(
+            child: SeriesScreen(
+              key: _series,
+              api: widget.api,
+              moduleId: widget.module.id,
+              openEntry: _openEntryOnTop,
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -253,6 +267,11 @@ class _ModuleShellState extends State<ModuleShell> {
             icon: const Icon(Icons.question_answer_outlined),
             selectedIcon: const Icon(Icons.question_answer),
             label: l10n.navAsk,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.show_chart_outlined),
+            selectedIcon: const Icon(Icons.show_chart),
+            label: l10n.navSeries,
           ),
         ],
       ),

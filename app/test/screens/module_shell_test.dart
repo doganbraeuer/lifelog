@@ -7,6 +7,7 @@ import 'package:lifelog/api/api_client.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/screens/entry_screen.dart';
 import 'package:lifelog/screens/question_screen.dart';
+import 'package:lifelog/screens/series_screen.dart';
 import 'package:lifelog/screens/routines_screen.dart';
 import 'package:lifelog/screens/upload_screen.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
@@ -25,6 +26,7 @@ int visiblePage(WidgetTester tester) {
     find.byType(RoutinesScreen),
     find.byType(UploadScreen),
     find.byType(QuestionScreen),
+    find.byType(SeriesScreen),
   ];
   final hit = [
     for (var i = 0; i < pages.length; i++)
@@ -81,12 +83,15 @@ void main() {
       await swipe(tester, toLeft: true);
       expect((visiblePage(tester), selectedTab(tester)), (3, 3));
 
-      // At the end it goes no further.
       await swipe(tester, toLeft: true);
-      expect((visiblePage(tester), selectedTab(tester)), (3, 3));
+      expect((visiblePage(tester), selectedTab(tester)), (4, 4));
+
+      // At the end („Verlauf“) it goes no further.
+      await swipe(tester, toLeft: true);
+      expect((visiblePage(tester), selectedTab(tester)), (4, 4));
 
       await swipe(tester, toLeft: false);
-      expect((visiblePage(tester), selectedTab(tester)), (2, 2));
+      expect((visiblePage(tester), selectedTab(tester)), (3, 3));
     });
 
     testWidgets('tapping in the bar pages to the page', (tester) async {

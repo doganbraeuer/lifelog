@@ -2077,19 +2077,81 @@
   },
   "navTimeline": "Timeline",
   "@navTimeline": {
-    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the list of all entries by date. Four tabs share one row, at most about 10 characters."
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the list of all entries by date. Five tabs share one row, at most about 9 characters."
   },
   "navRoutines": "Routines",
   "@navRoutines": {
-    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the routines with their reminders. Four tabs share one row, at most about 10 characters."
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the routines with their reminders. Five tabs share one row, at most about 9 characters."
   },
   "navUpload": "Upload",
   "@navUpload": {
-    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for adding photos, PDFs, text and voice notes. Four tabs share one row, at most about 10 characters. A verb."
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for adding photos, PDFs, text and voice notes. Five tabs share one row, at most about 9 characters. A verb."
   },
   "navAsk": "Ask",
   "@navAsk": {
-    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for questions about the user's documents. Four tabs share one row, at most about 10 characters. A verb."
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: the page for questions about the user's documents. Five tabs share one row, at most about 9 characters. A verb."
+  },
+  "navSeries": "Charts",
+  "@navSeries": {
+    "description": "Tab in the bar at the bottom of a module; also its tooltip and screen reader text, and the title of the page it opens: lab values over time as charts (statistics). Five tabs share one row, at most about 9 characters. Does not suggest an assessment (not 'Trends')."
+  },
+  "seriesEmptyTitle": "No values over time yet",
+  "@seriesEmptyTitle": {
+    "description": "Page 'Charts' without any series: title of the notice. At most about 30 characters."
+  },
+  "seriesEmptyText": "A value appears here as soon as it is in at least two checked documents with a date.",
+  "@seriesEmptyText": {
+    "description": "Page 'Charts' without any series: why it is empty. Checked: found in the original or marked as checked by the user."
+  },
+  "seriesCount": "{count, plural, =1{1 value} other{{count} values}}",
+  "@seriesCount": {
+    "description": "Page 'Charts': how many values a series has, in its row.",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "seriesLatest": "latest {value} on {date}",
+  "@seriesLatest": {
+    "description": "Page 'Charts': the newest value of a series as printed with its unit, and its document date, in its row after the count.",
+    "placeholders": {"value": {"type": "String", "example": "14,2 g/dl"}, "date": {"type": "String", "example": "Oct 14, 2026"}}
+  },
+  "seriesNoAssessment": "Only what is printed in your documents, without any assessment.",
+  "@seriesNoAssessment": {
+    "description": "Page 'Charts' and the chart of a value: note at the end. The app never assesses values (no trend, no 'too high')."
+  },
+  "seriesNoChart": "Not enough numbers for a chart. The values are listed below.",
+  "@seriesNoChart": {
+    "description": "Chart of a value: shown instead of the chart when fewer than two values are plain numbers (e.g. '<0,5', 'negative')."
+  },
+  "seriesChartSemantics": "Chart of {name} with {count} values. The values are listed below.",
+  "@seriesChartSemantics": {
+    "description": "Screen reader text of the chart of a value.",
+    "placeholders": {"name": {"type": "String", "example": "Hämoglobin"}, "count": {"type": "int"}}
+  },
+  "seriesBandLegend": "Shaded: the reference range printed on each document",
+  "@seriesBandLegend": {
+    "description": "Chart of a value: legend of the shaded band. Each point has the range of its own document."
+  },
+  "seriesFlagLegend": "Red dot: marked by the lab",
+  "@seriesFlagLegend": {
+    "description": "Chart of a value: legend of the larger red dots, values the lab marked on the document (e.g. H or L)."
+  },
+  "seriesValues": "Values",
+  "@seriesValues": {
+    "description": "Chart of a value: heading of the list of all values, newest first."
+  },
+  "seriesReference": "reference {reference}",
+  "@seriesReference": {
+    "description": "Chart of a value: the reference range as printed, in the row of a value after its date.",
+    "placeholders": {"reference": {"type": "String", "example": "13,5 - 17,5"}}
+  },
+  "seriesConverted": "converted: {value}",
+  "@seriesConverted": {
+    "description": "Chart of a value: the value converted into the unit of the series (only between prefixes, e.g. g/l to g/dl), in the row of a value printed in another unit.",
+    "placeholders": {"value": {"type": "String", "example": "14.2 g/dl"}}
+  },
+  "seriesFlag": "Marked by the lab: {flag}",
+  "@seriesFlag": {
+    "description": "Chart of a value: screen reader text of the lab's mark next to a value, as printed.",
+    "placeholders": {"flag": {"type": "String", "example": "H"}}
   },
   "timelineSortBy": "Sort by",
   "@timelineSortBy": {

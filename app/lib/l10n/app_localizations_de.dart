@@ -1351,6 +1351,70 @@ class AppLocalizationsDe extends AppLocalizations {
   String get navAsk => 'Fragen';
 
   @override
+  String get navSeries => 'Verlauf';
+
+  @override
+  String get seriesEmptyTitle => 'Noch kein Verlauf';
+
+  @override
+  String get seriesEmptyText =>
+      'Ein Wert erscheint hier, sobald er in mindestens zwei geprüften Dokumenten mit Datum vorkommt.';
+
+  @override
+  String seriesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Werte',
+      one: '1 Wert',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesLatest(String value, String date) {
+    return 'zuletzt $value am $date';
+  }
+
+  @override
+  String get seriesNoAssessment =>
+      'Nur was in deinen Dokumenten steht, ohne Bewertung.';
+
+  @override
+  String get seriesNoChart =>
+      'Zu wenige Zahlen für ein Diagramm. Die Werte stehen unten.';
+
+  @override
+  String seriesChartSemantics(String name, int count) {
+    return 'Diagramm von $name mit $count Werten. Die Werte stehen unten.';
+  }
+
+  @override
+  String get seriesBandLegend =>
+      'Fläche: Referenzbereich laut dem jeweiligen Befund';
+
+  @override
+  String get seriesFlagLegend => 'Roter Punkt: vom Labor markiert';
+
+  @override
+  String get seriesValues => 'Werte';
+
+  @override
+  String seriesReference(String reference) {
+    return 'Referenz $reference';
+  }
+
+  @override
+  String seriesConverted(String value) {
+    return 'umgerechnet: $value';
+  }
+
+  @override
+  String seriesFlag(String flag) {
+    return 'Vom Labor markiert: $flag';
+  }
+
+  @override
   String get timelineSortBy => 'Sortieren nach';
 
   @override
