@@ -429,6 +429,7 @@ Tight places: tab labels about 10 characters, the large button
 | Stelle im Original | place in original | the place of a value, screen reader: „Stelle im Original: 14,2 g/dl“ → „Place in original: 14,2 g/dl“; „Diese Stelle kann nicht angezeigt werden.“ → „This place can't be shown.“ |
 | Fundstelle 1 von 2 · Seite 1 | Match 1 of 2 · Page 1 | bar of the place in original; „Vorherige / Nächste Fundstelle“ → „Previous / Next match“. In the UI „Fundstelle“ is a match in the original, not the `source` of an answer and not the code name `Location` |
 | Ganzes Original öffnen | Open full original | place in original: the whole file instead of the place |
+| Seite 2 von 5 | Page 2 of 5 | page counter of the PDF view of the original |
 | Routine / Neue Routine / Routine bearbeiten | Routine / New routine / Edit routine | routines |
 | Heute / Weitere Routinen | Today / Other routines | routines list |
 | Noch keine Routinen | No routines yet | routines list |

@@ -30,12 +30,11 @@ translated.
   `lib/l10n/formats.dart`.
 - A new text: add the key with its `@` description to `app_en.arb` and the
   translation to every other `.arb` file.
-- A new language is a new file, e.g. `app_fr.arb` with `"@@locale": "fr"`
-  and every key of the template; no code changes. It appears in the
-  settings under „Sprache“, marked „(Entwurf)“ until a native speaker has
-  reviewed it and it is added to `reviewedLanguages`
-  (`lib/l10n/app_language.dart`). `test/l10n/arb_test.dart` checks keys,
-  placeholders and the language name; the tests must be green.
+- A new language is a new file, e.g. `app_fr.arb`, with no changes to the
+  app's code: see [Add a language](#add-a-language). Before a language
+  written right to left, see [Right to left](#right-to-left).
+- No text may be fixed in the code; CI checks it: see
+  [Check for UI texts in the code](#check-for-ui-texts-in-the-code).
 - Errors: the `message` of an `ApiException` or `EntryError` is never
   shown directly. `lib/l10n/error_texts.dart` gives the text in the app's
   language: `errorText(context.l10n, error)`, `entryErrorText` for a failed
@@ -110,6 +109,101 @@ translated.
   `Accept-Language`. Tests run on a phone set to `de-AT`
   (`test/flutter_test_config.dart`); `localizedApp` in `test/helpers.dart`
   wraps a single screen.
+
+### Add a language
+
+A new language needs no change to the app's code: `flutter gen-l10n` adds
+it to `AppLocalizations.supportedLocales`, and the settings list it under
+„Sprache“, named in itself and marked „(Entwurf)“. Material's own texts
+(date picker, „OK“, „Abbrechen“) and the date and number formats come from
+`flutter_localizations` and `intl`, which know most languages. Steps, e.g.
+for French:
+
+1. Copy `lib/l10n/app_en.arb` to `app_fr.arb`; set `"@@locale": "fr"` and
+   `languageNativeName` to the name in the language itself („Français“).
+   Like `app_de.arb`, a translation needs no `@` entries, except for its
+   own date patterns (step 3).
+2. Translate every text, the consent notice `consentP1` to `consentP7`
+   included. Terms as in `docs/GLOSSARY.md`, "UI terms".
+3. Check the date patterns marked `isCustomDateFormat` (today
+   `routineWeekdayDate`): every language sets its own pattern as `format`
+   in its own file (see `app_de.arb`); without one it gets the English
+   pattern.
+4. Write the fixed limits in the texts in this language
+   (`test/l10n/upload_numbers_test.dart` checks them).
+5. Optional: a table for the language in `_unitPlurals` in
+   `lib/l10n/language_rules.dart`, for units whose plural differs. Without
+   one, units typed in this language stay as typed.
+6. Some tests use `fr` as an example of a language the app does not ship
+   (`app_language_test`, `app_locale_test`, `reminder_language_test` in
+   `test/l10n`, `http_language_test` in `test/api`), and
+   `settings_language_test` expects exactly the shipped languages in the
+   list under „Sprache“. Adapt them: another language as the example, the
+   new one in the list.
+7. Run `flutter gen-l10n`, `flutter test` and
+   `dart run tool/check_ui_literals.dart`. `test/l10n/arb_test.dart` checks
+   keys, placeholders and the language name; the `*_overflow_test`s lay the
+   screens out in the new language too.
+8. Look at every screen on the emulator with large text
+   (`adb shell settings put system font_scale 1.5`, back to `1.0` after).
+9. Have a native speaker read it; only then add the language to
+   `reviewedLanguages` (`lib/l10n/app_language.dart`), which removes
+   „(Entwurf)“.
+10. Before a real release with the language, a new `consentVersion`
+    (`lib/session/consent_text.dart`), so everybody agrees to the text in
+    the new language.
+
+### Right to left
+
+Arabic, Hebrew and other languages written right to left need a review of
+the layout first; nothing is built for them yet. Flutter mirrors most
+widgets by itself, but not what the code fixes to one side:
+`EdgeInsets.only(left: …)` and `fromLTRB`, `Alignment.centerLeft` and its
+siblings, `Positioned(left: …)`. Those become start and end
+(`EdgeInsetsDirectional`, `AlignmentDirectional`, `PositionedDirectional`)
+where they follow the reading direction. On 2026-12-10 there were 52 such
+lines in 19 files:
+
+```
+git grep -nE '\b(left|right)\s*:|Alignment\.(top|center|bottom)(Left|Right)|TextAlign\.(left|right)|fromLTRB|TextDirection\.ltr' -- 'lib/*.dart' ':!lib/l10n/app_localizations*'
+```
+
+What lies on the document itself stays left to right, because the
+document does not change its direction: the marks in the original
+(`original_location_screen.dart`, `location_overlay.dart`), the PDF view
+(`lib/platform/pdf_viewer.dart`) and the scan animation.
+
+### Check for UI texts in the code
+
+`tool/check_ui_literals.dart` finds texts fixed in the code of `lib/`. Run
+it before a commit; CI runs it too ("Check for UI texts in the code"):
+
+```
+cd app
+dart run tool/check_ui_literals.dart
+```
+
+It reads the syntax tree, so comments never count, and has two rules:
+
+- A. A string with letters where the user sees or hears it: the first
+  argument of `Text`, `SelectableText` and `announce`; named arguments such
+  as `label`, `tooltip`, `title`, `hintText`, `semanticsLabel`; `message`
+  of a `Tooltip`, `hint` and `value` of `Semantics`, `text` of a
+  `TextSpan`, the texts of notifications. Only the fixed parts of an
+  interpolation count, so `'$count'` or `'${l.a} · $b'` pass.
+- B. Any string with „ “ ä ö ü Ä Ö Ü ß, wherever it is.
+
+Skipped by design: the generated `lib/l10n/app_localizations*.dart`, the
+mock (`lib/api/mock/`, `lib/api/mock_api_client.dart`, which imitates the
+backend's German `message`) and `lib/widgets/quantity_highlight.dart`,
+which reads German documents.
+
+A finding is a text for the ARB files. If it really is none (the app's
+name, a German `message` that is never shown, document text), add the line
+the check prints to `tool/ui_literals_allow.txt` with a reason:
+`<file> | <literal> | <reason>`. A line that matches nothing any more
+fails the check, so remove it when the code changes. Exit code 0 means
+nothing found, 1 findings or stale lines, 2 a broken list or file.
 
 ## Release key („Release-Schlüssel“)
 
