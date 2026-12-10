@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdfx/pdfx.dart';
 
+import '../l10n/l10n.dart';
+
 /// Shows a PDF.
 ///
 /// pdfx uses the PDF functions of Android (`PdfRenderer`) and iOS (`CGPDF`).
@@ -106,6 +108,7 @@ class _PdfxViewState extends State<_PdfxView> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final l = context.l10n;
     return Stack(
       children: [
         PdfViewPinch(
@@ -120,12 +123,11 @@ class _PdfxViewState extends State<_PdfxView> {
                 const Center(child: CircularProgressIndicator()),
             pageLoaderBuilder: (_) =>
                 const Center(child: CircularProgressIndicator()),
-            errorBuilder: (_, _) => const Center(
+            errorBuilder: (_, _) => Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Das PDF kann nicht angezeigt werden. '
-                  'Möglicherweise ist die Datei beschädigt oder geschützt.',
+                  l.originalPdfUnavailable,
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -148,7 +150,7 @@ class _PdfxViewState extends State<_PdfxView> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Text(
-                  'Seite $_page von $_pages',
+                  l.originalPdfPageOf(_page, _pages),
                   style: TextStyle(color: colors.onInverseSurface),
                 ),
               ),

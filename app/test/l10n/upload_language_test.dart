@@ -952,6 +952,22 @@ void main() {
       expectNoGerman(tester, content: ['photo.png']);
     });
   });
+
+  // pdfx needs the phone's PDF functions, so the real viewer cannot run in
+  // a widget test; its two texts are checked here.
+  test('the PDF view in English', () {
+    expect(
+      en.originalPdfUnavailable,
+      "This PDF can't be shown. The file may be damaged or protected.",
+    );
+    expect(en.originalPdfPageOf(2, 5), 'Page 2 of 5');
+    for (final text in [
+      en.originalPdfUnavailable,
+      en.originalPdfPageOf(2, 5),
+    ]) {
+      expect(_german.hasMatch(text), isFalse, reason: text);
+    }
+  });
 }
 
 /// The gallery takes its time to scale the photos down, until [gallery]

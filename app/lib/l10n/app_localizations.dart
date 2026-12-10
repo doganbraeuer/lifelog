@@ -3444,6 +3444,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This place can\'t be shown.'**
   String get originalLocationUnavailable;
+
+  /// Original of a PDF: shown in the middle of the screen instead of the pages when the phone can't draw the PDF.
+  ///
+  /// In en, this message translates to:
+  /// **'This PDF can\'t be shown. The file may be damaged or protected.'**
+  String get originalPdfUnavailable;
+
+  /// Original of a PDF: small label at the bottom of the screen while scrolling through the pages. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} of {count}'**
+  String originalPdfPageOf(int page, int count);
 }
 
 class _AppLocalizationsDelegate
