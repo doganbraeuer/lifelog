@@ -1259,7 +1259,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get consentP2 =>
-      'Was mit deinen Dokumenten passiert: Was du hochlädst, eintippst oder einsprichst, wird auf unserem Server beim Anbieter netcup in Deutschland verarbeitet und in einer Datenbank bei MongoDB Atlas in Frankfurt gespeichert. Zum Auslesen und für Antworten schicken wir den Inhalt an Google Gemini, bei Sprachnotizen auch die Tonaufnahme selbst, damit sie in Text umgewandelt wird; die Aufnahme speichern wir nicht. Wir nutzen die bezahlte Version: Google verwendet die Inhalte dort nicht zum Verbessern seiner Produkte, speichert sie aber für begrenzte Zeit.';
+      'Was mit deinen Dokumenten passiert: Was du hochlädst, eintippst oder einsprichst, wird auf unserem Server beim Anbieter netcup in Deutschland verarbeitet. Die Originaldateien (Fotos, PDFs) speichern wir dort verschlüsselt, alles andere (erkannter Text, Werte, Routinen) in einer Datenbank bei MongoDB Atlas in Frankfurt. Zum Auslesen und für Antworten schicken wir den Inhalt an Google Gemini, bei Sprachnotizen auch die Tonaufnahme selbst, damit sie in Text umgewandelt wird; die Aufnahme speichern wir nicht. Wir nutzen die bezahlte Version: Google verwendet die Inhalte dort nicht zum Verbessern seiner Produkte, speichert sie aber für begrenzte Zeit.';
 
   @override
   String get consentP3 =>
@@ -1271,7 +1271,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get consentP5 =>
-      'Wie lange: Nach der Testphase löschen wir alles, außer du möchtest dein Konto behalten. Damit bei einem technischen Fehler nichts verloren geht, sichern wir die Datenbank jede Nacht verschlüsselt auf unserem Server in Deutschland. Jede Sicherung wird nach 14 Tagen gelöscht. Was du löschst, ist also spätestens nach 14 Tagen auch aus den Sicherungen verschwunden.';
+      'Wie lange: Nach der Testphase löschen wir alles, außer du möchtest dein Konto behalten. Damit bei einem technischen Fehler nichts verloren geht, sichern wir die Datenbank und die Originaldateien jede Nacht verschlüsselt auf unserem Server in Deutschland. Jede Sicherung wird nach 14 Tagen gelöscht. Was du löschst, ist also spätestens nach 14 Tagen auch aus den Sicherungen verschwunden.';
 
   @override
   String consentP6(String email) {

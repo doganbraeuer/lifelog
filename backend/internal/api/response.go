@@ -45,8 +45,13 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 		status = http.StatusInternalServerError
 		buf.Reset()
 		// The same text as every other INTERNAL_ERROR, so the app can show
-		// one fixed text for the code.
-		buf.WriteString(`{"error":{"code":"INTERNAL_ERROR","message":"` + core.EntryErrorInternal.Message + `"}}` + "\n")
+		// one fixed text for the code. Marshal escapes the text, whatever
+		// it contains; a map of strings cannot fail to encode.
+		fallback, _ := json.Marshal(map[string]map[string]string{
+			"error": {"code": CodeInternalError, "message": core.EntryErrorInternal.Message},
+		})
+		buf.Write(fallback)
+		buf.WriteString("\n")
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)

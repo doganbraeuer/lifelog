@@ -1240,7 +1240,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consentP2 =>
-      'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany and stored in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.';
+      'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany. We store the original files (photos, PDFs) there, encrypted, and everything else (recognized text, values, routines) in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.';
 
   @override
   String get consentP3 =>
@@ -1252,7 +1252,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consentP5 =>
-      'How long: After the test phase we delete everything, unless you want to keep your account. So that nothing is lost if a technical error occurs, we back up the database every night, encrypted, on our server in Germany. Each backup is deleted after 14 days. So whatever you delete is also gone from the backups after 14 days at the latest.';
+      'How long: After the test phase we delete everything, unless you want to keep your account. So that nothing is lost if a technical error occurs, we back up the database and the original files every night, encrypted, on our server in Germany. Each backup is deleted after 14 days. So whatever you delete is also gone from the backups after 14 days at the latest.';
 
   @override
   String consentP6(String email) {

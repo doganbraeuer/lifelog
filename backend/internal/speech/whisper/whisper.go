@@ -95,9 +95,16 @@ func (w *Whisper) Recognize(ctx context.Context, wav []byte, lang string) ([]cor
 	return parseResponse(data)
 }
 
-// form builds the multipart request: language as given (the hint of the
-// request), temperature 0 without fallback, segments with times, and the
+// form builds the multipart request: language "de" for German, otherwise
+// "auto", temperature 0 without fallback, segments with times, and the
 // prompt for German recordings unless it is empty.
+//
+// Only German is fixed. With another fixed language Whisper often
+// translates the speech instead of writing it down (a German note with
+// "en" comes back English), against "never translate" (API.md 3.9). So for
+// any other hint Whisper detects the language itself. "auto" runs the
+// language detection, so it needs a whisper-server newer than 1.9.5 (see
+// below); the server uses SPEECH_ENGINE=gemini today.
 //
 // no_language_probabilities: verbose_json otherwise runs a language
 // detection on every request, although the language is fixed. On a freshly
@@ -105,6 +112,14 @@ func (w *Whisper) Recognize(ctx context.Context, wav []byte, lang string) ([]cor
 // activity detection finds no speech (whisper.cpp issue #4156, fixed in
 // #4158 after 1.9.5). Without it the server answers {"text":"",
 // "segments":[]} and is faster.
+// whisperLanguage: "de" stays fixed, every other hint becomes "auto".
+func whisperLanguage(lang string) string {
+	if lang == core.LanguageGerman {
+		return core.LanguageGerman
+	}
+	return "auto"
+}
+
 func form(wav []byte, prompt, lang string) (io.Reader, string, error) {
 	var b bytes.Buffer
 	mw := multipart.NewWriter(&b)
@@ -113,7 +128,7 @@ func form(wav []byte, prompt, lang string) (io.Reader, string, error) {
 		_, err = fw.Write(wav)
 	}
 	fields := [][2]string{
-		{"language", lang},
+		{"language", whisperLanguage(lang)},
 		{"temperature", "0.0"},
 		{"temperature_inc", "0.0"},
 		{"response_format", "verbose_json"},

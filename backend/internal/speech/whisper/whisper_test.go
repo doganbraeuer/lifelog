@@ -75,13 +75,14 @@ func TestRecognize(t *testing.T) {
 	if _, ok := fields["prompt"]; ok {
 		t.Error("empty prompt sent")
 	}
-	// English: language "en" and no German prompt, which would pull
-	// Whisper towards German.
+	// English: Whisper detects the language itself ("auto"; a fixed "en"
+	// makes it translate German speech), and no German prompt, which would
+	// pull it towards German.
 	w.Prompt = Vocabulary
 	if _, err := w.Recognize(context.Background(), wav, "en"); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := fields["prompt"]; ok || fields["language"] != "en" {
+	if _, ok := fields["prompt"]; ok || fields["language"] != "auto" {
 		t.Errorf("en: language %q, prompt sent %v", fields["language"], ok)
 	}
 	if fileName != "audio.wav" || fileSize != len(wav) {
