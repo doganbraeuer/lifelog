@@ -8,10 +8,12 @@ import '../l10n/app_localizations.dart';
 /// `consentP7`). Change the version whenever the text changes in substance,
 /// in any language.
 ///
-/// 2026-11-26: routines and reminders (docs/API.md 3.16, §5 point 13): what
-/// is stored, that routines do not go to Google Gemini, and that a
-/// reminder can show a routine's name on the phone. Before: 2026-11-23.
-const consentVersion = '2026-11-26';
+/// 2026-12-09: paragraph 5 names the nightly encrypted backup on the server
+/// (14 days, docs/SERVER.md) instead of „no backup copy“, and that deleted
+/// data is gone from the backups after 14 days at the latest. Before:
+/// 2026-11-26 (routines and reminders, docs/API.md 3.16), before that
+/// 2026-11-23.
+const consentVersion = '2026-12-09';
 
 /// Where a user writes to withdraw the consent; in the text of every
 /// language.

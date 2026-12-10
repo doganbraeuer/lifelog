@@ -52,6 +52,10 @@ func NewAsker(s QuestionStore, e llm.Embedder, a llm.Answerer, usage UsageCounte
 //     (processing, failed: only ready entries are sources, API.md 3.6).
 //  6. If nothing remains: fixed sentence, WITHOUT calling the language
 //     model.
+//
+// Answer and fixed sentence come in the language of the request
+// (core.LanguageOf: Accept-Language, without it German). The search does
+// not depend on it: the same question finds the same chunks.
 //  7. Otherwise: language model with the question and numbered sources.
 //  8. Second layer: core.BuildAnswer. Without a valid reference the answer
 //     counts as "nothing found".
@@ -97,17 +101,18 @@ func (a *Asker) Ask(ctx context.Context, userID, question, module string) (core.
 	if err != nil {
 		return core.Answer{}, err
 	}
-	slog.Info("question", "user", userID, "module", module, "hits", len(all), "aboveThreshold", len(hits),
+	lang := core.LanguageOf(ctx)
+	slog.Info("question", "user", userID, "module", module, "language", lang, "hits", len(all), "aboveThreshold", len(hits),
 		"sources", len(sources), "bestScore", bestScore(all))
 	if len(sources) == 0 {
-		return core.NoHit(), nil
+		return core.NoHit(lang), nil
 	}
 
-	text, err := a.answerer.Answer(ctx, question, sources)
+	text, err := a.answerer.Answer(ctx, question, sources, lang)
 	if err != nil {
 		return core.Answer{}, refundIfUnavailable(ctx, a.usage, userID, core.LimitQuestions, err)
 	}
-	answer := core.BuildAnswer(text, sources)
+	answer := core.BuildAnswer(text, sources, lang)
 	if !answer.Found {
 		slog.Info("answer without a valid reference, fixed sentence", "sources", len(sources))
 	}

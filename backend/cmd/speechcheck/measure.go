@@ -238,7 +238,7 @@ func measure(ctx context.Context, p *speech.Pipeline, recs []recording, vocab []
 		}
 
 		if rec.Ref == "" {
-			segments, err := p.Engine.Recognize(ctx, core.WAV(pcm))
+			segments, err := p.Engine.Recognize(ctx, core.WAV(pcm), core.LanguageGerman)
 			if err != nil {
 				return nil, fmt.Errorf("%s %s, Whisper alone: %w", rec.Source, rec.Name, err)
 			}

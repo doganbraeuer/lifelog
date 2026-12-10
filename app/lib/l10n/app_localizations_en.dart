@@ -1252,7 +1252,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consentP5 =>
-      'How long: After the test phase we delete everything, unless you want to keep your account. There is no backup copy. Data can be lost if a technical error occurs.';
+      'How long: After the test phase we delete everything, unless you want to keep your account. So that nothing is lost if a technical error occurs, we back up the database every night, encrypted, on our server in Germany. Each backup is deleted after 14 days. So whatever you delete is also gone from the backups after 14 days at the latest.';
 
   @override
   String consentP6(String email) {

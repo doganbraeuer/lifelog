@@ -146,7 +146,7 @@ void main() {
     expect(find.text('Nicht jetzt'), findsNothing);
   });
 
-  testWidgets('privacy notice shows the text of version 2026-11-26', (
+  testWidgets('privacy notice shows the text of version 2026-12-09', (
     tester,
   ) async {
     await openSettings(tester, fastMock());
@@ -161,10 +161,12 @@ void main() {
       'Sie gehen nicht an Google Gemini',
       'der Name einer Routine in der Mitteilung',
       'Deine Dokumente und Routinen sind nur für dich sichtbar',
+      'sichern wir die Datenbank jede Nacht verschlüsselt',
+      'spätestens nach 14 Tagen auch aus den Sicherungen',
     ]) {
       expect(find.textContaining(part), findsOneWidget, reason: part);
     }
-    await tester.scrollUntilVisible(find.text('Version 2026-11-26'), 200);
+    await tester.scrollUntilVisible(find.text('Version 2026-12-09'), 200);
   });
 
   testWidgets('logout: token and local data deleted, back at the login', (

@@ -118,15 +118,16 @@ type Answerer struct {
 	calls    int
 	question string
 	sources  []core.Source
+	lang     string
 }
 
 var _ llm.Answerer = (*Answerer)(nil)
 
-func (a *Answerer) Answer(_ context.Context, question string, s []core.Source) (string, error) {
+func (a *Answerer) Answer(_ context.Context, question string, s []core.Source, lang string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.calls++
-	a.question, a.sources = question, s
+	a.question, a.sources, a.lang = question, s, lang
 	return a.Text, a.Err
 }
 
@@ -142,6 +143,13 @@ func (a *Answerer) LastRequest() (string, []core.Source) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.question, a.sources
+}
+
+// LastLanguage: the language of the last call.
+func (a *Answerer) LastLanguage() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.lang
 }
 
 // Vector turns a text into a fixed pseudo vector with

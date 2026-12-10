@@ -130,10 +130,10 @@ func (g *Gemini) ReadText(ctx context.Context, text string, allowedTypes []strin
 	return textExtractionFromText(answer)
 }
 
-// Answer answers a question only from the sources. Same retries and same
-// fallback as reading.
-func (g *Gemini) Answer(ctx context.Context, question string, sources []core.Source) (string, error) {
-	contents, cfg := answerRequest(question, sources)
+// Answer answers a question only from the sources, in the language lang.
+// Same retries and same fallback as reading.
+func (g *Gemini) Answer(ctx context.Context, question string, sources []core.Source, lang string) (string, error) {
+	contents, cfg := answerRequest(question, sources, lang)
 	resp, err := g.generateWithFallback(ctx, g.answerTimeout, "answer", contents, cfg)
 	if err != nil {
 		return "", err

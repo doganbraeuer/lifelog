@@ -2069,7 +2069,7 @@ abstract class AppLocalizations {
   /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 5 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
   ///
   /// In en, this message translates to:
-  /// **'How long: After the test phase we delete everything, unless you want to keep your account. There is no backup copy. Data can be lost if a technical error occurs.'**
+  /// **'How long: After the test phase we delete everything, unless you want to keep your account. So that nothing is lost if a technical error occurs, we back up the database every night, encrypted, on our server in Germany. Each backup is deleted after 14 days. So whatever you delete is also gone from the backups after 14 days at the latest.'**
   String get consentP5;
 
   /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 6 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.

@@ -48,8 +48,8 @@ func (e *Engine) Name() string { return e.name }
 // Recognize implements speech.Engine. The whole text is one segment (the
 // model gives no times). No speech gives no segments, so the pipeline
 // answers NO_SPEECH.
-func (e *Engine) Recognize(ctx context.Context, wav []byte) ([]core.Segment, error) {
-	text, err := e.model.TranscribeAudio(ctx, wav, e.Vocabulary)
+func (e *Engine) Recognize(ctx context.Context, wav []byte, lang string) ([]core.Segment, error) {
+	text, err := e.model.TranscribeAudio(ctx, wav, e.Vocabulary, lang)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return nil, err // the app dropped the connection

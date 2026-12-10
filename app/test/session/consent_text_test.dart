@@ -5,9 +5,10 @@ import 'package:lifelog/session/consent_text.dart';
 
 import '../helpers.dart';
 
-/// The German notice as it was in the code before it moved to app_de.arb,
-/// copied from there. The users agreed to this text as version 2026-11-26.
-const _version20261126 = [
+/// The German notice as the users agree to it as version 2026-12-09:
+/// version 2026-11-26 (as it was in the code before it moved to app_de.arb)
+/// with the new paragraph 5 about the backup.
+const _version20261209 = [
   'Lifelog ist eine Testversion aus einem Softwarepraktikum an der '
       'Universität Salzburg (Dylan Müller und Dogan Bräuer, betreut von '
       'Prof. Pree). Es kann Fehler geben. Die Antworten der KI können falsch '
@@ -33,8 +34,11 @@ const _version20261126 = [
       'Zugriff. Deine Inhalte sehen wir uns nur an, wenn es zur Fehlerbehebung '
       'nötig ist und du vorher zugestimmt hast.',
   'Wie lange: Nach der Testphase löschen wir alles, außer du möchtest dein '
-      'Konto behalten. Es gibt keine Sicherungskopie. Bei einem technischen '
-      'Fehler können Daten verloren gehen.',
+      'Konto behalten. Damit bei einem technischen Fehler nichts verloren '
+      'geht, sichern wir die Datenbank jede Nacht verschlüsselt auf unserem '
+      'Server in Deutschland. Jede Sicherung wird nach 14 Tagen gelöscht. Was '
+      'du löschst, ist also spätestens nach 14 Tagen auch aus den Sicherungen '
+      'verschwunden.',
   'Widerruf: Du kannst jederzeit widerrufen. Schreib an '
       'dylan.mueller@stud.plus.ac.at, dann löschen wir dein Konto mit allen '
       'Daten.',
@@ -44,9 +48,9 @@ const _version20261126 = [
 
 void main() {
   group('consentParagraphs', () {
-    test('German: exactly the text of version 2026-11-26', () {
-      expect(consentVersion, '2026-11-26');
-      expect(consentParagraphs(de), _version20261126);
+    test('German: exactly the text of version 2026-12-09', () {
+      expect(consentVersion, '2026-12-09');
+      expect(consentParagraphs(de), _version20261209);
     });
 
     // A translation must keep the structure of the notice. The bold

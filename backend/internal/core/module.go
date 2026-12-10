@@ -19,23 +19,38 @@ var moduleTypes = map[string][]string{
 	"health": {"doctor_letter", "lab_report", "prescription", "other"},
 }
 
-// typeNames are the German display names of the types, exactly as the app
-// shows them (app/lib/module/modul_katalog.dart). They are user-facing and
-// therefore German. The answer prompt uses them, so that answers name a
-// document the same way as the app ("Laborbefund", not "Laborbericht").
-var typeNames = map[string]map[string]string{
-	"health": {
-		"doctor_letter": "Arztbrief",
-		"lab_report":    "Laborbefund",
-		"prescription":  "Rezept",
-		"other":         "Sonstiges",
+// typeNames are the display names of the types per language, exactly as
+// the app shows them (app/lib/l10n/app_de.arb and app_en.arb, keys
+// type…). The answer prompt uses them, so that answers name a document
+// the same way as the app ("Laborbefund", not "Laborbericht").
+var typeNames = map[string]map[string]map[string]string{
+	LanguageGerman: {
+		"health": {
+			"doctor_letter": "Arztbrief",
+			"lab_report":    "Laborbefund",
+			"prescription":  "Rezept",
+			"other":         "Sonstiges",
+		},
+	},
+	LanguageEnglish: {
+		"health": {
+			"doctor_letter": "Doctor's letter",
+			"lab_report":    "Lab report",
+			"prescription":  "Prescription",
+			"other":         "Other",
+		},
 	},
 }
 
-// TypeName returns the German display name of a type in its module. For an
-// unknown type it returns the code itself, so nothing is lost.
-func TypeName(module, typ string) string {
-	if name, ok := typeNames[module][typ]; ok {
+// TypeName returns the display name of a type in its module, in the
+// language. A language without names gets the English name. For an unknown
+// type it returns the code itself, so nothing is lost.
+func TypeName(module, typ, lang string) string {
+	names, ok := typeNames[lang]
+	if !ok {
+		names = typeNames[LanguageEnglish]
+	}
+	if name, ok := names[module][typ]; ok {
 		return name
 	}
 	return typ

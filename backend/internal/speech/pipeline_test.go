@@ -30,10 +30,12 @@ type fakeEngine struct {
 	err      error
 	pingErr  error
 	wavs     [][]byte
+	langs    []string
 }
 
-func (e *fakeEngine) Recognize(_ context.Context, wav []byte) ([]core.Segment, error) {
+func (e *fakeEngine) Recognize(_ context.Context, wav []byte, lang string) ([]core.Segment, error) {
 	e.wavs = append(e.wavs, wav)
+	e.langs = append(e.langs, lang)
 	return e.segments, e.err
 }
 func (e *fakeEngine) Ping(context.Context) error { return e.pingErr }
@@ -70,11 +72,21 @@ func TestPipeline_Transcribe(t *testing.T) {
 	if got != want {
 		t.Errorf("got %+v\nwant %+v", got, want)
 	}
+	if len(e.langs) != 1 || e.langs[0] != "de" {
+		t.Errorf("hint without Accept-Language: %v, want [de]", e.langs)
+	}
 	if c.limit != core.MaxAudioSeconds+1 {
 		t.Errorf("decoded up to %v s, want %v", c.limit, core.MaxAudioSeconds+1)
 	}
 	if len(e.wavs) != 1 || string(e.wavs[0][:4]) != "RIFF" || len(e.wavs[0]) != 44+2*len(c.samples) {
 		t.Errorf("engine got no WAV of the samples")
+	}
+
+	// The language of the request goes to the engine and into the result.
+	e.langs = nil
+	got, err = (&Pipeline{Converter: c, Engine: e}).Transcribe(core.WithLanguage(context.Background(), "en"), []byte("m4a"), core.MimeAudioMP4)
+	if err != nil || got.Language != "en" || len(e.langs) != 1 || e.langs[0] != "en" {
+		t.Errorf("en: %+v, %v, hints %v", got, err, e.langs)
 	}
 }
 

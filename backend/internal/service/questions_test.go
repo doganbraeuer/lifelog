@@ -103,6 +103,37 @@ func TestAsk_Hit(t *testing.T) {
 	}
 }
 
+// The language of the request goes to the model, and the fixed sentence
+// comes in it. Without a language in the context: German.
+func TestAsk_Language(t *testing.T) {
+	a := &fake.Answerer{Text: "Your Hb was 14,2 g/dl [1]."}
+	en := core.WithLanguage(context.Background(), "en")
+	if _, err := newTestAsker(searchData(), &fake.Embedder{}, a).Ask(en, testUser, "Hb?", ""); err != nil {
+		t.Fatal(err)
+	}
+	if a.LastLanguage() != "en" {
+		t.Errorf("model asked in %q, want en", a.LastLanguage())
+	}
+	if _, err := newTestAsker(searchData(), &fake.Embedder{}, a).Ask(context.Background(), testUser, "Hb?", ""); err != nil {
+		t.Fatal(err)
+	}
+	if a.LastLanguage() != "de" {
+		t.Errorf("without language: model asked in %q, want de", a.LastLanguage())
+	}
+
+	// Nothing above the threshold, and an answer without references.
+	none := &fakeSearch{hits: []core.Hit{{EntryID: idLab, Score: 0.77, Text: "x"}}, entries: searchData().entries}
+	for name, asker := range map[string]*Asker{
+		"no hit":        newTestAsker(none, &fake.Embedder{}, &fake.Answerer{}),
+		"no references": newTestAsker(searchData(), &fake.Embedder{}, &fake.Answerer{Text: "Nothing."}),
+	} {
+		answer, err := asker.Ask(en, testUser, "Allergies?", "")
+		if err != nil || answer.Found || answer.Text != core.NotFoundText("en") {
+			t.Errorf("%s: %+v, %v; want the English fixed sentence", name, answer, err)
+		}
+	}
+}
+
 func TestAsk_BelowThresholdNoModelCall(t *testing.T) {
 	s := &fakeSearch{hits: []core.Hit{{EntryID: idLab, Score: 0.77, Text: "Wetter?"}},
 		entries: searchData().entries}
@@ -110,7 +141,7 @@ func TestAsk_BelowThresholdNoModelCall(t *testing.T) {
 
 	answer, err := newTestAsker(s, &fake.Embedder{}, a).Ask(context.Background(), testUser, "Wie wird das Wetter?", "")
 
-	if err != nil || answer.Found || answer.Text != core.NotFoundAnswer || answer.Sources == nil || len(answer.Sources) != 0 {
+	if err != nil || answer.Found || answer.Text != core.NotFoundText("de") || answer.Sources == nil || len(answer.Sources) != 0 {
 		t.Errorf("answer = %+v, %v; want the fixed sentence", answer, err)
 	}
 	if a.Calls() != 0 {
@@ -130,10 +161,10 @@ func TestAsk_OnlyOrphanedHits(t *testing.T) {
 func TestAsk_ModelWithoutReference(t *testing.T) {
 	// Second layer: the model answers with the fixed sentence itself or
 	// without a source; both become "nothing found".
-	for _, text := range []string{core.NotFoundAnswer, "Der Wert war 14,2."} {
+	for _, text := range []string{core.NotFoundText("de"), "Der Wert war 14,2."} {
 		a := &fake.Answerer{Text: text}
 		answer, err := newTestAsker(searchData(), &fake.Embedder{}, a).Ask(context.Background(), testUser, "x", "")
-		if err != nil || answer.Found || answer.Text != core.NotFoundAnswer || len(answer.Sources) != 0 {
+		if err != nil || answer.Found || answer.Text != core.NotFoundText("de") || len(answer.Sources) != 0 {
 			t.Errorf("%q → %+v, %v", text, answer, err)
 		}
 	}
@@ -198,7 +229,7 @@ func TestAsk_OtherUserGetsNoSourcesOfTestUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if answer.Found || len(answer.Sources) != 0 || answer.Text != core.NotFoundAnswer {
+	if answer.Found || len(answer.Sources) != 0 || answer.Text != core.NotFoundText("de") {
 		t.Errorf("answer = %+v, want the fixed sentence without sources", answer)
 	}
 	if a.Calls() != 0 {
@@ -346,7 +377,7 @@ func TestAsk_ChunkOfEntryNotReadyIsNoSource(t *testing.T) {
 			}
 			a := &fake.Answerer{Text: "should never come [1]"}
 			answer, err := newTestAsker(s, &fake.Embedder{}, a).Ask(context.Background(), testUser, "Wie hoch war mein Hb?", "")
-			if err != nil || answer.Found || answer.Text != core.NotFoundAnswer || len(answer.Sources) != 0 {
+			if err != nil || answer.Found || answer.Text != core.NotFoundText("de") || len(answer.Sources) != 0 {
 				t.Errorf("answer = %+v, %v; want the fixed sentence", answer, err)
 			}
 			if a.Calls() != 0 {

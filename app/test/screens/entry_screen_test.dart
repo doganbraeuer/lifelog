@@ -274,7 +274,7 @@ void main() {
     mock.simulateError = true;
     await tapAndSettle(tester, saveButton());
 
-    expect(find.textContaining('Fehler aufgetreten'), findsOneWidget);
+    expect(find.textContaining('etwas schiefgegangen'), findsOneWidget);
     expect(find.text('14,2 g/dl'), findsOneWidget);
   });
 
