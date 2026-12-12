@@ -20,25 +20,34 @@ import '../model/verification.dart';
 String notFoundLabel(AppLocalizations l) => l.statusNotFoundInOriginal;
 
 /// Headline of the summary, e.g. „5 von 6 Werten im Original gefunden
-/// (83 %)“. The percentage is `matchPercent` from the backend, not computed
-/// here; without it (`null`) only the sentence is shown.
+/// (83 %)“. It counts only what is in the original, not the values that only
+/// a second model confirmed ([modelCountText]). The percentage is
+/// `matchPercent` from the backend, not computed here; without it (`null`)
+/// only the sentence is shown, and also if it includes values of the models.
 String verificationTitle(AppLocalizations l, Verification verification) {
   if (!verification.isChecked) return l.verificationNotChecked;
   final total = verification.total;
   if (total == 0) return l.verificationNoValues;
-  if (verification.confirmed == total) return l.verificationAllFound(total);
-  final sentence = l.verificationSomeFound(verification.confirmed, total);
+  final found = verification.foundInOriginal;
+  if (found == total) return l.verificationAllFound(total);
+  final sentence = l.verificationSomeFound(found, total);
   return switch (verification.matchPercent) {
-    final percent? => l.verificationWithPercent(
-      sentence,
-      formatPercent(percent, l.locale),
-    ),
-    null => sentence,
+    final percent? when found == verification.confirmed =>
+      l.verificationWithPercent(sentence, formatPercent(percent, l.locale)),
+    _ => sentence,
   };
 }
 
-/// Second line of the summary: what was compared against (plus the number
-/// of corrected values), or why the entry was not checked.
+/// Line below the headline, e.g. „2 weitere Werte von zwei KI-Modellen
+/// gleich gelesen“; `null` if the entry has no such values.
+String? modelCountText(AppLocalizations l, Verification verification) =>
+    switch (verification.modelConfirmed) {
+      0 => null,
+      final count => l.verificationModelCount(count),
+    };
+
+/// Last line of the summary: what was compared against (plus the number of
+/// corrected values), or why the entry was not checked.
 String verificationDetail(
   AppLocalizations l,
   Verification verification,
@@ -99,7 +108,9 @@ class VerificationSummary extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final l = context.l10n;
     final checked = verification.isChecked;
-    // Something to check: red, like the lines under those values.
+    // Something to check: red, like the lines under those values. A value
+    // two models read the same is not one of them (docs/API.md, "When an
+    // entry needs a review").
     final open = checked && verification.confirmed < verification.total;
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
@@ -120,7 +131,13 @@ class VerificationSummary extends StatelessWidget {
               : colors.primary,
         ),
         title: Text(verificationTitle(l, verification)),
-        subtitle: Text(verificationDetail(l, verification, file)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (modelCountText(l, verification) case final text?) Text(text),
+            Text(verificationDetail(l, verification, file)),
+          ],
+        ),
         trailing: IconButton(
           icon: const Icon(Icons.info_outline),
           tooltip: l.verificationExplanationTooltip,
