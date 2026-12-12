@@ -4268,7 +4268,12 @@ Collected with the proposal
   instead of waiting. Without `ANTHROPIC_API_KEY` nothing changes.
 - Only for users who agreed to consent version `2026-12-12` or later (it
   names Anthropic); the app shows the new text once.
-- Older apps show `source: model` as an unknown source; nothing breaks.
+- An app from before 2026-12-13 does not know `source: model` and shows such
+  a value like one found in the original; nothing breaks. Since then the
+  app shows it apart (Dylan, 2026-12-13): a neutral grey line „Von zwei
+  KI-Modellen gleich gelesen“ under the value, and a summary that counts
+  only the values found in the original, with the others in a line of their
+  own and without `matchPercent`, which includes them.
 
 ### 2026-12-09: Values over time (proposal, statistics G, Dogan, to be agreed with Dylan)
 
