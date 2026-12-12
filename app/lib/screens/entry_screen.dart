@@ -993,6 +993,8 @@ class _Section extends StatelessWidget {
 /// - found: no mark; the summary at the top says how many were found;
 /// - not found: a red line „Bitte prüfen: nicht im Original gefunden“
 ///   (careful wording: not found ≠ wrong);
+/// - not found, but read the same by two models: a neutral grey line „Von
+///   zwei KI-Modellen gleich gelesen“ (since 2026-12-13);
 /// - corrected: the result is added to the correction hint instead.
 ///
 /// A value with a location in the original can be tapped (the whole row
@@ -1041,7 +1043,7 @@ class _FieldRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final l = context.l10n;
-    final found = check?.status.isFound ?? false;
+    final found = check?.isFoundInOriginal ?? false;
     final notFound = check?.status.isNotFound ?? false;
     // A corrected field shows its result in the correction note, not twice.
     final correction = switch (this.correction) {
@@ -1096,6 +1098,12 @@ class _FieldRow extends StatelessWidget {
               icon: Icons.error_outline,
               text: notFoundLabel(l),
               color: colors.error,
+            )
+          else if (check?.isModelConfirmed ?? false)
+            _Hint(
+              icon: Icons.info_outline,
+              text: l.verificationModelLabel,
+              color: colors.onSurfaceVariant,
             )
           else if (note != null)
             _Hint(
