@@ -536,7 +536,7 @@ the place in the original.
 |---|---|---|
 | `field` | String | `documentDate`, `issuer` or `facts.<id>`. Order: date, issuer, facts in the order of `facts`. |
 | `status` | String | `confirmed`: found in the original. `unconfirmed`: not found. `corrected_confirmed`: the user corrected the field, and the corrected value was found in the original. `corrected_unconfirmed`: the user corrected the field, and the corrected value was not found. |
-| `source` | String or `null` | How the field was confirmed: `pdf_text`, `ocr` or `text` (the source of the page of the first location). `null` if the value was not found. |
+| `source` | String or `null` | How the field was confirmed: `pdf_text`, `ocr` or `text` (the source of the page of the first location), or `model` (since 2026-12-12): not found in the original, but a second reading model read exactly the same value (see below; then `locations` is `[]`). `null` if the value was not found. |
 | `confidence` | Number or `null` | Lowest OCR confidence (0–100) of the matched words. Only for `source: ocr`; `null` for `pdf_text`, `text` and if the value was not found. |
 | `locations` | List | Where the value is in the original, best match first, at most 3. `[]` if the value was not found. |
 
@@ -846,7 +846,10 @@ set, if at least one of these applies:
 2. A field is `unconfirmed` or `corrected_unconfirmed`.
 3. `verification.source` is `ocr` or `mixed`: a photo or a scanned page.
    Here a value only counts as safe once a second model has read it too
-   (plan item F); until then, the user checks every photo and scan. A
+   (since 2026-12-12, see "Second reading model" below): every field the
+   second model did not read the same needs a review (a corrected field
+   excepted, rule 2 covers it), and so does a value only the second model
+   read. Without a second reading the user checks every photo and scan. A
    digital PDF (`pdf_text`) counts as safe only if the check required
    every value in the row of its name (`nameRowRule`, since 2026-12-03);
    files checked before keep `needsReview: true` until they are checked
@@ -862,6 +865,25 @@ row of its name. `false` means "no check needed",
 not "certainly correct". The rules are deterministic and covered by tests.
 Plan item F changes what the check finds, not these rules; the field stays
 the same.
+
+**Second reading model** (since 2026-12-12, optional in the backend)
+
+Next to Gemini the backend can use a second reading model from another
+provider (Claude, `ANTHROPIC_API_KEY`). For a photo, and for a PDF whose
+check shows a page without a text layer, it reads the file too, with the
+same instruction. A date, issuer or fact counts as read the same if value,
+unit and the lab's mark (H/L) are equal (normalized as for the check:
+`14,2` = `14.2`, case and spaces do not count). A field OCR did not find
+but both models read the same becomes `confirmed` with `source: model`. A
+correction ends this for the corrected field: the models agreed on the
+value before it.
+
+If Gemini is unavailable (overloaded), the second model reads the file
+instead, so the entry does not wait. It then has no second reading, and a
+photo keeps `needsReview: true`.
+
+In a comparison on synthetic photos (normal, tilted, dark, blurry) no value
+was the same and wrong in both models (`docs/ocr/2026-12-12-claude.md`).
 
 Corrections ([3.5](#35-correct-recognized-values)) change `verification`
 and with it `needsReview`, but they do not set `reviewedAt`. A review stays
@@ -4232,6 +4254,15 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-12: Second reading model (Dogan, to be agreed with Dylan)
+
+- A second model (Claude) reads photos and scans too: values both models
+  read the same count as confirmed (`fields[].source: model`), and a photo
+  whose every value agrees needs no review (rule 3 under "When an entry
+  needs a review"). If Gemini is overloaded, the second model reads
+  instead of waiting. Without `ANTHROPIC_API_KEY` nothing changes.
+- Older apps show `source: model` as an unknown source; nothing breaks.
 
 ### 2026-12-09: Values over time (proposal, statistics G, Dogan, to be agreed with Dylan)
 

@@ -66,6 +66,14 @@ type input struct {
 	mimeType string
 	text     bool
 	read     func(ctx context.Context) (core.Extraction, error)
+	// second has the second reading model read the file (WithSecondReader);
+	// nil for a text import, without a second model, or for a file type it
+	// cannot read (HEIC). secondValues reads only the values for the
+	// cross-check (ValuesReader), or everything if the model cannot.
+	second       func(ctx context.Context) (core.Extraction, error)
+	secondValues func(ctx context.Context) (core.Extraction, error)
+	// secondLean: secondValues leaves out the full text (ValuesReader).
+	secondLean bool
 	// noRefund: an unavailable model does not give the upload back. The
 	// worker sets it when it reads an entry again after a model wait: the
 	// first failed attempt gave it back already, once is enough.
@@ -97,6 +105,9 @@ type Uploader struct {
 	newID      func() string
 	now        func() time.Time
 	ocrTimeout time.Duration
+	// second is the second reading model (WithSecondReader); nil: none.
+	second      DocumentReader
+	secondModel string
 	// wake tells the worker that an entry was accepted or retried. Buffer
 	// 1: one signal is enough however many arrive while it works; without
 	// a worker (tests) the signal simply waits.
@@ -113,6 +124,50 @@ func NewUploader(s UploadStore, r llm.Reader, e llm.Embedder, rec ocr.Recognizer
 	}
 	return &Uploader{store: s, reader: r, embedder: e, recognizer: rec, usage: usage, newID: newID, now: time.Now,
 		ocrTimeout: OCRTimeout, wake: make(chan struct{}, 1)}
+}
+
+// WithSecondReader adds a second reading model from another provider (plan
+// of 10.12., second AI), e.g. Claude next to Gemini. It does two things for
+// files:
+//
+//   - Stand-in: if the first model is unavailable (overloaded), the second
+//     reads the file, and the entry does not wait (ModelWaitDelays). Then
+//     there is no cross-check, so a photo keeps its "!".
+//   - Cross-check: for a photo or a scanned page, whose values OCR alone
+//     does not confirm well enough, the second model reads the file too.
+//     Values both read the same count as confirmed (core.CrossCheck,
+//     core.NeedsReview rule 3). A photo is read by both at the same time,
+//     so the upload does not take longer; a PDF only after its check showed
+//     a page without a text layer.
+//
+// model is the name stored with the cross-check. Call it before the worker
+// starts.
+func (u *Uploader) WithSecondReader(r DocumentReader, model string) {
+	u.second, u.secondModel = r, model
+}
+
+// DocumentReader is the part of llm.Reader the second model needs: it
+// only reads files, never texts.
+type DocumentReader interface {
+	ReadDocument(ctx context.Context, data []byte, mimeType string, allowedTypes []string) (core.Extraction, error)
+}
+
+// ValuesReader can read only the values of a file, without its full text
+// (claude.Claude.ReadValues): enough for the cross-check, and cheaper. If
+// the second model has it, the cross-check uses it; standing in for the
+// first model always reads everything.
+type ValuesReader interface {
+	ReadValues(ctx context.Context, data []byte, mimeType string, allowedTypes []string) (core.Extraction, error)
+}
+
+// secondReadable: the file types the second model can read. HEIC is not
+// among them (OCR cannot read it either).
+func secondReadable(mimeType string) bool {
+	switch mimeType {
+	case core.MimeJPEG, core.MimePNG, core.MimeWebP, core.MimePDF:
+		return true
+	}
+	return false
 }
 
 // OCRTimeout: reading the original (text layer or OCR) may take this long.
@@ -201,7 +256,7 @@ func (u *Uploader) UploadText(ctx context.Context, userID string, up TextUpload)
 
 // fileInput is the input of a file: the vision LLM reads it.
 func (u *Uploader) fileInput(userID, module string, data []byte, fileName, mimeType string) input {
-	return input{
+	in := input{
 		userID:   userID,
 		module:   module,
 		data:     data,
@@ -211,6 +266,19 @@ func (u *Uploader) fileInput(userID, module string, data []byte, fileName, mimeT
 			return u.reader.ReadDocument(ctx, data, mimeType, core.AllowedTypes(module))
 		},
 	}
+	if u.second != nil && secondReadable(mimeType) {
+		in.second = func(ctx context.Context) (core.Extraction, error) {
+			return u.second.ReadDocument(ctx, data, mimeType, core.AllowedTypes(module))
+		}
+		in.secondValues = in.second
+		if vr, ok := u.second.(ValuesReader); ok {
+			in.secondLean = true
+			in.secondValues = func(ctx context.Context) (core.Extraction, error) {
+				return vr.ReadValues(ctx, data, mimeType, core.AllowedTypes(module))
+			}
+		}
+	}
+	return in
 }
 
 // textInput is the input of a text import. now is the date the model
@@ -375,8 +443,35 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	ocrCtx, cancelOCR := context.WithTimeout(ctx, u.ocrTimeout)
 	defer cancelOCR()
 	ocrDone := u.startOCR(ocrCtx, in)
+	// The second model reads a photo at the same time (WithSecondReader).
+	secondCtx, cancelSecond := context.WithCancel(ctx)
+	defer cancelSecond()
+	secondDone := u.startSecond(secondCtx, in)
 
 	extraction, err := in.read(ctx)
+	readBySecond := false
+	if errors.Is(err, llm.ErrUnavailable) && in.second != nil {
+		// Stand-in: the first model is overloaded, the second one reads
+		// everything. A reading already running is used if it is complete;
+		// one without the full text (secondLean) is stopped and the file
+		// read again in full. If the second model fails too, the first
+		// model's error stays, so the worker waits and tries again
+		// (ModelWaitDelays).
+		var out secondOutcome
+		if secondDone != nil && !in.secondLean {
+			out = <-secondDone
+		} else {
+			cancelSecond()
+			x, serr := in.second(ctx)
+			out = secondOutcome{x, serr}
+		}
+		if out.err == nil {
+			slog.Warn("first model unavailable, second model read the entry", "entry", base.ID, "model", u.secondModel)
+			extraction, err, readBySecond = out.extraction, nil, true
+		} else {
+			slog.Warn("first and second model unavailable", "entry", base.ID, "error", out.err)
+		}
+	}
 	if err != nil {
 		return readResult{}, u.refundUpload(ctx, in, err)
 	}
@@ -421,6 +516,14 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	// all the time of the model calls.
 	var words *core.OCRResult
 	entry.Verification, words = u.verify(entry, in, ocrDone, checkedAt)
+	if !readBySecond && words != nil {
+		if c := u.crossCheck(ctx, in, entry, secondDone); c != nil {
+			// Check again with the cross-check: values OCR did not find but
+			// both models read the same count as confirmed.
+			entry.Verification.CrossCheck = c
+			entry.Verification = core.Verify(entry, *words, checkedAt)
+		}
+	}
 	// Only IDs and counts, never values or the file name.
 	slog.Info("verification", "entry", entry.ID, "user", in.userID,
 		"status", entry.Verification.Status, "reason", entry.Verification.Reason,
@@ -433,6 +536,74 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 		}
 	}
 	return readResult{entry: entry, chunks: chunks, words: words}, nil
+}
+
+// secondOutcome is what the second reading model returned.
+type secondOutcome struct {
+	extraction core.Extraction
+	err        error
+}
+
+// startSecond lets the second model read a photo while the first one
+// reads (cross-check without extra time). nil for everything else: a PDF
+// is only read by it if its check needs it (crossCheck), a text never.
+// Buffered, so the goroutine never blocks.
+func (u *Uploader) startSecond(ctx context.Context, in input) <-chan secondOutcome {
+	if in.second == nil || in.mimeType == core.MimePDF {
+		return nil
+	}
+	done := make(chan secondOutcome, 1)
+	go func() {
+		x, err := in.secondValues(ctx)
+		done <- secondOutcome{x, err}
+	}()
+	return done
+}
+
+// awaitValues returns the second model's reading of the values: the one
+// already running (done), or a new call if none runs.
+func (u *Uploader) awaitValues(ctx context.Context, in input, done <-chan secondOutcome) secondOutcome {
+	if done != nil {
+		return <-done
+	}
+	x, err := in.secondValues(ctx)
+	return secondOutcome{x, err}
+}
+
+// crossCheck compares the entry with the second model's reading, if the
+// entry needs it: a file whose values were found by OCR (photo, scanned
+// page). A PDF with a text layer is exact enough on its own. nil if there
+// is no second model or it failed: the entry then needs a review as
+// before. Only counts and field names go into the log, never values.
+func (u *Uploader) crossCheck(ctx context.Context, in input, e core.Entry, done <-chan secondOutcome) *core.CrossCheck {
+	v := e.Verification
+	if in.second == nil || v.Status != core.VerificationChecked ||
+		(v.Source != core.SourceOCR && v.Source != core.SourceMixed) {
+		return nil
+	}
+	out := u.awaitValues(ctx, in, done)
+	if out.err != nil {
+		slog.Warn("second model failed, no cross-check", "entry", e.ID, "error", out.err)
+		return nil
+	}
+	// Read without its full text (ValuesReader): CheckExtraction needs
+	// one; the first model's is only a placeholder, it is not compared.
+	if strings.TrimSpace(out.extraction.FullText) == "" {
+		out.extraction.FullText = e.FullText
+	}
+	second, _, err := core.CheckExtraction(out.extraction, in.module)
+	if err != nil {
+		var xe *core.ExtractionError
+		if errors.As(err, &xe) {
+			slog.Warn("second model: invalid extraction, no cross-check", "entry", e.ID, "field", xe.Field, "reason", xe.Reason)
+		} else {
+			slog.Warn("second model: no cross-check", "entry", e.ID, "error", err)
+		}
+		return nil
+	}
+	c := core.CompareReadings(e, second, u.secondModel)
+	slog.Info("cross-check", "entry", e.ID, "model", c.Model, "agreed", len(c.Agreed), "extra", c.Extra)
+	return &c
 }
 
 // ocrOutcome is the result of the second reader.

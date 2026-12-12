@@ -17,6 +17,7 @@ import (
 	"lifelog/backend/internal/auth"
 	"lifelog/backend/internal/config"
 	"lifelog/backend/internal/llm"
+	"lifelog/backend/internal/llm/claude"
 	"lifelog/backend/internal/llm/gemini"
 	"lifelog/backend/internal/ocr"
 	"lifelog/backend/internal/ocr/poppler"
@@ -105,6 +106,18 @@ func run() error {
 		"transcriptions", c.LimitTranscriptionsPerDay)
 
 	uploader := service.NewUploader(db, g, g, recognizer, usage, store.NewID)
+	// Second reading model (optional): cross-check for photos and scans,
+	// stand-in when Gemini is overloaded.
+	if c.AnthropicKey != "" {
+		second, err := claude.New(claude.Settings{APIKey: c.AnthropicKey, Model: c.SecondModel})
+		if err != nil {
+			return err
+		}
+		uploader.WithSecondReader(second, c.SecondModel)
+		slog.Info("second reading model", "model", c.SecondModel)
+	} else {
+		slog.Info("second reading model off (ANTHROPIC_API_KEY empty)")
+	}
 
 	// One worker reads the entries accepted with mode=background, one after
 	// another (docs/API.md 3.1). It has a context of its own, never a

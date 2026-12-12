@@ -33,6 +33,15 @@ type verificationDoc struct {
 	// NameRowRule: every value was only looked for in the row of its name
 	// (core.Verification.NameRowRule). Missing = false.
 	NameRowRule bool `bson:"nameRowRule,omitempty"`
+	// CrossCheck: the comparison with a second reading model
+	// (core.CrossCheck). Missing = none.
+	CrossCheck *crossCheckDoc `bson:"crossCheck,omitempty"`
+}
+
+type crossCheckDoc struct {
+	Model  string   `bson:"model"`
+	Agreed []string `bson:"agreed"`
+	Extra  int      `bson:"extra"`
 }
 
 type fieldCheckDoc struct {
@@ -66,6 +75,13 @@ func toVerificationDoc(v core.Verification) *verificationDoc {
 		Fields:      make([]fieldCheckDoc, 0, len(v.Fields)),
 		NameRowRule: v.NameRowRule,
 	}
+	if c := v.CrossCheck; c != nil {
+		agreed := c.Agreed
+		if agreed == nil {
+			agreed = []string{}
+		}
+		d.CrossCheck = &crossCheckDoc{Model: c.Model, Agreed: agreed, Extra: c.Extra}
+	}
 	if v.CheckedAt != nil {
 		t := v.CheckedAt.UTC()
 		d.CheckedAt = &t
@@ -93,6 +109,13 @@ func (d *verificationDoc) toCore() core.Verification {
 		Confirmed: d.Confirmed, Corrected: d.Corrected, Total: d.Total,
 		Fields:      make([]core.FieldCheck, 0, len(d.Fields)),
 		NameRowRule: d.NameRowRule,
+	}
+	if c := d.CrossCheck; c != nil {
+		agreed := c.Agreed
+		if agreed == nil {
+			agreed = []string{}
+		}
+		v.CrossCheck = &core.CrossCheck{Model: c.Model, Agreed: agreed, Extra: c.Extra}
 	}
 	if d.CheckedAt != nil {
 		t := d.CheckedAt.UTC()

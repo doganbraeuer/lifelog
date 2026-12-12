@@ -42,6 +42,11 @@ const (
 	// otherwise search finds nothing useful anymore.
 	DefaultGeminiEmbeddingModel = "gemini-embedding-2"
 
+	// DefaultSecondModel: the second reading model (Anthropic), used only
+	// if ANTHROPIC_API_KEY is set. Sonnet, not Haiku: Haiku read no value
+	// of the large lab report (docs/ocr/2026-12-11-claude.md).
+	DefaultSecondModel = "claude-sonnet-5-5"
+
 	// DefaultFallbackReserveSeconds: this many seconds of the time limit are
 	// reserved for the fallback model, when reading (50 s → main model 30 s)
 	// and when answering (45 s → main model 25 s). Allowed are 0 to 35
@@ -102,6 +107,8 @@ type Config struct {
 	GeminiFallbackModel   string        // optional, empty = no fallback model
 	GeminiFallbackReserve time.Duration // part of the read time limit reserved for the fallback
 	GeminiEmbeddingModel  string
+	AnthropicKey          string // optional; set: SecondModel reads files too (service.Uploader.WithSecondReader)
+	SecondModel           string // e.g. "claude-sonnet-5-5"
 	Address               string
 	Port                  string
 	OCREngine             string // OCREngineTesseract or OCREngineNone
@@ -202,6 +209,8 @@ func Load(getenv func(string) string) (Config, error) {
 		GeminiFallbackModel: strings.TrimSpace(getenv("GEMINI_FALLBACK_MODEL")),
 		GeminiEmbeddingModel: withDefault(getenv("GEMINI_EMBEDDING_MODEL"),
 			DefaultGeminiEmbeddingModel),
+		AnthropicKey:  strings.TrimSpace(getenv("ANTHROPIC_API_KEY")),
+		SecondModel:   withDefault(getenv("SECOND_MODEL"), DefaultSecondModel),
 		Address:       withDefault(getenv("ADDRESS"), DefaultAddress),
 		Port:          withDefault(getenv("PORT"), DefaultPort),
 		OCREngine:     withDefault(getenv("OCR_ENGINE"), DefaultOCREngine),

@@ -1,0 +1,250 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"lifelog/backend/internal/core"
+	"lifelog/backend/internal/llm"
+	"lifelog/backend/internal/llm/fake"
+)
+
+// A synthetic JPEG: http.DetectContentType only looks at the first bytes.
+const jpeg = "\xff\xd8\xff\xe0synthetisches Foto"
+
+// correctExtraction reads the CRP unit right (mg/l, as in the original).
+func correctExtraction() core.Extraction {
+	x := extraction()
+	x.Facts[1].Unit = ptr("mg/l")
+	return x
+}
+
+// withSecond adds a second model to the setup.
+func withSecond(s setup, second *fake.Reader) setup {
+	s.uploader.WithSecondReader(second, "claude-test")
+	return s
+}
+
+func fieldSource(t *testing.T, v core.Verification, field string) string {
+	t.Helper()
+	for _, f := range v.Fields {
+		if f.Field == field {
+			return f.Source
+		}
+	}
+	t.Fatalf("field %s missing", field)
+	return ""
+}
+
+// Both models read every value the same: a photo needs no review. The date
+// is not in the OCR words, but both models read it: confirmed by the model.
+func TestSecond_PhotoBothAgreeNoReview(t *testing.T) {
+	s := newSetup()
+	s.reader.Extraction = correctExtraction()
+	s.ocr.Result = ocrResult("Labor Muster GmbH\nHämoglobin 14,2 g/dl\nCRP <0,5 mg/l") // no date
+	second := &fake.Reader{Extraction: correctExtraction()}
+	s = withSecond(s, second)
+
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := e.Verification
+	if v.CrossCheck == nil || v.CrossCheck.Model != "claude-test" || len(v.CrossCheck.Agreed) != 4 || v.CrossCheck.Extra != 0 {
+		t.Fatalf("crossCheck = %+v", v.CrossCheck)
+	}
+	if fieldStatus(t, v, "documentDate") != core.FieldConfirmed || fieldSource(t, v, "documentDate") != core.SourceModel {
+		t.Errorf("date: %s/%s, want confirmed by the model", fieldStatus(t, v, "documentDate"), fieldSource(t, v, "documentDate"))
+	}
+	if fieldSource(t, v, "facts.f1") != core.SourceOCR {
+		t.Error("a value OCR found keeps its OCR source")
+	}
+	if core.NeedsReview(e) {
+		t.Error("photo with every value agreed needs no review")
+	}
+	if second.Calls() != 1 {
+		t.Errorf("second model calls %d, want 1", second.Calls())
+	}
+	if got := s.store.entries[0].Verification.CrossCheck; got == nil {
+		t.Error("stored entry lost the cross-check")
+	}
+}
+
+// The models differ on one value (Gemini mg/dl, Claude mg/l): that value
+// stays unconfirmed and the photo needs a review.
+func TestSecond_PhotoDifferNeedsReview(t *testing.T) {
+	s := withSecond(newSetup(), &fake.Reader{Extraction: correctExtraction()})
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fieldStatus(t, e.Verification, "facts.f2") != core.FieldUnconfirmed {
+		t.Error("differing value must stay unconfirmed")
+	}
+	if !core.NeedsReview(e) {
+		t.Error("differing value: needs review")
+	}
+}
+
+// The second model read a value the first one missed: review.
+func TestSecond_ExtraValueNeedsReview(t *testing.T) {
+	s := newSetup()
+	s.reader.Extraction = correctExtraction()
+	more := correctExtraction()
+	more.Facts = append(more.Facts, core.ExtractedFact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l")})
+	s = withSecond(s, &fake.Reader{Extraction: more})
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Verification.CrossCheck == nil || e.Verification.CrossCheck.Extra != 1 || !core.NeedsReview(e) {
+		t.Errorf("crossCheck %+v, needsReview %v", e.Verification.CrossCheck, core.NeedsReview(e))
+	}
+}
+
+// Gemini overloaded: the second model reads, the upload does not fail and
+// is not given back. Without a cross-check the photo keeps its "!".
+func TestSecond_StandsInWhenFirstUnavailable(t *testing.T) {
+	for _, file := range []struct{ name, data string }{{"foto.jpg", jpeg}, {"befund.pdf", pdf}} {
+		s := newSetup()
+		s.reader.Err = llm.ErrUnavailable
+		second := &fake.Reader{Extraction: correctExtraction()}
+		s = withSecond(s, second)
+		e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(file.data), FileName: file.name})
+		if err != nil {
+			t.Fatalf("%s: %v", file.name, err)
+		}
+		if e.Status != core.EntryReady || len(e.Facts) != 2 {
+			t.Errorf("%s: entry %+v", file.name, e)
+		}
+		if e.Verification.CrossCheck != nil {
+			t.Errorf("%s: one model read it, there is nothing to cross-check", file.name)
+		}
+		if !core.NeedsReview(e) {
+			t.Errorf("%s: read by one model only, needs review", file.name)
+		}
+		if second.Calls() != 1 {
+			t.Errorf("%s: second model calls %d, want 1", file.name, second.Calls())
+		}
+	}
+}
+
+// Both unavailable: the first model's error stays, so the worker waits.
+func TestSecond_BothUnavailable(t *testing.T) {
+	s := newSetup()
+	s.reader.Err = llm.ErrUnavailable
+	s = withSecond(s, &fake.Reader{Err: llm.ErrUnavailable})
+	_, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+	if !errors.Is(err, llm.ErrUnavailable) {
+		t.Errorf("err = %v, want ErrUnavailable", err)
+	}
+}
+
+// The second model fails on a photo the first one read: the entry is
+// stored as before, without a cross-check, and needs a review.
+func TestSecond_FailsNoCrossCheck(t *testing.T) {
+	s := newSetup()
+	s.reader.Extraction = correctExtraction()
+	s = withSecond(s, &fake.Reader{Err: llm.ErrInvalidResponse})
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Verification.CrossCheck != nil || !core.NeedsReview(e) {
+		t.Errorf("crossCheck %+v, needsReview %v", e.Verification.CrossCheck, core.NeedsReview(e))
+	}
+}
+
+// A PDF with a text layer is exact on its own: the second model is not
+// asked (no cost).
+func TestSecond_PDFTextLayerNotCrossChecked(t *testing.T) {
+	s := newSetup()
+	r := ocrResult("Labor Muster GmbH\nBefund vom 14.10.2026\nHämoglobin 14,2 g/dl\nCRP <0,5 mg/l")
+	for i := range r.Words {
+		r.Words[i].Source = core.SourcePDFText
+	}
+	r.Pages[0].Source = core.SourcePDFText
+	s.ocr.Result = r
+	second := &fake.Reader{Extraction: correctExtraction()}
+	s = withSecond(s, second)
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf), FileName: "befund.pdf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Calls() != 0 || e.Verification.CrossCheck != nil {
+		t.Errorf("second model calls %d, crossCheck %+v", second.Calls(), e.Verification.CrossCheck)
+	}
+}
+
+// A scanned PDF (OCR) is cross-checked after its check.
+func TestSecond_ScannedPDFCrossChecked(t *testing.T) {
+	s := newSetup()
+	second := &fake.Reader{Extraction: extraction()}
+	s = withSecond(s, second)
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf), FileName: "scan.pdf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Calls() != 1 || e.Verification.CrossCheck == nil {
+		t.Errorf("second model calls %d, crossCheck %+v", second.Calls(), e.Verification.CrossCheck)
+	}
+}
+
+// Text imports never go to the second model.
+func TestSecond_TextImportNotRead(t *testing.T) {
+	second := &fake.Reader{Extraction: extraction()}
+	s := withSecond(newSetup(), second)
+	if _, err := s.uploader.UploadText(context.Background(), testUser, TextUpload{Text: "Hämoglobin 14,2 g/dl"}); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := second.TextCalls(); n != 0 || second.Calls() != 0 {
+		t.Error("text import must not reach the second model")
+	}
+}
+
+// valuesReader is a second model with ReadValues (like Claude): it counts
+// both kinds of reading.
+type valuesReader struct {
+	*fake.Reader
+	values int
+}
+
+func (r *valuesReader) ReadValues(ctx context.Context, data []byte, mime string, types []string) (core.Extraction, error) {
+	r.values++
+	x := r.Extraction
+	x.FullText = ""
+	return x, r.Err
+}
+
+// The cross-check reads only the values (cheaper); standing in reads
+// everything, because the entry needs its full text.
+func TestSecond_CrossCheckReadsValuesOnly(t *testing.T) {
+	s := newSetup()
+	s.reader.Extraction = correctExtraction()
+	s.ocr.Result = ocrResult("Labor Muster GmbH\nHämoglobin 14,2 g/dl\nCRP <0,5 mg/l")
+	second := &valuesReader{Reader: &fake.Reader{Extraction: correctExtraction()}}
+	s.uploader.WithSecondReader(second, "claude-test")
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.values != 1 || second.Calls() != 0 {
+		t.Errorf("values %d, full %d; want 1, 0", second.values, second.Calls())
+	}
+	if core.NeedsReview(e) {
+		t.Error("every value agreed: no review")
+	}
+
+	s = newSetup()
+	s.reader.Err = llm.ErrUnavailable
+	second = &valuesReader{Reader: &fake.Reader{Extraction: correctExtraction()}}
+	s.uploader.WithSecondReader(second, "claude-test")
+	e, err = s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf), FileName: "befund.pdf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Calls() != 1 || e.FullText == "" {
+		t.Errorf("stand-in: full reads %d, full text %q", second.Calls(), e.FullText)
+	}
+}
