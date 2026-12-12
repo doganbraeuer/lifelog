@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/model/entry.dart';
+import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/verification.dart';
 import 'package:lifelog/screens/verification_view.dart';
 
@@ -47,6 +48,46 @@ Verification checked({
   matchPercent: matchPercent,
   fields: const [],
 );
+
+/// A photo with [found] values found by text recognition, [models] only read
+/// the same by two models and [missing] not confirmed at all.
+Verification withModels({
+  required int found,
+  required int models,
+  int missing = 0,
+}) {
+  final total = found + models + missing;
+  FieldCheck field(
+    int i,
+    FieldCheckStatus status,
+    VerificationSource? source,
+  ) => FieldCheck(
+    field: 'facts.f$i',
+    status: status,
+    source: source,
+    confidence: null,
+    locations: const [],
+  );
+  return Verification(
+    status: VerificationStatus.checked,
+    reason: null,
+    source: VerificationSource.ocr,
+    engine: null,
+    checkedAt: null,
+    confirmed: found + models,
+    corrected: 0,
+    total: total,
+    matchPercent: ((found + models) * 100 / total).round(),
+    fields: [
+      for (var i = 0; i < total; i++)
+        i < found
+            ? field(i, FieldCheckStatus.confirmed, VerificationSource.ocr)
+            : i < found + models
+            ? field(i, FieldCheckStatus.confirmed, VerificationSource.model)
+            : field(i, FieldCheckStatus.unconfirmed, null),
+    ],
+  );
+}
 
 Verification unchecked(VerificationReason? reason) => Verification(
   status: VerificationStatus.unchecked,
@@ -116,6 +157,48 @@ void main() {
         verificationTitle(de, checked()),
         '5 von 6 Werten im Original gefunden',
       );
+    });
+
+    test('values only two models read the same: not counted, no percentage, '
+        'a line of their own', () {
+      final some = withModels(found: 4, models: 2);
+      expect(some.matchPercent, 100);
+      expect(
+        verificationTitle(de, some),
+        '4 von 6 Werten im Original gefunden',
+      );
+      expect(
+        modelCountText(de, some),
+        '2 weitere Werte von zwei KI-Modellen gleich gelesen',
+      );
+
+      final one = withModels(found: 3, models: 1, missing: 2);
+      expect(one.matchPercent, 67);
+      expect(verificationTitle(de, one), '3 von 6 Werten im Original gefunden');
+      expect(
+        modelCountText(de, one),
+        '1 weiterer Wert von zwei KI-Modellen gleich gelesen',
+      );
+
+      // Nothing at all in the original.
+      final none = withModels(found: 0, models: 3);
+      expect(
+        verificationTitle(de, none),
+        '0 von 3 Werten im Original gefunden',
+      );
+      expect(
+        modelCountText(de, none),
+        '3 weitere Werte von zwei KI-Modellen gleich gelesen',
+      );
+
+      // Without such values: as before, and no line.
+      final missing = withModels(found: 5, models: 0, missing: 1);
+      expect(
+        verificationTitle(de, missing),
+        '5 von 6 Werten im Original gefunden (83 %)',
+      );
+      expect(modelCountText(de, missing), isNull);
+      expect(modelCountText(de, unchecked(VerificationReason.noText)), isNull);
     });
 
     test('source in plain German, depending on the file', () {
@@ -303,6 +386,176 @@ void main() {
         find.text('Abgleich mit der Textebene des PDF · 2 Werte korrigiert'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('values only two models read the same', () {
+    const photoLabIssuer = 'Institut Probelabor';
+    const line = 'Von zwei KI-Modellen gleich gelesen';
+    const countLine = '2 weitere Werte von zwei KI-Modellen gleich gelesen';
+    const pointTitle = 'Grau: von zwei KI-Modellen gleich gelesen';
+
+    ColorScheme colorsOf(WidgetTester tester, Finder finder) =>
+        Theme.of(tester.element(finder)).colorScheme;
+
+    testWidgets('the card: what is in the original, then the models, no '
+        'percentage, not red', (tester) async {
+      await openEntryNamed(tester, fastMock(), photoLabIssuer);
+
+      final title = find.text('4 von 6 Werten im Original gefunden');
+      expect(title, findsOneWidget);
+      expect(find.text(countLine), findsOneWidget);
+      expect(find.text('Abgleich per Texterkennung im Foto'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.textContaining('Alle 6'), findsNothing);
+      // The line of the models is between the title and the source.
+      expect(
+        tester.getTopLeft(find.text(countLine)).dy,
+        inExclusiveRange(
+          tester.getTopLeft(title).dy,
+          tester.getTopLeft(find.text('Abgleich per Texterkennung im Foto')).dy,
+        ),
+      );
+      final icon = tester.widget<Icon>(find.byIcon(Icons.fact_check_outlined));
+      expect(icon.color, colorsOf(tester, title).primary);
+    });
+
+    testWidgets('no value in the original: 0 of n and the models', (
+      tester,
+    ) async {
+      await openEntryNamed(tester, OnlyModelsMock(), photoLabIssuer);
+
+      expect(find.text('0 von 6 Werten im Original gefunden'), findsOneWidget);
+      expect(
+        find.text('6 weitere Werte von zwei KI-Modellen gleich gelesen'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.text(line), findsNWidgets(6));
+      expect(find.text(notFoundLabel(de)), findsNothing);
+    });
+
+    testWidgets('the value: a neutral grey line, no jump into the original', (
+      tester,
+    ) async {
+      await openEntryNamed(tester, fastMock(), photoLabIssuer);
+
+      // Creatinine and urea: text recognition read „mgj/dl“.
+      expect(find.text(line), findsNWidgets(2));
+      final colors = colorsOf(tester, find.text(line).first);
+      for (final text in tester.widgetList<Text>(find.text(line))) {
+        expect(text.style?.color, colors.onSurfaceVariant);
+      }
+      expect(find.text(notFoundLabel(de)), findsNothing);
+
+      Finder rowOf(String value) =>
+          find.ancestor(of: find.text(value), matching: find.byType(ListTile));
+      for (final value in ['0,9 mg/dl', '31 mg/dl']) {
+        final row = tester.widget<ListTile>(rowOf(value));
+        expect(row.onTap, isNull, reason: value);
+        expect(
+          find.descendant(of: rowOf(value), matching: find.text(line)),
+          findsOneWidget,
+          reason: value,
+        );
+      }
+      for (final value in ['4,3 mmol/l', '140 mmol/l']) {
+        expect(
+          find.descendant(of: rowOf(value), matching: find.text(line)),
+          findsNothing,
+          reason: value,
+        );
+      }
+    });
+
+    testWidgets('screen readers read the line together with the value', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await openEntryNamed(tester, fastMock(), photoLabIssuer);
+
+      expect(
+        tester.getSemantics(find.text('0,9 mg/dl')).label,
+        'Kreatinin\n0,9 mg/dl\n$line',
+      );
+      expect(
+        tester.getSemantics(find.text('4,3 mmol/l')).label,
+        'Kalium\n4,3 mmol/l',
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('after a correction the grey line goes, only there', (
+      tester,
+    ) async {
+      await openEntryNamed(tester, fastMock(), photoLabIssuer);
+
+      await tapAndSettle(tester, find.byTooltip('Kreatinin korrigieren'));
+      await tester.enterText(find.widgetWithText(TextField, 'Wert'), '1,0');
+      await tapAndSettle(
+        tester,
+        find.widgetWithText(FilledButton, 'Speichern'),
+      );
+
+      expect(
+        find.text('Wert korrigiert, erkannt: 0,9 · nicht im Original gefunden'),
+        findsOneWidget,
+      );
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('4 von 6 Werten im Original gefunden'), findsOneWidget);
+      expect(
+        find.text('1 weiterer Wert von zwei KI-Modellen gleich gelesen'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a corrected field never claims a match because of the '
+        'models', (tester) async {
+      final mock = OnlyModelsMock(status: FieldCheckStatus.correctedConfirmed);
+      await mock.correct(
+        photoLabId,
+        const EntryPatch(issuer: Value('Probelabor Nord')),
+      );
+      await openEntryNamed(tester, mock, 'Probelabor Nord');
+
+      expect(
+        find.text('korrigiert, erkannt: Institut Probelabor, Hallein'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('KI-Modell'), findsNothing);
+    });
+
+    testWidgets('the explanation has a third point, grey', (tester) async {
+      await openEntryNamed(tester, fastMock(), photoLabIssuer);
+      await tapAndSettle(tester, find.byTooltip('Was bedeutet die Prüfung?'));
+
+      expect(find.text(pointTitle), findsOneWidget);
+      expect(
+        find.textContaining('ist aber kein Fund im Original.'),
+        findsOneWidget,
+      );
+      final icon = tester.widget<Icon>(
+        find.descendant(
+          of: find
+              .ancestor(of: find.text(pointTitle), matching: find.byType(Row))
+              .first,
+          matching: find.byType(Icon),
+        ),
+      );
+      expect(
+        icon.color,
+        colorsOf(tester, find.text(pointTitle)).onSurfaceVariant,
+      );
+    });
+
+    testWidgets('an entry without such values shows none of it', (
+      tester,
+    ) async {
+      await openEntryNamed(tester, fastMock(), labIssuer);
+      expect(find.textContaining('KI-Modell'), findsNothing);
+      await tapAndSettle(tester, find.byTooltip('Was bedeutet die Prüfung?'));
+      expect(find.text('So prüft Lifelog die Werte'), findsOneWidget);
+      expect(find.textContaining('KI-Modell'), findsNothing);
     });
   });
 

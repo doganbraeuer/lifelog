@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock/mock_verification.dart';
+import 'package:lifelog/model/entry.dart';
+import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/verification.dart';
 
 import '../helpers.dart';
@@ -468,6 +470,52 @@ void main() {
       expect((await of(otherId)).reason, VerificationReason.noText);
       expect((await of(xRayId)).reason, VerificationReason.ocrUnavailable);
       expect((await of(oldLabId)).reason, VerificationReason.notRun);
+    });
+
+    test('a photo whose values two models read the same: all confirmed, '
+        'two of them with source model, no review', () async {
+      final photo = await fastMock().getEntry(photoLabId);
+      final v = photo.verification;
+      expect(v.source, VerificationSource.ocr);
+      expect(
+        (v.confirmed, v.corrected, v.total, v.matchPercent),
+        (6, 0, 6, 100),
+      );
+      expect(
+        [for (final f in v.fields) f.source?.code],
+        ['ocr', 'ocr', 'ocr', 'ocr', 'model', 'model'],
+      );
+      for (final id in ['facts.f3', 'facts.f4']) {
+        final field = v.checkFor(id)!;
+        expect(field.status, FieldCheckStatus.confirmed);
+        expect(field.confidence, isNull);
+        expect(field.locations, isEmpty);
+      }
+      expect(photo.needsReview, isFalse);
+    });
+
+    test('a correction ends it for this field only; back to the recognized '
+        'value brings it back', () async {
+      final mock = fastMock();
+      Future<Entry> set(String value) => mock.correct(
+        photoLabId,
+        EntryPatch(facts: [FactPatch('f3', value: value)]),
+      );
+
+      final corrected = await set('1,0');
+      final field = corrected.verification.checkFor('facts.f3')!;
+      expect(field.status, FieldCheckStatus.correctedUnconfirmed);
+      expect(field.source, isNull);
+      expect(corrected.verification.confirmed, 5);
+      expect(
+        corrected.verification.checkFor('facts.f4')!.isModelConfirmed,
+        isTrue,
+      );
+      expect(corrected.needsReview, isTrue);
+
+      final back = await set('0,9');
+      expect(back.verification.checkFor('facts.f3')!.isModelConfirmed, isTrue);
+      expect(back.needsReview, isFalse);
     });
 
     test('the text-import locations point at the values in fullText', () async {

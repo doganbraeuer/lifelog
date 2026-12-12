@@ -189,6 +189,74 @@ void main() {
     expect(FieldCheckStatus.unknown.isNotFound, isFalse);
   });
 
+  group('values only a second model confirmed (source: model)', () {
+    Map<String, dynamic> field(String name, String status, String? source) => {
+      'field': name,
+      'status': status,
+      'source': source,
+      'confidence': null,
+      'locations': <dynamic>[],
+    };
+
+    test('the source is read, and the field is not found in the original', () {
+      expect(VerificationSource.parse('model'), VerificationSource.model);
+      final check = FieldCheck.fromJson(
+        field('facts.f1', 'confirmed', 'model'),
+      );
+      expect(check.source, VerificationSource.model);
+      expect(check.isModelConfirmed, isTrue);
+      expect(check.isFoundInOriginal, isFalse);
+    });
+
+    test('every other source is found in the original', () {
+      for (final source in ['pdf_text', 'ocr', 'text']) {
+        final check = FieldCheck.fromJson(
+          field('facts.f1', 'confirmed', source),
+        );
+        expect(check.isModelConfirmed, isFalse, reason: source);
+        expect(check.isFoundInOriginal, isTrue, reason: source);
+      }
+      final missing = FieldCheck.fromJson(
+        field('facts.f1', 'unconfirmed', null),
+      );
+      expect(missing.isModelConfirmed, isFalse);
+      expect(missing.isFoundInOriginal, isFalse);
+    });
+
+    test('a corrected field is neither of both (never sent)', () {
+      final check = FieldCheck.fromJson(
+        field('facts.f1', 'corrected_confirmed', 'model'),
+      );
+      expect(check.isModelConfirmed, isFalse);
+      expect(check.isFoundInOriginal, isFalse);
+    });
+
+    test('the counters: confirmed includes them, foundInOriginal not', () {
+      final v = Verification.fromJson(
+        example()
+          ..['source'] = 'ocr'
+          ..['confirmed'] = 4
+          ..['total'] = 5
+          ..['matchPercent'] = 80
+          ..['fields'] = [
+            field('documentDate', 'confirmed', 'ocr'),
+            field('issuer', 'confirmed', 'model'),
+            field('facts.f1', 'confirmed', 'model'),
+            field('facts.f2', 'corrected_confirmed', 'ocr'),
+            field('facts.f3', 'unconfirmed', null),
+          ],
+      );
+      expect(v.confirmed, 4);
+      expect(v.modelConfirmed, 2);
+      expect(v.foundInOriginal, 2);
+
+      // Without such fields both counts are the backend's number.
+      final lab = Verification.fromJson(example());
+      expect(lab.modelConfirmed, 0);
+      expect(lab.foundInOriginal, lab.confirmed);
+    });
+  });
+
   test('unchecked with every reason from docs/API.md', () {
     for (final reason in VerificationReason.values) {
       if (reason == VerificationReason.unknown) continue;

@@ -12,6 +12,7 @@ import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/l10n/app_localizations.dart';
 import 'package:lifelog/main.dart';
 import 'package:lifelog/model/entry.dart';
+import 'package:lifelog/model/verification.dart';
 import 'package:lifelog/module/module_catalog.dart';
 import 'package:lifelog/platform/device_time_zone.dart';
 import 'package:lifelog/platform/file_chooser.dart';
@@ -590,6 +591,63 @@ class LegacyMock extends MockApiClient {
     corrections: entry.corrections,
     verification: entry.verification,
   );
+}
+
+/// The photo lab report, but text recognition found none of its values:
+/// every one is only confirmed by the second reading model. With [status]
+/// `correctedConfirmed` something the backend never sends.
+class OnlyModelsMock extends MockApiClient {
+  OnlyModelsMock({this.status = FieldCheckStatus.confirmed})
+    : super(delay: Duration.zero, uploadDelay: Duration.zero) {
+    useToken(signInForTest('admin'));
+  }
+
+  final FieldCheckStatus status;
+
+  @override
+  Future<Entry> getEntry(String id) async {
+    final entry = await super.getEntry(id);
+    if (id != photoLabId) return entry;
+    final old = entry.verification;
+    return Entry(
+      id: entry.id,
+      module: entry.module,
+      type: entry.type,
+      documentDate: entry.documentDate,
+      documentDateSource: entry.documentDateSource,
+      importedAt: entry.importedAt,
+      issuer: entry.issuer,
+      status: entry.status,
+      statusKnown: entry.statusKnown,
+      needsReview: entry.needsReview,
+      fileName: entry.fileName,
+      fullText: entry.fullText,
+      facts: entry.facts,
+      file: entry.file,
+      corrections: entry.corrections,
+      verification: Verification(
+        status: old.status,
+        reason: old.reason,
+        source: old.source,
+        engine: old.engine,
+        checkedAt: old.checkedAt,
+        confirmed: old.confirmed,
+        corrected: old.corrected,
+        total: old.total,
+        matchPercent: old.matchPercent,
+        fields: [
+          for (final f in old.fields)
+            FieldCheck(
+              field: f.field,
+              status: status,
+              source: VerificationSource.model,
+              confidence: null,
+              locations: const [],
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// „Animationen entfernen“ on the device: spinners become still icons, so
