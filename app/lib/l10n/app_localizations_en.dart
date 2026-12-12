@@ -1240,7 +1240,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consentP2 =>
-      'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany. We store the original files (photos, PDFs) there, encrypted, and everything else (recognized text, values, routines) in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.';
+      'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany. We store the original files (photos, PDFs) there, encrypted, and everything else (recognized text, values, routines) in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. Photos and scanned pages are also read by Claude from Anthropic, as a check; if Google Gemini is overloaded, Claude reads a document instead. We use the paid version of both: there, Google and Anthropic do not use the content to improve their products, but store it for a limited time.';
 
   @override
   String get consentP3 =>
@@ -1870,7 +1870,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uploadCloudNotice =>
-      'Documents and voice notes are sent to Google Gemini (paid version) to be read. More about this in the privacy notice under Settings.';
+      'Documents and voice notes are sent to Google Gemini to be read, photos and scans also to Claude from Anthropic as a check (paid version of both). More about this in the privacy notice under Settings.';
 
   @override
   String get uploadTakePhoto => 'Take photo';

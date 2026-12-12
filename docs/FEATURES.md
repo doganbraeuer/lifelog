@@ -1225,7 +1225,7 @@ App start
 │     ├── 401 ────────────────────────► „Anmelden“ + „Bitte melde dich erneut an.“
 │     ├── no network / 5xx ───────────► error with „Erneut versuchen“ (token kept)
 │     ├── mustChangePassword ─────────► „Eigenes Passwort festlegen“
-│     ├── consentVersion ≠ 2026-12-09 ► „Bevor du startest“
+│     ├── consentVersion ≠ 2026-12-12 ► „Bevor du startest“
 │     └── otherwise ──────────────────► „Lifelog“ (modules), ⚙ „Einstellungen“
 ```
 
@@ -1355,7 +1355,14 @@ new version. Read-only under „Einstellungen“ → „Hinweis zum Datenschutz�
 
 - The text is in the ARB files (`app/lib/l10n/app_<language>.arb`,
   `consentP1` to `consentP7`), its version (`consentVersion =
-  "2026-12-09"`) in `app/lib/session/consent_text.dart`.
+  "2026-12-12"`) in `app/lib/session/consent_text.dart`.
+- Version 2026-12-12 (until then 2026-12-09): „Was mit deinen Dokumenten
+  passiert“ names Claude from Anthropic: it reads photos and scanned pages
+  as a check, and any document when Google Gemini is overloaded (paid
+  version, no use for improving products). The upload page says the same
+  in one sentence. The backend lets Claude read only for users who agreed
+  to this version (`SECOND_MODEL_CONSENT`, docs/API.md „Second reading
+  model“); everybody else keeps Gemini alone until they agree.
 - Version 2026-12-09 (until then 2026-11-26): „Was mit deinen Dokumenten
   passiert“ says that the original files are stored encrypted on our
   server at netcup, the rest at MongoDB Atlas (point K, docs/SERVER.md

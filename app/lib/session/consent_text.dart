@@ -8,6 +8,11 @@ import '../l10n/app_localizations.dart';
 /// `consentP7`). Change the version whenever the text changes in substance,
 /// in any language.
 ///
+/// 2026-12-12: paragraph 2 names Claude from Anthropic, the second
+/// reading model: it reads photos and scanned pages as a check, and any
+/// document when Google Gemini is overloaded. The backend uses it only for
+/// users who agreed to this version or a later one (SECOND_MODEL_CONSENT).
+/// Before:
 /// 2026-12-09: paragraph 2 says that the original files are stored
 /// encrypted on our server at netcup (point K, docs/SERVER.md „Original
 /// files on disk“), the rest at MongoDB Atlas; paragraph 5 names the
@@ -17,7 +22,7 @@ import '../l10n/app_localizations.dart';
 /// Before:
 /// 2026-11-26 (routines and reminders, docs/API.md 3.16), before that
 /// 2026-11-23.
-const consentVersion = '2026-12-09';
+const consentVersion = '2026-12-12';
 
 /// Where a user writes to withdraw the consent; in the text of every
 /// language.

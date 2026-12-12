@@ -65,6 +65,11 @@ type Verification struct {
 	// not (an entered text has no rows). Entries checked before keep false
 	// until ocrcheck -recheck -write. Stored, not part of the API response.
 	NameRowRule bool
+	// CrossCheck: what a second reading model read the same (crosscheck.go);
+	// nil if there was none (PDF with a text layer, text import, no second
+	// model, or the second model was unavailable). Verify takes it over
+	// from the entry's previous verification, so a later check keeps it.
+	CrossCheck *CrossCheck
 }
 
 // MatchPercent is Confirmed/Total in percent, rounded. nil if the entry is
@@ -174,9 +179,17 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 		CheckedAt:   &at,
 		Fields:      []FieldCheck{},
 		NameRowRule: d.nameRow,
+		CrossCheck:  e.Verification.CrossCheck,
 	}
 	add := func(field string, best, all []match) {
 		fc := d.fieldCheck(field, best, all)
+		// Not found in the original, but the second model read exactly
+		// this value: confirmed by the model. Not for a corrected field:
+		// the models agreed on the value before the correction.
+		if fc.Status == FieldUnconfirmed && !corrected(e, field) && v.CrossCheck.agreed(field) {
+			fc.Status = FieldConfirmed
+			fc.Source = SourceModel
+		}
 		if corrected(e, field) {
 			if fc.Status == FieldConfirmed {
 				fc.Status = FieldCorrectedConfirmed

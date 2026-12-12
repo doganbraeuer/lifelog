@@ -5,11 +5,12 @@ import 'package:lifelog/session/consent_text.dart';
 
 import '../helpers.dart';
 
-/// The German notice as the users agree to it as version 2026-12-09:
+/// The German notice as the users agree to it as version 2026-12-12:
 /// version 2026-11-26 (as it was in the code before it moved to app_de.arb)
 /// with the original files on our server (paragraph 2) and the backup
-/// (paragraph 5).
-const _version20261209 = [
+/// (paragraph 5), since 2026-12-12 with Claude from Anthropic as the second
+/// reading model (paragraph 2).
+const _version20261212 = [
   'Lifelog ist eine Testversion aus einem Softwarepraktikum an der '
       'Universität Salzburg (Dylan Müller und Dogan Bräuer, betreut von '
       'Prof. Pree). Es kann Fehler geben. Die Antworten der KI können falsch '
@@ -21,9 +22,12 @@ const _version20261209 = [
       'in einer Datenbank bei MongoDB Atlas in Frankfurt. Zum Auslesen und '
       'für Antworten schicken wir den Inhalt an Google Gemini, bei Sprachnotizen auch die Tonaufnahme '
       'selbst, damit sie in Text umgewandelt wird; die Aufnahme speichern wir '
-      'nicht. Wir nutzen die bezahlte Version: Google verwendet die Inhalte '
-      'dort nicht zum Verbessern seiner Produkte, speichert sie aber für '
-      'begrenzte Zeit.',
+      'nicht. Fotos und eingescannte Seiten lesen wir zur Kontrolle '
+      'zusätzlich mit Claude von Anthropic aus; ist Google Gemini '
+      'überlastet, liest Claude ein Dokument stattdessen. Wir nutzen bei '
+      'beiden die bezahlte Version: Google und Anthropic verwenden die '
+      'Inhalte dort nicht zum Verbessern ihrer Produkte, speichern sie aber '
+      'für begrenzte Zeit.',
   'Routinen und Erinnerungen: Deine Routinen und was du dazu einträgst '
       '(erledigt, ausgelassen, Mengen) speichern wir ebenfalls bei MongoDB '
       'Atlas in Frankfurt. Sie gehen nicht an Google Gemini. Erinnerungen '
@@ -50,9 +54,9 @@ const _version20261209 = [
 
 void main() {
   group('consentParagraphs', () {
-    test('German: exactly the text of version 2026-12-09', () {
-      expect(consentVersion, '2026-12-09');
-      expect(consentParagraphs(de), _version20261209);
+    test('German: exactly the text of version 2026-12-12', () {
+      expect(consentVersion, '2026-12-12');
+      expect(consentParagraphs(de), _version20261212);
     });
 
     // A translation must keep the structure of the notice. The bold

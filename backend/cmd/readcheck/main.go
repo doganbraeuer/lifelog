@@ -3,7 +3,7 @@
 // JPEG, PNG) there is a FILE.truth.json with the values that are really
 // in it. Every model reads every file once, as the upload does
 // (ReadDocument, module health), without a fallback model, so each
-// result belongs to exactly that model. It costs one Gemini call per
+// result belongs to exactly that model. It costs one model call per
 // model and file; nothing is stored.
 //
 //	go run ./cmd/readcheck
@@ -12,6 +12,16 @@
 // Per model and file: values read correctly, wrong value, wrong unit,
 // missing, invented (not in the document), wrong lab mark (H/L), and the
 // time.
+//
+// Models starting with "claude-" are read by Claude (ANTHROPIC_API_KEY in
+// .env), all others by Gemini; "claude-sonnet-5-5+values" reads without the
+// full text, as the cross-check does. -pair names two models: for every true value
+// it shows whether both read the same, and whether that shared value is
+// right. That is the rule of the cross-check: a value counts as safe when
+// both models agree, so "both the same but wrong" is the number that must
+// stay at zero.
+//
+//	go run ./cmd/readcheck -models gemini-3.1-flash-lite,claude-haiku-5-5,claude-sonnet-5-5 -pair gemini-3.1-flash-lite,claude-sonnet-5-5
 package main
 
 import (
@@ -29,6 +39,7 @@ import (
 
 	"lifelog/backend/internal/config"
 	"lifelog/backend/internal/core"
+	"lifelog/backend/internal/llm/claude"
 	"lifelog/backend/internal/llm/gemini"
 )
 
@@ -53,20 +64,25 @@ type result struct {
 	took                                  time.Duration
 	err                                   error
 	examples                              []string
+	// got: per true value (by its name) what the model read, normalized
+	// as "value|unit|flag"; missing if the model did not read it.
+	got   map[string]string
+	facts []truthFact
 }
 
 func main() {
-	models := flag.String("models", "gemini-3.1-flash-lite,gemini-3.8-flash", "comma-separated models to compare")
+	models := flag.String("models", "gemini-3.1-flash-lite,claude-haiku-5-5,claude-sonnet-5-5", "comma-separated models to compare (claude-* via ANTHROPIC_API_KEY)")
+	pair := flag.String("pair", "gemini-3.1-flash-lite,claude-sonnet-5-5", "two models to cross-check (both must be in -models); empty for none")
 	dir := flag.String("dir", "testdata/readcheck", "folder with the documents and their .truth.json")
 	out := flag.String("out", "", "also write the table as Markdown to this file")
 	flag.Parse()
-	if err := run(strings.Split(*models, ","), *dir, *out); err != nil {
+	if err := run(strings.Split(*models, ","), *pair, *dir, *out); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
 }
 
-func run(models []string, dir, out string) error {
+func run(models []string, pair, dir, out string) error {
 	if err := config.LoadDotenv(); err != nil {
 		return err
 	}
@@ -81,12 +97,20 @@ func run(models []string, dir, out string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%d documents × %d models = %d Gemini calls\n\n", len(files), len(models), len(files)*len(models))
+	fmt.Printf("%d documents × %d models = %d model calls\n\n", len(files), len(models), len(files)*len(models))
 
 	var results []result
 	for _, m := range models {
 		m = strings.TrimSpace(m)
-		g, err := gemini.New(ctx, gemini.Settings{APIKey: c.GeminiKey, Model: m, EmbeddingModel: c.GeminiEmbeddingModel})
+		var g reader
+		if strings.HasPrefix(m, "claude-") {
+			// "claude-…+values": without the full text, as the cross-check
+			// reads (claude.ReadValues).
+			name, valuesOnly := strings.CutSuffix(m, "+values")
+			g, err = claude.New(claude.Settings{APIKey: os.Getenv("ANTHROPIC_API_KEY"), Model: name, ValuesOnly: valuesOnly})
+		} else {
+			g, err = gemini.New(ctx, gemini.Settings{APIKey: c.GeminiKey, Model: m, EmbeddingModel: c.GeminiEmbeddingModel})
+		}
 		if err != nil {
 			return err
 		}
@@ -99,10 +123,62 @@ func run(models []string, dir, out string) error {
 			}
 		}
 	}
+	cross := ""
+	if pair = strings.TrimSpace(pair); pair != "" {
+		a, b, ok := strings.Cut(pair, ",")
+		if !ok {
+			return fmt.Errorf("-pair needs two models, separated by a comma")
+		}
+		cross = crossCheck(results, strings.TrimSpace(a), strings.TrimSpace(b))
+		fmt.Print("\n" + cross)
+	}
 	if out != "" {
-		return os.WriteFile(out, []byte(markdown(results)), 0o644)
+		return os.WriteFile(out, []byte(markdown(results)+"\n"+cross), 0o644)
 	}
 	return nil
+}
+
+// crossCheck compares two models value by value against the truth, per
+// document: both read the same and it is right (safe, no "!"), both the
+// same but wrong (dangerous: would pass unmarked), different (→ "!"), and
+// at least one did not read the value (→ "!").
+func crossCheck(rs []result, a, b string) string {
+	byKey := map[[2]string]result{}
+	for _, r := range rs {
+		byKey[[2]string{r.model, r.file}] = r
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "Cross-check %s + %s\n\n| Dokument | gleich & richtig | gleich & FALSCH | verschieden (!) | fehlt bei einem (!) |\n|---|---|---|---|---|\n", a, b)
+	for _, ra := range rs {
+		if ra.model != a {
+			continue
+		}
+		rb, ok := byKey[[2]string{b, ra.file}]
+		if !ok {
+			continue
+		}
+		if ra.err != nil || rb.err != nil {
+			fmt.Fprintf(&sb, "| %s | Fehler bei einem Modell | | | |\n", ra.file)
+			continue
+		}
+		var sameRight, sameWrong, differ, missing int
+		for _, f := range ra.facts {
+			ga, okA := ra.got[f.Name]
+			gb, okB := rb.got[f.Name]
+			switch {
+			case !okA || !okB:
+				missing++
+			case ga != gb:
+				differ++
+			case ga == norm(f.Value)+"|"+norm(f.Unit)+"|"+norm(f.Flag):
+				sameRight++
+			default:
+				sameWrong++
+			}
+		}
+		fmt.Fprintf(&sb, "| %s | %d | %d | %d | %d |\n", ra.file, sameRight, sameWrong, differ, missing)
+	}
+	return sb.String()
 }
 
 // documents lists the files that have a truth file next to them.
@@ -171,6 +247,7 @@ func check(ctx context.Context, g reader, model, file string) result {
 		return r
 	}
 	r.total = len(t.Facts)
+	r.facts = t.Facts
 	r.dateOK = x.DocumentDate != nil && *x.DocumentDate == t.DocumentDate
 	compare(&r, t.Facts, x.Facts)
 	return r
@@ -202,6 +279,14 @@ func compare(r *result, want []truthFact, got []core.ExtractedFact) {
 		if g.Unit != nil {
 			unit = *g.Unit
 		}
+		if r.got == nil {
+			r.got = map[string]string{}
+		}
+		gotFlag := ""
+		if g.Flag != nil {
+			gotFlag = *g.Flag
+		}
+		r.got[w.Name] = norm(g.Value) + "|" + norm(unit) + "|" + norm(gotFlag)
 		switch {
 		case norm(g.Value) != norm(w.Value):
 			r.wrongValue++

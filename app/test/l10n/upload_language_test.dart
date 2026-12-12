@@ -114,8 +114,10 @@ Future<void> uploadPdfsInEnglish(WidgetTester tester, int count) async {
 
 const _english = (
   notice:
-      'Documents and voice notes are sent to Google Gemini (paid version) '
-      'to be read. More about this in the privacy notice under Settings.',
+      'Documents and voice notes are sent to Google Gemini to be read, '
+      'photos and scans also to Claude from Anthropic as a check (paid '
+      'version of both). More about this in the privacy notice under '
+      'Settings.',
   allowed:
       'You can add JPEG, PNG, HEIC, WebP and PDF up to 10 MB, or text up to '
       '100,000 characters.',

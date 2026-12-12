@@ -51,12 +51,12 @@ void main() {
     expect(mock.userForTest('admin').consentVersion, isNull);
   });
 
-  testWidgets('version 2026-12-09: who agreed to 2026-11-26 agrees again', (
+  testWidgets('version 2026-12-12: who agreed to 2026-12-09 agrees again', (
     tester,
   ) async {
-    expect(consentVersion, '2026-12-09');
+    expect(consentVersion, '2026-12-12');
     final mock = fastMock(signedIn: false);
-    mock.setConsentVersion('admin', '2026-11-26');
+    mock.setConsentVersion('admin', '2026-12-09');
     await startSignedOut(tester, mock);
     await logIn(tester, 'admin', MockApiClient.mockAdminPassword);
 
@@ -73,7 +73,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Zustimmen'));
     await tester.pumpAndSettle();
 
-    expect(mock.userForTest('admin').consentVersion, '2026-12-09');
+    expect(mock.userForTest('admin').consentVersion, '2026-12-12');
     expect(find.text('Gesundheit'), findsOneWidget);
   });
 

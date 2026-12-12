@@ -3,6 +3,7 @@ package store
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -218,10 +219,69 @@ func TestEntrySummaryDoc_ProjectionIsEnough(t *testing.T) {
 		paths = append(paths, e.Key)
 	}
 	for _, want := range []string{"status", "reviewedAt", "error", "file.fileName", "file.mimeType", "verification.status",
-		"verification.source", "verification.total", "verification.nameRowRule", "verification.fields.status"} {
+		"verification.source", "verification.total", "verification.nameRowRule", "verification.fields.status",
+		"verification.fields.field", "verification.crossCheck"} {
 		if !slices.Contains(paths, want) {
 			t.Errorf("summaryProjection misses %s", want)
 		}
+	}
+}
+
+// A photo whose values a second model read the same: the list needs the
+// field names and the cross-check, or it would show "!" while the entry
+// itself does not.
+func TestEntrySummaryDoc_CrossCheckInProjection(t *testing.T) {
+	projected, _ := bson.Marshal(bson.D{
+		{Key: "_id", Value: bson.NewObjectID()},
+		{Key: "module", Value: "health"},
+		{Key: "type", Value: "lab_report"},
+		{Key: "importedAt", Value: time.Date(2026, 12, 12, 18, 0, 0, 0, time.UTC)},
+		{Key: "file", Value: bson.D{{Key: "fileName", Value: "foto.jpg"}, {Key: "mimeType", Value: "image/jpeg"}}},
+		{Key: "status", Value: "ready"},
+		{Key: "verification", Value: bson.D{
+			{Key: "status", Value: core.VerificationChecked}, {Key: "source", Value: core.SourceOCR},
+			{Key: "total", Value: 2},
+			{Key: "fields", Value: bson.A{
+				bson.D{{Key: "field", Value: "documentDate"}, {Key: "status", Value: core.FieldConfirmed}},
+				bson.D{{Key: "field", Value: "facts.f1"}, {Key: "status", Value: core.FieldConfirmed}},
+			}},
+			{Key: "crossCheck", Value: bson.D{
+				{Key: "model", Value: "claude-sonnet-5-5"},
+				{Key: "agreed", Value: bson.A{"documentDate", "facts.f1"}},
+				{Key: "extra", Value: 0},
+			}},
+		}},
+	})
+	var d entrySummaryDoc
+	if err := bson.Unmarshal(projected, &d); err != nil {
+		t.Fatal(err)
+	}
+	if s := d.toCore(); s.NeedsReview {
+		t.Error("photo with every field agreed: needsReview true, want false")
+	}
+}
+
+// The cross-check survives BSON.
+func TestVerificationDoc_CrossCheck(t *testing.T) {
+	v := sampleVerification()
+	v.CrossCheck = &core.CrossCheck{Model: "claude-sonnet-5-5", Agreed: []string{"facts.f1"}, Extra: 1}
+	raw, err := bson.Marshal(toVerificationDoc(v))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back verificationDoc
+	if err := bson.Unmarshal(raw, &back); err != nil {
+		t.Fatal(err)
+	}
+	got := back.toCore().CrossCheck
+	if got == nil || got.Model != "claude-sonnet-5-5" || !slices.Equal(got.Agreed, []string{"facts.f1"}) || got.Extra != 1 {
+		t.Errorf("crossCheck after BSON = %+v", got)
+	}
+
+	v.CrossCheck = nil
+	raw, _ = bson.Marshal(toVerificationDoc(v))
+	if strings.Contains(string(raw), "crossCheck") {
+		t.Error("no cross-check: field must be left out")
 	}
 }
 

@@ -83,9 +83,13 @@ func (e *EntryNotFailedError) Error() string {
 //     entry without verification (stored before 2026-11-11, seed data).
 //  2. A field is unconfirmed or corrected_unconfirmed.
 //  3. The values were found by OCR (source ocr or mixed: a photo or a
-//     scanned page), or in a PDF text layer (pdf_text) while the check does
-//     not yet require every value in the row of its name (NameRowRule, plan
-//     item F). Until then every file needs a review; a text import does not.
+//     scanned page), unless a second reading model read every field the
+//     same (CrossCheck, plan of 10.12.): every field it did not agree on
+//     needs a review, a corrected field excepted (rule 2 covers it), and
+//     so does a value only the second model read (Extra). Or in a PDF text
+//     layer (pdf_text) while the check does not yet require every value in
+//     the row of its name (NameRowRule, plan item F). A text import needs
+//     none.
 //  4. It is a file and total is 0: nothing was recognized, so nothing was
 //     confirmed. A text import with total 0 needs no review: the user wrote
 //     the text.
@@ -106,7 +110,15 @@ func NeedsReview(e Entry) bool {
 	}
 	switch v.Source { // rule 3
 	case SourceOCR, SourceMixed:
-		return true
+		c := v.CrossCheck
+		if c == nil || c.Extra > 0 {
+			return true
+		}
+		for _, f := range v.Fields {
+			if f.Status == FieldConfirmed && !c.agreed(f.Field) {
+				return true
+			}
+		}
 	case SourcePDFText:
 		if !v.NameRowRule {
 			return true

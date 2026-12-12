@@ -147,8 +147,8 @@ type entrySummaryDoc struct {
 	Status             string         `bson:"status,omitempty"`
 	Error              *entryErrorDoc `bson:"error,omitempty"`
 	ReviewedAt         *time.Time     `bson:"reviewedAt,omitempty"`
-	// Verification holds only status, source, total, nameRowRule and the
-	// status of each field (summaryProjection).
+	// Verification holds only status, source, total, nameRowRule,
+	// crossCheck and the field and status of each field (summaryProjection).
 	Verification *verificationDoc `bson:"verification,omitempty"`
 }
 
@@ -176,7 +176,9 @@ var summaryProjection = bson.D{
 	{Key: "verification.source", Value: 1},
 	{Key: "verification.total", Value: 1},
 	{Key: "verification.nameRowRule", Value: 1},
+	{Key: "verification.fields.field", Value: 1},
 	{Key: "verification.fields.status", Value: 1},
+	{Key: "verification.crossCheck", Value: 1},
 }
 
 func toEntryDoc(e core.Entry) (entryDoc, error) {
