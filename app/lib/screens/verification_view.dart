@@ -7,6 +7,10 @@
 // Original gefunden“, and a fully confirmed entry says so at the top. The
 // wording stays careful on purpose: "not found" means the value could not
 // be found in the original, not that it is wrong.
+//
+// Since 2026-12-13: a value that text recognition did not find but two AI
+// models read the same (`source: model`) is neither of both. It has a
+// neutral grey line and does not count as found in the original.
 
 import 'package:flutter/material.dart';
 
@@ -200,6 +204,13 @@ Future<void> showVerificationExplanation(
                 title: notFoundLabel(l),
                 text: l.verificationNotFoundText,
               ),
+              if (verification.modelConfirmed > 0)
+                _Meaning(
+                  icon: Icons.info_outline,
+                  color: theme.colorScheme.onSurfaceVariant,
+                  title: l.verificationModelTitle,
+                  text: l.verificationModelText,
+                ),
               const SizedBox(height: 8),
               Text(l.verificationAfterCorrection),
               const SizedBox(height: 8),
