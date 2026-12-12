@@ -2605,6 +2605,21 @@
       }
     }
   },
+  "verificationModelCount": "{count, plural, =1{1 more value read the same by two AI models} other{{count} more values read the same by two AI models}}",
+  "@verificationModelCount": {
+    "description": "Entry view, summary of the check: line below the title (verificationSomeFound). These values were not found in the original, but two different AI models read exactly the same; they come on top of the values found. Never say that they were found, confirmed or correct.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many values only the two AI models agree on, at least 1.",
+        "example": "2"
+      }
+    }
+  },
+  "verificationModelLabel": "Read the same by two AI models",
+  "@verificationModelLabel": {
+    "description": "Entry view: neutral grey line below a value that was not found in the original but read the same by two different AI models. Not a warning, and it must not mention the original. At most about 45 characters."
+  },
   "verificationSourceCorrected": "{source} · {count, plural, =1{1 value changed} other{{count} values changed}}",
   "@verificationSourceCorrected": {
     "description": "Entry view, second line of the summary of the check: what Lifelog compared against, and how many values the user changed.",
@@ -2700,6 +2715,14 @@
   "verificationNotFoundText": "The value couldn't be found in the original. That doesn't mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.",
   "@verificationNotFoundText": {
     "description": "Explanation of the check: text below statusNotFoundInOriginal. Careful wording: not found does not mean wrong."
+  },
+  "verificationModelTitle": "Grey: read the same by two AI models",
+  "@verificationModelTitle": {
+    "description": "Explanation of the check: what the grey line verificationModelLabel means. Title of a short paragraph; only shown if the entry has such values."
+  },
+  "verificationModelText": "Text recognition didn't find the value in the original, but two different AI models read exactly this value. That supports the value, but it isn't a match in the original.",
+  "@verificationModelText": {
+    "description": "Explanation of the check: text below verificationModelTitle. Careful wording: it supports the value but does not prove it."
   },
   "verificationAfterCorrection": "After a change, Lifelog looks for the new value in the original. Type and date added are not checked.",
   "@verificationAfterCorrection": {

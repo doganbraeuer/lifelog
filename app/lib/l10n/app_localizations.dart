@@ -2714,6 +2714,18 @@ abstract class AppLocalizations {
   /// **'{sentence} ({percent})'**
   String verificationWithPercent(String sentence, String percent);
 
+  /// Entry view, summary of the check: line below the title (verificationSomeFound). These values were not found in the original, but two different AI models read exactly the same; they come on top of the values found. Never say that they were found, confirmed or correct.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more value read the same by two AI models} other{{count} more values read the same by two AI models}}'**
+  String verificationModelCount(int count);
+
+  /// Entry view: neutral grey line below a value that was not found in the original but read the same by two different AI models. Not a warning, and it must not mention the original. At most about 45 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the same by two AI models'**
+  String get verificationModelLabel;
+
   /// Entry view, second line of the summary of the check: what Lifelog compared against, and how many values the user changed.
   ///
   /// In en, this message translates to:
@@ -2839,6 +2851,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The value couldn\'t be found in the original. That doesn\'t mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.'**
   String get verificationNotFoundText;
+
+  /// Explanation of the check: what the grey line verificationModelLabel means. Title of a short paragraph; only shown if the entry has such values.
+  ///
+  /// In en, this message translates to:
+  /// **'Grey: read the same by two AI models'**
+  String get verificationModelTitle;
+
+  /// Explanation of the check: text below verificationModelTitle. Careful wording: it supports the value but does not prove it.
+  ///
+  /// In en, this message translates to:
+  /// **'Text recognition didn\'t find the value in the original, but two different AI models read exactly this value. That supports the value, but it isn\'t a match in the original.'**
+  String get verificationModelText;
 
   /// Explanation of the check: what happens after the user changes a value.
   ///
