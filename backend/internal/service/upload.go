@@ -108,6 +108,11 @@ type Uploader struct {
 	// second is the second reading model (WithSecondReader); nil: none.
 	second      DocumentReader
 	secondModel string
+	// consentOf returns the user's consent version; with it, the second
+	// model only reads for users who agreed to minConsent or later
+	// (RequireConsent). nil: no such check (tests).
+	consentOf  func(ctx context.Context, userID string) (string, error)
+	minConsent string
 	// wake tells the worker that an entry was accepted or retried. Buffer
 	// 1: one signal is enough however many arrive while it works; without
 	// a worker (tests) the signal simply waits.
@@ -144,6 +149,30 @@ func NewUploader(s UploadStore, r llm.Reader, e llm.Embedder, rec ocr.Recognizer
 // starts.
 func (u *Uploader) WithSecondReader(r DocumentReader, model string) {
 	u.second, u.secondModel = r, model
+}
+
+// RequireConsent lets the second model read only for users whose consent
+// version is minConsent or later (versions are dates, "2026-12-12", so
+// they compare as strings). The consent text names the provider of the
+// second model; who has not agreed to it yet keeps Gemini alone. lookup
+// returns the user's version, "" if none is recorded.
+func (u *Uploader) RequireConsent(lookup func(ctx context.Context, userID string) (string, error), minConsent string) {
+	u.consentOf, u.minConsent = lookup, minConsent
+}
+
+// secondAllowed: may the second model read this user's files? Without a
+// consent check yes; if the lookup fails no (the entry then needs a
+// review, nothing worse).
+func (u *Uploader) secondAllowed(ctx context.Context, userID string) bool {
+	if u.consentOf == nil {
+		return true
+	}
+	version, err := u.consentOf(ctx, userID)
+	if err != nil {
+		slog.Warn("consent version not read, no second model", "user", userID, "error", err)
+		return false
+	}
+	return version != "" && version >= u.minConsent
 }
 
 // DocumentReader is the part of llm.Reader the second model needs: it
@@ -436,6 +465,10 @@ func (u *Uploader) refundUpload(ctx context.Context, in input, err error) error 
 // the daily limit (refundIfUnavailable). Nothing is stored here.
 func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedAt time.Time) (readResult, error) {
 	module := in.module
+	if in.second != nil && !u.secondAllowed(ctx, in.userID) {
+		// Not agreed to the consent that names the second provider.
+		in.second, in.secondValues = nil, nil
+	}
 
 	// 4. Read. The second reader starts first and runs at the same time as
 	// the vision LLM, so the upload does not take longer. If reading fails

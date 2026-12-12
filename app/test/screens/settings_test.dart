@@ -146,7 +146,7 @@ void main() {
     expect(find.text('Nicht jetzt'), findsNothing);
   });
 
-  testWidgets('privacy notice shows the text of version 2026-12-09', (
+  testWidgets('privacy notice shows the text of version 2026-12-12', (
     tester,
   ) async {
     await openSettings(tester, fastMock());
@@ -159,6 +159,8 @@ void main() {
       'in einer Datenbank bei MongoDB Atlas in Frankfurt',
       'bei Sprachnotizen auch die Tonaufnahme selbst',
       'die Aufnahme speichern wir nicht',
+      'zusätzlich mit Claude von Anthropic aus',
+      'ist Google Gemini überlastet, liest Claude ein Dokument stattdessen',
       'Sie gehen nicht an Google Gemini',
       'der Name einer Routine in der Mitteilung',
       'Deine Dokumente und Routinen sind nur für dich sichtbar',
@@ -167,7 +169,7 @@ void main() {
     ]) {
       expect(find.textContaining(part), findsOneWidget, reason: part);
     }
-    await tester.scrollUntilVisible(find.text('Version 2026-12-09'), 200);
+    await tester.scrollUntilVisible(find.text('Version 2026-12-12'), 200);
   });
 
   testWidgets('logout: token and local data deleted, back at the login', (

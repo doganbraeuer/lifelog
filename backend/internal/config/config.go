@@ -47,6 +47,11 @@ const (
 	// of the large lab report (docs/ocr/2026-12-11-claude.md).
 	DefaultSecondModel = "claude-sonnet-5-5"
 
+	// DefaultSecondModelConsent: the first consent version of the app that
+	// names the second model's provider (app consent_text.dart). Users who
+	// agreed only to an older one keep Gemini alone.
+	DefaultSecondModelConsent = "2026-12-12"
+
 	// DefaultFallbackReserveSeconds: this many seconds of the time limit are
 	// reserved for the fallback model, when reading (50 s → main model 30 s)
 	// and when answering (45 s → main model 25 s). Allowed are 0 to 35
@@ -109,6 +114,7 @@ type Config struct {
 	GeminiEmbeddingModel  string
 	AnthropicKey          string // optional; set: SecondModel reads files too (service.Uploader.WithSecondReader)
 	SecondModel           string // e.g. "claude-sonnet-5-5"
+	SecondModelConsent    string // consent version needed for the second model
 	Address               string
 	Port                  string
 	OCREngine             string // OCREngineTesseract or OCREngineNone
@@ -209,8 +215,10 @@ func Load(getenv func(string) string) (Config, error) {
 		GeminiFallbackModel: strings.TrimSpace(getenv("GEMINI_FALLBACK_MODEL")),
 		GeminiEmbeddingModel: withDefault(getenv("GEMINI_EMBEDDING_MODEL"),
 			DefaultGeminiEmbeddingModel),
-		AnthropicKey:  strings.TrimSpace(getenv("ANTHROPIC_API_KEY")),
-		SecondModel:   withDefault(getenv("SECOND_MODEL"), DefaultSecondModel),
+		AnthropicKey: strings.TrimSpace(getenv("ANTHROPIC_API_KEY")),
+		SecondModel:  withDefault(getenv("SECOND_MODEL"), DefaultSecondModel),
+		SecondModelConsent: withDefault(getenv("SECOND_MODEL_CONSENT"),
+			DefaultSecondModelConsent),
 		Address:       withDefault(getenv("ADDRESS"), DefaultAddress),
 		Port:          withDefault(getenv("PORT"), DefaultPort),
 		OCREngine:     withDefault(getenv("OCR_ENGINE"), DefaultOCREngine),

@@ -15,7 +15,8 @@ void main() {
       expect(
         de.uploadCloudNotice,
         'Dokumente und Sprachnotizen werden zur Auswertung an Google Gemini '
-        'gesendet (bezahlte Version). Mehr dazu in der Einwilligung unter '
+        'gesendet, Fotos und Scans zur Kontrolle auch an Claude von Anthropic '
+        '(jeweils bezahlte Version). Mehr dazu in der Einwilligung unter '
         'Einstellungen.',
       );
       expect(de.uploadTakePhoto, 'Foto aufnehmen');

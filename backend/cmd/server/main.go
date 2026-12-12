@@ -114,7 +114,15 @@ func run() error {
 			return err
 		}
 		uploader.WithSecondReader(second, c.SecondModel)
-		slog.Info("second reading model", "model", c.SecondModel)
+		// Only for users who agreed to the consent that names Anthropic.
+		uploader.RequireConsent(func(ctx context.Context, userID string) (string, error) {
+			u, found, err := db.UserByID(ctx, userID)
+			if err != nil || !found || u.ConsentVersion == nil {
+				return "", err
+			}
+			return *u.ConsentVersion, nil
+		}, c.SecondModelConsent)
+		slog.Info("second reading model", "model", c.SecondModel, "consent", c.SecondModelConsent)
 	} else {
 		slog.Info("second reading model off (ANTHROPIC_API_KEY empty)")
 	}

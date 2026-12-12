@@ -1259,7 +1259,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get consentP2 =>
-      'Was mit deinen Dokumenten passiert: Was du hochlädst, eintippst oder einsprichst, wird auf unserem Server beim Anbieter netcup in Deutschland verarbeitet. Die Originaldateien (Fotos, PDFs) speichern wir dort verschlüsselt, alles andere (erkannter Text, Werte, Routinen) in einer Datenbank bei MongoDB Atlas in Frankfurt. Zum Auslesen und für Antworten schicken wir den Inhalt an Google Gemini, bei Sprachnotizen auch die Tonaufnahme selbst, damit sie in Text umgewandelt wird; die Aufnahme speichern wir nicht. Wir nutzen die bezahlte Version: Google verwendet die Inhalte dort nicht zum Verbessern seiner Produkte, speichert sie aber für begrenzte Zeit.';
+      'Was mit deinen Dokumenten passiert: Was du hochlädst, eintippst oder einsprichst, wird auf unserem Server beim Anbieter netcup in Deutschland verarbeitet. Die Originaldateien (Fotos, PDFs) speichern wir dort verschlüsselt, alles andere (erkannter Text, Werte, Routinen) in einer Datenbank bei MongoDB Atlas in Frankfurt. Zum Auslesen und für Antworten schicken wir den Inhalt an Google Gemini, bei Sprachnotizen auch die Tonaufnahme selbst, damit sie in Text umgewandelt wird; die Aufnahme speichern wir nicht. Fotos und eingescannte Seiten lesen wir zur Kontrolle zusätzlich mit Claude von Anthropic aus; ist Google Gemini überlastet, liest Claude ein Dokument stattdessen. Wir nutzen bei beiden die bezahlte Version: Google und Anthropic verwenden die Inhalte dort nicht zum Verbessern ihrer Produkte, speichern sie aber für begrenzte Zeit.';
 
   @override
   String get consentP3 =>
@@ -1886,7 +1886,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get uploadCloudNotice =>
-      'Dokumente und Sprachnotizen werden zur Auswertung an Google Gemini gesendet (bezahlte Version). Mehr dazu in der Einwilligung unter Einstellungen.';
+      'Dokumente und Sprachnotizen werden zur Auswertung an Google Gemini gesendet, Fotos und Scans zur Kontrolle auch an Claude von Anthropic (jeweils bezahlte Version). Mehr dazu in der Einwilligung unter Einstellungen.';
 
   @override
   String get uploadTakePhoto => 'Foto aufnehmen';

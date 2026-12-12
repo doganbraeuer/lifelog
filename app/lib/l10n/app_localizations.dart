@@ -2051,7 +2051,7 @@ abstract class AppLocalizations {
   /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 2 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Keep the product names. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
   ///
   /// In en, this message translates to:
-  /// **'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany. We store the original files (photos, PDFs) there, encrypted, and everything else (recognized text, values, routines) in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. We use the paid version: there, Google does not use the content to improve its products, but stores it for a limited time.'**
+  /// **'What happens to your documents: What you upload, type or record is processed on our server at the provider netcup in Germany. We store the original files (photos, PDFs) there, encrypted, and everything else (recognized text, values, routines) in a database at MongoDB Atlas in Frankfurt. To read it and to answer your questions, we send the content to Google Gemini, and for voice notes also the recording itself, so that it can be turned into text; we do not keep the recording. Photos and scanned pages are also read by Claude from Anthropic, as a check; if Google Gemini is overloaded, Claude reads a document instead. We use the paid version of both: there, Google and Anthropic do not use the content to improve their products, but store it for a limited time.'**
   String get consentP2;
 
   /// Consent notice (screen before the app can be used, and 'Privacy notice' in the settings): paragraph 3 of 7. Must begin with a lead-in that ends with a colon and a space, at most 40 characters before the colon; the app shows the lead-in in bold. Keep the product names. Placeholder translation, not reviewed yet. Must be reviewed before a real release, then a new consentVersion.
@@ -2981,7 +2981,7 @@ abstract class AppLocalizations {
   /// Upload page: privacy notice in a card at the top, always shown. Says where documents and voice notes go. 'Google Gemini' is a product name, never translated. The privacy notice is the item consentPrivacyNotice in the settings; Settings is settingsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Documents and voice notes are sent to Google Gemini (paid version) to be read. More about this in the privacy notice under Settings.'**
+  /// **'Documents and voice notes are sent to Google Gemini to be read, photos and scans also to Claude from Anthropic as a check (paid version of both). More about this in the privacy notice under Settings.'**
   String get uploadCloudNotice;
 
   /// Upload page: first button, opens the camera. Button, at most about 25 characters.

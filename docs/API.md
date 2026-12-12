@@ -878,6 +878,10 @@ but both models read the same becomes `confirmed` with `source: model`. A
 correction ends this for the corrected field: the models agreed on the
 value before it.
 
+The second model reads only for users whose consent version is
+`2026-12-12` or later (`consentVersion`, [3.15](#315-record-the-consent)): that
+text names Anthropic. For everybody else nothing changes.
+
 If Gemini is unavailable (overloaded), the second model reads the file
 instead, so the entry does not wait. It then has no second reading, and a
 photo keeps `needsReview: true`.
@@ -4262,6 +4266,8 @@ Collected with the proposal
   whose every value agrees needs no review (rule 3 under "When an entry
   needs a review"). If Gemini is overloaded, the second model reads
   instead of waiting. Without `ANTHROPIC_API_KEY` nothing changes.
+- Only for users who agreed to consent version `2026-12-12` or later (it
+  names Anthropic); the app shows the new text once.
 - Older apps show `source: model` as an unknown source; nothing breaks.
 
 ### 2026-12-09: Values over time (proposal, statistics G, Dogan, to be agreed with Dylan)

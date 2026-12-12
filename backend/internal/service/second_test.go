@@ -248,3 +248,59 @@ func TestSecond_CrossCheckReadsValuesOnly(t *testing.T) {
 		t.Errorf("stand-in: full reads %d, full text %q", second.Calls(), e.FullText)
 	}
 }
+
+// Only users who agreed to the consent naming the second provider: the
+// others keep Gemini alone, also when it is overloaded.
+func TestSecond_OnlyWithConsent(t *testing.T) {
+	for _, tt := range []struct {
+		version string
+		calls   int
+	}{{"", 0}, {"2026-12-09", 0}, {"2026-12-12", 1}, {"2027-01-05", 1}} {
+		s := newSetup()
+		s.reader.Extraction = correctExtraction()
+		second := &fake.Reader{Extraction: correctExtraction()}
+		s = withSecond(s, second)
+		s.uploader.RequireConsent(func(_ context.Context, userID string) (string, error) {
+			if userID != testUser {
+				t.Errorf("consent asked for %s", userID)
+			}
+			return tt.version, nil
+		}, "2026-12-12")
+		e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+		if err != nil {
+			t.Fatalf("%q: %v", tt.version, err)
+		}
+		if second.Calls() != tt.calls {
+			t.Errorf("consent %q: second model calls %d, want %d", tt.version, second.Calls(), tt.calls)
+		}
+		if tt.calls == 0 && e.Verification.CrossCheck != nil {
+			t.Errorf("consent %q: cross-check without consent", tt.version)
+		}
+	}
+
+	// Gemini overloaded and no consent: the error stays, nothing goes to
+	// the second model.
+	s := newSetup()
+	s.reader.Err = llm.ErrUnavailable
+	second := &fake.Reader{Extraction: correctExtraction()}
+	s = withSecond(s, second)
+	s.uploader.RequireConsent(func(context.Context, string) (string, error) { return "2026-12-09", nil }, "2026-12-12")
+	if _, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf), FileName: "befund.pdf"}); !errors.Is(err, llm.ErrUnavailable) {
+		t.Errorf("err = %v, want ErrUnavailable", err)
+	}
+	if second.Calls() != 0 {
+		t.Error("no consent: the second model must not read")
+	}
+
+	// The lookup fails: no second model, the upload goes on.
+	s = newSetup()
+	second = &fake.Reader{Extraction: correctExtraction()}
+	s = withSecond(s, second)
+	s.uploader.RequireConsent(func(context.Context, string) (string, error) { return "", errors.New("db down") }, "2026-12-12")
+	if _, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"}); err != nil {
+		t.Fatal(err)
+	}
+	if second.Calls() != 0 {
+		t.Error("lookup failed: the second model must not read")
+	}
+}
