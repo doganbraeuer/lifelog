@@ -87,8 +87,26 @@ Map<String, dynamic> uncheckedVerification(VerificationReason reason) => {
   'fields': <dynamic>[],
 };
 
+/// The comparison with the second reading model (docs/API.md, "Second
+/// reading model"), like the backend's `core.CrossCheck`: [agreed] are the
+/// fields (`documentDate`, `issuer`, `facts.<id>`) it read exactly the same,
+/// [extra] is the number of values only it read.
+///
+/// It is made once, at the upload, and kept in the stored `verification`, so
+/// that a check after a correction still knows it. It is not part of the
+/// response (`entryView`).
+Map<String, dynamic> crossCheckJson(List<String> agreed, {int extra = 0}) => {
+  'agreed': agreed,
+  'extra': extra,
+};
+
 /// Checks the current values of [entry] (JSON as from the backend) against
 /// [original] and returns `verification` as JSON.
+///
+/// A value that is not in the original but that the second reading model
+/// read the same (`crossCheck` of the stored verification) is `confirmed`
+/// with `source: model`, unless the user corrected it: the models agreed on
+/// the value before that.
 ///
 /// A field counts as corrected while `corrections` holds an item for it;
 /// its status is then `corrected_confirmed` or `corrected_unconfirmed`.
@@ -101,19 +119,27 @@ Map<String, dynamic> checkEntry(
   final corrected = [
     for (final c in entry['corrections'] as List) (c as Map)['field'] as String,
   ];
+  final crossCheck =
+      (entry['verification'] as Map?)?['crossCheck'] as Map<String, dynamic>?;
+  final agreed = crossCheck?['agreed'] as List? ?? const [];
   final reader = _Reader(original);
   final fields = <Map<String, dynamic>>[];
 
   void add(String field, List<_Match> matches, bool isCorrected) {
     final found = matches.isNotEmpty;
-    final status = switch ((isCorrected, found)) {
+    final byModel = !found && !isCorrected && agreed.contains(field);
+    final status = switch ((isCorrected, found || byModel)) {
       (false, true) => FieldCheckStatus.confirmed,
       (false, false) => FieldCheckStatus.unconfirmed,
       (true, true) => FieldCheckStatus.correctedConfirmed,
       (true, false) => FieldCheckStatus.correctedUnconfirmed,
     };
     final best = matches.take(3).toList();
-    final source = found ? reader.pageSource(best.first) : null;
+    final source = found
+        ? reader.pageSource(best.first)
+        : byModel
+        ? VerificationSource.model
+        : null;
     fields.add({
       'field': field,
       'status': status.code,
@@ -174,6 +200,7 @@ Map<String, dynamic> checkEntry(
     'total': total,
     'matchPercent': total == 0 ? null : (confirmed * 100 / total).round(),
     'fields': fields,
+    'crossCheck': ?crossCheck,
   };
 }
 

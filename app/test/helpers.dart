@@ -493,6 +493,9 @@ const prescriptionId = '6727a2f0c2b4e5d6f7a8b9f4';
 const xRayId = '6727a2c4c2b4e5d6f7a8b9f6';
 const oldLabId = '6727a18ec2b4e5d6f7a8b9f8';
 
+/// Photo with two values only a second reading model confirmed.
+const photoLabId = '6727a0d4c2b4e5d6f7a8b9fa';
+
 /// „Hochladen (n)“ under the selection list.
 Finder uploadSelectionButton(int count) =>
     find.widgetWithText(FilledButton, 'Hochladen ($count)');

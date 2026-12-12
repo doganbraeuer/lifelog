@@ -35,6 +35,7 @@ const _issuers = [
   'Dr. Jonas Muster, Innere Medizin',
   'Radiologie Beispiel, Salzburg',
   'Laborpraxis Nord, Salzburg',
+  'Institut Probelabor, Hallein',
 ];
 
 /// German letters and quotation marks, and German words of the timeline,
