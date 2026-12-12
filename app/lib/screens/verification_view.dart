@@ -61,7 +61,10 @@ String sourceText(AppLocalizations l, VerificationSource? source, File file) =>
       VerificationSource.ocr => l.verificationSourceOcr,
       VerificationSource.text => l.verificationSourceText,
       VerificationSource.mixed => l.verificationSourceMixed,
-      VerificationSource.unknown || null => l.verificationSourceUnknown,
+      // `model` is only the source of a field, never of the entry.
+      VerificationSource.model ||
+      VerificationSource.unknown ||
+      null => l.verificationSourceUnknown,
     };
 
 /// Why an entry was not checked. Neutral, not an error.

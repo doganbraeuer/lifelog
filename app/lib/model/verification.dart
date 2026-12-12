@@ -18,12 +18,17 @@ enum VerificationStatus {
 }
 
 /// What was compared against: `verification.source` and
-/// `verification.fields[].source`. `mixed` only occurs for the entry.
+/// `verification.fields[].source`. `mixed` only occurs for the entry, `model`
+/// only for a field.
 enum VerificationSource {
   pdfText('pdf_text'),
   ocr('ocr'),
   text('text'),
   mixed('mixed'),
+
+  /// Not found in the original, but a second reading model read exactly the
+  /// same value (since 2026-12-12).
+  model('model'),
   unknown('');
 
   const VerificationSource(this.code);
@@ -59,7 +64,8 @@ enum VerificationReason {
 
 /// `verification.fields[].status`.
 enum FieldCheckStatus {
-  /// Found in the original.
+  /// Found in the original, or only read the same by a second model
+  /// ([FieldCheck.isModelConfirmed]).
   confirmed('confirmed'),
 
   /// Not found in the original. This does not mean the value is wrong.
@@ -80,7 +86,8 @@ enum FieldCheckStatus {
   static FieldCheckStatus parse(String value) =>
       values.firstWhere((s) => s.code == value, orElse: () => unknown);
 
-  /// The current value was found in the original.
+  /// The backend counts the current value as found. Whether it really is in
+  /// the original also depends on the source: [FieldCheck.isFoundInOriginal].
   bool get isFound => this == confirmed || this == correctedConfirmed;
 
   /// The current value was searched for and not found.
@@ -144,8 +151,9 @@ class Verification {
   /// Time of the last check in UTC, `null` for `unchecked`.
   final DateTime? checkedAt;
 
-  /// Fields whose current value was found (`confirmed` and
-  /// `corrected_confirmed`).
+  /// Fields the backend counts as found (`confirmed` and
+  /// `corrected_confirmed`), also those only a second model confirmed; for
+  /// what is in the original see [foundInOriginal].
   final int confirmed;
 
   /// Fields the user corrected.
@@ -159,6 +167,16 @@ class Verification {
   final List<FieldCheck> fields;
 
   bool get isChecked => status == VerificationStatus.checked;
+
+  /// Number of fields that were not found in the original, but read the same
+  /// by two models.
+  int get modelConfirmed => fields.where((f) => f.isModelConfirmed).length;
+
+  /// Number of fields found in the original itself: [confirmed] without
+  /// those that only a model vouches for.
+  int get foundInOriginal =>
+      confirmed -
+      fields.where((f) => f.status.isFound && !f.isFoundInOriginal).length;
 
   /// The check of a field: `documentDate`, `issuer` or `facts.<id>`.
   /// `null` if the field was not checked (e.g. it is `null`).
@@ -190,6 +208,16 @@ class FieldCheck {
 
   /// How the field was confirmed; `null` if it was not found.
   final VerificationSource? source;
+
+  /// Not found in the original, but two models read exactly this value. Never
+  /// for a corrected field: the models agreed on the value before it.
+  bool get isModelConfirmed =>
+      status == FieldCheckStatus.confirmed &&
+      source == VerificationSource.model;
+
+  /// The current value was found in the original itself.
+  bool get isFoundInOriginal =>
+      status.isFound && source != VerificationSource.model;
 
   /// Lowest OCR confidence (0–100) of the matched words; only for `ocr`.
   final double? confidence;
