@@ -907,7 +907,11 @@ between the original and „Angaben“ a card sums up the check („5 von 6
 Werten im Original gefunden (83 %)“, or „Nicht geprüft“ with the reason) and has
 an info button for the explanation. „Dokumentdatum“, „Quelle“ and every
 fact found in the original carries no mark (since 2026-11-22); one not
-found gets the red line „Bitte prüfen: nicht im Original gefunden“. A corrected value shows
+found gets the red line „Bitte prüfen: nicht im Original gefunden“. A value
+text recognition did not find but two AI models read the same (`source:
+model`, since 2026-12-13) gets the neutral grey line „Von zwei KI-Modellen
+gleich gelesen“, without a jump; the card then counts only the values in the
+original and names the others in a line of its own (section 8). A corrected value shows
 the result in its correction hint („… · im Original gefunden“). After a
 correction both come from the backend's response.
 
