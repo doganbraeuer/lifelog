@@ -524,7 +524,7 @@ the place in the original.
 | `source` | String or `null` | What was compared against: `pdf_text`, `ocr`, `text`, or `mixed` if the pages of a PDF used both `pdf_text` and `ocr`. `null` for `unchecked`. |
 | `engine` | String or `null` | Programs with version (and language for OCR), e.g. `"pdftotext 26.11.0"`, `"tesseract 5.5.4 deu"`, for `mixed` both separated by a comma. `null` for a text import and for `unchecked`. |
 | `checkedAt` | String or `null` | Time of the last check (RFC 3339, UTC). `null` for `unchecked`. |
-| `confirmed` | Number | Number of fields whose current value was found in the original (`confirmed` and `corrected_confirmed`) |
+| `confirmed` | Number | Number of fields with status `confirmed` or `corrected_confirmed`: their current value was found in the original or, since 2026-12-12, read the same by a second model (`source: model`; how many of them is `fields[]`). `matchPercent` counts them too. |
 | `corrected` | Number | Number of fields the user corrected (`corrected_confirmed` and `corrected_unconfirmed`) |
 | `total` | Number | Number of checked fields |
 | `matchPercent` | Number or `null` | `confirmed / total` in percent, rounded to a whole number. `null` for `unchecked` and when `total` is 0. |
@@ -535,7 +535,7 @@ the place in the original.
 | Field | Type | Note |
 |---|---|---|
 | `field` | String | `documentDate`, `issuer` or `facts.<id>`. Order: date, issuer, facts in the order of `facts`. |
-| `status` | String | `confirmed`: found in the original. `unconfirmed`: not found. `corrected_confirmed`: the user corrected the field, and the corrected value was found in the original. `corrected_unconfirmed`: the user corrected the field, and the corrected value was not found. |
+| `status` | String | `confirmed`: found in the original, or (since 2026-12-12, `source: model`) not found but read the same by a second model. `unconfirmed`: not found. `corrected_confirmed`: the user corrected the field, and the corrected value was found in the original. `corrected_unconfirmed`: the user corrected the field, and the corrected value was not found. |
 | `source` | String or `null` | How the field was confirmed: `pdf_text`, `ocr` or `text` (the source of the page of the first location), or `model` (since 2026-12-12): not found in the original, but a second reading model read exactly the same value (see below; then `locations` is `[]`). `null` if the value was not found. |
 | `confidence` | Number or `null` | Lowest OCR confidence (0–100) of the matched words. Only for `source: ocr`; `null` for `pdf_text`, `text` and if the value was not found. |
 | `locations` | List | Where the value is in the original, best match first, at most 3. `[]` if the value was not found. |
