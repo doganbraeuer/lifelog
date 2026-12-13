@@ -16,6 +16,7 @@ void main() {
         prescriptionId, // 2026-08-20
         xRayId, // 2026-07-15
         oldLabId, // 2026-06-03
+        photoLabId, // 2026-05-12
         otherId, // no date
       ]);
       // The three entries from the example in docs/API.md, 3.2 keep their
@@ -37,6 +38,7 @@ void main() {
         module: 'health',
       );
       expect(list.map((e) => e.id), [
+        photoLabId,
         oldLabId,
         labReportId,
         doctorLetterId,
@@ -53,6 +55,7 @@ void main() {
         module: 'health',
       );
       expect(list.map((e) => e.id), [
+        photoLabId,
         oldLabId,
         xRayId,
         prescriptionId,

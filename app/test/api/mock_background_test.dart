@@ -6,6 +6,7 @@ import 'package:lifelog/api/api_client.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock/mock_data.dart' show sampleCount;
 import 'package:lifelog/api/mock/mock_status.dart';
+import 'package:lifelog/api/mock/mock_verification.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/entry_patch.dart';
@@ -451,6 +452,58 @@ void main() {
         expect(needsReviewFor(from('pdf_text')), isFalse);
       },
     );
+
+    test('rule 3: a photo two models read the same needs none', () {
+      Map<String, dynamic> photo(
+        List<(String, String)> fields, {
+        required List<String> agreed,
+        int extra = 0,
+      }) => checked('image/jpeg', total: fields.length)
+        ..['verification'] = {
+          'status': 'checked',
+          'source': 'ocr',
+          'total': fields.length,
+          'fields': [
+            for (final (field, status) in fields)
+              {'field': field, 'status': status},
+          ],
+          'crossCheck': crossCheckJson(agreed, extra: extra),
+        };
+      const both = [('issuer', 'confirmed'), ('facts.f1', 'confirmed')];
+      expect(
+        needsReviewFor(photo(both, agreed: ['issuer', 'facts.f1'])),
+        isFalse,
+      );
+      // Found by OCR, but the second model read something else.
+      expect(needsReviewFor(photo(both, agreed: ['issuer'])), isTrue);
+      // The second model read a value the first one did not.
+      expect(
+        needsReviewFor(photo(both, agreed: ['issuer', 'facts.f1'], extra: 1)),
+        isTrue,
+      );
+      // A corrected field: rule 2 decides.
+      expect(
+        needsReviewFor(
+          photo(
+            [('issuer', 'confirmed'), ('facts.f1', 'corrected_confirmed')],
+            agreed: ['issuer'],
+          ),
+        ),
+        isFalse,
+      );
+      // Nothing recognized (rule 4).
+      expect(needsReviewFor(photo([], agreed: [])), isTrue);
+    });
+
+    test('the comparison of the models is not in the response', () {
+      final json = checked('image/jpeg')
+        ..['verification']['crossCheck'] = crossCheckJson(['issuer']);
+      final response = entryView(json)['verification'] as Map;
+      expect(response.containsKey('crossCheck'), isFalse);
+      expect(response['status'], 'checked');
+      // The stored entry keeps it, for the check after a correction.
+      expect((json['verification'] as Map).containsKey('crossCheck'), isTrue);
+    });
 
     test('a PDF upload is green, a photo upload orange', () async {
       final digital = await mock.upload(

@@ -1695,6 +1695,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String verificationModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more values read the same by two AI models',
+      one: '1 more value read the same by two AI models',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get verificationModelLabel => 'Read the same by two AI models';
+
+  @override
   String verificationSourceCorrected(String source, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1776,6 +1790,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get verificationNotFoundText =>
       'The value couldn\'t be found in the original. That doesn\'t mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.';
+
+  @override
+  String get verificationModelTitle => 'Grey: read the same by two AI models';
+
+  @override
+  String get verificationModelText =>
+      'Text recognition didn\'t find the value in the original, but two different AI models read exactly this value. That supports the value, but it isn\'t a match in the original.';
 
   @override
   String get verificationAfterCorrection =>

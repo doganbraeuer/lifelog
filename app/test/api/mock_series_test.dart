@@ -1,6 +1,7 @@
 // Values over time in the mock (mock_series.dart) and the JSON of
 // GET /series (model/series.dart), as in docs/API.md 3.32.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/mock/mock_data.dart' show sampleData;
 import 'package:lifelog/api/mock/mock_series.dart';
 import 'package:lifelog/model/series.dart';
 
@@ -154,6 +155,19 @@ void main() {
       expect([for (final p in series.single.points) p.entryId], ['b', 'c']);
     },
   );
+
+  test('values only a second model confirmed count, as in the backend', () {
+    final photo = sampleData().firstWhere((e) => e.json['id'] == photoLabId);
+    final series = mockSeries([
+      photo.json,
+      entry('b', '2026-10-01', [fact('Kreatinin', '1,0', 'mg/dl')]),
+    ], 'health');
+    expect(series.single.name, 'Kreatinin');
+    expect(
+      [for (final p in series.single.points) p.entryId],
+      [photoLabId, 'b'],
+    );
+  });
 
   test('the sample data of the mock gives series without errors', () async {
     final series = await fastMock().listSeries(module: 'health');

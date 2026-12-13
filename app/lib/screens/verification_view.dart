@@ -7,6 +7,10 @@
 // Original gefunden“, and a fully confirmed entry says so at the top. The
 // wording stays careful on purpose: "not found" means the value could not
 // be found in the original, not that it is wrong.
+//
+// Since 2026-12-13: a value that text recognition did not find but two AI
+// models read the same (`source: model`) is neither of both. It has a
+// neutral grey line and does not count as found in the original.
 
 import 'package:flutter/material.dart';
 
@@ -20,25 +24,34 @@ import '../model/verification.dart';
 String notFoundLabel(AppLocalizations l) => l.statusNotFoundInOriginal;
 
 /// Headline of the summary, e.g. „5 von 6 Werten im Original gefunden
-/// (83 %)“. The percentage is `matchPercent` from the backend, not computed
-/// here; without it (`null`) only the sentence is shown.
+/// (83 %)“. It counts only what is in the original, not the values that only
+/// a second model confirmed ([modelCountText]). The percentage is
+/// `matchPercent` from the backend, not computed here; without it (`null`)
+/// only the sentence is shown, and also if it includes values of the models.
 String verificationTitle(AppLocalizations l, Verification verification) {
   if (!verification.isChecked) return l.verificationNotChecked;
   final total = verification.total;
   if (total == 0) return l.verificationNoValues;
-  if (verification.confirmed == total) return l.verificationAllFound(total);
-  final sentence = l.verificationSomeFound(verification.confirmed, total);
+  final found = verification.foundInOriginal;
+  if (found == total) return l.verificationAllFound(total);
+  final sentence = l.verificationSomeFound(found, total);
   return switch (verification.matchPercent) {
-    final percent? => l.verificationWithPercent(
-      sentence,
-      formatPercent(percent, l.locale),
-    ),
-    null => sentence,
+    final percent? when found == verification.confirmed =>
+      l.verificationWithPercent(sentence, formatPercent(percent, l.locale)),
+    _ => sentence,
   };
 }
 
-/// Second line of the summary: what was compared against (plus the number
-/// of corrected values), or why the entry was not checked.
+/// Line below the headline, e.g. „2 weitere Werte von zwei KI-Modellen
+/// gleich gelesen“; `null` if the entry has no such values.
+String? modelCountText(AppLocalizations l, Verification verification) =>
+    switch (verification.modelConfirmed) {
+      0 => null,
+      final count => l.verificationModelCount(count),
+    };
+
+/// Last line of the summary: what was compared against (plus the number of
+/// corrected values), or why the entry was not checked.
 String verificationDetail(
   AppLocalizations l,
   Verification verification,
@@ -61,7 +74,10 @@ String sourceText(AppLocalizations l, VerificationSource? source, File file) =>
       VerificationSource.ocr => l.verificationSourceOcr,
       VerificationSource.text => l.verificationSourceText,
       VerificationSource.mixed => l.verificationSourceMixed,
-      VerificationSource.unknown || null => l.verificationSourceUnknown,
+      // `model` is only the source of a field, never of the entry.
+      VerificationSource.model ||
+      VerificationSource.unknown ||
+      null => l.verificationSourceUnknown,
     };
 
 /// Why an entry was not checked. Neutral, not an error.
@@ -96,7 +112,9 @@ class VerificationSummary extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final l = context.l10n;
     final checked = verification.isChecked;
-    // Something to check: red, like the lines under those values.
+    // Something to check: red, like the lines under those values. A value
+    // two models read the same is not one of them (docs/API.md, "When an
+    // entry needs a review").
     final open = checked && verification.confirmed < verification.total;
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
@@ -117,7 +135,13 @@ class VerificationSummary extends StatelessWidget {
               : colors.primary,
         ),
         title: Text(verificationTitle(l, verification)),
-        subtitle: Text(verificationDetail(l, verification, file)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (modelCountText(l, verification) case final text?) Text(text),
+            Text(verificationDetail(l, verification, file)),
+          ],
+        ),
         trailing: IconButton(
           icon: const Icon(Icons.info_outline),
           tooltip: l.verificationExplanationTooltip,
@@ -180,6 +204,13 @@ Future<void> showVerificationExplanation(
                 title: notFoundLabel(l),
                 text: l.verificationNotFoundText,
               ),
+              if (verification.modelConfirmed > 0)
+                _Meaning(
+                  icon: Icons.info_outline,
+                  color: theme.colorScheme.onSurfaceVariant,
+                  title: l.verificationModelTitle,
+                  text: l.verificationModelText,
+                ),
               const SizedBox(height: 8),
               Text(l.verificationAfterCorrection),
               const SizedBox(height: 8),

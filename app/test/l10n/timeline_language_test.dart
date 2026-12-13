@@ -15,6 +15,7 @@ import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/verification.dart';
+import 'package:lifelog/screens/entry_screen.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
 import 'package:lifelog/screens/verification_view.dart';
 
@@ -35,6 +36,7 @@ const _issuers = [
   'Dr. Jonas Muster, Innere Medizin',
   'Radiologie Beispiel, Salzburg',
   'Laborpraxis Nord, Salzburg',
+  'Institut Probelabor, Hallein',
 ];
 
 /// German letters and quotation marks, and German words of the timeline,
@@ -853,6 +855,51 @@ void main() {
         findsOneWidget,
       );
       expectNoGerman(tester, content: contentOf(lab));
+    });
+
+    testWidgets('values only two AI models read the same', (tester) async {
+      expect(
+        en.verificationModelCount(1),
+        '1 more value read the same by two AI models',
+      );
+      final mock = fastMock();
+      final photo = await mock.getEntry(photoLabId);
+      await openEntryInEnglish(tester, mock, photoLabId);
+
+      expect(find.text('4 of 6 values found in the original'), findsOneWidget);
+      expect(
+        find.text('2 more values read the same by two AI models'),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: contentOf(photo));
+
+      await tester.tap(find.byTooltip('What does the check mean?'));
+      await tester.pumpAndSettle();
+      expect(find.text('Grey: read the same by two AI models'), findsOneWidget);
+      expect(
+        find.text(
+          "Text recognition didn't find the value in the original, but two "
+          'different AI models read exactly this value. That supports the '
+          "value, but it isn't a match in the original.",
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: contentOf(photo));
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('0,9 mg/dl'),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(EntryScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.text('Read the same by two AI models'), findsWidgets);
+      expectNoGerman(tester, content: contentOf(photo));
     });
 
     testWidgets('photo, typed text and mixed PDF', (tester) async {

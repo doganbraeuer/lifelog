@@ -15,7 +15,11 @@ String storedStatus(Map<String, dynamic> json) =>
 /// of these is enough:
 /// 1. `verification.status` is `unchecked` (also no verification at all).
 /// 2. A field is `unconfirmed` or `corrected_unconfirmed`.
-/// 3. `verification.source` is `ocr` or `mixed`: a photo or a scanned page.
+/// 3. `verification.source` is `ocr` or `mixed`: a photo or a scanned page,
+///    unless the second reading model read every field the same
+///    (`crossCheck`, stored but not in the response). A corrected field is
+///    excepted (rule 2 covers it); a value only the second model read needs
+///    a review. In the mock only one sample entry has a second reading.
 ///    A digital PDF (`pdf_text`) passes in the backend only if its check
 ///    used the row rule (`nameRowRule`, stored but not in the response).
 ///    The mock checks every file by the row rule (mock_verification.dart),
@@ -32,15 +36,23 @@ bool needsReviewFor(Map<String, dynamic> json) {
   if (verification is! Map || verification['status'] != 'checked') {
     return true; // rule 1
   }
-  for (final field in verification['fields'] as List? ?? const []) {
-    final status = (field as Map)['status'];
+  final fields = (verification['fields'] as List? ?? const []).cast<Map>();
+  for (final field in fields) {
+    final status = field['status'];
     if (status == 'unconfirmed' || status == 'corrected_unconfirmed') {
       return true; // rule 2
     }
   }
   switch (verification['source']) {
-    case 'ocr' || 'mixed':
-      return true; // rule 3
+    case 'ocr' || 'mixed': // rule 3
+      final crossCheck = verification['crossCheck'] as Map?;
+      if (crossCheck == null || crossCheck['extra'] as int > 0) return true;
+      final agreed = crossCheck['agreed'] as List;
+      if (fields.any(
+        (f) => f['status'] == 'confirmed' && !agreed.contains(f['field']),
+      )) {
+        return true;
+      }
   }
   final file = json['file'] as Map?;
   final textImport =
@@ -50,8 +62,9 @@ bool needsReviewFor(Map<String, dynamic> json) {
 
 /// The entry as the backend returns it: with `status`, `error`,
 /// `reviewedAt` and `fileName` filled in, and `needsReview` computed on
-/// every read (so a correction changes it at once). The stored map stays
-/// unchanged.
+/// every read (so a correction changes it at once). The comparison with the
+/// second reading model stays inside, as in the backend. The stored map
+/// stays unchanged.
 Map<String, dynamic> entryView(Map<String, dynamic> json) => {
   ...json,
   'status': storedStatus(json),
@@ -59,4 +72,6 @@ Map<String, dynamic> entryView(Map<String, dynamic> json) => {
   'needsReview': needsReviewFor(json),
   'reviewedAt': json['reviewedAt'],
   'fileName': (json['file'] as Map?)?['fileName'],
+  if (json['verification'] case final Map<String, dynamic> verification)
+    'verification': {...verification}..remove('crossCheck'),
 };

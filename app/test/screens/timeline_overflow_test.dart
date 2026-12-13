@@ -224,6 +224,19 @@ Future<void> showEntry(
   expect(find.byType(EntryScreen), findsOneWidget);
 }
 
+/// Scrolls the entry until [finder] is laid out.
+Future<void> scrollTo(WidgetTester tester, Finder finder) =>
+    tester.scrollUntilVisible(
+      finder,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(EntryScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
 /// The sample data with type, document date and a unit of the lab report
 /// corrected.
 Future<MockApiClient> correctedMock() async {
@@ -371,6 +384,32 @@ final cases = [
     await tester.tap(find.byTooltip(l.verificationExplanationTooltip));
     await tester.pumpAndSettle();
     expect(find.text(l.verificationNotFoundText), findsOneWidget);
+  }),
+  TimelineCase('entry: values only two models read the same', (
+    tester,
+    l,
+  ) async {
+    await showEntry(tester, l, photoLabId);
+    await scrollTo(tester, find.text(l.verificationModelCount(2)));
+    await scrollTo(tester, find.text('31 mg/dl'));
+    expect(find.text(l.verificationModelLabel), findsWidgets);
+  }),
+  TimelineCase('entry: no value in the original, only two models', (
+    tester,
+    l,
+  ) async {
+    await showEntry(tester, l, photoLabId, mock: OnlyModelsMock());
+    await scrollTo(tester, find.text(l.verificationSomeFound(0, 6)));
+    expect(find.text(l.verificationModelCount(6)), findsOneWidget);
+  }),
+  TimelineCase('verification: the explanation with the models', (
+    tester,
+    l,
+  ) async {
+    await showEntry(tester, l, photoLabId);
+    await tap(tester, find.byTooltip(l.verificationExplanationTooltip));
+    expect(find.text(l.verificationModelTitle), findsOneWidget);
+    expect(find.text(l.verificationModelText), findsOneWidget);
   }),
   TimelineCase('dialog: type, the list open', (tester, l) async {
     await showEntry(tester, l, labReportId, mock: await correctedMock());

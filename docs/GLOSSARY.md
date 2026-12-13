@@ -394,6 +394,10 @@ Tight places: tab labels about 10 characters, the large button
 | Abgleich mit dem Original | Check against original | verification; „Abgleich mit der Textebene des PDF“ → „Check against the PDF's text layer“ |
 | Texterkennung | text recognition | verification: „Abgleich per Texterkennung im Foto“ → „Check by text recognition in the photo“; never „OCR“ in the app |
 | Ohne Markierung: im Original gefunden | No mark: found in original | explanation of the check |
+| KI-Modell | AI model | the models that read a document (Gemini, Claude); in the texts of the check |
+| Von zwei KI-Modellen gleich gelesen | Read the same by two AI models | neutral grey line below a value that is not found in the original (`source: model`); never „gefunden“, „bestätigt“ or „richtig“ / “found”, “confirmed” or “correct” |
+| 2 weitere Werte von zwei KI-Modellen gleich gelesen | 2 more values read the same by two AI models | line below the verification title; one: „1 weiterer Wert …“ → „1 more value …“ |
+| Grau: von zwei KI-Modellen gleich gelesen | Grey: read the same by two AI models | explanation of the check; only if the entry has such values |
 | Programm: … · Geprüft: … | Program: … · Checked: … | explanation of the check, small line; the program's name is never translated |
 | Eintrag löschen | Delete entry | entry |
 | Eintrag, Originaldatei und Suchabschnitte werden endgültig gelöscht. | The entry, its original file and its search data will be deleted for good. | „Eintrag löschen?“; „Suchabschnitte“ → „search data“, never „chunks“ |
@@ -636,7 +640,9 @@ the text layer of a PDF, or OCR for photos and scans.
 | Prüfung (Abgleich LLM ↔ OCR) | verification | `Verification` |
 | Prüfung eines Felds | field check | `FieldCheck` |
 | Status der Prüfung (App) | verification status | Dart `VerificationStatus` (`checked`, `unchecked`); `app/lib/model/verification.dart` |
-| Prüfquelle (App) | verification source | Dart `VerificationSource` (`pdfText`, `ocr`, `text`, `mixed`, `unknown`) |
+| Prüfquelle (App) | verification source | Dart `VerificationSource` (`pdfText`, `ocr`, `text`, `mixed`, `model`, `unknown`) |
+| nur von zwei Modellen gleich gelesen, nicht im Original gefunden (App) | model confirmed | Dart `FieldCheck.isModelConfirmed`, `Verification.modelConfirmed` (how many) |
+| wirklich im Original gefunden (App) | found in original | Dart `FieldCheck.isFoundInOriginal`, `Verification.foundInOriginal` (how many: `confirmed` without those of the models) |
 | Grund, warum nicht geprüft (App) | verification reason | Dart `VerificationReason` (one value per `reason`, plus `unknown`) |
 | Status eines Felds (App) | field check status | Dart `FieldCheckStatus` (`confirmed`, `unconfirmed`, `correctedConfirmed`, `correctedUnconfirmed`, `unknown`) |
 | Fundstelle in einer Datei / in einem Text-Import (App) | page location / text location | Dart `PageLocation`, `TextLocation` (both a `Location`) |
@@ -661,7 +667,7 @@ the text layer of a PDF, or OCR for photos and scans.
 | korrigiert und bestätigt / korrigiert und unbestätigt | `corrected_confirmed` / `corrected_unconfirmed` | |
 | Grund (warum nicht geprüft) | reason | |
 | Übereinstimmung in Prozent | match percent | `matchPercent` |
-| Prüfquelle | source: `pdf_text` (text layer), `ocr`, `text` (text import), `mixed` (entry only) | `Source` |
+| Prüfquelle | source: `pdf_text` (text layer), `ocr`, `text` (text import), `mixed` (entry only), `model` (field only, since 2026-12-12: not in the original, but a second reading model read the same) | `Source` |
 | Programme mit Version und Sprache (Anzeige) | engine | `OCRResult.Engine` |
 | Rastern (PDF-Seite → Bild) | render | `poppler.RenderPage` |
 | Bild für OCR aufbereiten (einlesen, aufrichten, Größe anpassen, als RGB-PNG an das OCR-Programm) | prepare image | `ocr.PrepareImage`, `ocr.ImageOptions`, `DefaultImageOptions` |
@@ -680,7 +686,7 @@ the text layer of a PDF, or OCR for photos and scans.
 | `verification.status` | `checked`, `unchecked` |
 | `verification.reason` | `null`, `ocr_unavailable`, `ocr_failed`, `unsupported_file_type`, `too_many_pages`, `image_too_large`, `no_text`, `not_run` |
 | `verification.source` | `pdf_text`, `ocr`, `text`, `mixed`, `null` |
-| `verification.fields[].source` | `pdf_text`, `ocr`, `text`, `null` |
+| `verification.fields[].source` | `pdf_text`, `ocr`, `text`, `model`, `null` |
 | `verification.engine`, `checkedAt`, `confirmed`, `corrected`, `total`, `matchPercent` | |
 | `verification.fields[].status` | `confirmed`, `unconfirmed`, `corrected_confirmed`, `corrected_unconfirmed` |
 | `verification.fields[].field` | `documentDate`, `issuer`, `facts.<id>` |

@@ -3,7 +3,8 @@
 // The first three entries come from docs/API.md (sections 2 and 3.2). For
 // the doctor letter and "other" the API only gives the short form; full text
 // and facts are added here. The other entries show the remaining cases of
-// the verification (text import, mixed PDF, unchecked with a reason).
+// the verification (text import, mixed PDF, unchecked with a reason, values
+// only a second reading model confirmed).
 //
 // `verification` is computed by the mock's second reader from the
 // "original" of each entry (mock_verification.dart), so that it changes
@@ -29,7 +30,7 @@ class MockEntry {
 }
 
 /// Number of sample entries, for tests.
-const sampleCount = 7;
+const sampleCount = 8;
 
 List<MockEntry> sampleData() {
   // Lab report exactly as in docs/API.md, section 2. The file metadata
@@ -309,6 +310,50 @@ List<MockEntry> sampleData() {
     'verification': uncheckedVerification(VerificationReason.notRun),
   };
 
+  // Photo read by OCR and by two models (docs/API.md, "Second reading
+  // model"). OCR read „mg/dl“ as „mgj/dl“ twice (it does so on real photos,
+  // docs/ocr), so creatinine and urea are not found in the original, but
+  // both models read them the same: 6 of 6 `confirmed`, two of them with
+  // `source: model`, and no review is needed.
+  const photoLabText =
+      'Institut Probelabor\nProbenweg 5, 5400 Hallein\n\n'
+      'Laborbefund vom 12.05.2026\n'
+      'Patient: Max Mustermann, geb. 01.01.1990\n\n'
+      'Kalium 4,3 mmol/l (Ref. 3,5-5,1)\n'
+      'Natrium 140 mmol/l (Ref. 136-145)\n'
+      'Kreatinin 0,9 mg/dl (Ref. 0,7-1,2)\n'
+      'Harnstoff 31 mg/dl (Ref. 17-43)';
+  final photoLabImage = createMockPhoto(photoLabText.split('\n'));
+  final photoLab = <String, dynamic>{
+    'id': '6727a0d4c2b4e5d6f7a8b9fa',
+    'module': 'health',
+    'type': 'lab_report',
+    'documentDate': '2026-05-12',
+    'importedAt': '2026-11-02T08:30:00Z',
+    'issuer': 'Institut Probelabor, Hallein',
+    'fullText': photoLabText,
+    'facts': [
+      {'id': 'f1', 'name': 'Kalium', 'value': '4,3', 'unit': 'mmol/l'},
+      {'id': 'f2', 'name': 'Natrium', 'value': '140', 'unit': 'mmol/l'},
+      {'id': 'f3', 'name': 'Kreatinin', 'value': '0,9', 'unit': 'mg/dl'},
+      {'id': 'f4', 'name': 'Harnstoff', 'value': '31', 'unit': 'mg/dl'},
+    ],
+    'file': _fileJson(
+      '6727a0d4c2b4e5d6f7a8b9fb',
+      'laborbefund_mai.png',
+      'image/png',
+      photoLabImage,
+    ),
+    'corrections': <dynamic>[],
+    'verification': {
+      'crossCheck': crossCheckJson([
+        'documentDate',
+        'issuer',
+        for (final id in ['f1', 'f2', 'f3', 'f4']) 'facts.$id',
+      ]),
+    },
+  };
+
   return [
     _checked(
       labReport,
@@ -336,6 +381,15 @@ List<MockEntry> sampleData() {
     ),
     MockEntry(_deepCopy(xRay), xRayImage),
     MockEntry(_deepCopy(oldLab), oldLabPdf),
+    _checked(
+      photoLab,
+      photoLabImage,
+      MockOriginal.page(
+        VerificationSource.ocr,
+        photoLabText.replaceAll('mg/dl', 'mgj/dl').split('\n'),
+        layout: MockLayout.photo,
+      ),
+    ),
   ];
 }
 

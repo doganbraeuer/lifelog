@@ -643,6 +643,18 @@ marked:
   wording stays careful: the value could not be found in the original,
   which does not mean it is wrong. (Until 2026-11-22: a check mark per
   found value and a grey line without warning color.)
+- **Read the same by two AI models** (`confirmed` with `source: model`,
+  since 2026-12-13; only photos and scans): text recognition did not find
+  the value, but Gemini and Claude read exactly the same
+  ([API.md, verification](API.md#verification), "Second reading model").
+  A neutral grey line „Von zwei KI-Modellen gleich gelesen“ under the
+  value: no warning, but also no match in the original, so there is no
+  jump either. The card counts only what is in the original and gives
+  these values a line of their own: „4 von 6 Werten im Original
+  gefunden“, then „2 weitere Werte von zwei KI-Modellen gleich gelesen“
+  („1 weiterer Wert …“ for one). It leaves out the percentage, because
+  `matchPercent` includes them. The card's icon turns red only if a value
+  is unconfirmed.
 - **Corrected** (`corrected_confirmed`, `corrected_unconfirmed`): no
   second mark; the result is added to the existing correction hint, e.g.
   „Wert korrigiert, erkannt: 6,3 · im Original gefunden“ or „Wert
@@ -674,8 +686,10 @@ marked:
    values, „· 1 Wert korrigiert“ follows.
 2. The info button („Was bedeutet die Prüfung?“) opens a short
    explanation, „So prüft Lifelog die Werte“: what found and not found
-   mean, that type and import date are not checked, that the check is no
-   medical assessment, and which program checked when.
+   mean (and the grey line, if the entry has one: „Grau: von zwei
+   KI-Modellen gleich gelesen“), that type and import date are not
+   checked, that the check is no medical assessment, and which program
+   checked when.
 3. Look at the values marked „Bitte prüfen“ in the original („Originaldatei
    öffnen“). If one is wrong, correct it with the pencil
    ([Correction](#9-correction)). The app shows the check from the
@@ -691,9 +705,10 @@ marked:
   `unchecked` (with a `reason`), `source`, `engine`, `confirmed`,
   `corrected`, `total`, `matchPercent`, and per field its `status`
   (`confirmed`, `unconfirmed`, `corrected_confirmed`,
-  `corrected_unconfirmed`), the OCR `confidence` and up to three
-  `locations`: rectangles on a page as fractions of width and height (for a
-  text import, a range in `fullText`).
+  `corrected_unconfirmed`), its `source` (how it was confirmed; `model`
+  for a value only a second model read the same), the OCR `confidence` and
+  up to three `locations`: rectangles on a page as fractions of width and
+  height (for a text import, a range in `fullText`).
 - **Three sources, all local, open source, no model call:**
   - `pdf_text`: PDF pages with a text layer: words and positions straight
     from the PDF (`pdftotext`, Poppler). Exact.

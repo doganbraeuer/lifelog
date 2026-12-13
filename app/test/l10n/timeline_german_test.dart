@@ -237,6 +237,29 @@ void main() {
       );
     });
 
+    test('values only two AI models read the same', () {
+      expect(
+        de.verificationModelCount(1),
+        '1 weiterer Wert von zwei KI-Modellen gleich gelesen',
+      );
+      expect(
+        de.verificationModelCount(2),
+        '2 weitere Werte von zwei KI-Modellen gleich gelesen',
+      );
+      expect(de.verificationModelLabel, 'Von zwei KI-Modellen gleich gelesen');
+      expect(
+        de.verificationModelTitle,
+        'Grau: von zwei KI-Modellen gleich gelesen',
+      );
+      expect(
+        de.verificationModelText,
+        'Die Texterkennung hat den Wert im Original nicht gefunden. '
+        'Zwei verschiedene KI-Modelle haben aber genau diesen Wert '
+        'gelesen. Das spricht für den Wert, ist aber kein Fund im '
+        'Original.',
+      );
+    });
+
     test('what was compared against, and corrected values', () {
       expect(
         de.verificationSourcePdfText,
