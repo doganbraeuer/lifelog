@@ -469,6 +469,29 @@ class _FlagChip extends StatelessWidget {
   }
 }
 
+/// At most five intervals across the chart. Use a step of 1, 2 or 5
+/// times a power of ten, no finer than the four decimals we can show.
+({double interval, int digits}) _valueTicks(double range) {
+  final target = range / 5;
+  var unit = 1.0;
+  var digits = 0;
+  while (target < unit && digits < 4) {
+    unit /= 10;
+    digits++;
+  }
+  while (10 * unit < target) {
+    unit *= 10;
+  }
+  final interval = [
+    unit,
+    2 * unit,
+    5 * unit,
+    10 * unit,
+  ].firstWhere((step) => step >= target);
+  if (digits > 0 && interval == 10 * unit) digits--;
+  return (interval: interval, digits: digits);
+}
+
 /// The line chart of a series: the values with a number over their dates,
 /// the band of the reference ranges if every drawn point has one, and the
 /// points the lab marked in the error color. No trend line, no average.
@@ -529,6 +552,11 @@ class SeriesChart extends StatelessWidget {
         : (maxY - minY) * 0.1;
     minY -= pad;
     maxY += pad;
+    final (:interval, :digits) = _valueTicks(maxY - minY);
+    String valueLabel(double value) => formatLocalizedAmount(
+      double.parse(value.toStringAsFixed(digits)),
+      locale,
+    );
 
     LineChartBarData edge(double Function(SeriesPoint) y) => LineChartBarData(
       spots: [for (final p in drawn) FlSpot(dayOf(p.date), y(p))],
@@ -589,7 +617,10 @@ class SeriesChart extends StatelessWidget {
               color: _bandColor(colors),
             ),
         ],
-        gridData: const FlGridData(drawVerticalLine: false),
+        gridData: FlGridData(
+          drawVerticalLine: false,
+          horizontalInterval: interval,
+        ),
         borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(
@@ -602,18 +633,13 @@ class SeriesChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 48,
+              interval: interval,
               // Not at the padded edges: there the label would be an odd
               // number (140,3) right on top of a round one.
               getTitlesWidget: (value, meta) =>
                   value == meta.min || value == meta.max
                   ? const SizedBox.shrink()
-                  : Text(
-                      formatLocalizedAmount(
-                        double.parse(value.toStringAsFixed(2)),
-                        locale,
-                      ),
-                      style: small,
-                    ),
+                  : Text(valueLabel(value), style: small),
             ),
           ),
           // Only the first and the last date of a value, kept inside the

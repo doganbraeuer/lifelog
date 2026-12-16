@@ -261,6 +261,48 @@ void main() {
     expect(find.text(de.errorInternal), findsNothing);
   });
 
+  for (final (language, separator) in [('de', ','), ('en', '.')]) {
+    testWidgets('$language: the value axis distinguishes thousandths', (
+      tester,
+    ) async {
+      final small = Series(
+        key: 'crp|mg/dl',
+        name: 'CRP',
+        unit: 'mg/dl',
+        points: [
+          point('2026-03-01', '0,001', unit: 'mg/dl', number: 0.001),
+          point('2026-10-14', '0,003', unit: 'mg/dl', number: 0.003),
+        ],
+      );
+      await tester.pumpWidget(
+        localizedApp(
+          SeriesScreen(
+            api: SeriesMock([small]),
+            moduleId: 'health',
+            openEntry: (_) async {},
+          ),
+          locale: Locale(language),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapAndSettle(tester, find.text('CRP (mg/dl)'));
+
+      final labels = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(LineChart),
+              matching: find.textContaining(RegExp(r'^\d+([.,]\d+)?$')),
+            ),
+          )
+          .map((text) => text.data!)
+          .toList();
+      expect(labels, containsAll(['0${separator}001', '0${separator}003']));
+      expect(labels.toSet(), hasLength(labels.length));
+      expect(labels, everyElement(matches(RegExp(r'^0[.,]\d{1,4}$'))));
+      expect(find.text('0,003 mg/dl'), findsOneWidget);
+    });
+  }
+
   testWidgets('list: name, unit, count and latest value as printed', (
     tester,
   ) async {
