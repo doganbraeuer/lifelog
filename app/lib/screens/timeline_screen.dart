@@ -172,6 +172,8 @@ class TimelineScreenState extends State<TimelineScreen> {
     } on ApiException catch (error) {
       if (!mounted || number != _requestNumber) return;
       if (silent && _entries != null) {
+        // A visible reload this request overtook cannot clear its bar.
+        if (_loading) setState(() => _loading = false);
         // The old list stays; try again later, a little later each time.
         if (_pollStep < pollPauses.length - 1) _pollStep++;
         _schedulePoll();
