@@ -99,31 +99,18 @@ func run(models []string, pair, dir, out string, series bool) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%d documents × %d models = %d model calls\n\n", len(files), len(models), len(files)*len(models))
-
-	var results []result
-	for _, m := range models {
-		m = strings.TrimSpace(m)
-		var g reader
+	newReader := func(m string) (reader, error) {
 		if strings.HasPrefix(m, "claude-") {
 			// "claude-…+values": without the full text, as the cross-check
 			// reads (claude.ReadValues).
 			name, valuesOnly := strings.CutSuffix(m, "+values")
-			g, err = claude.New(claude.Settings{APIKey: os.Getenv("ANTHROPIC_API_KEY"), Model: name, ValuesOnly: valuesOnly})
-		} else {
-			g, err = gemini.New(ctx, gemini.Settings{APIKey: c.GeminiKey, Model: m, EmbeddingModel: c.GeminiEmbeddingModel})
+			return claude.New(claude.Settings{APIKey: os.Getenv("ANTHROPIC_API_KEY"), Model: name, ValuesOnly: valuesOnly})
 		}
-		if err != nil {
-			return err
-		}
-		for _, f := range files {
-			r := check(ctx, g, m, f)
-			results = append(results, r)
-			fmt.Println(line(r))
-			for _, ex := range r.examples {
-				fmt.Println("    " + ex)
-			}
-		}
+		return gemini.New(ctx, gemini.Settings{APIKey: c.GeminiKey, Model: m, EmbeddingModel: c.GeminiEmbeddingModel})
+	}
+	results, err := checkModels(ctx, models, files, newReader)
+	if err != nil {
+		return err
 	}
 	warnings := truthWarnings(results)
 	fmt.Print(warnings)
@@ -145,6 +132,37 @@ func run(models []string, pair, dir, out string, series bool) error {
 		return os.WriteFile(out, []byte(markdown(results)+"\n"+warnings+cross+grouping), 0o644)
 	}
 	return nil
+}
+
+func checkModels(ctx context.Context, models, files []string, newReader func(string) (reader, error)) ([]result, error) {
+	// Complete setup before spending quota on any document.
+	type modelReader struct {
+		name   string
+		client reader
+	}
+	readers := make([]modelReader, 0, len(models))
+	for _, m := range models {
+		m = strings.TrimSpace(m)
+		g, err := newReader(m)
+		if err != nil {
+			return nil, fmt.Errorf("initialize reader for %q: %w", m, err)
+		}
+		readers = append(readers, modelReader{m, g})
+	}
+
+	fmt.Printf("%d documents × %d models = %d model calls\n\n", len(files), len(models), len(files)*len(models))
+	var results []result
+	for _, model := range readers {
+		for _, f := range files {
+			r := check(ctx, model.client, model.name, f)
+			results = append(results, r)
+			fmt.Println(line(r))
+			for _, ex := range r.examples {
+				fmt.Println("    " + ex)
+			}
+		}
+	}
+	return results, nil
 }
 
 // crossCheck compares two models value by value against the truth, per
