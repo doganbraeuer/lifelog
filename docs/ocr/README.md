@@ -1,5 +1,7 @@
 # OCR measurements
 
+[Blood and urine series by reading model, 2026-12-16](2026-12-16-material.md) uses `readcheck -series`.
+
 Measurements of the second reader that checks extracted values
 (docs/API.md, section 2, verification). Each file is generated with
 
