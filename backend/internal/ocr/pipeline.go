@@ -37,6 +37,21 @@ type Pipeline struct {
 	ForceOCR bool
 }
 
+// CanRead: is a program for this file type set up? Photos need the OCR
+// engine (Tesseract), PDFs Poppler; a scanned PDF page also needs the
+// engine, which only reading shows. The upload asks it before it lets the
+// second model cross-check a photo (service.Uploader): without OCR the
+// photo stays unchecked, and the cross-check would be paid for nothing.
+func (p *Pipeline) CanRead(mimeType string) bool {
+	switch mimeType {
+	case core.MimeJPEG, core.MimePNG, core.MimeHEIC, core.MimeWebP:
+		return p.Engine != nil
+	case core.MimePDF:
+		return p.PDF != nil
+	}
+	return false
+}
+
 // Recognize reads the file. Pages are numbered from 1, lines increase over
 // all pages, so that a line on page 2 never equals one on page 1.
 func (p *Pipeline) Recognize(ctx context.Context, data []byte, mimeType string) (core.OCRResult, error) {

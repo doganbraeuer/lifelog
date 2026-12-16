@@ -8,6 +8,8 @@ import (
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
 	"lifelog/backend/internal/llm/fake"
+	"lifelog/backend/internal/ocr"
+	ocrfake "lifelog/backend/internal/ocr/fake"
 )
 
 // A synthetic JPEG: http.DetectContentType only looks at the first bytes.
@@ -188,6 +190,52 @@ func TestSecond_ScannedPDFCrossChecked(t *testing.T) {
 	}
 	if second.Calls() != 1 || e.Verification.CrossCheck == nil {
 		t.Errorf("second model calls %d, crossCheck %+v", second.Calls(), e.Verification.CrossCheck)
+	}
+}
+
+// photoOCR is a recognizer that says which file types its programs can
+// read (like ocr.Pipeline.CanRead): here PDFs, but not photos (Tesseract
+// missing). A photo then gives ocr.ErrUnavailable, as in the pipeline.
+type photoOCR struct {
+	*ocrfake.Recognizer
+}
+
+func (photoOCR) CanRead(mimeType string) bool { return mimeType == core.MimePDF }
+
+// Without OCR for photos a photo stays unchecked, and the cross-check would
+// be paid for nothing: the second model does not start. Standing in for an
+// overloaded Gemini still works.
+func TestSecond_NoCrossCheckWithoutOCR(t *testing.T) {
+	for name, rec := range map[string]ocr.Recognizer{
+		"OCR_ENGINE=none":   nil,
+		"Tesseract missing": photoOCR{&ocrfake.Recognizer{Err: ocr.ErrUnavailable}},
+	} {
+		s := newSetup()
+		s.reader.Extraction = correctExtraction()
+		s.uploader.recognizer = rec
+		second := &fake.Reader{Extraction: correctExtraction()}
+		s = withSecond(s, second)
+		e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if second.Calls() != 0 || e.Verification.CrossCheck != nil {
+			t.Errorf("%s: second model calls %d, crossCheck %+v; want 0, nil", name, second.Calls(), e.Verification.CrossCheck)
+		}
+		if e.Verification.Status != core.VerificationUnchecked || e.Verification.Reason != core.ReasonOCRUnavailable {
+			t.Errorf("%s: verification %s/%s, want unchecked/ocr_unavailable", name, e.Verification.Status, e.Verification.Reason)
+		}
+
+		// Gemini overloaded: the second model still stands in.
+		s = newSetup()
+		s.reader.Err = llm.ErrUnavailable
+		s.uploader.recognizer = rec
+		second = &fake.Reader{Extraction: correctExtraction()}
+		s = withSecond(s, second)
+		e, err = s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+		if err != nil || e.Status != core.EntryReady || second.Calls() != 1 {
+			t.Errorf("%s, stand-in: err %v, status %s, second model calls %d; want nil, ready, 1", name, err, e.Status, second.Calls())
+		}
 	}
 }
 

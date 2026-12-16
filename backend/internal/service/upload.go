@@ -142,8 +142,8 @@ func NewUploader(s UploadStore, r llm.Reader, e llm.Embedder, rec ocr.Recognizer
 //     does not confirm well enough, the second model reads the file too.
 //     Values both read the same count as confirmed (core.CrossCheck,
 //     core.NeedsReview rule 3). A photo is read by both at the same time,
-//     so the upload does not take longer; a PDF only after its check showed
-//     a page without a text layer.
+//     so the upload does not take longer, but only if OCR can read it; a
+//     PDF only after its check showed a page without a text layer.
 //
 // model is the name stored with the cross-check. Call it before the worker
 // starts.
@@ -585,10 +585,13 @@ type secondOutcome struct {
 
 // startSecond lets the second model read a photo while the first one
 // reads (cross-check without extra time). nil for everything else: a PDF
-// is only read by it if its check needs it (crossCheck), a text never.
-// Buffered, so the goroutine never blocks.
+// is only read by it if its check needs it (crossCheck), a text never, and
+// a photo not if no OCR can read it (ocrCanRead): it then stays unchecked,
+// and crossCheck never compares. Standing in for an overloaded first model
+// does not need this reading; it calls in.second itself. Buffered, so the
+// goroutine never blocks.
 func (u *Uploader) startSecond(ctx context.Context, in input) <-chan secondOutcome {
-	if in.second == nil || in.mimeType == core.MimePDF {
+	if in.second == nil || in.mimeType == core.MimePDF || !u.ocrCanRead(in.mimeType) {
 		return nil
 	}
 	done := make(chan secondOutcome, 1)
@@ -597,6 +600,20 @@ func (u *Uploader) startSecond(ctx context.Context, in input) <-chan secondOutco
 		done <- secondOutcome{x, err}
 	}()
 	return done
+}
+
+// ocrCanRead: can the OCR read a file of this type? No without a recognizer
+// (OCR_ENGINE=none). A recognizer that knows its programs says so itself
+// (ocr.Pipeline.CanRead: false if Tesseract is missing); any other is
+// assumed to read everything.
+func (u *Uploader) ocrCanRead(mimeType string) bool {
+	if u.recognizer == nil {
+		return false
+	}
+	if r, ok := u.recognizer.(interface{ CanRead(mimeType string) bool }); ok {
+		return r.CanRead(mimeType)
+	}
+	return true
 }
 
 // awaitValues returns the second model's reading of the values: the one
