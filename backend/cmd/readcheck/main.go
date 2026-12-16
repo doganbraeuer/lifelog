@@ -66,23 +66,25 @@ type result struct {
 	examples                              []string
 	// got: per true value (by its name) what the model read, normalized
 	// as "value|unit|flag"; missing if the model did not read it.
-	got   map[string]string
-	facts []truthFact
+	got        map[string]string
+	facts      []truthFact
+	extraction core.Extraction
 }
 
 func main() {
 	models := flag.String("models", "gemini-3.1-flash-lite,claude-haiku-5-5,claude-sonnet-5-5", "comma-separated models to compare (claude-* via ANTHROPIC_API_KEY)")
 	pair := flag.String("pair", "gemini-3.1-flash-lite,claude-sonnet-5-5", "two models to cross-check (both must be in -models); empty for none")
 	dir := flag.String("dir", "testdata/readcheck", "folder with the documents and their .truth.json")
-	out := flag.String("out", "", "also write the table as Markdown to this file")
+	out := flag.String("out", "", "also write the report as Markdown to this file")
+	series := flag.Bool("series", false, "show extracted names and reviewed series per model (synthetic files only)")
 	flag.Parse()
-	if err := run(strings.Split(*models, ","), *pair, *dir, *out); err != nil {
+	if err := run(strings.Split(*models, ","), *pair, *dir, *out, *series); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
 }
 
-func run(models []string, pair, dir, out string) error {
+func run(models []string, pair, dir, out string, series bool) error {
 	if err := config.LoadDotenv(); err != nil {
 		return err
 	}
@@ -123,6 +125,8 @@ func run(models []string, pair, dir, out string) error {
 			}
 		}
 	}
+	warnings := truthWarnings(results)
+	fmt.Print(warnings)
 	cross := ""
 	if pair = strings.TrimSpace(pair); pair != "" {
 		a, b, ok := strings.Cut(pair, ",")
@@ -132,8 +136,13 @@ func run(models []string, pair, dir, out string) error {
 		cross = crossCheck(results, strings.TrimSpace(a), strings.TrimSpace(b))
 		fmt.Print("\n" + cross)
 	}
+	grouping := ""
+	if series {
+		grouping = seriesReport(results)
+		fmt.Print(grouping)
+	}
 	if out != "" {
-		return os.WriteFile(out, []byte(markdown(results)+"\n"+cross), 0o644)
+		return os.WriteFile(out, []byte(markdown(results)+"\n"+warnings+cross+grouping), 0o644)
 	}
 	return nil
 }
@@ -234,6 +243,7 @@ func check(ctx context.Context, g reader, model, file string) result {
 		r.err = fmt.Errorf("truth: %w", err)
 		return r
 	}
+	r.facts = t.Facts
 	data, err := os.ReadFile(file)
 	if err != nil {
 		r.err = err
@@ -247,7 +257,7 @@ func check(ctx context.Context, g reader, model, file string) result {
 		return r
 	}
 	r.total = len(t.Facts)
-	r.facts = t.Facts
+	r.extraction = x
 	r.dateOK = x.DocumentDate != nil && *x.DocumentDate == t.DocumentDate
 	compare(&r, t.Facts, x.Facts)
 	return r
