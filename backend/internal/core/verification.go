@@ -104,17 +104,27 @@ func Unchecked(reason string) Verification {
 	return Verification{Status: VerificationUnchecked, Reason: reason, Fields: []FieldCheck{}}
 }
 
+// UncheckedAfter is Unchecked for an entry checked before: it keeps the
+// cross-check of prev, the entry's previous verification. The cross-check
+// is made once at upload and cannot be made again; a later check that
+// finds text (PATCH, Verifier, ocrcheck -recheck) uses it again (Verify).
+func UncheckedAfter(prev Verification, reason string) Verification {
+	v := Unchecked(reason)
+	v.CrossCheck = prev.CrossCheck
+	return v
+}
+
 // Verify checks the entry's current values against what was read from the
 // file. If nothing was read at all, the entry counts as unchecked
 // (ReasonNoText): a blank page says nothing about whether the values are
-// right.
+// right. Its cross-check stays (UncheckedAfter).
 //
 // The words are first arranged in visual rows (arrangeRows), so a table
 // row counts as one line even if the program read it column by column.
 func Verify(e Entry, r OCRResult, now time.Time) Verification {
 	d := newDocument(arrangeRows(r.Words), false)
 	if len(d.tokens) == 0 {
-		return Unchecked(ReasonNoText)
+		return UncheckedAfter(e.Verification, ReasonNoText)
 	}
 	d.nameRow = true // facts by the strict rule (NameRowRule)
 	return d.verify(e, d.source(), r.Engine, now)

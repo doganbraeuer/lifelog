@@ -147,3 +147,25 @@ func TestVerify_CrossCheck(t *testing.T) {
 		t.Errorf("corrected field = %s, want corrected_unconfirmed", v.Fields[1].Status)
 	}
 }
+
+// A check that finds no text leaves the entry unchecked, but keeps the
+// cross-check: it was made once at upload, and a later check that finds
+// text needs it again.
+func TestVerify_NoTextKeepsCrossCheck(t *testing.T) {
+	cross := &CrossCheck{Model: "m", Agreed: []string{"facts.f1"}}
+	e := Entry{File: File{MimeType: MimeJPEG}, Facts: []Fact{crossFact("f1", "Hämoglobin", "17,2", "g/dl", "")}}
+	e.Verification = Verification{Status: VerificationChecked, Source: SourceOCR, Fields: []FieldCheck{}, CrossCheck: cross}
+
+	v := Verify(e, OCRResult{Engine: "tesseract"}, time.Now())
+	if v.Status != VerificationUnchecked || v.Reason != ReasonNoText {
+		t.Fatalf("verification %s/%s, want unchecked/no_text", v.Status, v.Reason)
+	}
+	if v.CrossCheck != cross {
+		t.Errorf("crossCheck %+v, want the one from before", v.CrossCheck)
+	}
+
+	u := UncheckedAfter(e.Verification, ReasonOCRFailed)
+	if u.Status != VerificationUnchecked || u.Reason != ReasonOCRFailed || u.CrossCheck != cross || u.Fields == nil {
+		t.Errorf("UncheckedAfter = %+v", u)
+	}
+}

@@ -145,6 +145,35 @@ func TestVerifier_OCRFails(t *testing.T) {
 	}
 }
 
+// A recheck (ocrcheck -recheck) that leaves a photo unchecked keeps its
+// cross-check: it was made once at upload and cannot be made again, and the
+// next check that finds text uses it again (core.CrossCheck).
+func TestVerifier_UncheckedKeepsCrossCheck(t *testing.T) {
+	cross := &core.CrossCheck{Model: "claude-test", Agreed: []string{"documentDate", "facts.f1"}}
+	tests := map[string]*ocrfake.Recognizer{
+		"OCR fails":  {Err: errors.New("tesseract: exit status 1")},
+		"no text":    {Result: core.OCRResult{Engine: "tesseract 5.5.4 deu"}},
+		"OCR is off": nil,
+	}
+	for name, rec := range tests {
+		s := newFakeVerifyStore()
+		s.files[throwawayFile] = []byte(jpeg)
+		e := oldEntry(core.MimeJPEG)
+		e.Verification = core.Verification{Status: core.VerificationChecked, Source: core.SourceOCR,
+			Fields: []core.FieldCheck{}, CrossCheck: cross}
+		ver, _, err := newTestVerifier(s, rec).Check(context.Background(), e)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if ver.Status != core.VerificationUnchecked {
+			t.Errorf("%s: status %s, want unchecked", name, ver.Status)
+		}
+		if ver.CrossCheck != cross {
+			t.Errorf("%s: crossCheck %+v, want the one from before", name, ver.CrossCheck)
+		}
+	}
+}
+
 func TestVerifier_Errors(t *testing.T) {
 	s := newFakeVerifyStore() // no file
 	if _, _, err := newTestVerifier(s, &ocrfake.Recognizer{}).Check(context.Background(), oldEntry(core.MimePDF)); !errors.Is(err, core.ErrOriginalMissing) {

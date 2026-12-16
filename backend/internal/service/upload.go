@@ -724,7 +724,8 @@ func (u *Uploader) verify(e core.Entry, in input, ocrDone <-chan ocrOutcome, now
 
 // verificationFrom turns what the second reader returned into the
 // verification, for the upload and for filling in old entries (Verifier).
-// If reading failed, the entry is unchecked with the matching reason. words
+// If reading failed, the entry is unchecked with the matching reason; an
+// entry checked before keeps its cross-check (core.UncheckedAfter). words
 // is what to store for later checks; nil if nothing was read.
 func verificationFrom(e core.Entry, r core.OCRResult, err error, now time.Time) (v core.Verification, words *core.OCRResult) {
 	if err != nil {
@@ -732,7 +733,7 @@ func verificationFrom(e core.Entry, r core.OCRResult, err error, now time.Time) 
 		// The errors of Poppler and Tesseract name the program and its
 		// message, never document content.
 		slog.Warn("reading the original failed, entry stays unchecked", "reason", reason, "error", err)
-		return core.Unchecked(reason), nil
+		return core.UncheckedAfter(e.Verification, reason), nil
 	}
 	v = core.Verify(e, r, now)
 	if v.Status != core.VerificationChecked {
