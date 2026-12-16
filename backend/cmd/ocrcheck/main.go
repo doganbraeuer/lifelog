@@ -421,6 +421,9 @@ func measureFile(ctx context.Context, p *ocr.Pipeline, f demoFile, data []byte, 
 
 // reference finds the entry uploaded from the document of f: by file name
 // for files, by content for text imports (they are all called text.txt).
+// The entry comes without the cross-check of the second model: ocrcheck
+// measures OCR alone, and with it core.Verify would count a value OCR did
+// not find as confirmed by the model (source model).
 func reference(f demoFile, files []demoFile, entries []core.Entry, demoDir string) (core.Entry, bool, error) {
 	var names []string
 	var texts []string
@@ -455,7 +458,9 @@ func reference(f demoFile, files []demoFile, entries []core.Entry, demoDir strin
 	case 0:
 		return core.Entry{}, false, nil
 	case 1:
-		return hits[0], true, nil
+		ref := hits[0] // a copy: the entry itself keeps its cross-check
+		ref.Verification.CrossCheck = nil
+		return ref, true, nil
 	}
 	ids := make([]string, len(hits))
 	for i, h := range hits {
