@@ -46,6 +46,7 @@ class TimelineScreen extends StatefulWidget {
     required this.moduleId,
     this.queue,
     this.onUpload,
+    this.onEntriesChanged,
   });
 
   final ApiClient api;
@@ -59,6 +60,9 @@ class TimelineScreen extends StatefulWidget {
 
   /// Switches to the „Hochladen“ page (button in the empty state).
   final VoidCallback? onUpload;
+
+  /// Values may have changed, even when the timeline is off screen.
+  final VoidCallback? onEntriesChanged;
 
   @override
   State<TimelineScreen> createState() => TimelineScreenState();
@@ -156,6 +160,10 @@ class TimelineScreenState extends State<TimelineScreen> {
         status: ListStatus.all,
       );
       if (!mounted || number != _requestNumber) return;
+      final processing = {
+        for (final entry in _entries ?? const <EntrySummary>[])
+          if (entry.isProcessing) entry.id,
+      };
       setState(() {
         // The backend only returns entries of the module (?module=), sorted.
         _entries = entries;
@@ -169,6 +177,12 @@ class TimelineScreenState extends State<TimelineScreen> {
       });
       _pollStep = 0;
       _schedulePoll();
+      if (processing.isNotEmpty &&
+          entries.any(
+            (e) => e.status == EntryStatus.ready && processing.contains(e.id),
+          )) {
+        widget.onEntriesChanged?.call();
+      }
     } on ApiException catch (error) {
       if (!mounted || number != _requestNumber) return;
       if (silent && _entries != null) {
@@ -211,9 +225,11 @@ class TimelineScreenState extends State<TimelineScreen> {
   /// After each file the queue sent, the list reloads, at most once a
   /// second (a batch of 100 must not mean 100 requests at once).
   void _queueChanged() {
-    final sent = widget.queue!.sent;
+    final queue = widget.queue!;
+    final sent = queue.sent;
     final more = sent > _lastSent;
     _lastSent = sent;
+    if (queue.isDone && sent > 0) widget.onEntriesChanged?.call();
     if (!more || _queueTimer != null) return;
     const gap = Duration(seconds: 1);
     final last = _lastQueueReload;
@@ -254,7 +270,12 @@ class TimelineScreenState extends State<TimelineScreen> {
   Future<void> openEntry(String entryId, {bool review = false}) async {
     await openPage<void>(
       context,
-      EntryScreen(api: widget.api, entryId: entryId, review: review),
+      EntryScreen(
+        api: widget.api,
+        entryId: entryId,
+        review: review,
+        onChanged: widget.onEntriesChanged,
+      ),
     );
     // After a correction e.g. the date may have changed.
     if (mounted) reload();
@@ -271,7 +292,11 @@ class TimelineScreenState extends State<TimelineScreen> {
     final message = ScaffoldMessenger.of(context);
     final result = await openPage<ReviewSeriesResult>(
       context,
-      ReviewSeriesScreen(api: widget.api, entryIds: ids),
+      ReviewSeriesScreen(
+        api: widget.api,
+        entryIds: ids,
+        onChanged: widget.onEntriesChanged,
+      ),
     );
     if (!mounted) return;
     if (result != null) {

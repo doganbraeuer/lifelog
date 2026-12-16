@@ -1,4 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -22,10 +23,12 @@ class SeriesScreen extends StatefulWidget {
     required this.api,
     required this.moduleId,
     required this.openEntry,
+    this.visible = true,
   });
 
   final ApiClient api;
   final String moduleId;
+  final bool visible;
 
   /// Opens an entry on top of this page (a point of a chart).
   final Future<void> Function(String entryId) openEntry;
@@ -35,7 +38,10 @@ class SeriesScreen extends StatefulWidget {
 }
 
 class SeriesScreenState extends State<SeriesScreen> {
-  List<Series>? _series;
+  // The list and the detail on top of it share the same response.
+  final _data = ValueNotifier<List<Series>?>(null);
+  List<Series>? get _series => _data.value;
+  var _stale = false;
   ApiException? _error;
   var _loading = false;
 
@@ -48,9 +54,28 @@ class SeriesScreenState extends State<SeriesScreen> {
     reload();
   }
 
+  @override
+  void dispose() {
+    _data.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(SeriesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_stale && widget.visible && !oldWidget.visible) reload();
+  }
+
+  /// Changes while the tab is hidden need just one load when it returns.
+  void markStale() {
+    _stale = true;
+    if (widget.visible) reload();
+  }
+
   /// Loads the series again. Public, so that the shell can refresh it after
   /// an upload or a correction.
   Future<void> reload() async {
+    _stale = false;
     final number = ++_requestNumber;
     setState(() {
       _loading = true;
@@ -60,7 +85,7 @@ class SeriesScreenState extends State<SeriesScreen> {
       final series = await widget.api.listSeries(module: widget.moduleId);
       if (!mounted || number != _requestNumber) return;
       setState(() {
-        _series = series;
+        _data.value = series;
         _loading = false;
       });
     } on ApiException catch (error) {
@@ -72,13 +97,15 @@ class SeriesScreenState extends State<SeriesScreen> {
     }
   }
 
-  Future<void> _open(Series series) async {
-    await openPage<void>(
+  void _open(Series series) {
+    openPage<void>(
       context,
-      SeriesDetailScreen(series: series, openEntry: widget.openEntry),
+      SeriesDetailScreen(
+        series: series,
+        data: _data,
+        openEntry: widget.openEntry,
+      ),
     );
-    // A correction in an entry opened from the chart changes the series.
-    await reload();
   }
 
   @override
@@ -189,21 +216,62 @@ class _EmptySeries extends StatelessWidget {
 
 /// One series: the chart of the values with a number, then every value as
 /// printed (newest first). A tap on a point or a row opens the entry.
-class SeriesDetailScreen extends StatelessWidget {
+class SeriesDetailScreen extends StatefulWidget {
   const SeriesDetailScreen({
     super.key,
     required this.series,
+    required this.data,
     required this.openEntry,
   });
 
   final Series series;
+  final ValueListenable<List<Series>?> data;
   final Future<void> Function(String entryId) openEntry;
+
+  @override
+  State<SeriesDetailScreen> createState() => _SeriesDetailScreenState();
+}
+
+class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
+  late Series _series = widget.series;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.data.addListener(_resolve);
+  }
+
+  @override
+  void dispose() {
+    widget.data.removeListener(_resolve);
+    super.dispose();
+  }
+
+  void _resolve() {
+    final list = widget.data.value;
+    if (list == null) return;
+    final current = list.where((s) => s.key == widget.series.key).firstOrNull;
+    if (current != null) {
+      if (current != _series) setState(() => _series = current);
+    } else if (ModalRoute.isCurrentOf(context) == true) {
+      // Fewer than two points, or a different key after a correction.
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _openEntry(String id) async {
+    await widget.openEntry(id);
+    // A background reload may have removed the series while the entry
+    // was on top. Never pop the entry itself.
+    if (mounted) _resolve();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context);
+    final series = _series;
     final drawn = series.numeric;
     final flagged = drawn.any((p) => p.flag != null);
     return Scaffold(
@@ -219,7 +287,7 @@ class SeriesDetailScreen extends StatelessWidget {
                 excludeSemantics: true,
                 child: SizedBox(
                   height: 240,
-                  child: SeriesChart(series: series, onTapPoint: openEntry),
+                  child: SeriesChart(series: series, onTapPoint: _openEntry),
                 ),
               ),
             )
@@ -285,7 +353,7 @@ class SeriesDetailScreen extends StatelessWidget {
                 ].join(' · '),
               ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => openEntry(p.entryId),
+              onTap: () => _openEntry(p.entryId),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),

@@ -96,6 +96,8 @@ class _ModuleShellState extends State<ModuleShell> {
   /// Access to „Werte“, to reload it after an upload or a correction.
   final _series = GlobalKey<SeriesScreenState>();
 
+  void _entriesChanged() => _series.currentState?.markStale();
+
   @override
   void initState() {
     super.initState();
@@ -174,7 +176,7 @@ class _ModuleShellState extends State<ModuleShell> {
   void _uploaded(Entry entry) {
     // The timeline starts at the top, so that the new entry is visible.
     _timeline.currentState?.reload(toTop: true);
-    _series.currentState?.reload();
+    _entriesChanged();
     // Opens for review: „Speichern“ or „Verwerfen“ (wish of 16.11.).
     _openEntry(entry.id, review: true);
   }
@@ -183,13 +185,18 @@ class _ModuleShellState extends State<ModuleShell> {
   /// timeline. That way „Zurück“ leads back e.g. to the answer to a question.
   Future<void> _openEntryOnTop(String entryId) async {
     _dropFocus();
+    var changed = false;
     await openPage<void>(
       context,
-      EntryScreen(api: widget.api, entryId: entryId),
+      EntryScreen(
+        api: widget.api,
+        entryId: entryId,
+        onChanged: () => changed = true,
+      ),
     );
-    // In case something was corrected there.
+    if (!mounted) return;
     _timeline.currentState?.reload();
-    _series.currentState?.reload();
+    if (changed) _entriesChanged();
   }
 
   @override
@@ -209,6 +216,7 @@ class _ModuleShellState extends State<ModuleShell> {
               moduleId: widget.module.id,
               // Reloads after each file the queue sent.
               queue: widget.queue,
+              onEntriesChanged: _entriesChanged,
               onUpload: () => _showPage(ModulePage.upload.index),
             ),
           ),
@@ -240,6 +248,7 @@ class _ModuleShellState extends State<ModuleShell> {
           _KeepAlivePage(
             child: SeriesScreen(
               key: _series,
+              visible: _index == ModulePage.series.index,
               api: widget.api,
               moduleId: widget.module.id,
               openEntry: _openEntryOnTop,
