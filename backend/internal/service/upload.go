@@ -152,17 +152,20 @@ func (u *Uploader) WithSecondReader(r DocumentReader, model string) {
 }
 
 // RequireConsent lets the second model read only for users whose consent
-// version is minConsent or later (versions are dates, "2026-12-12", so
-// they compare as strings). The consent text names the provider of the
-// second model; who has not agreed to it yet keeps Gemini alone. lookup
-// returns the user's version, "" if none is recorded.
+// version is the date minConsent ("2026-12-12") or a later date. The
+// consent text names the provider of the second model; who has not agreed
+// to it yet keeps Gemini alone. lookup returns the user's version, "" if
+// none is recorded.
 func (u *Uploader) RequireConsent(lookup func(ctx context.Context, userID string) (string, error), minConsent string) {
 	u.consentOf, u.minConsent = lookup, minConsent
 }
 
 // secondAllowed: may the second model read this user's files? Without a
 // consent check yes; if the lookup fails no (the entry then needs a
-// review, nothing worse).
+// review, nothing worse). The stored version must be a real date
+// YYYY-MM-DD (core.CheckDate): PUT /me/consent accepts any text, and as
+// text "v3" or "2026-12-32" would sort after "2026-12-12". Two valid dates
+// in this form compare as strings in the order of the calendar.
 func (u *Uploader) secondAllowed(ctx context.Context, userID string) bool {
 	if u.consentOf == nil {
 		return true
@@ -172,7 +175,10 @@ func (u *Uploader) secondAllowed(ctx context.Context, userID string) bool {
 		slog.Warn("consent version not read, no second model", "user", userID, "error", err)
 		return false
 	}
-	return version != "" && version >= u.minConsent
+	if core.CheckDate(version) != nil || core.CheckDate(u.minConsent) != nil {
+		return false
+	}
+	return version >= u.minConsent
 }
 
 // DocumentReader is the part of llm.Reader the second model needs: it

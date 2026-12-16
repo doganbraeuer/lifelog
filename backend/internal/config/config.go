@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+
+	"lifelog/backend/internal/core"
 )
 
 // Defaults for optional variables.
@@ -49,7 +51,9 @@ const (
 
 	// DefaultSecondModelConsent: the first consent version of the app that
 	// names the second model's provider (app consent_text.dart). Users who
-	// agreed only to an older one keep Gemini alone.
+	// agreed only to an older one keep Gemini alone. It is also the earliest
+	// value SECOND_MODEL_CONSENT may have: an earlier one would let users
+	// whose consent does not name the provider reach it.
 	DefaultSecondModelConsent = "2026-12-12"
 
 	// DefaultFallbackReserveSeconds: this many seconds of the time limit are
@@ -253,6 +257,15 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if u, err := url.Parse(c.WhisperURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return Config{}, errors.New("WHISPER_URL must be a URL like http://127.0.0.1:8178")
+	}
+	// The upload compares consent versions as dates (service.Uploader.
+	// RequireConsent); two valid dates compare as strings by the calendar.
+	if core.CheckDate(c.SecondModelConsent) != nil {
+		return Config{}, errors.New("SECOND_MODEL_CONSENT must be a valid date YYYY-MM-DD, e.g. " + DefaultSecondModelConsent)
+	}
+	if c.SecondModelConsent < DefaultSecondModelConsent {
+		return Config{}, errors.New("SECOND_MODEL_CONSENT must not be earlier than " + DefaultSecondModelConsent +
+			", the first consent version that names the second model's provider")
 	}
 
 	// Whether the reserve fits the read time limit is checked by gemini.Neu

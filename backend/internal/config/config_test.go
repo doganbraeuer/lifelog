@@ -204,6 +204,40 @@ func TestLoad_OCR(t *testing.T) {
 	}
 }
 
+// SECOND_MODEL_CONSENT must be a real date, and not before the first
+// consent version that names the second model's provider: an earlier one
+// would let users whose consent does not name it reach that provider.
+func TestLoad_SecondModelConsent(t *testing.T) {
+	c, err := Load(env(complete()))
+	if err != nil || c.SecondModelConsent != DefaultSecondModelConsent {
+		t.Errorf("default: %q, %v", c.SecondModelConsent, err)
+	}
+	for _, valid := range []string{"2026-12-12", "2027-01-05", " 2027-01-05 "} {
+		e := complete()
+		e["SECOND_MODEL_CONSENT"] = valid
+		c, err := Load(env(e))
+		if err != nil || c.SecondModelConsent != strings.TrimSpace(valid) {
+			t.Errorf("%q: %q, %v", valid, c.SecondModelConsent, err)
+		}
+	}
+	for _, invalid := range []string{"2026-02-31", "2026-12-32", "v3", "20261212", "2026-1-5"} {
+		e := complete()
+		e["SECOND_MODEL_CONSENT"] = invalid
+		_, err := Load(env(e))
+		if err == nil || !strings.Contains(err.Error(), "SECOND_MODEL_CONSENT must be a valid date") {
+			t.Errorf("%q: %v, want an error about the date", invalid, err)
+		}
+	}
+	for _, early := range []string{"2026-11-26", "2026-12-11"} {
+		e := complete()
+		e["SECOND_MODEL_CONSENT"] = early
+		_, err := Load(env(e))
+		if err == nil || !strings.Contains(err.Error(), "SECOND_MODEL_CONSENT must not be earlier than 2026-12-12") {
+			t.Errorf("%q: %v, want an error about the earliest version", early, err)
+		}
+	}
+}
+
 func TestLoad_Speech(t *testing.T) {
 	c, err := Load(env(complete()))
 	if err != nil || c.SpeechEngine != "whisper" || c.WhisperURL != "http://127.0.0.1:8178" {

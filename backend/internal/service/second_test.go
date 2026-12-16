@@ -250,12 +250,17 @@ func TestSecond_CrossCheckReadsValuesOnly(t *testing.T) {
 }
 
 // Only users who agreed to the consent naming the second provider: the
-// others keep Gemini alone, also when it is overloaded.
+// others keep Gemini alone, also when it is overloaded. Only a version that
+// is a real date counts: PUT /me/consent takes any text, and "v3" or
+// "2026-12-32" sort after "2026-12-12" as text.
 func TestSecond_OnlyWithConsent(t *testing.T) {
 	for _, tt := range []struct {
 		version string
 		calls   int
-	}{{"", 0}, {"2026-12-09", 0}, {"2026-12-12", 1}, {"2027-01-05", 1}} {
+	}{
+		{"", 0}, {"2026-12-09", 0}, {"2026-12-12", 1}, {"2027-01-05", 1},
+		{"v3", 0}, {"2026-12-32", 0}, {"2027-02-30", 0}, {"20261212", 0}, {"2026-12-12a", 0},
+	} {
 		s := newSetup()
 		s.reader.Extraction = correctExtraction()
 		second := &fake.Reader{Extraction: correctExtraction()}
