@@ -224,7 +224,10 @@ class _ModuleShellState extends State<ModuleShell> {
               moduleId: widget.module.id,
               uploaded: _uploaded,
               openEntry: _openEntry,
-              showTimeline: () => _showPage(ModulePage.timeline.index),
+              showTimeline: () {
+                _timeline.currentState?.reload(toTop: true);
+                _showPage(ModulePage.timeline.index);
+              },
             ),
           ),
           _KeepAlivePage(
