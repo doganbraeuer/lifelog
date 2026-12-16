@@ -875,10 +875,16 @@ the same.
 Next to Gemini the backend can use a second reading model from another
 provider (Claude, `ANTHROPIC_API_KEY`). For a photo, and for a PDF whose
 check shows a page without a text layer, it reads the file too, with the
-same instruction. A date or issuer counts as read the same if both models
-read it and it is equal (the issuer normalized as for the check). A fact
-counts if the second model read a fact of the same name (paired as for the
-check) with the same value, unit and lab mark (H/L), compared strictly:
+same instruction. It never reads a HEIC photo (the provider does not take
+the format), a text import, or an image over the provider's size limit (10
+MB base64-encoded, a file of about 7.5 MB; since 2026-12-16). Nor does it
+cross-check a photo the OCR cannot read (OCR switched off, or Tesseract
+missing on the server; since 2026-12-16): the entry stays `unchecked`, so a
+second reading would change nothing. A date or issuer counts as read the
+same if both models read it and it is equal (the issuer normalized as for
+the check). A fact counts if the second model read a fact of the same name
+(paired as for the check) with the same value, unit and lab mark (H/L),
+compared strictly:
 only Unicode NFKC, whitespace at the edges, runs of whitespace inside (one
 space) and a decimal comma between two digits (`14,2` = `14.2`) are evened
 out. Nothing is cut off or joined, so signs, comparison signs (`<`, `>`,
@@ -892,13 +898,17 @@ but both models read the same becomes `confirmed` with `source: model`. A
 correction ends this for the corrected field: the models agreed on the
 value before it.
 
-The second model reads only for users whose consent version is
-`2026-12-12` or later (`consentVersion`, [3.15](#315-record-the-consent)): that
-text names Anthropic. For everybody else nothing changes.
+The second model reads only for users whose consent version
+(`consentVersion`, [3.15](#315-record-the-consent)) is a valid calendar date
+`YYYY-MM-DD` on or after the server's `SECOND_MODEL_CONSENT`. That setting
+is `2026-12-12` by default and can never be earlier: that text is the first
+to name Anthropic. Any other version (e.g. `v3`) does not count
+(since 2026-12-16). For everybody else nothing changes.
 
 If Gemini is unavailable (overloaded), the second model reads the file
 instead, so the entry does not wait. It then has no second reading, and a
-photo keeps `needsReview: true`.
+photo keeps `needsReview: true`. A file the second model does not read (see
+above: HEIC, text, too large) then fails as before with `MODEL_UNAVAILABLE`.
 
 In a comparison on synthetic photos (normal, tilted, dark, blurry) no value
 was the same and wrong in both models (`docs/ocr/2026-12-12-claude.md`).
@@ -3828,6 +3838,9 @@ builds the series from the entries on every request.
 - Only values the app may show as checked: the field is `confirmed` or
   `corrected_confirmed` in [`verification`](#verification), or the user
   marked the entry as reviewed (`reviewedAt` set, [3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)).
+  `confirmed` includes a value two models read the same (`source: model`,
+  "Second reading model" under [processing status and review](#processing-status-and-review-proposal-background-uploads));
+  decided so for the test weeks (2026-12-16).
   An unconfirmed value of an entry that was not reviewed is left out.
 - Only entries with a `documentDate` (the chart needs a date).
 - The current value counts: after a correction ([3.5](#35-correct-recognized-values)) the corrected one.
@@ -4273,7 +4286,38 @@ Collected with the proposal
 
 ## 5. Changes
 
-### 2026-12-12: Second reading model (Dogan, to be agreed with Dylan)
+### 2026-12-16: Second reading model, follow-ups (Dylan, to be agreed with Dogan)
+
+Follow-ups to 2026-12-12 in the backend. No change for the app: no field,
+code or path is new or different.
+
+1. **Consent as a date:** the second model reads only if the user's
+   `consentVersion` is a valid date `YYYY-MM-DD` on or after
+   `SECOND_MODEL_CONSENT`; a version like `v3` no longer counts. The server
+   does not start with a `SECOND_MODEL_CONSENT` that is no valid date or is
+   earlier than `2026-12-12`.
+2. **No cross-check without OCR:** with OCR switched off or Tesseract
+   missing, a photo stays `unchecked`; the second model no longer reads it
+   for nothing. Standing in for an overloaded Gemini is unchanged.
+3. **Images over the size limit:** an image over 10 MB base64-encoded
+   (about 7.5 MB as a file) is not sent to the second model, neither for
+   the cross-check nor to stand in. PDFs are not affected.
+4. **Cross-check kept:** a later check that finds no text, fails, or runs
+   without OCR keeps the entry's cross-check, so a check after that can use
+   it again.
+5. **`ocrcheck`** measures the OCR alone: values only the second model read
+   no longer count as found.
+6. **Strict comparison:** value, unit and lab mark are compared strictly
+   (see "Second reading model"): `.5` ≠ `5`, `1 2` ≠ `12`, `G/l` ≠ `g/l`.
+7. **Correction without stored words:** the corrected field becomes
+   `corrected_unconfirmed` instead of keeping its old result (see
+   [verification](#verification)).
+
+[3.32](#332-values-over-time-proposal-statistics-g-2026-12-09): a value two
+models read the same (`confirmed`, `source: model`) counts as checked,
+decided so for the test weeks.
+
+### 2026-12-12: Second reading model (Dogan, agreed with Dylan 2026-12-13)
 
 - A second model (Claude) reads photos and scans too: values both models
   read the same count as confirmed (`fields[].source: model`), and a photo
