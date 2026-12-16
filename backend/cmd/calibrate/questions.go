@@ -74,7 +74,9 @@ var (
 
 // questions is fixed, so measurements before and after a change (model,
 // chunk size, prefixes, prompts) stay comparable. Append new questions at
-// the end. The questions are German because users ask in German.
+// the end. German first. English questions were appended on 2026-12-16
+// because the app is multilingual and English is its default (finding 6.4).
+// The documents stay German.
 func questions() []question {
 	r := func(text string, targets ...target) question {
 		return question{Text: text, Group: relevant, Expected: targets}
@@ -144,5 +146,25 @@ func questions() []question {
 		u("Bis wann muss ich meine Steuererklärung abgeben?"),
 		u("Was kostet ein Flug nach Rom?"),
 		u("Wie wechsle ich einen Fahrradschlauch?"),
+
+		// English questions on German documents (2026-12-16)
+		r("What was my haemoglobin in October?", id(sampledata.LabReport)),
+		r("Which medication was prescribed to me?", id(sampledata.Prescription)),
+		r("How high was my LDL cholesterol in January?", labJanuary),
+		r("What was my fasting blood sugar in January?", labJanuary),
+		r("How high was my HDL cholesterol at the check-up in July?", labJuly),
+		r("Why did I see the orthopaedist?", orthopedics),
+		r("How often per week should I go to physiotherapy?", referral),
+		r("When do I need the TBE booster?", tbe),
+		r("What was my vitamin D level?", labOctober),
+		r("How did my LDL cholesterol change?", labJanuary, labJuly),
+
+		n("Which allergies do I have?"),
+		n("What is my blood type?"),
+
+		u("What will the weather be like in Salzburg tomorrow?"),
+		u("How do I cook spaghetti carbonara?"),
+		u("How much is a flight to Rome?"),
+		u("Do you have a recipe for apple pie?"),
 	}
 }

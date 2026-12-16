@@ -555,10 +555,11 @@ go run ./cmd/calibrate --username admin2 -threshold 0.82
 are measured, as `POST /questions` would search them; use the account that
 `demo/upload.sh` filled.
 
-Asks 45 fixed questions (`cmd/calibrate/questions.go`): 30 relevant ones (6
-of them with the answer in two entries), 7 health questions whose answer is
-in no document ("near"), and 8 unrelated ones. The questions are German,
-because users ask in German. The program finds the seed entries by their
+Asks 61 fixed questions (`cmd/calibrate/questions.go`), first 45 in German
+and then 16 in English. The documents stay German. The set includes 40
+relevant questions (7 need two entries), 9 health questions whose answer
+is in no document ("near"), and 12 unrelated questions.
+The program finds the seed entries by their
 fixed IDs and the demo uploads by the file name of the original; the two
 text notes are all called `text.txt` and are found by their document date.
 If an entry is missing or there twice, it stops before the first embedding.
