@@ -871,9 +871,19 @@ the same.
 Next to Gemini the backend can use a second reading model from another
 provider (Claude, `ANTHROPIC_API_KEY`). For a photo, and for a PDF whose
 check shows a page without a text layer, it reads the file too, with the
-same instruction. A date, issuer or fact counts as read the same if value,
-unit and the lab's mark (H/L) are equal (normalized as for the check:
-`14,2` = `14.2`, case and spaces do not count). A field OCR did not find
+same instruction. A date or issuer counts as read the same if both models
+read it and it is equal (the issuer normalized as for the check). A fact
+counts if the second model read a fact of the same name (paired as for the
+check) with the same value, unit and lab mark (H/L), compared strictly:
+only Unicode NFKC, whitespace at the edges, runs of whitespace inside (one
+space) and a decimal comma between two digits (`14,2` = `14.2`) are evened
+out. Nothing is cut off or joined, so signs, comparison signs (`<`, `>`,
+`≤`, `≥`), decimal places and marks count: `.5` ≠ `5`, `1 2` ≠ `12`,
+`<0,5` ≠ `0,5`, `-1` ≠ `1`, `!` ≠ no mark. In a unit the case of the volume
+after `/` does not count, that of the numerator does (as for series,
+[3.32](#332-values-over-time-proposal-statistics-g-2026-12-09)):
+`mg/dL` = `mg/dl`, but `G/l` ≠ `g/l`. A value without any digit
+(`negativ` = `Negativ`) does not depend on case. A field OCR did not find
 but both models read the same becomes `confirmed` with `source: model`. A
 correction ends this for the corrected field: the models agreed on the
 value before it.
