@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -510,15 +512,12 @@ class SeriesChart extends StatelessWidget {
       DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch /
       Duration.millisecondsPerDay;
 
-  static PlainDate dateOfDay(double day) => PlainDate.fromDateTime(
-    DateTime.fromMillisecondsSinceEpoch(
-      (day.round() * Duration.millisecondsPerDay),
-      isUtc: true,
-    ),
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => _chart(context, constraints.maxWidth),
   );
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _chart(BuildContext context, double width) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final locale = Localizations.localeOf(context);
@@ -566,6 +565,45 @@ class SeriesChart extends StatelessWidget {
     );
 
     final small = theme.textTheme.bodySmall;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    Size measure(String label) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: small),
+        textDirection: direction,
+        textScaler: scaler,
+        locale: locale,
+      )..layout();
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    }
+
+    // Measure the labels between the padded edges, including any sign
+    // and thousands separators. The grid is anchored at zero.
+    var valueWidth = 0.0;
+    final firstTick = (minY / interval).floor() + 1;
+    final lastTick = (maxY / interval).ceil() - 1;
+    for (var tick = firstTick; tick <= lastTick; tick++) {
+      valueWidth = math.max(
+        valueWidth,
+        measure(valueLabel(tick * interval)).width,
+      );
+    }
+    const gap = 6.0;
+    final firstDate = formatDate(drawn.first.date, locale);
+    final lastDate = formatDate(drawn.last.date, locale);
+    final firstSize = measure(firstDate);
+    final lastSize = measure(lastDate);
+    final dateHeight = math
+        .max(firstSize.height, lastSize.height)
+        .ceilToDouble();
+    final left = math.min(valueWidth.ceilToDouble() + gap, width / 2);
+    // Both dates sit one gap inside the plot. Only move the last date
+    // down if their labels would overlap on one line.
+    final twoRows =
+        firstDay != lastDay &&
+        firstSize.width + lastSize.width + 2 * gap > width - left;
     return LineChart(
       LineChartData(
         minX: minX,
@@ -632,7 +670,7 @@ class SeriesChart extends StatelessWidget {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 48,
+              reservedSize: left,
               interval: interval,
               // Not at the padded edges: there the label would be an odd
               // number (140,3) right on top of a round one.
@@ -648,19 +686,26 @@ class SeriesChart extends StatelessWidget {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 28,
+              reservedSize: (twoRows ? 2 : 1) * dateHeight + gap,
               interval: 1,
               getTitlesWidget: (value, meta) {
                 final day = value.round();
                 if (value != day || (day != firstDay && day != lastDay)) {
                   return const SizedBox.shrink();
                 }
+                // SideTitleWidget remembers the first width it measured.
+                // Measure again if the text size or the language changes.
+                final size = day == firstDay ? firstSize : lastSize;
                 return SideTitleWidget(
+                  key: ValueKey((day, size)),
                   meta: meta,
-                  space: 6,
-                  fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
+                  space: gap + (twoRows && day == lastDay ? dateHeight : 0),
+                  fitInside: SideTitleFitInsideData.fromTitleMeta(
+                    meta,
+                    distanceFromEdge: gap,
+                  ),
                   child: Text(
-                    formatDate(dateOfDay(value), locale),
+                    day == firstDay ? firstDate : lastDate,
                     style: small,
                   ),
                 );
