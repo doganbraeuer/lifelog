@@ -53,7 +53,8 @@ func (v *Verifier) Check(ctx context.Context, e core.Entry) (core.Verification, 
 		return core.VerifyText(e, now), nil, nil
 	}
 	if v.recognizer == nil {
-		return core.Unchecked(core.ReasonOCRUnavailable), nil, nil
+		// The cross-check made at upload stays (core.UncheckedAfter).
+		return core.UncheckedAfter(e.Verification, core.ReasonOCRUnavailable), nil, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, v.timeout)
 	defer cancel()

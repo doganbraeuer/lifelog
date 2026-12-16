@@ -56,6 +56,45 @@ func TestCompareReadings(t *testing.T) {
 	}
 }
 
+// Value, unit and lab mark are compared strictly: only edge whitespace,
+// runs of inner whitespace, NFKC and a decimal comma are evened out, and
+// the case of a unit's volume and of a value without digits. A point, a
+// sign, a comparison sign, a space between digits or a mark more or less
+// is a different reading, so the value needs a review.
+func TestCompareReadings_Strict(t *testing.T) {
+	type reading struct{ value, unit, flag string }
+	tests := []struct {
+		name          string
+		first, second reading
+		same          bool
+	}{
+		{"decimal comma", reading{"14,2", "g/dl", ""}, reading{"14.2", "g/dl", ""}, true},
+		{"volume case", reading{"5", "mg/dL", ""}, reading{"5", "mg/dl", ""}, true},
+		{"qualitative case", reading{"negativ", "", ""}, reading{"Negativ", "", ""}, true},
+		{"whitespace", reading{" 14,2 ", "g/dl ", "H"}, reading{"14.2", " g/dl", " H "}, true},
+		{"inner whitespace", reading{"1  +", "", ""}, reading{"1 +", "", ""}, true},
+		{"NFKC", reading{"5", "µg/l", ""}, reading{"5", "μg/l", ""}, true},
+		{"leading point", reading{".5", "mg/l", ""}, reading{"5", "mg/l", ""}, false},
+		{"space between digits", reading{"1 2", "", ""}, reading{"12", "", ""}, false},
+		{"numerator case", reading{"6,3", "G/l", ""}, reading{"6,3", "g/l", ""}, false},
+		{"mark missing", reading{"9,1", "mmol/l", "!"}, reading{"9,1", "mmol/l", ""}, false},
+		{"comparison sign", reading{"<0,5", "mg/l", ""}, reading{"0,5", "mg/l", ""}, false},
+		{"sign", reading{"-1", "", ""}, reading{"1", "", ""}, false},
+		{"decimal places", reading{"5,0", "", ""}, reading{"5", "", ""}, false},
+		{"mark case", reading{"6,3", "", "H"}, reading{"6,3", "", "h"}, false},
+		{"number case is not qualitative", reading{"1E3", "", ""}, reading{"1e3", "", ""}, false},
+	}
+	for _, tt := range tests {
+		first := Entry{Facts: []Fact{crossFact("f1", "Wert", tt.first.value, tt.first.unit, tt.first.flag)}}
+		second := Entry{Facts: []Fact{crossFact("f1", "Wert", tt.second.value, tt.second.unit, tt.second.flag)}}
+		// crossFact leaves out an empty unit or mark; " g/dl" stays.
+		c := CompareReadings(first, second, "m")
+		if got := slices.Contains(c.Agreed, "facts.f1"); got != tt.same {
+			t.Errorf("%s: %+v vs %+v: agreed %v, want %v", tt.name, tt.first, tt.second, got, tt.same)
+		}
+	}
+}
+
 func TestCompareReadings_NullsDoNotAgree(t *testing.T) {
 	c := CompareReadings(Entry{}, Entry{}, "m")
 	if len(c.Agreed) != 0 || c.Agreed == nil || c.Extra != 0 {
@@ -145,5 +184,27 @@ func TestVerify_CrossCheck(t *testing.T) {
 	v = Verify(e, words, now)
 	if v.Fields[1].Status != FieldCorrectedUnconfirmed {
 		t.Errorf("corrected field = %s, want corrected_unconfirmed", v.Fields[1].Status)
+	}
+}
+
+// A check that finds no text leaves the entry unchecked, but keeps the
+// cross-check: it was made once at upload, and a later check that finds
+// text needs it again.
+func TestVerify_NoTextKeepsCrossCheck(t *testing.T) {
+	cross := &CrossCheck{Model: "m", Agreed: []string{"facts.f1"}}
+	e := Entry{File: File{MimeType: MimeJPEG}, Facts: []Fact{crossFact("f1", "Hämoglobin", "17,2", "g/dl", "")}}
+	e.Verification = Verification{Status: VerificationChecked, Source: SourceOCR, Fields: []FieldCheck{}, CrossCheck: cross}
+
+	v := Verify(e, OCRResult{Engine: "tesseract"}, time.Now())
+	if v.Status != VerificationUnchecked || v.Reason != ReasonNoText {
+		t.Fatalf("verification %s/%s, want unchecked/no_text", v.Status, v.Reason)
+	}
+	if v.CrossCheck != cross {
+		t.Errorf("crossCheck %+v, want the one from before", v.CrossCheck)
+	}
+
+	u := UncheckedAfter(e.Verification, ReasonOCRFailed)
+	if u.Status != VerificationUnchecked || u.Reason != ReasonOCRFailed || u.CrossCheck != cross || u.Fields == nil {
+		t.Errorf("UncheckedAfter = %+v", u)
 	}
 }

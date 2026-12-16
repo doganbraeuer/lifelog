@@ -89,6 +89,12 @@ type FieldCheck struct {
 	Source     string // how it was found: source of the first location; empty if not found
 	Confidence *int   // lowest OCR confidence of the matched OCR words; nil if there are none
 	Locations  []Location
+	// Recognized: the check of the recognized value, kept while the field is
+	// corrected but its new value could not be searched, because the words
+	// of the original were missing (VerifyWithoutWords). Setting the field
+	// back to the recognized value restores it; Verify drops it. nil
+	// otherwise. Stored, not part of the API response.
+	Recognized *FieldCheck
 }
 
 // Location is a place in the original: a rectangle on a page (file) or a
@@ -104,17 +110,27 @@ func Unchecked(reason string) Verification {
 	return Verification{Status: VerificationUnchecked, Reason: reason, Fields: []FieldCheck{}}
 }
 
+// UncheckedAfter is Unchecked for an entry checked before: it keeps the
+// cross-check of prev, the entry's previous verification. The cross-check
+// is made once at upload and cannot be made again; a later check that
+// finds text (PATCH, Verifier, ocrcheck -recheck) uses it again (Verify).
+func UncheckedAfter(prev Verification, reason string) Verification {
+	v := Unchecked(reason)
+	v.CrossCheck = prev.CrossCheck
+	return v
+}
+
 // Verify checks the entry's current values against what was read from the
 // file. If nothing was read at all, the entry counts as unchecked
 // (ReasonNoText): a blank page says nothing about whether the values are
-// right.
+// right. Its cross-check stays (UncheckedAfter).
 //
 // The words are first arranged in visual rows (arrangeRows), so a table
 // row counts as one line even if the program read it column by column.
 func Verify(e Entry, r OCRResult, now time.Time) Verification {
 	d := newDocument(arrangeRows(r.Words), false)
 	if len(d.tokens) == 0 {
-		return Unchecked(ReasonNoText)
+		return UncheckedAfter(e.Verification, ReasonNoText)
 	}
 	d.nameRow = true // facts by the strict rule (NameRowRule)
 	return d.verify(e, d.source(), r.Engine, now)
@@ -227,8 +243,14 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 		}
 		add("facts."+f.ID, head(all), all)
 	}
+	v.count()
+	return v
+}
 
+// count sets Total, Confirmed and Corrected from the fields.
+func (v *Verification) count() {
 	v.Total = len(v.Fields)
+	v.Confirmed, v.Corrected = 0, 0
 	for _, fc := range v.Fields {
 		switch fc.Status {
 		case FieldConfirmed:
@@ -240,7 +262,6 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 			v.Corrected++
 		}
 	}
-	return v
 }
 
 // corrected: does e.Corrections hold an item for this field? For a fact

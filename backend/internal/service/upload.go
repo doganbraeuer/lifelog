@@ -67,9 +67,10 @@ type input struct {
 	text     bool
 	read     func(ctx context.Context) (core.Extraction, error)
 	// second has the second reading model read the file (WithSecondReader);
-	// nil for a text import, without a second model, or for a file type it
-	// cannot read (HEIC). secondValues reads only the values for the
-	// cross-check (ValuesReader), or everything if the model cannot.
+	// nil for a text import, without a second model, or for a file it cannot
+	// read (HEIC, an image over its size limit). secondValues reads only
+	// the values for the cross-check (ValuesReader), or everything if the
+	// model cannot.
 	second       func(ctx context.Context) (core.Extraction, error)
 	secondValues func(ctx context.Context) (core.Extraction, error)
 	// secondLean: secondValues leaves out the full text (ValuesReader).
@@ -142,8 +143,8 @@ func NewUploader(s UploadStore, r llm.Reader, e llm.Embedder, rec ocr.Recognizer
 //     does not confirm well enough, the second model reads the file too.
 //     Values both read the same count as confirmed (core.CrossCheck,
 //     core.NeedsReview rule 3). A photo is read by both at the same time,
-//     so the upload does not take longer; a PDF only after its check showed
-//     a page without a text layer.
+//     so the upload does not take longer, but only if OCR can read it; a
+//     PDF only after its check showed a page without a text layer.
 //
 // model is the name stored with the cross-check. Call it before the worker
 // starts.
@@ -152,17 +153,20 @@ func (u *Uploader) WithSecondReader(r DocumentReader, model string) {
 }
 
 // RequireConsent lets the second model read only for users whose consent
-// version is minConsent or later (versions are dates, "2026-12-12", so
-// they compare as strings). The consent text names the provider of the
-// second model; who has not agreed to it yet keeps Gemini alone. lookup
-// returns the user's version, "" if none is recorded.
+// version is the date minConsent ("2026-12-12") or a later date. The
+// consent text names the provider of the second model; who has not agreed
+// to it yet keeps Gemini alone. lookup returns the user's version, "" if
+// none is recorded.
 func (u *Uploader) RequireConsent(lookup func(ctx context.Context, userID string) (string, error), minConsent string) {
 	u.consentOf, u.minConsent = lookup, minConsent
 }
 
 // secondAllowed: may the second model read this user's files? Without a
 // consent check yes; if the lookup fails no (the entry then needs a
-// review, nothing worse).
+// review, nothing worse). The stored version must be a real date
+// YYYY-MM-DD (core.CheckDate): PUT /me/consent accepts any text, and as
+// text "v3" or "2026-12-32" would sort after "2026-12-12". Two valid dates
+// in this form compare as strings in the order of the calendar.
 func (u *Uploader) secondAllowed(ctx context.Context, userID string) bool {
 	if u.consentOf == nil {
 		return true
@@ -172,7 +176,10 @@ func (u *Uploader) secondAllowed(ctx context.Context, userID string) bool {
 		slog.Warn("consent version not read, no second model", "user", userID, "error", err)
 		return false
 	}
-	return version != "" && version >= u.minConsent
+	if core.CheckDate(version) != nil || core.CheckDate(u.minConsent) != nil {
+		return false
+	}
+	return version >= u.minConsent
 }
 
 // DocumentReader is the part of llm.Reader the second model needs: it
@@ -189,6 +196,14 @@ type ValuesReader interface {
 	ReadValues(ctx context.Context, data []byte, mimeType string, allowedTypes []string) (core.Extraction, error)
 }
 
+// FileAccepter is a second model that cannot take every file the upload
+// allows (claude.Claude.Accepts: an image over the Messages API's size
+// limit). Such a file is not sent to it at all: no cross-check and no
+// stand-in, as for HEIC.
+type FileAccepter interface {
+	Accepts(data []byte, mimeType string) bool
+}
+
 // secondReadable: the file types the second model can read. HEIC is not
 // among them (OCR cannot read it either).
 func secondReadable(mimeType string) bool {
@@ -197,6 +212,19 @@ func secondReadable(mimeType string) bool {
 		return true
 	}
 	return false
+}
+
+// secondReads: may the second model read this file? Its type must be one
+// it reads (secondReadable), and if it has limits of its own
+// (FileAccepter), the file must be within them.
+func (u *Uploader) secondReads(data []byte, mimeType string) bool {
+	if !secondReadable(mimeType) {
+		return false
+	}
+	if a, ok := u.second.(FileAccepter); ok {
+		return a.Accepts(data, mimeType)
+	}
+	return true
 }
 
 // OCRTimeout: reading the original (text layer or OCR) may take this long.
@@ -295,7 +323,7 @@ func (u *Uploader) fileInput(userID, module string, data []byte, fileName, mimeT
 			return u.reader.ReadDocument(ctx, data, mimeType, core.AllowedTypes(module))
 		},
 	}
-	if u.second != nil && secondReadable(mimeType) {
+	if u.second != nil && u.secondReads(data, mimeType) {
 		in.second = func(ctx context.Context) (core.Extraction, error) {
 			return u.second.ReadDocument(ctx, data, mimeType, core.AllowedTypes(module))
 		}
@@ -579,10 +607,13 @@ type secondOutcome struct {
 
 // startSecond lets the second model read a photo while the first one
 // reads (cross-check without extra time). nil for everything else: a PDF
-// is only read by it if its check needs it (crossCheck), a text never.
-// Buffered, so the goroutine never blocks.
+// is only read by it if its check needs it (crossCheck), a text never, and
+// a photo not if no OCR can read it (ocrCanRead): it then stays unchecked,
+// and crossCheck never compares. Standing in for an overloaded first model
+// does not need this reading; it calls in.second itself. Buffered, so the
+// goroutine never blocks.
 func (u *Uploader) startSecond(ctx context.Context, in input) <-chan secondOutcome {
-	if in.second == nil || in.mimeType == core.MimePDF {
+	if in.second == nil || in.mimeType == core.MimePDF || !u.ocrCanRead(in.mimeType) {
 		return nil
 	}
 	done := make(chan secondOutcome, 1)
@@ -591,6 +622,20 @@ func (u *Uploader) startSecond(ctx context.Context, in input) <-chan secondOutco
 		done <- secondOutcome{x, err}
 	}()
 	return done
+}
+
+// ocrCanRead: can the OCR read a file of this type? No without a recognizer
+// (OCR_ENGINE=none). A recognizer that knows its programs says so itself
+// (ocr.Pipeline.CanRead: false if Tesseract is missing); any other is
+// assumed to read everything.
+func (u *Uploader) ocrCanRead(mimeType string) bool {
+	if u.recognizer == nil {
+		return false
+	}
+	if r, ok := u.recognizer.(interface{ CanRead(mimeType string) bool }); ok {
+		return r.CanRead(mimeType)
+	}
+	return true
 }
 
 // awaitValues returns the second model's reading of the values: the one
@@ -679,7 +724,8 @@ func (u *Uploader) verify(e core.Entry, in input, ocrDone <-chan ocrOutcome, now
 
 // verificationFrom turns what the second reader returned into the
 // verification, for the upload and for filling in old entries (Verifier).
-// If reading failed, the entry is unchecked with the matching reason. words
+// If reading failed, the entry is unchecked with the matching reason; an
+// entry checked before keeps its cross-check (core.UncheckedAfter). words
 // is what to store for later checks; nil if nothing was read.
 func verificationFrom(e core.Entry, r core.OCRResult, err error, now time.Time) (v core.Verification, words *core.OCRResult) {
 	if err != nil {
@@ -687,7 +733,7 @@ func verificationFrom(e core.Entry, r core.OCRResult, err error, now time.Time) 
 		// The errors of Poppler and Tesseract name the program and its
 		// message, never document content.
 		slog.Warn("reading the original failed, entry stays unchecked", "reason", reason, "error", err)
-		return core.Unchecked(reason), nil
+		return core.UncheckedAfter(e.Verification, reason), nil
 	}
 	v = core.Verify(e, r, now)
 	if v.Status != core.VerificationChecked {

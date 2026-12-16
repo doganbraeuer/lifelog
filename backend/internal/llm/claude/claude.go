@@ -35,6 +35,31 @@ const (
 	maxTokens = 16000
 )
 
+// MaxImageBase64Bytes: the Messages API takes at most 10 MB per image,
+// measured on the base64 data ("10 MB (base64-encoded) on the Claude API",
+// https://platform.claude.com/docs/en/build-with-claude/vision, section
+// "Request limits", checked 2026-12-16). A larger image is answered with
+// 400. The page does not say whether MB means 10^6 or 2^20 bytes; this is
+// the smaller one. Base64 makes 4 bytes of every 3, so as a file that is
+// about 7.5 MB, while the upload allows 10 MiB (core.MaxFileBytes).
+const MaxImageBase64Bytes = 10_000_000
+
+// Accepts: can the Messages API take this file? An image (JPEG, PNG, WebP)
+// only up to MaxImageBase64Bytes as base64; a PDF always (the upload limit
+// of 10 MiB is far below the API's request limit); anything else, such as
+// HEIC, never. The upload asks it before it lets the model read a file
+// (service.Uploader), so no call ends in a 400 that costs a cross-check.
+// The size limit of 8000 × 8000 pixels per image is not checked here.
+func (c *Claude) Accepts(data []byte, mimeType string) bool {
+	switch mimeType {
+	case core.MimeJPEG, core.MimePNG, core.MimeWebP:
+		return base64.StdEncoding.EncodedLen(len(data)) <= MaxImageBase64Bytes
+	case core.MimePDF:
+		return true
+	}
+	return false
+}
+
 // Settings for New.
 type Settings struct {
 	APIKey  string

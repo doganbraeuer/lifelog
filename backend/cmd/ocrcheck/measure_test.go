@@ -78,6 +78,38 @@ func words(lines ...string) core.OCRResult {
 	return r
 }
 
+// ocrcheck measures OCR alone: the reference entry comes without the
+// cross-check of the second model, otherwise core.Verify counts a value
+// OCR did not find as confirmed (source model) and the OCR numbers look
+// too good.
+func TestReference_WithoutCrossCheck(t *testing.T) {
+	e := labEntry()
+	e.ID = "e1"
+	e.File = core.File{FileName: "01_lab_report_2026-01-20_photo.png", MimeType: core.MimePNG}
+	e.Verification.CrossCheck = &core.CrossCheck{Model: "m", Agreed: []string{"documentDate", "issuer", "facts.f1", "facts.f2"}}
+	f := demoFile{Path: "photos/" + e.File.FileName, Name: e.File.FileName, Doc: "01_lab_report_2026-01-20"}
+	entries := []core.Entry{e}
+
+	ref, ok, err := reference(f, []demoFile{f}, entries, "")
+	if err != nil || !ok {
+		t.Fatalf("reference: %v, %v", ok, err)
+	}
+	if ref.Verification.CrossCheck != nil {
+		t.Errorf("reference keeps the cross-check %+v", ref.Verification.CrossCheck)
+	}
+	if entries[0].Verification.CrossCheck == nil {
+		t.Error("the entry itself was changed")
+	}
+
+	// Triglyceride is not in the words: OCR did not find it.
+	r := words("Labor Muster GmbH", "Befunddatum: 20.01.2026", "Gesamtcholesterin 232 mg/dl", "Triglyceride mg/dl")
+	now := time.Now()
+	got := measureRow("01", "photo", kindPhoto, ref, core.Verify(ref, r, now), core.Verify(withoutUnits(ref), r, now), r, time.Second)
+	if got.Facts != 1 || got.FactsTotal != 2 {
+		t.Errorf("facts %d of %d, want 1 of 2 (the value OCR did not find counts as missing)", got.Facts, got.FactsTotal)
+	}
+}
+
 func TestMeasureRow(t *testing.T) {
 	e := labEntry()
 	r := words("Labor Muster GmbH", "Befunddatum: 20.01.2026", "Gesamtcholesterin 232 mgjdl", "Triglyceride mg/dl")

@@ -196,6 +196,32 @@ func TestPipeline_Errors(t *testing.T) {
 	}
 }
 
+// CanRead says whether a program for the file type is set up: Tesseract
+// for photos, Poppler for PDFs (a scanned page needs Tesseract too, which
+// only reading shows).
+func TestPipeline_CanRead(t *testing.T) {
+	tests := []struct {
+		name string
+		p    *Pipeline
+		want map[string]bool
+	}{
+		{"both", &Pipeline{Engine: &fakeEngine{}, PDF: &fakePDF{}},
+			map[string]bool{core.MimeJPEG: true, core.MimePNG: true, core.MimeWebP: true, core.MimeHEIC: true, core.MimePDF: true, core.MimeText: false}},
+		{"Tesseract missing", &Pipeline{PDF: &fakePDF{}},
+			map[string]bool{core.MimeJPEG: false, core.MimePNG: false, core.MimeWebP: false, core.MimeHEIC: false, core.MimePDF: true}},
+		{"Poppler missing", &Pipeline{Engine: &fakeEngine{}},
+			map[string]bool{core.MimeJPEG: true, core.MimePDF: false}},
+		{"nothing", &Pipeline{}, map[string]bool{core.MimeJPEG: false, core.MimePDF: false}},
+	}
+	for _, tt := range tests {
+		for mime, want := range tt.want {
+			if got := tt.p.CanRead(mime); got != want {
+				t.Errorf("%s: CanRead(%s) = %v, want %v", tt.name, mime, got, want)
+			}
+		}
+	}
+}
+
 func TestHasTextLayer(t *testing.T) {
 	tests := map[string]bool{
 		"":                           false,

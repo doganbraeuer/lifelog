@@ -1,6 +1,11 @@
 package core
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
+)
 
 // SourceModel: a field was not found in the original, but a second reading
 // model read exactly the same value (CrossCheck). Only for fields, never
@@ -41,11 +46,12 @@ func (c *CrossCheck) agreed(field string) bool {
 
 // CompareReadings compares the checked entry of the first model with the
 // checked entry of the second (both from CheckExtraction, so both are
-// cleaned the same way). Date and issuer count if both are equal and set;
-// a fact counts if the second model has a fact of the same name with the
-// same value, unit and lab mark (normalized as for the verification:
-// "14,2" = "14.2", case and spaces do not count). Every fact of the second
-// model is used at most once, so two values of the same name stay apart.
+// cleaned the same way). Date and issuer count if both are equal and set
+// (the issuer normalized as for the verification); a fact counts if the
+// second model has a fact of the same name with the same value, unit and
+// lab mark, compared strictly (sameReading). Names are paired as for the
+// verification (normalizeKey). Every fact of the second model is used at
+// most once, so two values of the same name stay apart.
 func CompareReadings(first, second Entry, model string) CrossCheck {
 	c := CrossCheck{Model: model, Agreed: []string{}}
 	if first.DocumentDate != nil && second.DocumentDate != nil && *first.DocumentDate == *second.DocumentDate {
@@ -92,10 +98,50 @@ func CompareReadings(first, second Entry, model string) CrossCheck {
 	return c
 }
 
+// sameReading: the same value, unit and lab mark, compared strictly. A
+// value both models read the same counts as confirmed without being found
+// in the original, so the comparison must not even out what changes a
+// value: ".5" is not "5", "1 2" not "12", "<0,5" not "0,5", "-1" not "1",
+// "G/l" (cells) not "g/l" (grams), "!" not "no mark".
 func sameReading(a, b Fact) bool {
-	return normalizeKey(a.Value) == normalizeKey(b.Value) &&
-		normalizeKey(strOrEmpty(a.Unit)) == normalizeKey(strOrEmpty(b.Unit)) &&
-		normalizeKey(strOrEmpty(a.Flag)) == normalizeKey(strOrEmpty(b.Flag))
+	return sameValue(a.Value, b.Value) &&
+		sameUnit(strOrEmpty(a.Unit), strOrEmpty(b.Unit)) &&
+		strictText(strOrEmpty(a.Flag)) == strictText(strOrEmpty(b.Flag))
+}
+
+// strictText is the form in which the cross-check compares a value, unit or
+// mark: Unicode NFKC, whitespace at the edges removed and every run of
+// whitespace inside turned into one space, and a decimal comma between two
+// digits turned into a point ("14,2" = "14.2"). Nothing else: unlike
+// normalizeKey no punctuation is cut off, no words are joined, and case
+// stays. Signs, comparison signs (<, >, ≤, ≥), decimal places and marks
+// stay as they are.
+func strictText(s string) string {
+	r := []rune(strings.Join(strings.Fields(norm.NFKC.String(s)), " "))
+	for i := 1; i+1 < len(r); i++ {
+		if r[i] == ',' && unicode.IsDigit(r[i-1]) && unicode.IsDigit(r[i+1]) {
+			r[i] = '.'
+		}
+	}
+	return string(r)
+}
+
+// sameValue: strictly equal (strictText). A qualitative value, one without
+// any digit ("negativ", "Negativ"), is also equal regardless of case.
+func sameValue(a, b string) bool {
+	x, y := strictText(a), strictText(b)
+	if x == y {
+		return true
+	}
+	return !hasDigit(x) && !hasDigit(y) && strings.EqualFold(x, y)
+}
+
+// sameUnit: equal as the series group units (normalizeUnit, series.go):
+// the numerator keeps its case, the volume after "/" does not ("mg/dL" =
+// "mg/dl", but "G/l" ≠ "g/l"). Like there, spaces do not count and "µ" and
+// "u" before g, mol, U and IU are the same.
+func sameUnit(a, b string) bool {
+	return normalizeUnit(strictText(a)) == normalizeUnit(strictText(b))
 }
 
 // sameFactName: equal after normalizing. loose: also if exactly one of

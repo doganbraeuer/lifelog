@@ -8,6 +8,8 @@ import (
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
 	"lifelog/backend/internal/llm/fake"
+	"lifelog/backend/internal/ocr"
+	ocrfake "lifelog/backend/internal/ocr/fake"
 )
 
 // A synthetic JPEG: http.DetectContentType only looks at the first bytes.
@@ -191,6 +193,90 @@ func TestSecond_ScannedPDFCrossChecked(t *testing.T) {
 	}
 }
 
+// photoOCR is a recognizer that says which file types its programs can
+// read (like ocr.Pipeline.CanRead): here PDFs, but not photos (Tesseract
+// missing). A photo then gives ocr.ErrUnavailable, as in the pipeline.
+type photoOCR struct {
+	*ocrfake.Recognizer
+}
+
+func (photoOCR) CanRead(mimeType string) bool { return mimeType == core.MimePDF }
+
+// Without OCR for photos a photo stays unchecked, and the cross-check would
+// be paid for nothing: the second model does not start. Standing in for an
+// overloaded Gemini still works.
+func TestSecond_NoCrossCheckWithoutOCR(t *testing.T) {
+	for name, rec := range map[string]ocr.Recognizer{
+		"OCR_ENGINE=none":   nil,
+		"Tesseract missing": photoOCR{&ocrfake.Recognizer{Err: ocr.ErrUnavailable}},
+	} {
+		s := newSetup()
+		s.reader.Extraction = correctExtraction()
+		s.uploader.recognizer = rec
+		second := &fake.Reader{Extraction: correctExtraction()}
+		s = withSecond(s, second)
+		e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if second.Calls() != 0 || e.Verification.CrossCheck != nil {
+			t.Errorf("%s: second model calls %d, crossCheck %+v; want 0, nil", name, second.Calls(), e.Verification.CrossCheck)
+		}
+		if e.Verification.Status != core.VerificationUnchecked || e.Verification.Reason != core.ReasonOCRUnavailable {
+			t.Errorf("%s: verification %s/%s, want unchecked/ocr_unavailable", name, e.Verification.Status, e.Verification.Reason)
+		}
+
+		// Gemini overloaded: the second model still stands in.
+		s = newSetup()
+		s.reader.Err = llm.ErrUnavailable
+		s.uploader.recognizer = rec
+		second = &fake.Reader{Extraction: correctExtraction()}
+		s = withSecond(s, second)
+		e, err = s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+		if err != nil || e.Status != core.EntryReady || second.Calls() != 1 {
+			t.Errorf("%s, stand-in: err %v, status %s, second model calls %d; want nil, ready, 1", name, err, e.Status, second.Calls())
+		}
+	}
+}
+
+// smallFiles is a second model that refuses every file (like an image over
+// the Messages API's limit, claude.Claude.Accepts).
+type smallFiles struct {
+	*fake.Reader
+}
+
+func (smallFiles) Accepts(data []byte, mimeType string) bool { return false }
+
+// A file the second model does not accept is never sent to it: no
+// cross-check, and no stand-in (the first model's error stays, so the
+// worker waits).
+func TestSecond_FileItDoesNotAccept(t *testing.T) {
+	s := newSetup()
+	s.reader.Extraction = correctExtraction()
+	s.ocr.Result = ocrResult("Labor Muster GmbH\nHämoglobin 14,2 g/dl\nCRP <0,5 mg/l")
+	second := smallFiles{&fake.Reader{Extraction: correctExtraction()}}
+	s.uploader.WithSecondReader(second, "claude-test")
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Calls() != 0 || e.Verification.CrossCheck != nil || !core.NeedsReview(e) {
+		t.Errorf("second model calls %d, crossCheck %+v, needsReview %v; want 0, nil, true",
+			second.Calls(), e.Verification.CrossCheck, core.NeedsReview(e))
+	}
+
+	s = newSetup()
+	s.reader.Err = llm.ErrUnavailable
+	second = smallFiles{&fake.Reader{Extraction: correctExtraction()}}
+	s.uploader.WithSecondReader(second, "claude-test")
+	if _, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"}); !errors.Is(err, llm.ErrUnavailable) {
+		t.Errorf("stand-in: err = %v, want ErrUnavailable", err)
+	}
+	if second.Calls() != 0 {
+		t.Errorf("stand-in: second model calls %d, want 0", second.Calls())
+	}
+}
+
 // Text imports never go to the second model.
 func TestSecond_TextImportNotRead(t *testing.T) {
 	second := &fake.Reader{Extraction: extraction()}
@@ -250,12 +336,17 @@ func TestSecond_CrossCheckReadsValuesOnly(t *testing.T) {
 }
 
 // Only users who agreed to the consent naming the second provider: the
-// others keep Gemini alone, also when it is overloaded.
+// others keep Gemini alone, also when it is overloaded. Only a version that
+// is a real date counts: PUT /me/consent takes any text, and "v3" or
+// "2026-12-32" sort after "2026-12-12" as text.
 func TestSecond_OnlyWithConsent(t *testing.T) {
 	for _, tt := range []struct {
 		version string
 		calls   int
-	}{{"", 0}, {"2026-12-09", 0}, {"2026-12-12", 1}, {"2027-01-05", 1}} {
+	}{
+		{"", 0}, {"2026-12-09", 0}, {"2026-12-12", 1}, {"2027-01-05", 1},
+		{"v3", 0}, {"2026-12-32", 0}, {"2027-02-30", 0}, {"20261212", 0}, {"2026-12-12a", 0},
+	} {
 		s := newSetup()
 		s.reader.Extraction = correctExtraction()
 		second := &fake.Reader{Extraction: correctExtraction()}

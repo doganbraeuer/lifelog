@@ -62,7 +62,9 @@ const TypePrescription = "prescription"
 // facts of ready entries with a document date count, never those of a
 // prescription (a dose like "Ibuprofen 400 mg" is no lab value), and only
 // checked values: the field was found in the original (confirmed or
-// corrected_confirmed), or the user reviewed the entry.
+// corrected_confirmed), or read the same by two models (confirmed with
+// source model, decided so for the test weeks), or the user reviewed the
+// entry.
 //
 // One entry gives at most one point per series. If two of its facts fall
 // into the same series (a blood count and a urine status both with

@@ -50,6 +50,9 @@ type fieldCheckDoc struct {
 	Source     string        `bson:"source,omitempty"`
 	Confidence *int          `bson:"confidence,omitempty"`
 	Locations  []locationDoc `bson:"locations"`
+	// Recognized: the check of the recognized value, kept while a correction
+	// could not be checked (core.FieldCheck.Recognized). Not in the API.
+	Recognized *fieldCheckDoc `bson:"recognized,omitempty"`
 }
 
 // locationDoc: page 0 means a range in the full text (start, end).
@@ -87,16 +90,24 @@ func toVerificationDoc(v core.Verification) *verificationDoc {
 		d.CheckedAt = &t
 	}
 	for _, f := range v.Fields {
-		fd := fieldCheckDoc{Field: f.Field, Status: f.Status, Source: f.Source, Confidence: f.Confidence,
-			Locations: make([]locationDoc, 0, len(f.Locations))}
-		for _, l := range f.Locations {
-			fd.Locations = append(fd.Locations, locationDoc{
-				Page: l.Page, X: l.Box.X, Y: l.Box.Y, Width: l.Box.W, Height: l.Box.H, Start: l.Start, End: l.End,
-			})
-		}
-		d.Fields = append(d.Fields, fd)
+		d.Fields = append(d.Fields, toFieldCheckDoc(f))
 	}
 	return d
+}
+
+func toFieldCheckDoc(f core.FieldCheck) fieldCheckDoc {
+	fd := fieldCheckDoc{Field: f.Field, Status: f.Status, Source: f.Source, Confidence: f.Confidence,
+		Locations: make([]locationDoc, 0, len(f.Locations))}
+	for _, l := range f.Locations {
+		fd.Locations = append(fd.Locations, locationDoc{
+			Page: l.Page, X: l.Box.X, Y: l.Box.Y, Width: l.Box.W, Height: l.Box.H, Start: l.Start, End: l.End,
+		})
+	}
+	if f.Recognized != nil {
+		r := toFieldCheckDoc(*f.Recognized)
+		fd.Recognized = &r
+	}
+	return fd
 }
 
 // toCore: a missing verification becomes unchecked/not_run (API.md).
@@ -122,16 +133,24 @@ func (d *verificationDoc) toCore() core.Verification {
 		v.CheckedAt = &t
 	}
 	for _, fd := range d.Fields {
-		f := core.FieldCheck{Field: fd.Field, Status: fd.Status, Source: fd.Source, Confidence: fd.Confidence,
-			Locations: make([]core.Location, 0, len(fd.Locations))}
-		for _, l := range fd.Locations {
-			f.Locations = append(f.Locations, core.Location{
-				Page: l.Page, Box: core.Box{X: l.X, Y: l.Y, W: l.Width, H: l.Height}, Start: l.Start, End: l.End,
-			})
-		}
-		v.Fields = append(v.Fields, f)
+		v.Fields = append(v.Fields, fd.toCore())
 	}
 	return v
+}
+
+func (fd fieldCheckDoc) toCore() core.FieldCheck {
+	f := core.FieldCheck{Field: fd.Field, Status: fd.Status, Source: fd.Source, Confidence: fd.Confidence,
+		Locations: make([]core.Location, 0, len(fd.Locations))}
+	for _, l := range fd.Locations {
+		f.Locations = append(f.Locations, core.Location{
+			Page: l.Page, Box: core.Box{X: l.X, Y: l.Y, W: l.Width, H: l.Height}, Start: l.Start, End: l.End,
+		})
+	}
+	if fd.Recognized != nil {
+		r := fd.Recognized.toCore()
+		f.Recognized = &r
+	}
+	return f
 }
 
 // ocrDoc holds the words read from one original.
