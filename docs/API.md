@@ -652,7 +652,11 @@ it (`documentDate`, `issuer`, or for a fact `facts.<id>.value` or
 the original: `corrected_confirmed` or `corrected_unconfirmed`. Setting a
 field back to the recognized value removes the correction (section 2,
 rule 3), and the field is `confirmed` or `unconfirmed` again. A field set to
-`null` is no longer checked.
+`null` is no longer checked. If the stored words are missing (must not
+happen; since 2026-12-16), the corrected value cannot be searched: the field
+is `corrected_unconfirmed` without `source`, `confidence` and `locations`,
+and every other field keeps its result. Setting it back to the recognized
+value restores the result from before the correction.
 
 ### Routine suggestions (proposal, stage 2)
 

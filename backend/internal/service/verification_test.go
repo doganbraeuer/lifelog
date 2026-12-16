@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -17,11 +18,17 @@ import (
 // fieldStatus returns the status of one field of the verification.
 func fieldStatus(t *testing.T, v core.Verification, field string) string {
 	t.Helper()
+	return fieldCheck(t, v, field).Status
+}
+
+// fieldCheck returns one field of the verification.
+func fieldCheck(t *testing.T, v core.Verification, field string) core.FieldCheck {
+	t.Helper()
 	i := slices.IndexFunc(v.Fields, func(f core.FieldCheck) bool { return f.Field == field })
 	if i < 0 {
 		t.Fatalf("field %s missing in %+v", field, v.Fields)
 	}
-	return v.Fields[i].Status
+	return v.Fields[i]
 }
 
 func TestUpload_Verification(t *testing.T) {
@@ -331,7 +338,13 @@ func TestCorrect_TextImportUsesFullText(t *testing.T) {
 	}
 }
 
-func TestCorrect_WordsMissingKeepsVerification(t *testing.T) {
+// Without the stored words the corrected value cannot be searched: the
+// correction is saved, the corrected field becomes corrected_unconfirmed
+// (it must not keep the check of the old value), the others stay, and so
+// does checkedAt (nothing was checked). Changed on 2026-12-16: before, the
+// whole old verification was kept, so a corrected value inherited the
+// confirmation of the recognized one.
+func TestCorrect_WordsMissingUnconfirmsCorrectedField(t *testing.T) {
 	words := ocrResult("Leukozyten 6,8 G/l")
 	e := checkedEntry(words)
 	old := e.Verification
@@ -344,8 +357,69 @@ func TestCorrect_WordsMissingKeepsVerification(t *testing.T) {
 	if got.Facts[0].Value != "6,8" || len(s.saved) != 1 {
 		t.Error("correction not saved")
 	}
-	if !got.Verification.CheckedAt.Equal(*old.CheckedAt) {
-		t.Errorf("verification changed although the words are missing")
+	v := got.Verification
+	if !v.CheckedAt.Equal(*old.CheckedAt) {
+		t.Errorf("checkedAt %v, want %v (nothing was checked)", v.CheckedAt, old.CheckedAt)
+	}
+	if st := fieldStatus(t, v, "facts.f2"); st != core.FieldCorrectedUnconfirmed || v.Corrected != 1 {
+		t.Errorf("facts.f2 %s, corrected %d; want corrected_unconfirmed, 1", st, v.Corrected)
+	}
+	for _, field := range []string{"documentDate", "issuer"} {
+		if got, want := fieldStatus(t, v, field), fieldStatus(t, old, field); got != want {
+			t.Errorf("%s %s, want %s (unchanged)", field, got, want)
+		}
+	}
+	if fieldStatus(t, s.saved[0].Verification, "facts.f2") != core.FieldCorrectedUnconfirmed {
+		t.Error("verification not saved")
+	}
+}
+
+// The example of N2: both models read 5 (not found by OCR), the user
+// corrects it to 99 while the words are missing. 99 must not appear as
+// confirmed by the model; setting it back to 5 restores that confirmation,
+// and the date found by OCR gets its locations back.
+func TestCorrect_WordsMissingModelValue(t *testing.T) {
+	words := ocrResult("Labor Muster GmbH\nvom 14.10.2026\nKalium mmol/l")
+	e := checkedEntry(words)
+	e.File = core.File{MimeType: core.MimeJPEG}
+	e.Facts = []core.Fact{{ID: "f2", Name: "Kalium", Value: "5", Unit: ptr("mmol/l")}}
+	e.Verification.CrossCheck = &core.CrossCheck{Model: "claude-test", Agreed: []string{"documentDate", "issuer", "facts.f2"}}
+	e.Verification = core.Verify(e, words, time.Date(2026, 12, 12, 20, 0, 0, 0, time.UTC))
+	before := e.Verification
+	if f := fieldCheck(t, before, "facts.f2"); f.Status != core.FieldConfirmed || f.Source != core.SourceModel || core.NeedsReview(e) {
+		t.Fatalf("before: %+v, needsReview %v", f, core.NeedsReview(e))
+	}
+
+	s := &fakeCorrectionStore{entry: &e} // no words stored
+	c := newFixedCorrector(s)
+	corrected, err := c.Correct(context.Background(), testUser, idLab, core.Change{
+		DocumentDate: core.Nullable{Set: true, Value: ptr("2026-10-15")},
+		Facts:        []core.FactChange{{ID: "f2", Value: ptr("99")}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"documentDate", "facts.f2"} {
+		f := fieldCheck(t, corrected.Verification, field)
+		if f.Status != core.FieldCorrectedUnconfirmed || f.Source != "" || len(f.Locations) != 0 {
+			t.Errorf("%s after the correction: %+v, want corrected_unconfirmed without source and locations", field, f)
+		}
+	}
+	if !core.NeedsReview(corrected) || corrected.Verification.Confirmed != 1 {
+		t.Errorf("needsReview %v, confirmed %d; want true, 1 (the issuer)", core.NeedsReview(corrected), corrected.Verification.Confirmed)
+	}
+
+	s.entry = &corrected
+	back, err := c.Correct(context.Background(), testUser, idLab, core.Change{
+		DocumentDate: core.Nullable{Set: true, Value: ptr("2026-10-14")},
+		Facts:        []core.FactChange{{ID: "f2", Value: ptr("5")}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(back.Verification.Fields, before.Fields) || back.Verification.Confirmed != before.Confirmed ||
+		back.Verification.Corrected != 0 || core.NeedsReview(back) {
+		t.Errorf("after reset: %+v\nwant fields %+v", back.Verification, before.Fields)
 	}
 }
 

@@ -285,6 +285,31 @@ func TestVerificationDoc_CrossCheck(t *testing.T) {
 	}
 }
 
+// The check of the recognized value, kept while a correction could not be
+// checked (core.VerifyWithoutWords), survives BSON; without one the field
+// is left out.
+func TestVerificationDoc_Recognized(t *testing.T) {
+	v := sampleVerification()
+	raw, _ := bson.Marshal(toVerificationDoc(v))
+	if strings.Contains(string(raw), "recognized") {
+		t.Error("no kept check: field must be left out")
+	}
+	kept := v.Fields[0]
+	kept.Status = core.FieldConfirmed
+	v.Fields[0] = core.FieldCheck{Field: "facts.f1", Status: core.FieldCorrectedUnconfirmed, Locations: []core.Location{}, Recognized: &kept}
+	raw, err := bson.Marshal(toVerificationDoc(v))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read verificationDoc
+	if err := bson.Unmarshal(raw, &read); err != nil {
+		t.Fatal(err)
+	}
+	if got := read.toCore(); !reflect.DeepEqual(got, v) {
+		t.Errorf("got %+v, want %+v", got, v)
+	}
+}
+
 // nameRowRule is stored only when true and survives BSON.
 func TestVerificationDoc_NameRowRule(t *testing.T) {
 	v := sampleVerification()

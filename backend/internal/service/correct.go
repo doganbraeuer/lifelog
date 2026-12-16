@@ -66,7 +66,7 @@ func (c *Corrector) Correct(ctx context.Context, userID, id string, ch core.Chan
 		return updated, nil
 	}
 
-	updated.Verification, err = c.reverify(ctx, userID, updated, now)
+	updated.Verification, err = c.reverify(ctx, userID, updated, changed, now)
 	if err != nil {
 		return core.Entry{}, err
 	}
@@ -155,9 +155,11 @@ func (c *Corrector) Review(ctx context.Context, userID, id string) (core.Entry, 
 //   - File: against the words stored at upload (collection ocr).
 //
 // If the words of a checked entry are missing (must not happen: the upload
-// stores them before the entry), the old verification is kept and a
-// warning logged; the correction itself is still saved.
-func (c *Corrector) reverify(ctx context.Context, userID string, e core.Entry, now time.Time) (core.Verification, error) {
+// stores them before the entry), a warning is logged and the changed fields
+// cannot be checked: core.VerifyWithoutWords makes a corrected field
+// corrected_unconfirmed and keeps every other field. The correction itself
+// is still saved.
+func (c *Corrector) reverify(ctx context.Context, userID string, e core.Entry, changed []string, now time.Time) (core.Verification, error) {
 	old := e.Verification
 	if old.Status != core.VerificationChecked {
 		return old, nil
@@ -170,8 +172,8 @@ func (c *Corrector) reverify(ctx context.Context, userID string, e core.Entry, n
 		return core.Verification{}, err
 	}
 	if !found {
-		slog.Warn("ocr words missing, verification not updated", "entry", e.ID)
-		return old, nil
+		slog.Warn("ocr words missing, changed fields not checked", "entry", e.ID, "fields", changed)
+		return core.VerifyWithoutWords(e, changed), nil
 	}
 	return core.Verify(e, words, now), nil
 }

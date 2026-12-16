@@ -89,6 +89,12 @@ type FieldCheck struct {
 	Source     string // how it was found: source of the first location; empty if not found
 	Confidence *int   // lowest OCR confidence of the matched OCR words; nil if there are none
 	Locations  []Location
+	// Recognized: the check of the recognized value, kept while the field is
+	// corrected but its new value could not be searched, because the words
+	// of the original were missing (VerifyWithoutWords). Setting the field
+	// back to the recognized value restores it; Verify drops it. nil
+	// otherwise. Stored, not part of the API response.
+	Recognized *FieldCheck
 }
 
 // Location is a place in the original: a rectangle on a page (file) or a
@@ -237,8 +243,14 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 		}
 		add("facts."+f.ID, head(all), all)
 	}
+	v.count()
+	return v
+}
 
+// count sets Total, Confirmed and Corrected from the fields.
+func (v *Verification) count() {
 	v.Total = len(v.Fields)
+	v.Confirmed, v.Corrected = 0, 0
 	for _, fc := range v.Fields {
 		switch fc.Status {
 		case FieldConfirmed:
@@ -250,7 +262,6 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 			v.Corrected++
 		}
 	}
-	return v
 }
 
 // corrected: does e.Corrections hold an item for this field? For a fact
