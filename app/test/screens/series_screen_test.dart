@@ -6,8 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/series.dart';
-import 'package:lifelog/screens/series_screen.dart'
-    show SeriesDetailScreen, SeriesScreen;
+import 'package:lifelog/screens/series_screen.dart';
 
 import '../helpers.dart';
 import '../l10n/frame_language_test.dart' show usePhoneInEnglish;
@@ -222,6 +221,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(mock.lists, before + 1);
     expect(find.text('120/80 mmHg'), findsOneWidget);
+  });
+
+  testWidgets('a failed refresh shows the error alongside the last list', (
+    tester,
+  ) async {
+    final mock = fastMock();
+    await openSeries(tester, mock);
+    final state = tester.state<SeriesScreenState>(find.byType(SeriesScreen));
+    mock.simulateError = true;
+    await state.reload();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Blutdruck (mmHg)'), findsOneWidget);
+    expect(find.text(de.errorInternal), findsOneWidget);
+    mock.simulateError = false;
+    await tapAndSettle(tester, find.text(de.commonTryAgain));
+    expect(find.text(de.errorInternal), findsNothing);
+  });
+
+  testWidgets('a failed refresh keeps the chart until retry succeeds', (
+    tester,
+  ) async {
+    final mock = fastMock();
+    await openSeries(tester, mock);
+    final state = tester.state<SeriesScreenState>(find.byType(SeriesScreen));
+    await tapAndSettle(tester, find.text('Blutdruck (mmHg)'));
+    await mock.deleteEntry(noteId);
+    mock.simulateError = true;
+    await state.reload();
+    await tester.pumpAndSettle();
+    expect(find.byType(LineChart), findsOneWidget);
+    expect(find.text(de.errorInternal), findsOneWidget);
+
+    mock.simulateError = false;
+    await tapAndSettle(tester, find.text(de.commonTryAgain));
+    expect(find.byType(SeriesScreen), findsOneWidget);
+    expect(find.text('Blutdruck (mmHg)'), findsNothing);
+    expect(find.text(de.errorInternal), findsNothing);
   });
 
   testWidgets('list: name, unit, count and latest value as printed', (

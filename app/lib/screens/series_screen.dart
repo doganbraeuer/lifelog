@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../model/plain_date.dart';
@@ -37,12 +38,13 @@ class SeriesScreen extends StatefulWidget {
   State<SeriesScreen> createState() => SeriesScreenState();
 }
 
+typedef _SeriesResult = ({List<Series>? series, ApiException? error});
+
 class SeriesScreenState extends State<SeriesScreen> {
   // The list and the detail on top of it share the same response.
-  final _data = ValueNotifier<List<Series>?>(null);
-  List<Series>? get _series => _data.value;
+  final _data = ValueNotifier<_SeriesResult>((series: null, error: null));
+  List<Series>? get _series => _data.value.series;
   var _stale = false;
-  ApiException? _error;
   var _loading = false;
 
   /// Only the last of several overlapping loads counts.
@@ -79,19 +81,19 @@ class SeriesScreenState extends State<SeriesScreen> {
     final number = ++_requestNumber;
     setState(() {
       _loading = true;
-      _error = null;
+      _data.value = (series: _series, error: null);
     });
     try {
       final series = await widget.api.listSeries(module: widget.moduleId);
       if (!mounted || number != _requestNumber) return;
       setState(() {
-        _data.value = series;
+        _data.value = (series: series, error: null);
         _loading = false;
       });
     } on ApiException catch (error) {
       if (!mounted || number != _requestNumber) return;
       setState(() {
-        _error = error;
+        _data.value = (series: _series, error: error);
         _loading = false;
       });
     }
@@ -100,9 +102,10 @@ class SeriesScreenState extends State<SeriesScreen> {
   void _open(Series series) {
     openPage<void>(
       context,
-      SeriesDetailScreen(
+      SeriesDetailScreen._(
+        _data,
         series: series,
-        data: _data,
+        onRetry: reload,
         openEntry: widget.openEntry,
       ),
     );
@@ -130,13 +133,15 @@ class SeriesScreenState extends State<SeriesScreen> {
   }
 
   Widget _body() {
-    if (_error case final error? when _series == null) {
-      return ErrorView(error: error, onRetry: reload);
-    }
-    final series = _series;
+    final (:series, :error) = _data.value;
     if (series == null) {
+      if (error != null) return ErrorView(error: error, onRetry: reload);
       return const Center(child: CircularProgressIndicator());
     }
+    return _withReloadError(context, error, reload, _list(series));
+  }
+
+  Widget _list(List<Series> series) {
     if (series.isEmpty) {
       return RefreshIndicator(onRefresh: reload, child: const _EmptySeries());
     }
@@ -176,6 +181,36 @@ class SeriesScreenState extends State<SeriesScreen> {
     );
   }
 }
+
+/// A failed reload leaves the last list or chart visible below the error.
+Widget _withReloadError(
+  BuildContext context,
+  ApiException? error,
+  VoidCallback onRetry,
+  Widget child,
+) => Column(
+  children: [
+    if (error != null)
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height / 3,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              Text(errorText(context.l10n, error), textAlign: TextAlign.center),
+              TextButton(
+                onPressed: onRetry,
+                child: Text(context.l10n.commonTryAgain),
+              ),
+            ],
+          ),
+        ),
+      ),
+    Expanded(child: child),
+  ],
+);
 
 /// „Hämoglobin (g/dl)“, or the name alone without a unit.
 String _titleWithUnit(Series s) =>
@@ -217,15 +252,16 @@ class _EmptySeries extends StatelessWidget {
 /// One series: the chart of the values with a number, then every value as
 /// printed (newest first). A tap on a point or a row opens the entry.
 class SeriesDetailScreen extends StatefulWidget {
-  const SeriesDetailScreen({
-    super.key,
+  const SeriesDetailScreen._(
+    this._data, {
     required this.series,
-    required this.data,
+    required this.onRetry,
     required this.openEntry,
   });
 
   final Series series;
-  final ValueListenable<List<Series>?> data;
+  final ValueListenable<_SeriesResult> _data;
+  final VoidCallback onRetry;
   final Future<void> Function(String entryId) openEntry;
 
   @override
@@ -238,21 +274,21 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
   @override
   void initState() {
     super.initState();
-    widget.data.addListener(_resolve);
+    widget._data.addListener(_resolve);
   }
 
   @override
   void dispose() {
-    widget.data.removeListener(_resolve);
+    widget._data.removeListener(_resolve);
     super.dispose();
   }
 
   void _resolve() {
-    final list = widget.data.value;
+    final list = widget._data.value.series;
     if (list == null) return;
     final current = list.where((s) => s.key == widget.series.key).firstOrNull;
     if (current != null) {
-      if (current != _series) setState(() => _series = current);
+      setState(() => _series = current);
     } else if (ModalRoute.isCurrentOf(context) == true) {
       // Fewer than two points, or a different key after a correction.
       Navigator.of(context).pop();
@@ -268,15 +304,24 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(_titleWithUnit(_series))),
+      body: _body(),
+    );
+  }
+
+  Widget _body() {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context);
     final series = _series;
     final drawn = series.numeric;
     final flagged = drawn.any((p) => p.flag != null);
-    return Scaffold(
-      appBar: AppBar(title: Text(_titleWithUnit(series))),
-      body: ListView(
+    return _withReloadError(
+      context,
+      widget._data.value.error,
+      widget.onRetry,
+      ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           if (drawn.length >= 2)
