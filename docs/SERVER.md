@@ -14,11 +14,13 @@ team's password manager only.
 | Database | MongoDB Atlas, own project `lifelog-test`, M0 cluster in Frankfurt, database `lifelog_test`; user `lifelog-server` with `readWrite` and user `lifelog-backup` with `read`, both on that database only; network access only from the server's IPv4 address |
 | Backup | nightly at about 03:15, encrypted with `age`, kept 14 days on the server (below) |
 | Model | Gemini API, paid tier (Google does not use the content to improve its products), spend cap 20 € per month; key restricted to the Gemini API and to the server's IPv4 and IPv6 address |
+| Second reading model | Anthropic API (Claude, `ANTHROPIC_API_KEY`), since 2026-12-12: reads photos and scans a second time, only for users with consent version `2026-12-12` or later (docs/API.md, "Second reading model"); monthly limit of the Anthropic workspace set, managed by Dogan |
 
 ```
 App ──HTTPS──▶ Caddy :443 ──▶ lifelog-server 127.0.0.1:8080 ──▶ MongoDB Atlas (TLS)
                 (Let's Encrypt,                              └──▶ Gemini API (TLS)
-                 HSTS)                                         └──▶ tesseract, pdftotext, ffmpeg (local)
+                 HSTS)                                         └──▶ Anthropic API (TLS), second reading model
+                                                               └──▶ tesseract, pdftotext, ffmpeg (local)
 ```
 
 ## Security measures
@@ -61,7 +63,17 @@ SPEECH_ENGINE=gemini
 ADDRESS=127.0.0.1
 PORT=8080
 TRUSTED_PROXIES=127.0.0.1,::1
+ANTHROPIC_API_KEY=…
+SECOND_MODEL=claude-sonnet-5-5
+SECOND_MODEL_CONSENT=2026-12-12
 ```
+
+`SECOND_MODEL` and `SECOND_MODEL_CONSENT` are the defaults of
+`backend/internal/config` and may be left out. If set,
+`SECOND_MODEL_CONSENT` must be a valid date `YYYY-MM-DD`, not earlier than
+`2026-12-12` (the first consent text that names Anthropic); otherwise the
+backend does not start. Without `ANTHROPIC_API_KEY` the second reading
+model is off.
 
 `GEMINI_MODEL` is Flash-Lite since 2026-11-22: that evening gemini-3.8-flash
 answered 503, gemini-3.6-flash took 49 s and gemini-3.5-flash did not answer
@@ -181,7 +193,8 @@ sudo journalctl -u lifelog --no-pager | grep 'upload worker'   # entry ID, step,
 
 The daily limit for uploads is off by default (`LIMIT_UPLOADS_PER_DAY`
 missing or `0`); a number in `/etc/lifelog/lifelog.env` switches it on.
-The spend cap of the Gemini account stays the protection of the budget.
+The spend cap of the Gemini account and the monthly limit of the Anthropic
+workspace (set, managed by Dogan) stay the protection of the budget.
 
 Deploy backend and app together when the app needs new endpoints: first
 the backend (the old app keeps working with it), then the new APK. Raise
@@ -349,6 +362,7 @@ is on the bypass list, also not the owner.
 - [ ] The log contains no texts, transcripts, tokens or keys
 - [ ] Atlas: network access only the server address; user only `readWrite` on `lifelog_test`
 - [ ] Gemini key: only the Gemini API, only the server addresses; spend cap set
+- [ ] Anthropic key: only in `/etc/lifelog/lifelog.env`; monthly limit of the workspace set; after a start the log says `second reading model` with model and consent version (`sudo journalctl -u lifelog -n 50 --no-pager | grep 'second reading model'`)
 - [ ] `curl -sI http://lifelog-test.duckdns.org`: 308 to HTTPS, no `Server` header
 - [ ] `systemctl list-timers lifelog-backup.timer`: next run set; last run „backup ok“
 - [ ] `sudo ls -l /etc/lifelog-backup/`: `mongodump.yaml` 640 root:lifelog-backup; no private key on the server
