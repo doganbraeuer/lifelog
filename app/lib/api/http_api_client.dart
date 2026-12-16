@@ -563,6 +563,13 @@ class HttpApiClient implements ApiClient {
     Duration timeout, {
     Set<int> alsoAccept = const {},
   }) async {
+    const offline = ApiException(
+      code: ErrorCode.networkError,
+      message:
+          'Keine Verbindung zum Server. '
+          'Bitte prüfe die Internetverbindung.',
+      details: {'cause': ErrorCause.offline},
+    );
     final http.Response response;
     try {
       response = await request().timeout(timeout);
@@ -575,13 +582,10 @@ class HttpApiClient implements ApiClient {
         details: {'cause': ErrorCause.timeout},
       );
     } on http.ClientException {
-      throw const ApiException(
-        code: ErrorCode.networkError,
-        message:
-            'Keine Verbindung zum Server. '
-            'Bitte prüfe die Internetverbindung.',
-        details: {'cause': ErrorCause.offline},
-      );
+      throw offline;
+    } on Exception {
+      // Some transports pass TLS and socket exceptions through unwrapped.
+      throw offline;
     }
     if ((response.statusCode >= 200 && response.statusCode < 300) ||
         alsoAccept.contains(response.statusCode)) {

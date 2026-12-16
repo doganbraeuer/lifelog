@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show CertificateException, HandshakeException, SocketException;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -183,6 +184,27 @@ void main() {
       }
       fail('ApiException expected');
     }
+
+    for (final exception in [
+      HandshakeException('TLS handshake failed'),
+      CertificateException('invalid certificate'),
+      const SocketException('offline'),
+    ]) {
+      test(
+        '${exception.runtimeType}: NETWORK_ERROR with cause offline',
+        () async {
+          final api = client((_) async => throw exception);
+          final error = await errorOf(api.getEntry(labReportId));
+          expect(error.code, ErrorCode.networkError);
+          expect(error.cause, ErrorCause.offline);
+        },
+      );
+    }
+
+    test('programming errors escape the transport handler', () async {
+      final api = client((_) async => throw TypeError());
+      await expectLater(api.getEntry(labReportId), throwsA(isA<TypeError>()));
+    });
 
     test('no connection: cause offline, timeout: cause timeout', () async {
       final offline = await errorOf(
