@@ -1,0 +1,36 @@
+{
+ "documentDate": "2026-10-20",
+ "issuer": "Labor Muster GmbH",
+ "facts": [
+  {
+   "name": "Kreatinin",
+   "value": "0,95",
+   "unit": "mg/dl",
+   "flag": "H"
+  },
+  {
+   "name": "Glukose",
+   "value": "92",
+   "unit": "mg/dl",
+   "flag": ""
+  },
+  {
+   "name": "Natrium",
+   "value": "140",
+   "unit": "mmol/l",
+   "flag": ""
+  },
+  {
+   "name": "Kalium",
+   "value": "4,1",
+   "unit": "mmol/l",
+   "flag": ""
+  },
+  {
+   "name": "Albumin",
+   "value": "4,4",
+   "unit": "g/dl",
+   "flag": ""
+  }
+ ]
+}
