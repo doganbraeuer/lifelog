@@ -1,8 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../l10n/error_texts.dart';
 import '../l10n/formats.dart';
 import '../l10n/l10n.dart';
 import '../model/plain_date.dart';
@@ -22,10 +26,12 @@ class SeriesScreen extends StatefulWidget {
     required this.api,
     required this.moduleId,
     required this.openEntry,
+    this.visible = true,
   });
 
   final ApiClient api;
   final String moduleId;
+  final bool visible;
 
   /// Opens an entry on top of this page (a point of a chart).
   final Future<void> Function(String entryId) openEntry;
@@ -34,9 +40,13 @@ class SeriesScreen extends StatefulWidget {
   State<SeriesScreen> createState() => SeriesScreenState();
 }
 
+typedef _SeriesResult = ({List<Series>? series, ApiException? error});
+
 class SeriesScreenState extends State<SeriesScreen> {
-  List<Series>? _series;
-  ApiException? _error;
+  // The list and the detail on top of it share the same response.
+  final _data = ValueNotifier<_SeriesResult>((series: null, error: null));
+  List<Series>? get _series => _data.value.series;
+  var _stale = false;
   var _loading = false;
 
   /// Only the last of several overlapping loads counts.
@@ -48,37 +58,59 @@ class SeriesScreenState extends State<SeriesScreen> {
     reload();
   }
 
+  @override
+  void dispose() {
+    _data.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(SeriesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_stale && widget.visible && !oldWidget.visible) reload();
+  }
+
+  /// Changes while the tab is hidden need just one load when it returns.
+  void markStale() {
+    _stale = true;
+    if (widget.visible) reload();
+  }
+
   /// Loads the series again. Public, so that the shell can refresh it after
   /// an upload or a correction.
   Future<void> reload() async {
+    _stale = false;
     final number = ++_requestNumber;
     setState(() {
       _loading = true;
-      _error = null;
+      _data.value = (series: _series, error: null);
     });
     try {
       final series = await widget.api.listSeries(module: widget.moduleId);
       if (!mounted || number != _requestNumber) return;
       setState(() {
-        _series = series;
+        _data.value = (series: series, error: null);
         _loading = false;
       });
     } on ApiException catch (error) {
       if (!mounted || number != _requestNumber) return;
       setState(() {
-        _error = error;
+        _data.value = (series: _series, error: error);
         _loading = false;
       });
     }
   }
 
-  Future<void> _open(Series series) async {
-    await openPage<void>(
+  void _open(Series series) {
+    openPage<void>(
       context,
-      SeriesDetailScreen(series: series, openEntry: widget.openEntry),
+      SeriesDetailScreen._(
+        _data,
+        series: series,
+        onRetry: reload,
+        openEntry: widget.openEntry,
+      ),
     );
-    // A correction in an entry opened from the chart changes the series.
-    await reload();
   }
 
   @override
@@ -103,13 +135,15 @@ class SeriesScreenState extends State<SeriesScreen> {
   }
 
   Widget _body() {
-    if (_error case final error? when _series == null) {
-      return ErrorView(error: error, onRetry: reload);
-    }
-    final series = _series;
+    final (:series, :error) = _data.value;
     if (series == null) {
+      if (error != null) return ErrorView(error: error, onRetry: reload);
       return const Center(child: CircularProgressIndicator());
     }
+    return _withReloadError(context, error, reload, _list(series));
+  }
+
+  Widget _list(List<Series> series) {
     if (series.isEmpty) {
       return RefreshIndicator(onRefresh: reload, child: const _EmptySeries());
     }
@@ -150,6 +184,36 @@ class SeriesScreenState extends State<SeriesScreen> {
   }
 }
 
+/// A failed reload leaves the last list or chart visible below the error.
+Widget _withReloadError(
+  BuildContext context,
+  ApiException? error,
+  VoidCallback onRetry,
+  Widget child,
+) => Column(
+  children: [
+    if (error != null)
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height / 3,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              Text(errorText(context.l10n, error), textAlign: TextAlign.center),
+              TextButton(
+                onPressed: onRetry,
+                child: Text(context.l10n.commonTryAgain),
+              ),
+            ],
+          ),
+        ),
+      ),
+    Expanded(child: child),
+  ],
+);
+
 /// „Hämoglobin (g/dl)“, or the name alone without a unit.
 String _titleWithUnit(Series s) =>
     s.unit == null ? s.name : '${s.name} (${s.unit})';
@@ -189,26 +253,77 @@ class _EmptySeries extends StatelessWidget {
 
 /// One series: the chart of the values with a number, then every value as
 /// printed (newest first). A tap on a point or a row opens the entry.
-class SeriesDetailScreen extends StatelessWidget {
-  const SeriesDetailScreen({
-    super.key,
+class SeriesDetailScreen extends StatefulWidget {
+  const SeriesDetailScreen._(
+    this._data, {
     required this.series,
+    required this.onRetry,
     required this.openEntry,
   });
 
   final Series series;
+  final ValueListenable<_SeriesResult> _data;
+  final VoidCallback onRetry;
   final Future<void> Function(String entryId) openEntry;
 
   @override
+  State<SeriesDetailScreen> createState() => _SeriesDetailScreenState();
+}
+
+class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
+  late Series _series = widget.series;
+
+  @override
+  void initState() {
+    super.initState();
+    widget._data.addListener(_resolve);
+  }
+
+  @override
+  void dispose() {
+    widget._data.removeListener(_resolve);
+    super.dispose();
+  }
+
+  void _resolve() {
+    final list = widget._data.value.series;
+    if (list == null) return;
+    final current = list.where((s) => s.key == widget.series.key).firstOrNull;
+    if (current != null) {
+      setState(() => _series = current);
+    } else if (ModalRoute.isCurrentOf(context) == true) {
+      // Fewer than two points, or a different key after a correction.
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _openEntry(String id) async {
+    await widget.openEntry(id);
+    // A background reload may have removed the series while the entry
+    // was on top. Never pop the entry itself.
+    if (mounted) _resolve();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(_titleWithUnit(_series))),
+      body: _body(),
+    );
+  }
+
+  Widget _body() {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context);
+    final series = _series;
     final drawn = series.numeric;
     final flagged = drawn.any((p) => p.flag != null);
-    return Scaffold(
-      appBar: AppBar(title: Text(_titleWithUnit(series))),
-      body: ListView(
+    return _withReloadError(
+      context,
+      widget._data.value.error,
+      widget.onRetry,
+      ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           if (drawn.length >= 2)
@@ -219,7 +334,7 @@ class SeriesDetailScreen extends StatelessWidget {
                 excludeSemantics: true,
                 child: SizedBox(
                   height: 240,
-                  child: SeriesChart(series: series, onTapPoint: openEntry),
+                  child: SeriesChart(series: series, onTapPoint: _openEntry),
                 ),
               ),
             )
@@ -285,7 +400,7 @@ class SeriesDetailScreen extends StatelessWidget {
                 ].join(' · '),
               ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => openEntry(p.entryId),
+              onTap: () => _openEntry(p.entryId),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -356,6 +471,29 @@ class _FlagChip extends StatelessWidget {
   }
 }
 
+/// At most five intervals across the chart. Use a step of 1, 2 or 5
+/// times a power of ten, no finer than the four decimals we can show.
+({double interval, int digits}) _valueTicks(double range) {
+  final target = range / 5;
+  var unit = 1.0;
+  var digits = 0;
+  while (target < unit && digits < 4) {
+    unit /= 10;
+    digits++;
+  }
+  while (10 * unit < target) {
+    unit *= 10;
+  }
+  final interval = [
+    unit,
+    2 * unit,
+    5 * unit,
+    10 * unit,
+  ].firstWhere((step) => step >= target);
+  if (digits > 0 && interval == 10 * unit) digits--;
+  return (interval: interval, digits: digits);
+}
+
 /// The line chart of a series: the values with a number over their dates,
 /// the band of the reference ranges if every drawn point has one, and the
 /// points the lab marked in the error color. No trend line, no average.
@@ -374,15 +512,12 @@ class SeriesChart extends StatelessWidget {
       DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch /
       Duration.millisecondsPerDay;
 
-  static PlainDate dateOfDay(double day) => PlainDate.fromDateTime(
-    DateTime.fromMillisecondsSinceEpoch(
-      (day.round() * Duration.millisecondsPerDay),
-      isUtc: true,
-    ),
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => _chart(context, constraints.maxWidth),
   );
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _chart(BuildContext context, double width) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final locale = Localizations.localeOf(context);
@@ -416,6 +551,11 @@ class SeriesChart extends StatelessWidget {
         : (maxY - minY) * 0.1;
     minY -= pad;
     maxY += pad;
+    final (:interval, :digits) = _valueTicks(maxY - minY);
+    String valueLabel(double value) => formatLocalizedAmount(
+      double.parse(value.toStringAsFixed(digits)),
+      locale,
+    );
 
     LineChartBarData edge(double Function(SeriesPoint) y) => LineChartBarData(
       spots: [for (final p in drawn) FlSpot(dayOf(p.date), y(p))],
@@ -425,6 +565,45 @@ class SeriesChart extends StatelessWidget {
     );
 
     final small = theme.textTheme.bodySmall;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    Size measure(String label) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: small),
+        textDirection: direction,
+        textScaler: scaler,
+        locale: locale,
+      )..layout();
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    }
+
+    // Measure the labels between the padded edges, including any sign
+    // and thousands separators. The grid is anchored at zero.
+    var valueWidth = 0.0;
+    final firstTick = (minY / interval).floor() + 1;
+    final lastTick = (maxY / interval).ceil() - 1;
+    for (var tick = firstTick; tick <= lastTick; tick++) {
+      valueWidth = math.max(
+        valueWidth,
+        measure(valueLabel(tick * interval)).width,
+      );
+    }
+    const gap = 6.0;
+    final firstDate = formatDate(drawn.first.date, locale);
+    final lastDate = formatDate(drawn.last.date, locale);
+    final firstSize = measure(firstDate);
+    final lastSize = measure(lastDate);
+    final dateHeight = math
+        .max(firstSize.height, lastSize.height)
+        .ceilToDouble();
+    final left = math.min(valueWidth.ceilToDouble() + gap, width / 2);
+    // Both dates sit one gap inside the plot. Only move the last date
+    // down if their labels would overlap on one line.
+    final twoRows =
+        firstDay != lastDay &&
+        firstSize.width + lastSize.width + 2 * gap > width - left;
     return LineChart(
       LineChartData(
         minX: minX,
@@ -476,7 +655,10 @@ class SeriesChart extends StatelessWidget {
               color: _bandColor(colors),
             ),
         ],
-        gridData: const FlGridData(drawVerticalLine: false),
+        gridData: FlGridData(
+          drawVerticalLine: false,
+          horizontalInterval: interval,
+        ),
         borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(
@@ -488,19 +670,14 @@ class SeriesChart extends StatelessWidget {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 48,
+              reservedSize: left,
+              interval: interval,
               // Not at the padded edges: there the label would be an odd
               // number (140,3) right on top of a round one.
               getTitlesWidget: (value, meta) =>
                   value == meta.min || value == meta.max
                   ? const SizedBox.shrink()
-                  : Text(
-                      formatLocalizedAmount(
-                        double.parse(value.toStringAsFixed(2)),
-                        locale,
-                      ),
-                      style: small,
-                    ),
+                  : Text(valueLabel(value), style: small),
             ),
           ),
           // Only the first and the last date of a value, kept inside the
@@ -509,19 +686,26 @@ class SeriesChart extends StatelessWidget {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 28,
+              reservedSize: (twoRows ? 2 : 1) * dateHeight + gap,
               interval: 1,
               getTitlesWidget: (value, meta) {
                 final day = value.round();
                 if (value != day || (day != firstDay && day != lastDay)) {
                   return const SizedBox.shrink();
                 }
+                // SideTitleWidget remembers the first width it measured.
+                // Measure again if the text size or the language changes.
+                final size = day == firstDay ? firstSize : lastSize;
                 return SideTitleWidget(
+                  key: ValueKey((day, size)),
                   meta: meta,
-                  space: 6,
-                  fitInside: SideTitleFitInsideData.fromTitleMeta(meta),
+                  space: gap + (twoRows && day == lastDay ? dateHeight : 0),
+                  fitInside: SideTitleFitInsideData.fromTitleMeta(
+                    meta,
+                    distanceFromEdge: gap,
+                  ),
                   child: Text(
-                    formatDate(dateOfDay(value), locale),
+                    day == firstDay ? firstDate : lastDate,
                     style: small,
                   ),
                 );

@@ -9,6 +9,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
@@ -17,6 +18,7 @@ import 'package:lifelog/l10n/app_localizations.dart';
 import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/plain_date.dart';
+import 'package:lifelog/model/series.dart';
 import 'package:lifelog/model/verification.dart';
 import 'package:lifelog/screens/entry_screen.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
@@ -26,6 +28,7 @@ import '../l10n/timeline_language_test.dart' show LimitAfterOneRetryMock;
 import 'background_timeline_test.dart' show CountingMock, uploadInBackground;
 import 'frame_overflow_test.dart' show scrollToEnd, useSmallPhone;
 import 'routine_overflow_test.dart' show loadRoboto, tap;
+import 'series_screen_test.dart' show SeriesMock, point;
 
 /// A screen and how to show it with the texts of a language.
 class TimelineCase {
@@ -259,7 +262,67 @@ Future<CrowdedMock> crowdedMock() async {
   return mock;
 }
 
+/// Six-digit counts give the value axis a wider label than blood pressure.
+Future<void> showValues(WidgetTester tester, AppLocalizations l) async {
+  final counts = Series(
+    key: 'thrombozyten|/µl',
+    name: 'Thrombozyten',
+    unit: '/µl',
+    points: [
+      point('2026-03-01', '180000', unit: '/µl', number: 180000),
+      point('2026-10-14', '250000', unit: '/µl', number: 250000),
+    ],
+  );
+  await showTimeline(tester, l, mock: SeriesMock([counts]));
+  await tap(
+    tester,
+    find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text(l.navSeries),
+    ),
+  );
+  expect(find.text('Thrombozyten (/µl)'), findsOneWidget);
+}
+
 final cases = [
+  TimelineCase('Values: list', showValues),
+  TimelineCase('Values: detail with wide axis labels', (tester, l) async {
+    await showValues(tester, l);
+    await tap(tester, find.text('Thrombozyten (/µl)'));
+    final chart = find.byType(LineChart);
+    final dates = find.descendant(
+      of: chart,
+      matching: find.byType(SideTitleWidget),
+    );
+    expect(dates, findsNWidgets(2));
+    final first = tester.getRect(
+      find.descendant(of: dates.first, matching: find.byType(Text)),
+    );
+    final last = tester.getRect(
+      find.descendant(of: dates.last, matching: find.byType(Text)),
+    );
+    expect(
+      first.overlaps(last),
+      isFalse,
+      reason: 'Date labels: $first and $last',
+    );
+    if (tester.platformDispatcher.textScaleFactor < 2) {
+      expect(first.top, last.top, reason: 'Both dates fit on one row');
+    }
+    final labels = find.descendant(of: chart, matching: find.byType(Text));
+    expect(labels, findsWidgets);
+    // A clipped label need not cause a Flutter overflow exception.
+    final clipped = <String>[];
+    for (final text in tester.widgetList<Text>(labels)) {
+      final box = tester.renderObject<RenderBox>(find.byWidget(text));
+      final width = box.getMaxIntrinsicWidth(double.infinity);
+      final height = box.getMaxIntrinsicHeight(double.infinity);
+      if (box.size.width < width || box.size.height < height) {
+        clipped.add('${text.data}: ${box.size} needs ${Size(width, height)}');
+      }
+    }
+    expect(clipped, isEmpty);
+  }),
   TimelineCase('timeline: both buttons, a long issuer', (tester, l) async {
     final mock = await crowdedMock();
     await uploadInBackground(mock, 'modelerror1.pdf');
@@ -456,6 +519,26 @@ void main() {
 
   for (final locale in AppLocalizations.supportedLocales) {
     final language = locale.toLanguageTag();
+    testWidgets('$language: Values: changing the text size with a chart '
+        'open keeps both dates inside it', (tester) async {
+      useSmallPhone(tester, 1.0);
+      await showValues(tester, appLocalizationsFor(locale));
+      await tap(tester, find.text('Thrombozyten (/µl)'));
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      await tester.pumpAndSettle();
+
+      final chart = tester.getRect(find.byType(LineChart));
+      final dates = find.descendant(
+        of: find.byType(SideTitleWidget),
+        matching: find.byType(Text),
+      );
+      expect(dates, findsNWidgets(2));
+      expect(tester.getRect(dates.last).right, lessThanOrEqualTo(chart.right));
+      expect(
+        tester.getRect(dates.first).left,
+        greaterThanOrEqualTo(chart.left),
+      );
+    });
     for (final scale in [1.5, 2.0]) {
       group('$language, font size $scale:', () {
         for (final c in cases) {

@@ -55,6 +55,7 @@ class EntryScreen extends StatefulWidget {
     this.series,
     this.onSkip,
     this.onReviewed,
+    this.onChanged,
     this.pdfViewer = const PdfxViewer(),
   });
 
@@ -72,6 +73,9 @@ class EntryScreen extends StatefulWidget {
 
   /// In a series: called after „Geprüft“ succeeded.
   final VoidCallback? onReviewed;
+
+  /// A correction, review or deletion succeeded, also during „Alle prüfen“.
+  final VoidCallback? onChanged;
 
   /// Shows and renders PDFs; replaced by a fake viewer in tests.
   final PdfViewer pdfViewer;
@@ -187,6 +191,7 @@ class _EntryScreenState extends State<EntryScreen> {
       final entry = await widget.api.correct(widget.entryId, patch);
       if (!mounted) return;
       setState(() => _entry = entry);
+      widget.onChanged?.call();
       HapticFeedback.lightImpact(); // Make success noticeable
       message.showSnackBar(SnackBar(content: Text(l10n.entryMessageCorrected)));
     } on ApiException catch (error) {
@@ -331,6 +336,8 @@ class _EntryScreenState extends State<EntryScreen> {
     setState(() => _saving = true);
     try {
       await widget.api.deleteEntry(widget.entryId);
+      if (!mounted) return;
+      widget.onChanged?.call();
       navigator.pop();
       HapticFeedback.lightImpact();
       message.showSnackBar(SnackBar(content: Text(l10n.entryMessageDeleted)));
@@ -358,6 +365,8 @@ class _EntryScreenState extends State<EntryScreen> {
       setState(() => _saving = true);
       try {
         await widget.api.reviewEntry(widget.entryId);
+        if (!mounted) return;
+        widget.onChanged?.call();
       } on ApiException catch (error) {
         reviewFailed = errorText(l10n, error);
       }
@@ -386,6 +395,8 @@ class _EntryScreenState extends State<EntryScreen> {
     setState(() => _saving = true);
     try {
       await widget.api.deleteEntry(widget.entryId);
+      if (!mounted) return;
+      widget.onChanged?.call();
       navigator.pop();
       HapticFeedback.lightImpact();
       message.showSnackBar(SnackBar(content: Text(l10n.entryMessageDiscarded)));
@@ -428,6 +439,7 @@ class _EntryScreenState extends State<EntryScreen> {
     try {
       final entry = await widget.api.reviewEntry(widget.entryId);
       if (!mounted) return;
+      widget.onChanged?.call();
       final onReviewed = widget.onReviewed;
       if (onReviewed != null) {
         onReviewed();
