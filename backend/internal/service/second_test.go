@@ -239,6 +239,44 @@ func TestSecond_NoCrossCheckWithoutOCR(t *testing.T) {
 	}
 }
 
+// smallFiles is a second model that refuses every file (like an image over
+// the Messages API's limit, claude.Claude.Accepts).
+type smallFiles struct {
+	*fake.Reader
+}
+
+func (smallFiles) Accepts(data []byte, mimeType string) bool { return false }
+
+// A file the second model does not accept is never sent to it: no
+// cross-check, and no stand-in (the first model's error stays, so the
+// worker waits).
+func TestSecond_FileItDoesNotAccept(t *testing.T) {
+	s := newSetup()
+	s.reader.Extraction = correctExtraction()
+	s.ocr.Result = ocrResult("Labor Muster GmbH\nHämoglobin 14,2 g/dl\nCRP <0,5 mg/l")
+	second := smallFiles{&fake.Reader{Extraction: correctExtraction()}}
+	s.uploader.WithSecondReader(second, "claude-test")
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Calls() != 0 || e.Verification.CrossCheck != nil || !core.NeedsReview(e) {
+		t.Errorf("second model calls %d, crossCheck %+v, needsReview %v; want 0, nil, true",
+			second.Calls(), e.Verification.CrossCheck, core.NeedsReview(e))
+	}
+
+	s = newSetup()
+	s.reader.Err = llm.ErrUnavailable
+	second = smallFiles{&fake.Reader{Extraction: correctExtraction()}}
+	s.uploader.WithSecondReader(second, "claude-test")
+	if _, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"}); !errors.Is(err, llm.ErrUnavailable) {
+		t.Errorf("stand-in: err = %v, want ErrUnavailable", err)
+	}
+	if second.Calls() != 0 {
+		t.Errorf("stand-in: second model calls %d, want 0", second.Calls())
+	}
+}
+
 // Text imports never go to the second model.
 func TestSecond_TextImportNotRead(t *testing.T) {
 	second := &fake.Reader{Extraction: extraction()}

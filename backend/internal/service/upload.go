@@ -67,9 +67,10 @@ type input struct {
 	text     bool
 	read     func(ctx context.Context) (core.Extraction, error)
 	// second has the second reading model read the file (WithSecondReader);
-	// nil for a text import, without a second model, or for a file type it
-	// cannot read (HEIC). secondValues reads only the values for the
-	// cross-check (ValuesReader), or everything if the model cannot.
+	// nil for a text import, without a second model, or for a file it cannot
+	// read (HEIC, an image over its size limit). secondValues reads only
+	// the values for the cross-check (ValuesReader), or everything if the
+	// model cannot.
 	second       func(ctx context.Context) (core.Extraction, error)
 	secondValues func(ctx context.Context) (core.Extraction, error)
 	// secondLean: secondValues leaves out the full text (ValuesReader).
@@ -195,6 +196,14 @@ type ValuesReader interface {
 	ReadValues(ctx context.Context, data []byte, mimeType string, allowedTypes []string) (core.Extraction, error)
 }
 
+// FileAccepter is a second model that cannot take every file the upload
+// allows (claude.Claude.Accepts: an image over the Messages API's size
+// limit). Such a file is not sent to it at all: no cross-check and no
+// stand-in, as for HEIC.
+type FileAccepter interface {
+	Accepts(data []byte, mimeType string) bool
+}
+
 // secondReadable: the file types the second model can read. HEIC is not
 // among them (OCR cannot read it either).
 func secondReadable(mimeType string) bool {
@@ -203,6 +212,19 @@ func secondReadable(mimeType string) bool {
 		return true
 	}
 	return false
+}
+
+// secondReads: may the second model read this file? Its type must be one
+// it reads (secondReadable), and if it has limits of its own
+// (FileAccepter), the file must be within them.
+func (u *Uploader) secondReads(data []byte, mimeType string) bool {
+	if !secondReadable(mimeType) {
+		return false
+	}
+	if a, ok := u.second.(FileAccepter); ok {
+		return a.Accepts(data, mimeType)
+	}
+	return true
 }
 
 // OCRTimeout: reading the original (text layer or OCR) may take this long.
@@ -301,7 +323,7 @@ func (u *Uploader) fileInput(userID, module string, data []byte, fileName, mimeT
 			return u.reader.ReadDocument(ctx, data, mimeType, core.AllowedTypes(module))
 		},
 	}
-	if u.second != nil && secondReadable(mimeType) {
+	if u.second != nil && u.secondReads(data, mimeType) {
 		in.second = func(ctx context.Context) (core.Extraction, error) {
 			return u.second.ReadDocument(ctx, data, mimeType, core.AllowedTypes(module))
 		}

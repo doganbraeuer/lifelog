@@ -144,3 +144,34 @@ func TestReadValuesLeavesOutFullText(t *testing.T) {
 		t.Errorf("extraction = %+v", x)
 	}
 }
+
+// Accepts: an image only up to the size the Messages API takes (10 MB as
+// base64, about 7.5 MB as a file); a PDF always (the upload allows 10 MiB);
+// HEIC never.
+func TestAccepts(t *testing.T) {
+	c, err := New(Settings{APIKey: "test-key", Model: "claude-test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	atLimit := make([]byte, MaxImageBase64Bytes/4*3) // 7,500,000 bytes → exactly 10,000,000 as base64
+	over := make([]byte, len(atLimit)+1)             // 10,000,004 as base64
+	tests := []struct {
+		name string
+		data []byte
+		mime string
+		want bool
+	}{
+		{"small photo", []byte{0xff, 0xd8}, "image/jpeg", true},
+		{"JPEG at the limit", atLimit, "image/jpeg", true},
+		{"JPEG over the limit", over, "image/jpeg", false},
+		{"PNG over the limit", over, "image/png", false},
+		{"WebP over the limit", over, "image/webp", false},
+		{"large PDF", make([]byte, 10<<20), "application/pdf", true},
+		{"HEIC", []byte{0}, "image/heic", false},
+	}
+	for _, tt := range tests {
+		if got := c.Accepts(tt.data, tt.mime); got != tt.want {
+			t.Errorf("%s: Accepts = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}

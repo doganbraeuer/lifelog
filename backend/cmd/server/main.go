@@ -113,6 +113,9 @@ func run() error {
 		if err != nil {
 			return err
 		}
+		// Images over the Messages API's size limit are not sent to it
+		// (claude.Claude.Accepts); checked by the compiler.
+		var _ service.FileAccepter = second
 		uploader.WithSecondReader(second, c.SecondModel)
 		// Only for users who agreed to the consent that names Anthropic.
 		uploader.RequireConsent(func(ctx context.Context, userID string) (string, error) {
