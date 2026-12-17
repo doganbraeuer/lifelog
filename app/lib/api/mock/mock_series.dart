@@ -9,8 +9,8 @@ import '../../model/series.dart';
 /// The series of the mock's [entries] (stored JSON) in [module]: only ready
 /// entries with a document date and no prescriptions, only values that were
 /// found in the original or whose entry was reviewed, one point per entry
-/// and series (two are ambiguous: both left out), at least two points per
-/// series.
+/// and series (two are ambiguous: both left out, also when one of them is
+/// unchecked), at least two points per series.
 List<Series> mockSeries(Iterable<Map<String, dynamic>> entries, String module) {
   final groups = <String, List<(SeriesPoint, String, String)>>{};
   for (final e in entries) {
@@ -22,12 +22,22 @@ List<Series> mockSeries(Iterable<Map<String, dynamic>> entries, String module) {
         e['type'] == 'prescription') {
       continue;
     }
+    final facts = [
+      for (final fact in (e['facts'] as List? ?? const []))
+        fact as Map<String, dynamic>,
+    ];
+    // Counted before the check filter: an unchecked second value in the
+    // series makes the entry just as ambiguous.
+    final perKey = <String, int>{};
+    for (final f in facts) {
+      perKey.update(_key(f), (n) => n + 1, ifAbsent: () => 1);
+    }
     final confirmed = _confirmedFacts(e);
     final reviewed = e['reviewedAt'] != null;
-    for (final fact in (e['facts'] as List? ?? const [])) {
-      final f = fact as Map<String, dynamic>;
+    for (final f in facts) {
       final id = f['id'] as String;
-      if (!reviewed && !confirmed.contains(id)) continue;
+      final key = _key(f);
+      if (perKey[key]! > 1 || (!reviewed && !confirmed.contains(id))) continue;
       final name = (f['name'] as String).trim();
       final unit = (f['unit'] as String?)?.trim();
       final reference = f['reference'] as String?;
@@ -48,7 +58,6 @@ List<Series> mockSeries(Iterable<Map<String, dynamic>> entries, String module) {
         'converted': false,
         'issuer': e['issuer'],
       });
-      final key = '${_normalize(name)}|${unit ?? ''}';
       groups.putIfAbsent(key, () => []).add((
         point,
         name,
@@ -58,15 +67,7 @@ List<Series> mockSeries(Iterable<Map<String, dynamic>> entries, String module) {
   }
 
   final series = <Series>[];
-  for (final MapEntry(:key, value: all) in groups.entries) {
-    final perEntry = <String, int>{};
-    for (final item in all) {
-      perEntry.update(item.$1.entryId, (n) => n + 1, ifAbsent: () => 1);
-    }
-    final items = [
-      for (final item in all)
-        if (perEntry[item.$1.entryId] == 1) item,
-    ];
+  for (final MapEntry(:key, value: items) in groups.entries) {
     if (items.length < 2) continue;
     items.sort((a, b) {
       final byDate = a.$1.date.compareTo(b.$1.date);
@@ -106,6 +107,11 @@ Set<String> _confirmedFacts(Map<String, dynamic> entry) {
 
 String _normalize(String name) =>
     name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+/// The series of a fact: normalized name and exact unit.
+String _key(Map<String, dynamic> fact) =>
+    '${_normalize(fact['name'] as String)}|'
+    '${(fact['unit'] as String?)?.trim() ?? ''}';
 
 final _plainNumber = RegExp(r'^[+-]?\d+(?:[.,]\d+)?$');
 

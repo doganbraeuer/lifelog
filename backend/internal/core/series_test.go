@@ -226,6 +226,32 @@ func TestBuildSeries_BloodPressure(t *testing.T) {
 	}
 }
 
+// Two facts of one entry in one series leave out both, also when only one
+// of them is checked: the unchecked one still makes the entry ambiguous.
+func TestBuildSeries_AmbiguousCountsUncheckedFacts(t *testing.T) {
+	mixed := seriesLabEntry("a", "2026-01-01",
+		fact("f1", "Glukose", "11", "mg/dl", ""), fact("f2", "Glukose", "12", "mg/dl", ""))
+	mixed.Verification.Fields[1].Status = FieldUnconfirmed
+	reviewed := seriesLabEntry("r", "2026-01-15",
+		fact("f1", "Glukose", "13", "mg/dl", ""), fact("f2", "Glukose", "14", "mg/dl", ""))
+	for i := range reviewed.Verification.Fields {
+		reviewed.Verification.Fields[i].Status = FieldUnconfirmed
+	}
+	now := time.Now()
+	reviewed.ReviewedAt = &now
+	b := seriesLabEntry("b", "2026-02-01", fact("f1", "Glukose", "95", "mg/dl", ""))
+	c := seriesLabEntry("c", "2026-03-01", fact("f1", "Glukose", "98", "mg/dl", ""))
+
+	glucose := find(t, BuildSeries([]Entry{mixed, reviewed, b, c}), "=glucose|mg/dl")
+	var ids []string
+	for _, p := range glucose.Points {
+		ids = append(ids, p.EntryID)
+	}
+	if !slices.Equal(ids, []string{"b", "c"}) {
+		t.Errorf("points from %v, want b and c (a and r have two values in the series: ambiguous)", ids)
+	}
+}
+
 func TestParsePair(t *testing.T) {
 	mmHg, kg := ptrS("mmHg"), ptrS("kg")
 	if a, b, ok := ParsePair("120/80", ptrS(" mmhg ")); !ok || *a != 120 || *b != 80 {

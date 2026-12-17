@@ -156,6 +156,35 @@ void main() {
     },
   );
 
+  test('mockSeries: an unchecked second value still makes the entry '
+      'ambiguous', () {
+    final mixed =
+        entry('a', '2026-01-01', [
+            fact('Glukose', '11', 'mg/dl'),
+            {...fact('Glukose', '12', 'mg/dl'), 'id': 'f2'},
+          ])
+          ..['verification'] = {
+            'fields': [
+              {'field': 'facts.f1', 'status': 'confirmed'},
+              {'field': 'facts.f2', 'status': 'unconfirmed'},
+            ],
+          };
+    final reviewed = entry(
+      'r',
+      '2026-01-15',
+      [
+        fact('Glukose', '13', 'mg/dl'),
+        {...fact('Glukose', '14', 'mg/dl'), 'id': 'f2'},
+      ],
+      confirmed: false,
+      reviewedAt: '2026-12-01T11:00:00Z',
+    );
+    final b = entry('b', '2026-02-01', [fact('Glukose', '95', 'mg/dl')]);
+    final c = entry('c', '2026-03-01', [fact('Glukose', '98', 'mg/dl')]);
+    final series = mockSeries([mixed, reviewed, b, c], 'health');
+    expect([for (final p in series.single.points) p.entryId], ['b', 'c']);
+  });
+
   test('values only a second model confirmed count, as in the backend', () {
     final photo = sampleData().firstWhere((e) => e.json['id'] == photoLabId);
     final series = mockSeries([
