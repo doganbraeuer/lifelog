@@ -69,7 +69,9 @@ const TypePrescription = "prescription"
 // One entry gives at most one point per series. If two of its facts fall
 // into the same series (a blood count and a urine status both with
 // "Leukozyten"), both are left out: which one belongs to the course is
-// ambiguous, and a wrong point is worse than a missing one.
+// ambiguous, and a wrong point is worse than a missing one. The facts are
+// counted before the check filter, checked or not: a confirmed Glukose 11
+// next to an unconfirmed Glukose 12 is just as ambiguous.
 //
 // The result is sorted by name, then unit, and never nil.
 func BuildSeries(entries []Entry) []Series {
@@ -79,13 +81,20 @@ func BuildSeries(entries []Entry) []Series {
 			e.Type == TypePrescription {
 			continue
 		}
+		keys := make([]string, len(e.Facts))
+		factors := make([]float64, len(e.Facts))
+		perKey := map[string]int{}
+		for i, f := range e.Facts {
+			unitGroup, factor := unitGroupOf(f.Unit)
+			keys[i], factors[i] = seriesName(f.Name)+"|"+unitGroup, factor
+			perKey[keys[i]]++
+		}
 		confirmed := confirmedFacts(e)
 		for i, f := range e.Facts {
-			if e.ReviewedAt == nil && !confirmed[f.ID] {
+			if perKey[keys[i]] > 1 || e.ReviewedAt == nil && !confirmed[f.ID] {
 				continue
 			}
-			unitGroup, factor := unitGroupOf(f.Unit)
-			key := seriesName(f.Name) + "|" + unitGroup
+			key, factor := keys[i], factors[i]
 			groups[key] = append(groups[key], SeriesPoint{
 				EntryID:    e.ID,
 				FactID:     f.ID,
@@ -101,9 +110,6 @@ func BuildSeries(entries []Entry) []Series {
 				Issuer:     e.Issuer,
 			})
 		}
-	}
-	for key, points := range groups {
-		groups[key] = withoutAmbiguous(points)
 	}
 
 	out := []Series{}
@@ -133,11 +139,13 @@ func BuildSeries(entries []Entry) []Series {
 				scale = p.factor / newest.factor
 				p.Converted = true
 			}
+			// A pair has no band (API.md 3.32): one range cannot belong to
+			// two numbers. Reference stays as printed.
 			if first, second, ok := ParsePair(p.Value, p.Unit); ok {
 				p.Number, p.Number2 = first, second
-			} else {
-				p.Number = scaled(ParseNumber(p.Value), scale)
+				continue
 			}
+			p.Number = scaled(ParseNumber(p.Value), scale)
 			low, high := ParseReference(p.Reference)
 			p.Low, p.High = scaled(low, scale), scaled(high, scale)
 		}
@@ -153,22 +161,6 @@ func BuildSeries(entries []Entry) []Series {
 		}
 		return strOrEmpty(out[i].Unit) < strOrEmpty(out[j].Unit)
 	})
-	return out
-}
-
-// withoutAmbiguous drops every point of an entry that has more than one
-// point in the series.
-func withoutAmbiguous(points []SeriesPoint) []SeriesPoint {
-	perEntry := map[string]int{}
-	for _, p := range points {
-		perEntry[p.EntryID]++
-	}
-	out := points[:0:0]
-	for _, p := range points {
-		if perEntry[p.EntryID] == 1 {
-			out = append(out, p)
-		}
-	}
 	return out
 }
 

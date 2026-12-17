@@ -31,6 +31,14 @@ func fact(id, name, value, unit, ref string) Fact {
 	return f
 }
 
+// num: the number or nil, for messages.
+func num(v *float64) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+
 func numbers(s Series) []any {
 	var out []any
 	for _, p := range s.Points {
@@ -223,6 +231,58 @@ func TestBuildSeries_BloodPressure(t *testing.T) {
 	}
 	if *bp.Points[0].Number2 != 82 || *bp.Points[1].Number2 != 85 {
 		t.Errorf("lower values %v, %v", *bp.Points[0].Number2, *bp.Points[1].Number2)
+	}
+}
+
+// A pair has no band (API.md 3.32): low and high stay nil whatever the
+// reference says; the reference itself stays as printed.
+func TestBuildSeries_PairHasNoBand(t *testing.T) {
+	refs := []string{"100 - 140", "< 140", "<140/90"}
+	got := BuildSeries([]Entry{
+		seriesLabEntry("a", "2026-09-02", fact("f1", "Blutdruck", "128/82", "mmHg", refs[0])),
+		seriesLabEntry("b", "2026-10-02", fact("f1", "Blutdruck", "135/85", "mmHg", refs[1])),
+		seriesLabEntry("c", "2026-11-05", fact("f1", "Blutdruck", "130/80", "mmHg", refs[2])),
+	})
+	bp := find(t, got, "=blood_pressure|mmHg")
+	if !slices.Equal(numbers(bp), []any{128.0, 135.0, 130.0}) {
+		t.Errorf("upper values %v", numbers(bp))
+	}
+	for i, p := range bp.Points {
+		if p.Number2 == nil {
+			t.Errorf("%s: no lower value", p.EntryID)
+		}
+		if p.Low != nil || p.High != nil {
+			t.Errorf("%s: a pair has no band, got low %v high %v", p.EntryID, num(p.Low), num(p.High))
+		}
+		if strOrEmpty(p.Reference) != refs[i] {
+			t.Errorf("%s: reference %q, want %q as printed", p.EntryID, strOrEmpty(p.Reference), refs[i])
+		}
+	}
+}
+
+// Two facts of one entry in one series leave out both, also when only one
+// of them is checked: the unchecked one still makes the entry ambiguous.
+func TestBuildSeries_AmbiguousCountsUncheckedFacts(t *testing.T) {
+	mixed := seriesLabEntry("a", "2026-01-01",
+		fact("f1", "Glukose", "11", "mg/dl", ""), fact("f2", "Glukose", "12", "mg/dl", ""))
+	mixed.Verification.Fields[1].Status = FieldUnconfirmed
+	reviewed := seriesLabEntry("r", "2026-01-15",
+		fact("f1", "Glukose", "13", "mg/dl", ""), fact("f2", "Glukose", "14", "mg/dl", ""))
+	for i := range reviewed.Verification.Fields {
+		reviewed.Verification.Fields[i].Status = FieldUnconfirmed
+	}
+	now := time.Now()
+	reviewed.ReviewedAt = &now
+	b := seriesLabEntry("b", "2026-02-01", fact("f1", "Glukose", "95", "mg/dl", ""))
+	c := seriesLabEntry("c", "2026-03-01", fact("f1", "Glukose", "98", "mg/dl", ""))
+
+	glucose := find(t, BuildSeries([]Entry{mixed, reviewed, b, c}), "=glucose|mg/dl")
+	var ids []string
+	for _, p := range glucose.Points {
+		ids = append(ids, p.EntryID)
+	}
+	if !slices.Equal(ids, []string{"b", "c"}) {
+		t.Errorf("points from %v, want b and c (a and r have two values in the series: ambiguous)", ids)
 	}
 }
 
