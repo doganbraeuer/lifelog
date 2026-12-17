@@ -155,6 +155,37 @@ func TestEntryDoc_RoundTrip(t *testing.T) {
 	}
 }
 
+// The revision is read from BSON, but never written by toEntryDoc: an
+// inserted entry starts without it (revision 0), and only the conditional
+// writes raise it.
+func TestEntryDoc_Revision(t *testing.T) {
+	e := sampleEntry()
+	e.Revision = 4
+	doc, err := toEntryDoc(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := bson.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bson.Raw(raw).LookupErr("revision"); err == nil {
+		t.Error("toEntryDoc writes a revision")
+	}
+
+	doc.Revision = 4
+	if raw, err = bson.Marshal(doc); err != nil {
+		t.Fatal(err)
+	}
+	var read entryDoc
+	if err := bson.Unmarshal(raw, &read); err != nil {
+		t.Fatal(err)
+	}
+	if got := read.toCore().Revision; got != 4 {
+		t.Errorf("revision read %d, want 4", got)
+	}
+}
+
 // documentDateSource survives BSON; an entry stored before 2026-11-23
 // without the field reads as "document", in the entry and the short form.
 func TestEntryDoc_DocumentDateSource(t *testing.T) {

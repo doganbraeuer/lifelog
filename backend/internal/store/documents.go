@@ -60,6 +60,12 @@ type entryDoc struct {
 	// ModelWaits: how often reading was put off because the model was
 	// unavailable (PostponeEntry; core.Entry.ModelWaits).
 	ModelWaits int `bson:"modelWaits,omitempty"`
+	// Revision (core.Entry.Revision): raised by every write of the values
+	// or the verification; the conditional writes filter by it
+	// (revisionIs). Missing in entries stored before 2026-12-17 and in new
+	// entries until their first such write: 0 (no migration). toEntryDoc
+	// never sets it, so an inserted entry starts without it.
+	Revision int `bson:"revision,omitempty"`
 }
 
 // entryErrorDoc is entry.error: why reading failed (only for failed).
@@ -267,6 +273,7 @@ func (d entryDoc) toCore() core.Entry {
 		Error:        d.Error.toCore(),
 		ReviewedAt:   utcOrNil(d.ReviewedAt),
 		ModelWaits:   d.ModelWaits,
+		Revision:     d.Revision,
 	}
 }
 

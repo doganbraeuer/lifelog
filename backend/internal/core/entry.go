@@ -82,6 +82,12 @@ type Entry struct {
 	// model was unavailable (service.ModelWaitDelays). Internal, never part
 	// of the API.
 	ModelWaits int
+	// Revision counts the writes of the values and the verification
+	// (store: SaveCorrection, SaveVerification, CompleteEntry). A correction
+	// or a check is stored only if the entry still has the revision it was
+	// computed from (docs/API.md 4, concurrent corrections). 0 for an entry
+	// stored before the counter existed. Internal, never part of the API.
+	Revision int
 }
 
 // Fact is an extracted fact. Value always stays a string, exactly as on the

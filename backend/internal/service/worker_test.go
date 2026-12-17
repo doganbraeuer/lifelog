@@ -341,11 +341,12 @@ func (s *queueStore) SaveCorrection(_ context.Context, userID string, e core.Ent
 		return false, err
 	}
 	q := s.own(userID, e.ID)
-	if q == nil {
+	if q == nil || q.e.Revision != e.Revision { // as store.Store: only the revision read
 		return false, nil
 	}
 	q.e.Type, q.e.DocumentDate, q.e.DocumentDateSource, q.e.Issuer = e.Type, e.DocumentDate, e.DocumentDateSource, e.Issuer
 	q.e.Facts, q.e.Corrections, q.e.Verification = slices.Clone(e.Facts), slices.Clone(e.Corrections), e.Verification
+	q.e.Revision++
 	return true, nil
 }
 
@@ -390,6 +391,7 @@ func (s *queueStore) CompleteEntry(_ context.Context, userID string, e core.Entr
 	q.e.FullText, q.e.Facts, q.e.Corrections, q.e.Verification = e.FullText, slices.Clone(e.Facts), slices.Clone(e.Corrections), e.Verification
 	q.e.Status, q.e.Error, q.lockedUntil = core.EntryReady, nil, nil
 	q.e.ModelWaits = 0
+	q.e.Revision++
 	return true, nil
 }
 
