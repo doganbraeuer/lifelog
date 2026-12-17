@@ -609,16 +609,110 @@ all three sources):
    (`Labor Muster GmbH, Salzburg`: the name in the letterhead, the city in
    the address).
 4. Facts in a file (since 2026-12-03, plan item F, `nameRowRule`): the
-   `value` must be the **first value after the fact's `name` in the row of
-   the name** (flags like `H`, `*` and the unit are skipped), so a
-   reference bound or a number from another row never confirms it. The
-   `unit` (or a common other spelling: `µg/l` = `ng/ml`, `G/l` =
-   `x10^9/l` …) must be in that row, before or after the value; if the row
-   holds several different units (`HbA1c 5,4 % 36 mmol/mol`), right next to
-   the value. Name words of at most 3 characters must match a whole word
-   (`MCH` ≠ `MCHC`). A name spelled differently in the document stays
-   unconfirmed (safe side). Rules and measurement:
-   `backend/internal/core/verification_namerow.go`, `layout_survey_test.go`.
+   `value` must be the **first result after the fact's `name` in the row
+   of the name**. In the tested layouts (the files named below) a
+   reference stands after the result or after a label, so a reference
+   bound, a range or a number from another row does not confirm the
+   fact there; a layout these rules do not cover can still let a
+   reference value through. Since 2026-12-17 the result is read from the
+   row alone, the same way whatever `value` the fact proposes. After the
+   name:
+   - The fact's `unit`, letter marks (`H`, `L`, `*`, `!`, arrows) and a
+     colon are skipped.
+   - A lone dash (`-`, `–`, `—`) is skipped before a number that is no
+     bound and starts no range (`LDL-Cholesterin - 104`) and before a word
+     that a number or another word follows (`HBs-Antigen – Serum
+     negativ`). Otherwise (a single last word, a bound, a range, a mark,
+     a reference label, the end of the row) it is the result: in
+     `Eiweiß - negativ` the result is `-`.
+   - `+`, `++`, `+++` and `--` are the result: in `Eiweiß ++ negativ` the
+     result is `++`, not the reference `negativ`.
+   - A token that starts a number, also signed, with a comparison sign
+     or written together with a unit (`94`, `-2mmol/l`, `<115`,
+     `< 0,5`), is the result. A bound counts only if nothing but the
+     unit, letter marks or a colon stands between the name and it:
+     `LDL-Cholesterin nicht bestimmbar <115`, `Eiweiß ++ <15` and
+     `LDL-Cholesterin ... <115` print the reference, not the result.
+   - A range is never a result: a number that a lone dash and another
+     number follow (`0,27 - 4,20`), or both in one token (`0,27-4,20`),
+     ends the scan like a reference label. `Glukose 70 - 100 mg/dl` has
+     no result, so it confirms neither `70` nor `70-100`.
+   - A number followed by `min`, `Std` or `Stunden` belongs to the name
+     (`Glukose 60 min 155 mg/dl`), unless that word is the fact's
+     `unit`, the number is written together with a unit, a unit (the
+     fact's or another known one) stands between the name and the
+     number, the word is `Min.` printed with a period (the label of a
+     minimum), or the row has a `Max.` label. Then the number is the
+     result: 58 in `HDL-Cholesterin mg/dl 58 Min. 40` and in
+     `HDL-Cholesterin 58 Min. 40 mg/dl`, 4,1 in
+     `Kalium 4,1 Min. 3,5 Max. 5,1`.
+   - A word belongs to the name if a number that is no bound and starts
+     no range follows it in the row before any bound, range or reference
+     label (`nüchtern` in `Glukose nüchtern 110`); otherwise it is the
+     result, with the words after it (`positiv` in
+     `Nitrit positiv negativ`, `negativ` in `Glukose negativ <50`,
+     `nicht bestimmbar` in `TSH-basal nicht bestimmbar 0,27 - 4,20`).
+   - A reference label (`Ref.`, `Referenz`, `Referenzbereich`, `Norm`,
+     `Normbereich`; `Min.` and `Max.` in a row with `Max.`, unless that
+     word is the fact's `unit`) ends the scan: before a result it leaves
+     the row without one (`Nitrit Ref. negativ` confirms neither
+     `negativ` nor `Ref.`), and a unit after it does not count for the
+     row (`LDL-Cholesterin 3,5 g/100ml Ref. 70 mg/dl` does not confirm
+     `3,5 mg/dl`).
+
+   A number is the result as printed, compared after normalizing (case,
+   a decimal comma counts as a point): `9 4 - 15` shows 9, so `94` is not
+   confirmed there, nor `9470` in `94 70 - 100`; a value written
+   together with its unit counts (`Kalium 4,1mmol/l`). The `unit` (or a
+   common other spelling: `µg/l` = `ng/ml`, `G/l` = `x10^9/l` …) must be
+   in that row, before or after the value, not after a reference label;
+   if that part of the row holds several different units
+   (`HbA1c 5,4 % 36 mmol/mol`), right next to the value. The row of the
+   name (since 2026-12-17):
+   - The words of the `name` stand in the row in order, from the first
+     on; a lone dash between two of them does not count
+     (`LDL-Cholesterin – direkt` for `LDL Cholesterin direkt`), no other
+     mark (`Eiweiß ++ Urin negativ`: for `Eiweiß Urin` the result is
+     `++`). Two name words may be one hyphenated word (`Gamma GT` in
+     `Gamma-GT`).
+   - The row may print only the first words of the `name` (the model
+     added words that are not printed: `Mittelwert Tag: 133/85` for
+     `Mittelwert Tag Blutdruck`), but only if the missing words have no
+     digit (`Glukose 60 min` is not the row of `Glukose 120 min`) and no
+     words of a name stand between the printed words and the result:
+     `Bilirubin direkt 1` is not the row of `Bilirubin gesamt`, nor
+     `LDL-Cholesterin – direkt 104` of `LDL Cholesterin berechnet`. A
+     word that no number follows is the result here too, so
+     `Blutgruppe Mutter A` confirms `Mutter` for `Blutgruppe Kind`.
+   - Name words of at most 3 characters must match a whole word
+     (`MCH` ≠ `MCHC`, `Vitamin D` ≠ `Vitamin-D3`); a longer word may only
+     continue with a non-letter (`Glukose` in `Glukose-nüchtern`, not
+     `Eisen` in `Eisenbindungskapazität`).
+   - Which rows count: the rows with the whole name and the result after
+     it (`Glukose 94` next to `Glukose nüchtern 110` gives `Glukose`
+     only 94); otherwise the rows with a result and the most matched
+     name words, but none with fewer words if a row with every name word
+     has no result, also a name that goes on in the next row
+     (`LDL-Cholesterin berechnet` / `88 mg/dl` /
+     `LDL-Cholesterin 104 mg/dl` confirms nothing for
+     `LDL Cholesterin berechnet`). If the selected rows show different
+     results, in kind or after normalizing (a number without a unit
+     written together with it, a decimal comma as a point), nothing is
+     confirmed (`Glukose 94` and `Glukose 110` for `Glukose`;
+     `HBs-Antigen negativ` and `HBs-Antigen 2 IU/l` for `HBs Antigen`;
+     `Bilirubin gesamt 0,8` and `Bilirubin direkt 0,2` for `Bilirubin`).
+     The same result in several rows is no conflict (`Kalium 4,1mmol/l`
+     and `Kalium 4,1 mmol/l`). Only then is the result compared with the
+     fact's `value`.
+
+   Name words are compared after normalizing (case, Unicode forms), and
+   a hyphenated word in the document matches them (`LDL-Cholesterin` for
+   `LDL Cholesterin`). A name the document prints in other words
+   (`25-OH-Vitamin D3` for `Vitamin D`), or as two words where the
+   `name` is hyphenated (`Gamma GT` for `Gamma-GT`), stays unconfirmed
+   (safe side). Rules and measurement:
+   `backend/internal/core/verification_namerow.go`, `layout_survey_test.go`,
+   `verification_namerow_cases_test.go`.
    Facts in a **text import** keep the earlier rule: the `value` must
    appear as a whole; its `unit` must follow in the
    same line within the next three words. "Line" means a visual row,
@@ -4285,6 +4379,35 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-17: Stricter name-row rule
+
+Facts in a file ([verification](#verification), rule 4): the row of the
+name must hold the fact's name words in order, or only the first of them
+(no digit in the missing words, no words of a name between them and the
+result); a longer name word continues only with a non-letter. The first
+result of each row is read from the row alone, whatever value the fact
+proposes: the unit, letter marks and a colon are skipped; a lone dash is
+skipped only before a number that is no bound and starts no range or
+before a word that a number or another word follows, otherwise it is the
+result; `+` and `++` are the result; a number (also signed, a bound or
+written together with its unit) is the result as printed (compared after
+normalizing), a bound only right after the name, the unit, a letter mark
+or a colon; a range (`0,27 - 4,20`, `0,27-4,20`) is never a result and
+ends the scan like a reference label; a number followed by `min`, `Std`
+or `Stunden` belongs to the name unless that word is the unit, the
+number carries a unit, a unit stands between the name and the number,
+the word is `Min.` printed with a period or the row has a `Max.` label,
+and then the number is the result; a word is the result unless a number
+that starts no range follows it before any bound, range or reference
+label; a reference label ends the scan, and a unit after it does not
+count. The complete rows with a result count, otherwise those with the
+most matched name words, but none with fewer words if a row with every
+name word has no result; selected rows with different results (in kind
+or after normalizing) confirm nothing. In the tested layouts a reference
+value does not confirm a fact; other layouts can still let one through.
+No field, code or path is new or different. Stored verifications change
+only when an entry is corrected or checked again.
 
 ### 2026-12-16: Second reading model, follow-ups (Dylan, to be agreed with Dogan)
 
