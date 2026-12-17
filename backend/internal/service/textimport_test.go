@@ -93,6 +93,35 @@ func TestTextImport_Success(t *testing.T) {
 	}
 }
 
+// One time per upload: the model's "today", the import time and the
+// import date of an entry without a date are the same day, also when the
+// clock passes midnight in Vienna during the import.
+func TestTextImport_OneTimeAroundMidnight(t *testing.T) {
+	s := textSetup()
+	s.reader.Extraction.DocumentDate = nil
+	times := []time.Time{
+		time.Date(2026, 11, 4, 22, 59, 59, 999_000_000, time.UTC), // 23:59:59.999 in Vienna
+		time.Date(2026, 11, 4, 23, 0, 0, 0, time.UTC),             // 00:00 on 5 Nov in Vienna
+	}
+	reads := 0
+	s.uploader.now = func() time.Time {
+		t := times[min(reads, len(times)-1)]
+		reads++
+		return t
+	}
+	e, err := s.uploader.UploadText(context.Background(), testUser, TextUpload{Text: enteredText})
+	if err != nil {
+		t.Fatal(err)
+	}
+	modelDay, importDay := core.LocalDay(s.reader.TextNow()), core.LocalDay(e.ImportedAt)
+	if modelDay != importDay || deref(e.DocumentDate) != importDay {
+		t.Errorf("model's today %s, imported %s, document date %s: want one day", modelDay, importDay, deref(e.DocumentDate))
+	}
+	if reads != 1 {
+		t.Errorf("clock read %d times, want once", reads)
+	}
+}
+
 // The model gets the time of the import, so "gestern" can be resolved; a
 // date the model found counts as from the document (API.md 3.1).
 func TestTextImport_ModelGetsTodayAndDateFromText(t *testing.T) {

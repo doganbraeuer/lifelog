@@ -275,7 +275,7 @@ func (u *Uploader) Upload(ctx context.Context, userID string, up Upload) (core.E
 	if err != nil {
 		return core.Entry{}, err
 	}
-	return u.process(ctx, u.fileInput(userID, module, up.Data, safeFileName(up.FileName), mimeType), up.Background)
+	return u.process(ctx, u.fileInput(userID, module, up.Data, safeFileName(up.FileName), mimeType), up.Background, u.now())
 }
 
 // UploadText imports an entered text. The procedure is as in Upload, with
@@ -306,9 +306,12 @@ func (u *Uploader) UploadText(ctx context.Context, userID string, up TextUpload)
 	if err := core.CheckText(up.Text); err != nil {
 		return core.Entry{}, err
 	}
-	// The model gets today's date, so "gestern" in a note can be resolved
-	// (API.md 3.1).
-	return u.process(ctx, u.textInput(userID, module, up.Text, u.now()), up.Background)
+	// One time for the whole import: the model gets it as today, so
+	// "gestern" in a note can be resolved (API.md 3.1), and the entry as its
+	// import time. Read twice, the two could fall on either side of
+	// midnight.
+	now := u.now()
+	return u.process(ctx, u.textInput(userID, module, up.Text, now), up.Background, now)
 }
 
 // fileInput is the input of a file: the vision LLM reads it.
@@ -371,13 +374,14 @@ func (u *Uploader) inputOf(e core.Entry, data []byte) input {
 }
 
 // process runs steps 2–7, the same for file and text; with background only
-// steps 2 and 3, then accept.
-func (u *Uploader) process(ctx context.Context, in input, background bool) (core.Entry, error) {
+// steps 2 and 3, then accept. now is the time of the upload, read once by
+// the caller: the import time of the entry.
+func (u *Uploader) process(ctx context.Context, in input, background bool, now time.Time) (core.Entry, error) {
 	hash, err := u.admit(ctx, in)
 	if err != nil {
 		return core.Entry{}, err
 	}
-	base := u.newEntry(in, hash)
+	base := u.newEntry(in, hash, now)
 	if background {
 		return u.accept(ctx, base, in.data)
 	}
@@ -417,7 +421,7 @@ func (u *Uploader) admit(ctx context.Context, in input) (hash string, err error)
 // new entry: owner, module, import time and file. Milliseconds, because
 // MongoDB stores times with that precision: the response and a later query
 // then show the same.
-func (u *Uploader) newEntry(in input, hash string) core.Entry {
+func (u *Uploader) newEntry(in input, hash string, now time.Time) core.Entry {
 	id := u.newID()
 	fileID := u.newID()
 	return core.Entry{
@@ -425,7 +429,7 @@ func (u *Uploader) newEntry(in input, hash string) core.Entry {
 		UserID:             in.userID,
 		Module:             in.module,
 		DocumentDateSource: core.DateSourceDocument,
-		ImportedAt:         u.now().UTC().Truncate(time.Millisecond),
+		ImportedAt:         now.UTC().Truncate(time.Millisecond),
 		Facts:              []core.Fact{},
 		Corrections:        []core.Correction{},
 		File: core.File{
