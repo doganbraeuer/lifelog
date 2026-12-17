@@ -41,8 +41,11 @@ List<Series> mockSeries(Iterable<Map<String, dynamic>> entries, String module) {
       final name = (f['name'] as String).trim();
       final unit = (f['unit'] as String?)?.trim();
       final reference = f['reference'] as String?;
-      final (low, high) = parseReference(reference);
       final pair = parsePair(f['value'] as String, unit);
+      // A pair has no band (API.md 3.32); the reference stays as printed.
+      final (low, high) = pair == null
+          ? parseReference(reference)
+          : (null, null);
       final point = SeriesPoint.fromJson({
         'entryId': e['id'],
         'factId': id,

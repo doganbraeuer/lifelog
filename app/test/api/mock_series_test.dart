@@ -185,6 +185,25 @@ void main() {
     expect([for (final p in series.single.points) p.entryId], ['b', 'c']);
   });
 
+  test('mockSeries: a blood-pressure pair has no band', () {
+    const refs = ['100 - 140', '< 140', '<140/90'];
+    Map<String, dynamic> bp(String value, String ref) => {
+      ...fact('Blutdruck', value, 'mmHg'),
+      'reference': ref,
+    };
+    final series = mockSeries([
+      entry('a', '2026-09-02', [bp('128/82', refs[0])]),
+      entry('b', '2026-10-02', [bp('135/85', refs[1])]),
+      entry('c', '2026-11-05', [bp('130/80', refs[2])]),
+    ], 'health');
+    final points = series.single.points;
+    expect([for (final p in points) p.number], [128, 135, 130]);
+    expect([for (final p in points) p.number2], [82, 85, 80]);
+    expect([for (final p in points) p.low], [null, null, null]);
+    expect([for (final p in points) p.high], [null, null, null]);
+    expect([for (final p in points) p.reference], refs);
+  });
+
   test('values only a second model confirmed count, as in the backend', () {
     final photo = sampleData().firstWhere((e) => e.json['id'] == photoLabId);
     final series = mockSeries([

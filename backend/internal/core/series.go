@@ -139,11 +139,13 @@ func BuildSeries(entries []Entry) []Series {
 				scale = p.factor / newest.factor
 				p.Converted = true
 			}
+			// A pair has no band (API.md 3.32): one range cannot belong to
+			// two numbers. Reference stays as printed.
 			if first, second, ok := ParsePair(p.Value, p.Unit); ok {
 				p.Number, p.Number2 = first, second
-			} else {
-				p.Number = scaled(ParseNumber(p.Value), scale)
+				continue
 			}
+			p.Number = scaled(ParseNumber(p.Value), scale)
 			low, high := ParseReference(p.Reference)
 			p.Low, p.High = scaled(low, scale), scaled(high, scale)
 		}
