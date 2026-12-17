@@ -227,15 +227,88 @@ func TestNameRowRule_Cases(t *testing.T) {
 		{"flag missed after unit", "Kalium 5,4 mmol/l H 3,5 - 5,1", Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l")}, false},
 		{"flag between value and unit", "Kalium 5,4 H mmol/l 3,5 - 5,1", Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l"), Flag: ptr("H")}, true},
 		{"wrong flag", "Kalium 5,4 H 3,5 - 5,1 mmol/l", Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l"), Flag: ptr("L")}, false},
-		// "+" counts as a mark when looking for the first value, so a urine
-		// strip value stays orange (accepted in review #42, safe side).
-		{"urine ++ stays orange", "Eiweiß ++ negativ", Fact{Name: "Eiweiß", Value: "++"}, false},
+		// For a word value only letter marks are skipped; "+" and "-" are the
+		// result (urine strip), so the reference after them is not taken.
+		{"urine ++ is the result", "Eiweiß ++ negativ", Fact{Name: "Eiweiß", Value: "++"}, true},
+		{"urine: reference after ++ not taken", "Eiweiß ++ negativ", Fact{Name: "Eiweiß", Value: "negativ"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d := surveyDocument(tt.line)
 			if got := len(d.findFactNameRow(tt.fact)) > 0; got != tt.want {
 				t.Errorf("findFactNameRow(%q in %q) = %v, want %v", tt.fact.Value, tt.line, got, tt.want)
+			}
+		})
+	}
+}
+
+// Rows whose names start alike. The value of the neighbouring row must
+// not confirm the fact; each row's own value must.
+func TestNameRowRule_NeighbourRows(t *testing.T) {
+	bilirubin := []string{"Bilirubin gesamt 0,8 mg/dl 0,0 - 1,2", "Bilirubin direkt 0,2 mg/dl 0,0 - 0,3"}
+	eisen := []string{"Eisen 80 µg/dl 60 - 160", "Eisenbindungskapazität 320 µg/dl 250 - 450"}
+	glukose := []string{"Glukose 94 mg/dl 70 - 100", "Glukose nüchtern 110 mg/dl 70 - 100"}
+	calcium := []string{"Calcium 2,4 mmol/l 2,2 - 2,6", "Calcium ionisiert 1,2 mmol/l 1,1 - 1,3"}
+	mittelwert := []string{"Mittelwert 24 h: 128/81 mmHg, Herzfrequenz 68/min", "Mittelwert Tag: 133/85 mmHg", "Mittelwert Nacht: 116/71 mmHg (nächtliche Absenkung 13 %)"}
+	sehschaerfe := []string{"Sehschärfe ohne Brille 1,0 0,8", "Sehschärfe mit Brille 1,2 1,2"}
+	tests := []struct {
+		name  string
+		lines []string
+		fact  Fact
+		want  bool
+	}{
+		// The value of the neighbouring row.
+		{"neighbour: Bilirubin gesamt, value of direkt", bilirubin, Fact{Name: "Bilirubin gesamt", Value: "0,2", Unit: ptr("mg/dl")}, false},
+		{"neighbour: Eisen, value of Eisenbindungskapazität", eisen, Fact{Name: "Eisen", Value: "320", Unit: ptr("µg/dl")}, false},
+		{"neighbour: Glukose, value of Glukose nüchtern", glukose, Fact{Name: "Glukose", Value: "110", Unit: ptr("mg/dl")}, false},
+		{"neighbour: Calcium, value of Calcium ionisiert", calcium, Fact{Name: "Calcium", Value: "1,2", Unit: ptr("mmol/l")}, false},
+		// Ambiguous: no row holds the bare name, two rows hold it as part of
+		// a longer name, with different values. Safe side, a wrong point is
+		// worse than a missing one.
+		{"ambiguous: Bilirubin in gesamt and direkt", bilirubin, Fact{Name: "Bilirubin", Value: "0,2", Unit: ptr("mg/dl")}, false},
+		// Accepted loss: the value is the right one, but "Cholesterin" is
+		// part of two longer names with different values.
+		{"ambiguous: Cholesterin in gesamt and quotient", []string{"Cholesterin gesamt 212 mg/dl <200", "Cholesterin/HDL-Quotient 3,7"}, Fact{Name: "Cholesterin", Value: "212", Unit: ptr("mg/dl")}, false},
+		// Accepted loss: "D" is short and must match a whole word; the name
+		// differs, safe side.
+		{"short word: Vitamin D is not Vitamin-D3", []string{"Vitamin-D3 18 ng/ml 30 - 100"}, Fact{Name: "Vitamin D", Value: "18", Unit: ptr("ng/ml")}, false},
+		// Each row's own value.
+		{"own row: Bilirubin gesamt", bilirubin, Fact{Name: "Bilirubin gesamt", Value: "0,8", Unit: ptr("mg/dl")}, true},
+		{"own row: Bilirubin direkt", bilirubin, Fact{Name: "Bilirubin direkt", Value: "0,2", Unit: ptr("mg/dl")}, true},
+		{"own row: Eisen", eisen, Fact{Name: "Eisen", Value: "80", Unit: ptr("µg/dl")}, true},
+		{"own row: Eisenbindungskapazität", eisen, Fact{Name: "Eisenbindungskapazität", Value: "320", Unit: ptr("µg/dl")}, true},
+		{"own row: Glukose", glukose, Fact{Name: "Glukose", Value: "94", Unit: ptr("mg/dl")}, true},
+		{"own row: Glukose nüchtern", glukose, Fact{Name: "Glukose nüchtern", Value: "110", Unit: ptr("mg/dl")}, true},
+		{"own row: Calcium", calcium, Fact{Name: "Calcium", Value: "2,4", Unit: ptr("mmol/l")}, true},
+		{"own row: Calcium ionisiert", calcium, Fact{Name: "Calcium ionisiert", Value: "1,2", Unit: ptr("mmol/l")}, true},
+		// One row only, whose name goes on after a hyphen: it still counts.
+		{"longer name: Glukose in Glukose-nüchtern, no other row", []string{"Glukose-nüchtern 94 mg/dl 70 - 100"}, Fact{Name: "Glukose", Value: "94", Unit: ptr("mg/dl")}, true},
+		// The model splits a hyphenated name.
+		{"hyphen: Gamma GT in Gamma-GT", []string{"Gamma-GT 18 U/l <40"}, Fact{Name: "Gamma GT", Value: "18", Unit: ptr("U/l")}, true},
+		// The name runs out before the value: the model added a word that
+		// is not printed (rows from the synthetic demo letters). The row
+		// with the most matched name words wins; a row that prints another
+		// word after the matched part ("Mittelwert Nacht") is no place.
+		{"less: Mittelwert 24 h Blutdruck", mittelwert, Fact{Name: "Mittelwert 24 h Blutdruck", Value: "128/81", Unit: ptr("mmHg")}, true},
+		{"less: Mittelwert Tag Blutdruck", mittelwert, Fact{Name: "Mittelwert Tag Blutdruck", Value: "133/85", Unit: ptr("mmHg")}, true},
+		{"less: Mittelwert Nacht Blutdruck", mittelwert, Fact{Name: "Mittelwert Nacht Blutdruck", Value: "116/71", Unit: ptr("mmHg")}, true},
+		{"less: Sehschärfe ohne Brille (Rechts)", sehschaerfe, Fact{Name: "Sehschärfe ohne Brille (Rechts)", Value: "1,0"}, true},
+		{"less: Sehschärfe mit Brille (Rechts)", sehschaerfe, Fact{Name: "Sehschärfe mit Brille (Rechts)", Value: "1,2"}, true},
+		{"less: Sehschärfe ohne Brille (Links) is not the first value", sehschaerfe, Fact{Name: "Sehschärfe ohne Brille (Links)", Value: "0,8"}, false},
+		{"less: Durchschnitt Blutdruck", []string{"Durchschnitt: 127/81 mmHg, Puls 68/min"}, Fact{Name: "Durchschnitt Blutdruck", Value: "127/81", Unit: ptr("mmHg")}, true},
+		{"less: Mittelwert 24 h Herzfrequenz, first value is the pressure", mittelwert, Fact{Name: "Mittelwert 24 h Herzfrequenz", Value: "68", Unit: ptr("/min")}, false},
+		// A document with only the neighbouring row: "direkt" is another
+		// word, no place.
+		{"conflict: Bilirubin direkt alone for Bilirubin gesamt", []string{"Bilirubin direkt 1"}, Fact{Name: "Bilirubin gesamt", Value: "1"}, false},
+		// Accepted loss: prose, another word follows the matched part of the
+		// name ("schrittweise" instead of "Beginn").
+		{"conflict: prose, Empfehlung Laufen Beginn", []string{"Empfehlung: Laufen schrittweise wieder aufnehmen, mit 3 km beginnen."}, Fact{Name: "Empfehlung Laufen Beginn", Value: "3", Unit: ptr("km")}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := surveyDocument(tt.lines...)
+			if got := len(d.findFactNameRow(tt.fact)) > 0; got != tt.want {
+				t.Errorf("findFactNameRow(%q %q in %q) = %v, want %v", tt.fact.Name, tt.fact.Value, tt.lines, got, tt.want)
 			}
 		})
 	}
@@ -283,6 +356,12 @@ func TestFactMissReasons(t *testing.T) {
 		{"unit missing", []string{"Hämoglobin 14,2"}, Fact{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, MissUnitInRow},
 		{"two units", []string{"HbA1c 5,4 % 36 mmol/mol"}, Fact{Name: "HbA1c", Value: "5,4", Unit: ptr("mmol/mol")}, MissUnitNextToValue},
 		{"flag", []string{"Kalium 5,4 H mmol/l"}, Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l")}, MissFlag},
+		// The value of the neighbouring row, and a name in several rows with
+		// different values.
+		{"neighbour row", []string{"Bilirubin gesamt 0,8 mg/dl", "Bilirubin direkt 0,2 mg/dl"}, Fact{Name: "Bilirubin gesamt", Value: "0,2", Unit: ptr("mg/dl")}, MissNextRow},
+		{"ambiguous name", []string{"Bilirubin gesamt 0,8 mg/dl", "Bilirubin direkt 0,2 mg/dl"}, Fact{Name: "Bilirubin", Value: "0,2", Unit: ptr("mg/dl")}, MissAmbiguousName},
+		{"two complete rows with different values", []string{"Glukose 94 mg/dl", "Glukose 110 mg/dl"}, Fact{Name: "Glukose", Value: "94", Unit: ptr("mg/dl")}, MissAmbiguousName},
+		{"number with a time word belongs to another name", []string{"Glukose 60 min 155 mg/dl"}, Fact{Name: "Glukose nüchtern", Value: "60", Unit: ptr("mg/dl")}, MissName},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
