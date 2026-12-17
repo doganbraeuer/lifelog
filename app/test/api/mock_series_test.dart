@@ -51,32 +51,33 @@ void main() {
           'entryId': 'a',
           'factId': 'f3',
           'date': '2026-01-20',
-          'value': '13,1',
-          'unit': 'g/dl',
-          'reference': '13,5 - 17,5',
+          'value': '131',
+          'unit': 'g/l',
+          'reference': '135 - 175',
           'flag': 'L',
           'number': 13.1,
           'low': 13.5,
           'high': 17.5,
-          'converted': false,
+          'converted': true,
         },
         {
           'entryId': 'b',
           'factId': 'f1',
           'date': '2026-10-28',
-          'value': '142',
-          'unit': 'g/l',
-          'reference': '135 - 175',
+          'value': '14,2',
+          'unit': 'g/dl',
+          'reference': '13,5 - 17,5',
           'flag': null,
           'number': 14.2,
           'low': 13.5,
           'high': 17.5,
-          'converted': true,
+          'converted': false,
         },
       ],
     });
     expect(s.points, hasLength(2));
-    expect(s.points.last.converted, isTrue);
+    expect(s.points.first.converted, isTrue);
+    expect(s.points.last.converted, isFalse);
     expect(s.points.first.flag, 'L');
     expect(s.hasBand, isTrue);
     expect(s.numeric, hasLength(2));
