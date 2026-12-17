@@ -132,7 +132,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     ),
                     if (_error case final error?) ...[
                       const SizedBox(height: 12),
-                      Text(error, style: TextStyle(color: colors.error)),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          error,
+                          style: TextStyle(color: colors.error),
+                        ),
+                      ),
                     ],
                     const SizedBox(height: 24),
                     FilledButton(
