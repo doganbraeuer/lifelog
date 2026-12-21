@@ -137,7 +137,8 @@ func (w *UploadWorker) process(ctx context.Context, e core.Entry) bool {
 	}
 	in := w.uploader.inputOf(e, data)
 	in.noRefund = e.ModelWaits > 0 // given back at the first unavailable attempt already
-	r, err := w.uploader.read(ectx, in, e, w.now().UTC().Truncate(time.Millisecond))
+	// No limits for the second model: no client is waiting.
+	r, err := w.uploader.read(ectx, in, e, w.now().UTC().Truncate(time.Millisecond), readLimits{})
 	if err != nil {
 		return w.fail(ctx, e, "read", err, start)
 	}

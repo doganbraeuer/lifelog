@@ -163,8 +163,10 @@ func run() error {
 		// POST /entries and POST /transcriptions: it may take up to
 		// api.UploadBodyTimeout (5 minutes, a slow mobile network), and the
 		// handler then starts WriteTimeout again after the form.
-		ReadTimeout:  60 * time.Second,
-		WriteTimeout: 150 * time.Second, // after the request: upload with the vision LLM up to ~60 s, transcription up to 120 s
+		ReadTimeout: 60 * time.Second,
+		// After the request: an upload normally takes up to ~60 s, with a
+		// second reading model up to ~85 s; a transcription up to 120 s.
+		WriteTimeout: 150 * time.Second,
 		IdleTimeout:  120 * time.Second,
 	}
 

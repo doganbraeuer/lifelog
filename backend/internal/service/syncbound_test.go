@@ -1,0 +1,190 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"lifelog/backend/internal/core"
+	"lifelog/backend/internal/llm"
+	"lifelog/backend/internal/llm/fake"
+)
+
+// How long a synchronous upload with a second reading model takes, with
+// model calls that use up their time: reading 50 s, embedding 20 s, the
+// second model 60 s, the limits of the real clients. The tests run in a
+// synctest bubble: its clock moves only while every goroutine waits, so the
+// real delays and limits cost no time and every duration is exact.
+const (
+	slowReading   = 50 * time.Second
+	slowEmbedding = 20 * time.Second
+	slowSecond    = 60 * time.Second
+)
+
+// slowReader answers like its fake after delay, or ends with ctx.
+type slowReader struct {
+	*fake.Reader
+	delay time.Duration
+}
+
+func (r slowReader) ReadDocument(ctx context.Context, data []byte, mime string, types []string) (core.Extraction, error) {
+	if err := sleepCtx(ctx, r.delay); err != nil {
+		return core.Extraction{}, err
+	}
+	return r.Reader.ReadDocument(ctx, data, mime, types)
+}
+
+// slowEmbedder embeds like its fake after slowEmbedding, or ends with ctx.
+type slowEmbedder struct{ *fake.Embedder }
+
+func (e slowEmbedder) EmbedChunks(ctx context.Context, texts []string) ([][]float32, error) {
+	if err := sleepCtx(ctx, slowEmbedding); err != nil {
+		return nil, err
+	}
+	return e.Embedder.EmbedChunks(ctx, texts)
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// slowSetup: the first model answers after first (with firstErr), the
+// second after second.
+func slowSetup(first time.Duration, firstErr error, second time.Duration) (setup, *fake.Reader) {
+	s := newSetup()
+	s.reader.Err = firstErr
+	s.uploader.reader = slowReader{s.reader, first}
+	s.uploader.embedder = slowEmbedder{s.embedder}
+	secondFake := &fake.Reader{Extraction: extraction()}
+	s.uploader.WithSecondReader(slowReader{secondFake, second}, "claude-test")
+	return s, secondFake
+}
+
+// upload uploads data synchronously and checks how long it took.
+func upload(t *testing.T, s setup, data, name string, want time.Duration) (core.Entry, error) {
+	t.Helper()
+	start := time.Now()
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(data), FileName: name})
+	if took := time.Since(start); took != want {
+		t.Errorf("%s took %v, want %v", name, took, want)
+	}
+	return e, err
+}
+
+// A photo: both models read at the same time, the cross-check costs no
+// extra time and stays.
+func TestSyncBound_Photo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := slowSetup(slowReading, nil, slowSecond)
+		e, err := upload(t, s, jpeg, "foto.jpg", slowReading+slowEmbedding)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Verification.CrossCheck == nil {
+			t.Error("a cross-check within the limit was left out")
+		}
+	})
+}
+
+// A scanned PDF: the second model starts only after reading and embedding
+// (70 s) and would end at 130 s. In the synchronous upload its call is
+// canceled at SyncCrossCheckLimit: stored without the cross-check, needs
+// review.
+func TestSyncBound_ScannedPDFLateCrossCheck(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := slowSetup(slowReading, nil, slowSecond)
+		e, err := upload(t, s, pdf, "scan.pdf", SyncCrossCheckLimit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Verification.CrossCheck != nil || !core.NeedsReview(e) {
+			t.Errorf("crossCheck %+v, needsReview %v: want none, review", e.Verification.CrossCheck, core.NeedsReview(e))
+		}
+		if len(s.store.entries) != 1 {
+			t.Errorf("%d entries stored, want 1", len(s.store.entries))
+		}
+	})
+}
+
+// Stand-in: the first model is unavailable after 50 s; the second one would
+// need 60 s more, and the embedding 20 s after that (130 s). In the
+// synchronous upload its call is canceled at SyncStandInLimit: the first
+// model's error stays, and the upload is given back.
+func TestSyncBound_LateStandIn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := slowSetup(slowReading, llm.ErrUnavailable, slowSecond)
+		_, err := upload(t, s, pdf, "befund.pdf", SyncStandInLimit)
+		if !errors.Is(err, llm.ErrUnavailable) {
+			t.Errorf("err %v, want llm.ErrUnavailable", err)
+		}
+		if s.usage.refunds[core.LimitUploads] != 1 {
+			t.Errorf("refunds %d, want 1", s.usage.refunds[core.LimitUploads])
+		}
+		if len(s.store.entries) != 0 {
+			t.Errorf("%d entries stored, want none", len(s.store.entries))
+		}
+	})
+}
+
+// The same for a photo, whose second reading already runs: the upload
+// waits for it only until SyncStandInLimit. 75 s instead of slowSecond,
+// which would end at the limit itself.
+func TestSyncBound_LatePhotoStandIn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := slowSetup(slowReading, llm.ErrUnavailable, 75*time.Second)
+		_, err := upload(t, s, jpeg, "foto.jpg", SyncStandInLimit)
+		if !errors.Is(err, llm.ErrUnavailable) {
+			t.Errorf("err %v, want llm.ErrUnavailable", err)
+		}
+	})
+}
+
+// A stand-in within the limit still reads the entry.
+func TestSyncBound_StandInInTime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, second := slowSetup(5*time.Second, llm.ErrUnavailable, 30*time.Second)
+		e, err := upload(t, s, pdf, "befund.pdf", 35*time.Second+slowEmbedding)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Status != core.EntryReady || second.Calls() != 1 {
+			t.Errorf("status %s, second model calls %d", e.Status, second.Calls())
+		}
+	})
+}
+
+// The worker (mode=background) has no client waiting: it keeps the late
+// cross-check of a scanned PDF.
+func TestSyncBound_WorkerNotCapped(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := slowSetup(slowReading, nil, slowSecond)
+		q := newQueueStore()
+		s.uploader.store = q
+		e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf), FileName: "scan.pdf", Background: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := NewUploadWorker(q, s.uploader)
+		w.waits = nil
+		start := time.Now()
+		if !w.next(context.Background()) {
+			t.Fatal("worker read nothing")
+		}
+		if took, want := time.Since(start), slowReading+slowEmbedding+slowSecond; took != want {
+			t.Errorf("worker took %v, want %v", took, want)
+		}
+		got, ok := q.snapshot(e.ID)
+		if !ok || got.e.Status != core.EntryReady || got.e.Verification.CrossCheck == nil {
+			t.Errorf("worker entry %+v, want ready with a cross-check", got.e)
+		}
+	})
+}
