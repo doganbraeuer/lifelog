@@ -13,6 +13,7 @@ import '../model/citations.dart';
 import '../model/entry.dart';
 import '../model/source_marks.dart';
 import '../module/module_catalog.dart';
+import '../widgets/code_point_limit.dart';
 import '../widgets/motion.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
@@ -49,6 +50,7 @@ class QuestionScreen extends StatefulWidget {
 }
 
 class _QuestionScreenState extends State<QuestionScreen> {
+  final _limit = CodePointLimit(maxQuestionLength, trim: true);
   final _field = TextEditingController();
 
   /// The question asked last; stays visible above the answer.
@@ -89,11 +91,11 @@ class _QuestionScreenState extends State<QuestionScreen> {
     _recognizers = {};
   }
 
-  bool get _canSend => !_searching && _field.text.trim().isNotEmpty;
-
   Future<void> _ask([String? question]) async {
     final text = (question ?? _field.text).trim();
-    if (text.isEmpty || _searching) return;
+    if (text.isEmpty || _searching || _limit.count(text) > maxQuestionLength) {
+      return;
+    }
     // Close the keyboard. Unfocus the field itself, not the scope: a scope
     // would remember the field and give the focus back later.
     FocusManager.instance.primaryFocus?.unfocus();
@@ -176,21 +178,28 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
   Widget _input() {
     final l = context.l10n;
+    final length = _limit.count(_field.text);
+    final canSend = !_searching && length > 0 && length <= maxQuestionLength;
     return TextField(
       controller: _field,
       minLines: 1,
       maxLines: 4,
-      maxLength: maxQuestionLength,
+      inputFormatters: [_limit],
       textInputAction: TextInputAction.send,
       onSubmitted: (_) => _ask(),
       decoration: InputDecoration(
         labelText: l.questionLabel,
+        counterText: '$length/$maxQuestionLength',
+        semanticCounterText: MaterialLocalizations.of(context)
+            .remainingTextFieldCharacterCount(
+              (maxQuestionLength - length).clamp(0, maxQuestionLength),
+            ),
         hintText: l.questionHint,
         border: const OutlineInputBorder(),
         suffixIcon: IconButton(
           icon: const Icon(Icons.send),
           tooltip: l.questionSend,
-          onPressed: _canSend ? _ask : null,
+          onPressed: canSend ? _ask : null,
         ),
       ),
     );
