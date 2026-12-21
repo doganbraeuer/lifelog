@@ -119,12 +119,15 @@ func deleteData() *fakeDeleteStore {
 	}
 }
 
+// allSteps of deleting a ready entry; the last one is step 6, the words
+// once more.
 var allSteps = []string{
 	"GetEntry(" + idLab + ")",
 	"DeleteChunks(" + idLab + ")",
 	"DeleteOCR(" + idLab + ")",
 	"DeleteFile(" + throwawayFile + ")",
 	"DeleteEntry(" + idLab + ")",
+	"DeleteOCR(" + idLab + ")",
 }
 
 func TestDelete_SuccessInThisOrder(t *testing.T) {
@@ -215,15 +218,40 @@ func TestDelete_FileAlreadyMissing(t *testing.T) {
 	}
 }
 
-// A simultaneous call deletes the entry between reading and deleting.
+// A simultaneous call deletes the entry between reading and deleting. Step
+// 6 is left to the call that deleted the entry.
 func TestDelete_DeletedSimultaneously(t *testing.T) {
 	s := deleteData()
 	s.afterRead = func() { s.entry = nil }
 	if err := NewDeleter(s).Delete(context.Background(), testUser, idLab); !errors.Is(err, core.ErrEntryNotFound) {
 		t.Errorf("%v, want ErrEntryNotFound", err)
 	}
+	if want := allSteps[:5]; !reflect.DeepEqual(s.log, want) {
+		t.Errorf("calls %v, want %v", s.log, want)
+	}
+}
+
+// wordsDuringDelete stores the words again while the original is deleted,
+// as a check by cmd/ocrcheck -write can between steps 3 and 5.
+type wordsDuringDelete struct{ *fakeDeleteStore }
+
+func (s wordsDuringDelete) DeleteFile(ctx context.Context, userID, id string) error {
+	s.ocr = true
+	return s.fakeDeleteStore.DeleteFile(ctx, userID, id)
+}
+
+// Words stored during the delete of a ready entry are removed in step 6,
+// so no words stay behind without their entry.
+func TestDelete_WordsStoredDuringTheDeleteAreRemoved(t *testing.T) {
+	s := deleteData()
+	if err := NewDeleter(wordsDuringDelete{s}).Delete(context.Background(), testUser, idLab); err != nil {
+		t.Fatal(err)
+	}
+	if s.entry != nil || s.ocr {
+		t.Errorf("entry left %v, words left %v; want neither", s.entry != nil, s.ocr)
+	}
 	if !reflect.DeepEqual(s.log, allSteps) {
-		t.Errorf("calls %v, want all four", s.log)
+		t.Errorf("calls\n%v\nwant\n%v", s.log, allSteps)
 	}
 }
 
