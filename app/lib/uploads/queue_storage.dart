@@ -21,6 +21,9 @@ abstract interface class QueueStorage {
   /// cache folder).
   Future<Uint8List?> readFile(String name);
 
+  /// The names of the stored copies, excluding the index and temporary files.
+  Future<Set<String>> listCopies();
+
   Future<void> deleteFile(String name);
 
   /// Deletes every copy and `queue.json`.
@@ -83,7 +86,11 @@ class FileQueueStorage implements QueueStorage {
   @override
   Future<String?> readIndex() async {
     final file = await _file(indexName);
-    return await file.exists() ? file.readAsString() : null;
+    try {
+      return await file.readAsString();
+    } on PathNotFoundException {
+      return null;
+    }
   }
 
   @override
@@ -105,9 +112,23 @@ class FileQueueStorage implements QueueStorage {
     final file = await _file(name);
     try {
       return await file.readAsBytes();
-    } on FileSystemException {
+    } on PathNotFoundException {
       return null;
     }
+  }
+
+  @override
+  Future<Set<String>> listCopies() async {
+    final folder = await _directory();
+    // UploadQueue names each copy with a timestamp and a counter.
+    final copyName = RegExp(r'^\d+_\d+$');
+    final names = <String>{};
+    await for (final entry in folder.list(followLinks: false)) {
+      if (entry is! File) continue;
+      final name = entry.uri.pathSegments.last;
+      if (copyName.hasMatch(name)) names.add(name);
+    }
+    return names;
   }
 
   @override

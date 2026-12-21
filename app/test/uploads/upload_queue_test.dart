@@ -1,5 +1,6 @@
 // The upload queue on the phone (plan item E, part 2): one file per POST,
 // the error cases of the table, restart, another user and logout.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -493,6 +494,176 @@ void main() {
     });
   });
 
+  group('queue storage', () {
+    for (final (outcome, error, notice) in [
+      ('accepted', null, null),
+      (
+        'duplicate',
+        const ApiException(
+          httpStatus: 409,
+          code: ErrorCode.duplicate,
+          message: '',
+        ),
+        QueueNoticeReason.duplicate,
+      ),
+      (
+        'rejected',
+        const ApiException(
+          httpStatus: 413,
+          code: ErrorCode.fileTooLarge,
+          message: '',
+        ),
+        QueueNoticeReason.rejected,
+      ),
+    ]) {
+      test(
+        '$outcome: save the updated index before deleting the copy',
+        () async {
+          final observed = _ObservedStorage();
+          storage = observed;
+          final queue = await startedQueue(RecordingMock(failAll: error));
+          await queue.add([testPdf('a.pdf')], module: 'health');
+          await idle(queue);
+
+          expect(queue.sent, error == null ? 1 : 0);
+          expect(queue.notices.map((n) => n.reason), [?notice]);
+          expect(observed.events, ['saved 1', 'saved 0', 'deleted']);
+        },
+      );
+    }
+
+    test('a failed index update keeps the copy for the saved item', () async {
+      storage = _ObservedStorage()..failRemoval = true;
+      final queue = await startedQueue(RecordingMock());
+      await queue.add([testPdf('a.pdf')], module: 'health');
+      await idle(queue);
+
+      expect(queue.sent, 1);
+      final saved = jsonDecode(storage.index!)['items'] as List;
+      expect(storage.files, contains(saved.single['file']));
+    });
+
+    test('restart removes an orphan but keeps a pending copy', () async {
+      final first = await startedQueue(RecordingMock());
+      first.suspend();
+      await first.add([testPdf('limitreached.pdf')], module: 'health');
+      await first.saved;
+      final pending = first.items.single.file;
+      // Stopped after saving the shorter index, before deleting a copy.
+      await storage.writeFile('123456789_0', testPdf('done.pdf').bytes);
+
+      final queue = await startedQueue(RecordingMock());
+      await idle(queue);
+
+      expect(queue.pause?.reason, QueuePauseReason.limit);
+      expect(queue.items.single.file, pending);
+      expect(storage.files.keys, [pending]);
+    });
+
+    test('restart removes a copy left behind by a finished batch', () async {
+      storage.index = jsonEncode({'userId': user, 'items': []});
+      await storage.writeFile('123456789_0', testPdf('done.pdf').bytes);
+      final queue = await startedQueue(RecordingMock());
+      await idle(queue);
+
+      expect(queue.hasBatch, isFalse);
+      expect(storage.files.keys, isEmpty);
+    });
+
+    test(
+      'restart clears an orphan left before the first index write',
+      () async {
+        await storage.writeFile('123456789_0', testPdf('pending.pdf').bytes);
+        final queue = await startedQueue(RecordingMock());
+        await idle(queue);
+
+        expect(queue.hasBatch, isFalse);
+        expect(storage.files.keys, isEmpty);
+      },
+    );
+
+    test('an index read failure leaves the copies alone', () async {
+      storage = _ObservedStorage()..failRead = true;
+      await storage.writeFile('123456789_0', testPdf('pending.pdf').bytes);
+      final mock = RecordingMock();
+      final queue = await startedQueue(mock);
+      await idle(queue);
+
+      expect(mock.sentNames, isEmpty);
+      expect(storage.files.keys, ['123456789_0']);
+    });
+
+    test('a failed listing keeps the saved upload and its copy', () async {
+      final observed = _ObservedStorage();
+      storage = observed;
+      final first = await startedQueue(RecordingMock());
+      first.suspend();
+      await first.add([testPdf('limitreached.pdf')], module: 'health');
+      await first.saved;
+      observed.failListing = true;
+
+      final queue = await startedQueue(RecordingMock());
+      await idle(queue);
+
+      expect(queue.pause?.reason, QueuePauseReason.limit);
+      expect(queue.items.single.file, first.items.single.file);
+      expect(storage.files.keys, [queue.items.single.file]);
+    });
+
+    test('a new copy waits for startup cleanup', () async {
+      final listing = Completer<void>();
+      storage = _ObservedStorage()..beforeListing = listing.future;
+      final queue = UploadQueue(storage: storage, api: RecordingMock());
+      addTearDown(queue.dispose);
+      final starting = queue.start(user);
+      queue.suspend();
+      final adding = queue.add([testPdf('new.pdf')], module: 'health');
+      await Future<void>.delayed(Duration.zero);
+      expect(storage.files, isEmpty);
+
+      listing.complete();
+      await starting;
+      await adding;
+      await queue.saved;
+      expect(storage.files.keys, [queue.items.single.file]);
+    });
+
+    test('restart drops a missing copy even behind a paused upload', () async {
+      final first = await startedQueue(RecordingMock());
+      first.suspend();
+      await first.add([
+        testPdf('limitreached.pdf'),
+        testPdf('missing.pdf'),
+      ], module: 'health');
+      await first.saved;
+      await storage.deleteFile(first.items.last.file);
+
+      final mock = RecordingMock();
+      final queue = await startedQueue(mock);
+      await idle(queue);
+
+      expect(mock.sentNames, ['limitreached.pdf']);
+      expect(queue.items.map((item) => item.fileName), ['limitreached.pdf']);
+      expect(queue.notices.single.reason, QueueNoticeReason.fileMissing);
+      expect((queue.total, queue.finished, queue.sent), (2, 1, 0));
+      final saved = jsonDecode(storage.index!)['items'] as List;
+      expect(saved.single['file'], queue.items.single.file);
+    });
+
+    test('a copy lost during the session also leaves the index', () async {
+      final queue = await startedQueue(RecordingMock());
+      queue.suspend();
+      await queue.add([testPdf('missing.pdf')], module: 'health');
+      await queue.saved;
+      await storage.deleteFile(queue.items.single.file);
+      await queue.start(user);
+      await idle(queue);
+
+      expect(queue.notices.single.reason, QueueNoticeReason.fileMissing);
+      expect(jsonDecode(storage.index!)['items'], isEmpty);
+    });
+  });
+
   group('restart, another user, logout', () {
     test('a new queue with the same storage goes on', () async {
       final first = UploadQueue(storage: storage, api: RecordingMock());
@@ -554,6 +725,69 @@ void main() {
       expect(queue.hasBatch, isFalse);
       expect(storage.clears, 1);
     });
+
+    for (final (problem, fields) in [
+      (
+        'missing fileName',
+        {
+          'items': [
+            {'id': '1_0', 'module': 'health', 'file': '1_0'},
+          ],
+        },
+      ),
+      ('items is not a list', {'items': {}}),
+      (
+        'total is a string',
+        {
+          'total': '1',
+          'items': [
+            {
+              'id': '1_0',
+              'module': 'health',
+              'file': '1_0',
+              'fileName': 'old.pdf',
+            },
+          ],
+        },
+      ),
+    ]) {
+      test(
+        'invalid queue index ($problem): the next upload succeeds',
+        () async {
+          storage.index = jsonEncode({'userId': user, ...fields});
+          await storage.writeFile('1_0', testPdf('old.pdf').bytes);
+          final mock = RecordingMock();
+          final queue = await startedQueue(mock);
+          expect(storage.clears, 1);
+          expect(storage.files, isEmpty);
+          expect(queue.hasBatch, isFalse);
+
+          await queue.add([testPdf('new.pdf')], module: 'health');
+          await idle(queue);
+          expect(mock.sentNames, ['new.pdf']);
+          final saved = jsonDecode(storage.index!);
+          expect(saved['userId'], user);
+          expect(saved['items'], isEmpty);
+          expect(saved['total'], 1);
+          expect(saved['sent'], 1);
+        },
+      );
+    }
+
+    test(
+      'an unexpected startup failure does not block later uploads',
+      () async {
+        final mock = RecordingMock();
+        final queue = UploadQueue(storage: _BrokenListing(), api: mock);
+        addTearDown(queue.dispose);
+        await expectLater(queue.start(user), throwsStateError);
+
+        await queue.add([testPdf('new.pdf')], module: 'health');
+        await idle(queue);
+        expect(mock.sentNames, ['new.pdf']);
+        expect(queue.sent, 1);
+      },
+    );
   });
 
   group('fallback A: backend without background uploads', () {
@@ -618,6 +852,52 @@ void main() {
 }
 
 typedef ChosenFileFactory = ChosenFile Function();
+
+class _BrokenListing extends MemoryQueueStorage {
+  @override
+  Future<Set<String>> listCopies() async => _BrokenCopies();
+}
+
+class _BrokenCopies extends Fake implements Set<String> {
+  @override
+  Set<String> difference(Set<Object?> other) => throw StateError('bad listing');
+}
+
+/// Record the order in which the index and file operations finish.
+class _ObservedStorage extends MemoryQueueStorage {
+  final events = <String>[];
+  var failRemoval = false;
+  var failRead = false;
+  var failListing = false;
+  Future<void>? beforeListing;
+
+  @override
+  Future<Set<String>> listCopies() async {
+    await beforeListing;
+    if (failListing) throw StateError('listing failed');
+    return super.listCopies();
+  }
+
+  @override
+  Future<String?> readIndex() async {
+    if (failRead) throw StateError('read failed');
+    return super.readIndex();
+  }
+
+  @override
+  Future<void> writeIndex(String json) async {
+    final items = jsonDecode(json)['items'] as List;
+    if (failRemoval && items.isEmpty) throw StateError('write failed');
+    await super.writeIndex(json);
+    events.add('saved ${items.length}');
+  }
+
+  @override
+  Future<void> deleteFile(String name) async {
+    await super.deleteFile(name);
+    events.add('deleted');
+  }
+}
 
 /// [MemoryQueueStorage] whose [readFile] throws a [StateError] (not an
 /// [Exception]) while [failReads] is set, and whose first [writeFile]
