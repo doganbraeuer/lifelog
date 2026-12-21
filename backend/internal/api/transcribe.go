@@ -45,16 +45,17 @@ const messageSpeechUnavailable = "Die Spracherkennung ist gerade nicht erreichba
 //
 // The daily limit "transcriptions" counts after the checks of size and
 // format and before ffmpeg and Whisper (API.md, daily limits).
-func transcribeHandler(t Transcriber, usage Usage) http.HandlerFunc {
+func transcribeHandler(t Transcriber, usage Usage, bodyTimeout time.Duration) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, ok := requireUser(w, r)
 		if !ok {
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, core.MaxFileBytes+formOverhead)
-		if err := r.ParseMultipartForm(core.MaxFileBytes + formOverhead); err != nil {
+		if err := parseForm(w, r, bodyTimeout); err != nil {
 			var tooLarge *http.MaxBytesError
 			switch {
+			case errors.Is(err, errBodyTimeout):
+				writeUploadTimeout(w, "transcriptions")
 			case errors.As(err, &tooLarge):
 				writeError(w, http.StatusRequestEntityTooLarge, CodeFileTooLarge, "Die Aufnahme ist größer als 10 MB.", nil)
 			case errors.Is(err, http.ErrNotMultipart):

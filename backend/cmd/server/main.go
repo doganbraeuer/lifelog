@@ -159,9 +159,13 @@ func run() error {
 			TrustedProxies: c.TrustedProxies,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       60 * time.Second,  // upload up to 10 MB, also over a slow mobile network
-		WriteTimeout:      150 * time.Second, // upload with the vision LLM up to ~60 s, transcription up to 120 s
-		IdleTimeout:       120 * time.Second,
+		// Every request must arrive within ReadTimeout, except the form of
+		// POST /entries and POST /transcriptions: it may take up to
+		// api.UploadBodyTimeout (5 minutes, a slow mobile network), and the
+		// handler then starts WriteTimeout again after the form.
+		ReadTimeout:  60 * time.Second,
+		WriteTimeout: 150 * time.Second, // after the request: upload with the vision LLM up to ~60 s, transcription up to 120 s
+		IdleTimeout:  120 * time.Second,
 	}
 
 	if !c.LocalOnly() {
