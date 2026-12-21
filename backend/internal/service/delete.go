@@ -48,9 +48,9 @@ func NewDeleter(s DeleteStore) *Deleter {
 //     moment), the chunks too: the worker may have stored chunks and words
 //     between steps 2 and 5, and its final conditional update may have
 //     found the entry still there. What the worker stores after step 5, it
-//     removes itself, because its update then finds nothing (docs/API.md
-//     3.7). A check stores nothing after step 5: its transaction matches no
-//     entry. The upload is not given back.
+//     removes itself, because it then finds the entry gone (settle,
+//     docs/API.md 3.7). A check stores nothing after step 5: its
+//     transaction matches no entry. The upload is not given back.
 //
 // Every step filters by the user, so even a wrong ID can never delete
 // something of someone else.

@@ -976,6 +976,154 @@ func TestWorker_ShutdownLeavesEntryProcessing(t *testing.T) {
 	}
 }
 
+// stoppingStore is the worker's store when the backend stops while the
+// worker stores what it read: the stop (cancel) comes right after the step
+// stopAfter succeeded, and like the MongoDB driver every call with a
+// canceled context fails. For "CompleteEntry" the update is applied, but
+// its answer is lost. beforeChunks runs once, before SaveChunks.
+type stoppingStore struct {
+	*queueStore
+	stopAfter    string
+	stop         context.CancelFunc
+	beforeChunks func()
+}
+
+func (s *stoppingStore) stopIf(step string) {
+	if s.stopAfter == step {
+		s.stop()
+	}
+}
+
+func (s *stoppingStore) SaveChunks(ctx context.Context, userID string, chunks []core.Chunk) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if f := s.beforeChunks; f != nil {
+		s.beforeChunks = nil
+		f()
+	}
+	err := s.queueStore.SaveChunks(ctx, userID, chunks)
+	s.stopIf("SaveChunks")
+	return err
+}
+
+func (s *stoppingStore) SaveOCR(ctx context.Context, userID, entryID string, r core.OCRResult) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	err := s.queueStore.SaveOCR(ctx, userID, entryID, r)
+	s.stopIf("SaveOCR")
+	return err
+}
+
+func (s *stoppingStore) CompleteEntry(ctx context.Context, userID string, e core.Entry) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	found, err := s.queueStore.CompleteEntry(ctx, userID, e)
+	if s.stopAfter == "CompleteEntry" {
+		s.stop()
+		return false, context.Canceled
+	}
+	return found, err
+}
+
+func (s *stoppingStore) GetEntry(ctx context.Context, userID, id string) (core.Entry, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return core.Entry{}, false, err
+	}
+	return s.queueStore.GetEntry(ctx, userID, id)
+}
+
+func (s *stoppingStore) DeleteChunks(ctx context.Context, userID, entryID string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return s.queueStore.DeleteChunks(ctx, userID, entryID)
+}
+
+func (s *stoppingStore) DeleteOCR(ctx context.Context, userID, entryID string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return s.queueStore.DeleteOCR(ctx, userID, entryID)
+}
+
+func (s *stoppingStore) FailEntry(ctx context.Context, userID, id string, ee core.EntryError) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	return s.queueStore.FailEntry(ctx, userID, id, ee)
+}
+
+// The backend stops while the worker stores what it read. If the entry was
+// deleted before (its delete finished before the worker stored its chunks),
+// nothing reads it again, so the worker removes what it stored, with a
+// context of its own. If the entry is still there, it stays processing and
+// is read again after the restart; if the final update was applied,
+// everything stays.
+func TestWorker_StopWhileStoring(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		deleted   bool
+		stopAfter string
+	}{
+		{"deleted, stop after the words", true, "SaveOCR"},
+		{"deleted, stop after the chunks", true, "SaveChunks"},
+		{"still there, stop after the words", false, "SaveOCR"},
+		{"completed, its answer lost", false, "CompleteEntry"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := newBG()
+			e := b.accept(t, testUser, pdf)
+			ctx, stop := context.WithCancel(context.Background())
+			defer stop()
+			s := &stoppingStore{queueStore: b.store, stopAfter: tt.stopAfter, stop: stop}
+			if tt.deleted {
+				s.beforeChunks = func() {
+					if err := b.deleter.Delete(context.Background(), testUser, e.ID); err != nil {
+						t.Errorf("delete: %v", err)
+					}
+				}
+			}
+			b.worker.store = s
+
+			if b.worker.next(ctx) {
+				t.Error("next returned true while stopping")
+			}
+			_, chunks, words := b.store.parts(e)
+			q, exists := b.store.snapshot(e.ID)
+			switch {
+			case tt.deleted:
+				if !b.store.isEmpty() {
+					t.Errorf("left after the stop: entry %v, chunks %v, words %v", exists, chunks, words)
+				}
+			case tt.stopAfter == "CompleteEntry":
+				if !exists || q.e.Status != core.EntryReady || !chunks || !words {
+					t.Errorf("entry %v (%s), chunks %v, words %v; want ready with chunks and words", exists, q.e.Status, chunks, words)
+				}
+			default:
+				if !exists || q.e.Status != core.EntryProcessing || q.e.Error != nil || q.attempts != 1 {
+					t.Fatalf("entry %v, status %q, error %v, attempts %d; want processing after one attempt",
+						exists, q.e.Status, q.e.Error, q.attempts)
+				}
+				// After the restart it is read again, once its lock has ended.
+				w := b.newWorker()
+				b.clock.Advance(entryLock + time.Second)
+				if !w.next(context.Background()) {
+					t.Fatal("the entry was not read after the restart")
+				}
+				if q := b.entry(t, e.ID); q.e.Status != core.EntryReady {
+					t.Errorf("after the restart: status %q, want ready", q.e.Status)
+				}
+			}
+			if _, refunded := b.usage.counts(); refunded != 0 {
+				t.Errorf("refunded %d, want 0", refunded)
+			}
+		})
+	}
+}
+
 // Started three times without finishing (each time the backend stopped):
 // the fourth claim marks it failed with INTERNAL_ERROR without reading it,
 // and removes what a start left.
