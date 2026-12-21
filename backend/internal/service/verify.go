@@ -13,9 +13,12 @@ import (
 // Implemented by store.Store. Every method filters by the owner of the
 // entry (core.Entry.UserID).
 type VerifyStore interface {
+	GetEntry(ctx context.Context, userID, id string) (e core.Entry, found bool, err error)
 	OpenFile(ctx context.Context, userID, fileID string) (content io.ReadCloser, length int64, err error)
-	SaveOCR(ctx context.Context, userID, entryID string, r core.OCRResult) error
-	SaveVerification(ctx context.Context, userID, entryID string, v core.Verification) (found bool, err error)
+	// SaveCheck stores the verification and the words (if not nil)
+	// together, or nothing, and only if the entry still has revision;
+	// found is false if it changed or no longer exists.
+	SaveCheck(ctx context.Context, userID, entryID string, revision int, v core.Verification, words *core.OCRResult) (found bool, err error)
 }
 
 // Verifier checks entries that are already stored, e.g. those from before
@@ -63,20 +66,30 @@ func (v *Verifier) Check(ctx context.Context, e core.Entry) (core.Verification, 
 	return ver, words, nil
 }
 
-// Save stores the words (if any) and then the verification of the entry, in
-// this order: an entry that names a check always has its words.
+// Save stores the verification of the entry and the words (if any) it was
+// computed from, together (store.SaveCheck): an entry that names a check
+// has its words, and the words of a check that is not stored are not
+// stored either. ver must have been computed from e as read: nothing is
+// stored unless the entry still has e.Revision (API.md 4, concurrent
+// corrections), so a check never overwrites a correction or a check made in
+// the meantime.
+//
+// If nothing is stored, the entry is read again: deleted in the meantime
+// gives core.ErrEntryNotFound, changed in the meantime (a correction,
+// another check) ErrEntryChanged. Either way the stored words stay those of
+// the check before, which the entry's verification and its next correction
+// refer to; there is nothing to clean up.
 func (v *Verifier) Save(ctx context.Context, e core.Entry, ver core.Verification, words *core.OCRResult) error {
-	if words != nil {
-		if err := v.store.SaveOCR(ctx, e.UserID, e.ID, *words); err != nil {
-			return err
-		}
+	saved, err := v.store.SaveCheck(ctx, e.UserID, e.ID, e.Revision, ver, words)
+	if err != nil || saved {
+		return err
 	}
-	found, err := v.store.SaveVerification(ctx, e.UserID, e.ID, ver)
+	_, found, err := v.store.GetEntry(ctx, e.UserID, e.ID)
 	if err != nil {
 		return err
 	}
-	if !found {
-		return core.ErrEntryNotFound
+	if found {
+		return ErrEntryChanged
 	}
-	return nil
+	return core.ErrEntryNotFound
 }

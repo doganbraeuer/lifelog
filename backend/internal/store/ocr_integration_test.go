@@ -89,7 +89,10 @@ func TestIntegration_SaveCorrectionWithVerification(t *testing.T) {
 	}
 }
 
-func TestIntegration_SaveVerification(t *testing.T) {
+// A check stores its words and its verification together, or neither of
+// them: words of a check that is not stored never replace the words the
+// entry's verification came from.
+func TestIntegration_SaveCheck(t *testing.T) {
 	s, ctx := testStore(t)
 	e := testEntry(NewID(), NewID(), strings.Repeat("12", 32))
 	e.Verification = core.Verification{} // as an entry from before 2026-11-11
@@ -97,9 +100,21 @@ func TestIntegration_SaveVerification(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.UserID = testOwner // GetEntry returns the owner
+	words := func(id string) string {
+		t.Helper()
+		w, found, err := s.GetOCR(ctx, testOwner, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !found {
+			return "none"
+		}
+		return w.Engine
+	}
+	first := reading("first check", "14,2")
 	v := sampleVerification()
-	if found, err := s.SaveVerification(ctx, testOwner, e.ID, v); err != nil || !found {
-		t.Fatalf("SaveVerification: %v, %v", found, err)
+	if found, err := s.SaveCheck(ctx, testOwner, e.ID, 0, v, &first); err != nil || !found {
+		t.Fatalf("SaveCheck: %v, %v", found, err)
 	}
 	read, _, err := s.GetEntry(ctx, testOwner, e.ID)
 	if err != nil {
@@ -109,10 +124,44 @@ func TestIntegration_SaveVerification(t *testing.T) {
 		t.Errorf("verification\n%+v\nwant\n%+v", read.Verification, v)
 	}
 	e.Verification = v
+	e.Revision = 1 // raised by the write
 	if !reflect.DeepEqual(read, e) {
 		t.Error("other fields changed")
 	}
-	if found, err := s.SaveVerification(ctx, testOwner, NewID(), v); err != nil || found {
+	if got, _, _ := s.GetOCR(ctx, testOwner, e.ID); !reflect.DeepEqual(got, first) {
+		t.Errorf("words\n%+v\nwant\n%+v", got, first)
+	}
+
+	// Stale revision, another user: neither words nor verification.
+	other := reading("other check", "11,2")
+	unchecked := core.Unchecked(core.ReasonOCRFailed)
+	if found, err := s.SaveCheck(ctx, testOwner, e.ID, 0, unchecked, &other); err != nil || found {
+		t.Errorf("stale revision: found %v, %v", found, err)
+	}
+	if found, err := s.SaveCheck(ctx, userB, e.ID, 1, unchecked, &other); err != nil || found {
+		t.Errorf("another user: found %v, %v", found, err)
+	}
+	read, _, _ = s.GetEntry(ctx, testOwner, e.ID)
+	if read.Revision != 1 || !reflect.DeepEqual(read.Verification, v) || words(e.ID) != "first check" {
+		t.Errorf("after rejected checks: revision %d, words %q; want 1, the first check's", read.Revision, words(e.ID))
+	}
+
+	// Without words (no second reader): only the verification; the words
+	// stay.
+	if found, err := s.SaveCheck(ctx, testOwner, e.ID, 1, unchecked, nil); err != nil || !found {
+		t.Fatalf("SaveCheck without words: %v, %v", found, err)
+	}
+	read, _, _ = s.GetEntry(ctx, testOwner, e.ID)
+	if read.Revision != 2 || !reflect.DeepEqual(read.Verification, unchecked) || words(e.ID) != "first check" {
+		t.Errorf("without words: revision %d, verification %+v, words %q", read.Revision, read.Verification, words(e.ID))
+	}
+
+	// An unknown or deleted entry: no words without an entry.
+	unknown := NewID()
+	if found, err := s.SaveCheck(ctx, testOwner, unknown, 0, v, &other); err != nil || found {
 		t.Errorf("unknown entry: found %v, %v", found, err)
+	}
+	if got := words(unknown); got != "none" {
+		t.Errorf("unknown entry: words %q stored", got)
 	}
 }

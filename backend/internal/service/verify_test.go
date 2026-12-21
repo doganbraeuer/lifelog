@@ -13,14 +13,18 @@ import (
 	ocrfake "lifelog/backend/internal/ocr/fake"
 )
 
+// fakeVerifyStore holds one entry of testUser at a revision. Like
+// store.Store, SaveCheck stores the verification and the words together,
+// only on that revision, and raises it; or it stores nothing.
 type fakeVerifyStore struct {
-	files   map[string][]byte
-	ocr     map[string]core.OCRResult
-	saved   map[string]core.Verification
-	missing bool // SaveVerification finds no entry
-	ocrErr  error
-	log     []string
-	users   []string // user ID of every call
+	files    map[string][]byte
+	ocr      map[string]core.OCRResult
+	saved    map[string]core.Verification
+	missing  bool // the entry does not exist (anymore)
+	revision int  // the stored entry's revision
+	saveErr  error
+	log      []string
+	users    []string // user ID of every call
 }
 
 func newFakeVerifyStore() *fakeVerifyStore {
@@ -37,24 +41,32 @@ func (s *fakeVerifyStore) OpenFile(_ context.Context, userID, id string) (io.Rea
 	return io.NopCloser(bytes.NewReader(data)), int64(len(data)), nil
 }
 
-func (s *fakeVerifyStore) SaveOCR(_ context.Context, userID, id string, r core.OCRResult) error {
-	s.log = append(s.log, "SaveOCR")
+func (s *fakeVerifyStore) SaveCheck(_ context.Context, userID, id string, revision int, v core.Verification, words *core.OCRResult) (bool, error) {
+	s.log = append(s.log, "SaveCheck")
 	s.users = append(s.users, userID)
-	if s.ocrErr != nil {
-		return s.ocrErr
+	if s.saveErr != nil {
+		return false, s.saveErr
 	}
-	s.ocr[id] = r
-	return nil
-}
-
-func (s *fakeVerifyStore) SaveVerification(_ context.Context, userID, id string, v core.Verification) (bool, error) {
-	s.log = append(s.log, "SaveVerification")
-	s.users = append(s.users, userID)
-	if s.missing {
+	if s.missing || revision != s.revision {
 		return false, nil
 	}
 	s.saved[id] = v
+	if words != nil {
+		s.ocr[id] = *words
+	}
+	s.revision++
 	return true, nil
+}
+
+func (s *fakeVerifyStore) GetEntry(_ context.Context, userID, id string) (core.Entry, bool, error) {
+	s.log = append(s.log, "GetEntry")
+	s.users = append(s.users, userID)
+	if s.missing {
+		return core.Entry{}, false, nil
+	}
+	e := oldEntry(core.MimePDF)
+	e.Revision = s.revision
+	return e, true, nil
 }
 
 // oldEntry is an entry from before 2026-11-11: never checked. It belongs to
@@ -98,14 +110,14 @@ func TestVerifier_File(t *testing.T) {
 	if !ver.CheckedAt.Equal(time.Date(2026, 11, 11, 17, 0, 0, 123_000_000, time.UTC)) {
 		t.Errorf("checkedAt %v, want truncated to milliseconds", ver.CheckedAt)
 	}
-	if slices.Contains(s.log, "SaveOCR") || slices.Contains(s.log, "SaveVerification") {
+	if slices.Contains(s.log, "SaveCheck") {
 		t.Errorf("Check wrote something: %v", s.log)
 	}
 
 	if err := v.Save(context.Background(), e, ver, words); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"OpenFile", "SaveOCR", "SaveVerification"}; !slices.Equal(s.log, want) {
+	if want := []string{"OpenFile", "SaveCheck"}; !slices.Equal(s.log, want) {
 		t.Errorf("calls %v, want %v", s.log, want)
 	}
 	if s.saved[e.ID].Confirmed != 3 || len(s.ocr[e.ID].Words) == 0 {
@@ -188,15 +200,60 @@ func TestVerifier_Errors(t *testing.T) {
 	}
 
 	s = newFakeVerifyStore()
-	s.ocrErr = errDB
+	s.saveErr = errDB
 	v = newTestVerifier(s, &ocrfake.Recognizer{})
 	words := ocrResult("x")
 	if err := v.Save(context.Background(), oldEntry(core.MimePDF), core.Verification{Status: core.VerificationChecked}, &words); !errors.Is(err, errDB) {
-		t.Errorf("words fail: %v", err)
+		t.Errorf("store fails: %v", err)
 	}
-	if slices.Contains(s.log, "SaveVerification") {
-		t.Error("verification saved although its words are missing")
+	if len(s.saved) != 0 || len(s.ocr) != 0 || s.revision != 0 {
+		t.Error("something stored although the store failed")
 	}
+}
+
+// The entry was corrected between reading it and storing its check (API.md
+// 4, concurrent corrections): neither the check of the old values nor its
+// words are stored. The words stored before stay, those the entry's
+// verification and its next correction refer to.
+func TestVerifier_SaveAfterAChange(t *testing.T) {
+	s := newFakeVerifyStore()
+	s.revision = 1 // a correction was stored after the check read revision 0
+	earlier := ocrResult("Hämoglobin 14,2 g/dl")
+	earlier.Engine = "earlier check"
+	s.ocr[idLab] = earlier
+	words := ocrResult("Hämoglobin 11,2 g/dl")
+	err := newTestVerifier(s, nil).Save(context.Background(), oldEntry(core.MimePDF), core.Verification{Status: core.VerificationChecked}, &words)
+	if !errors.Is(err, ErrEntryChanged) {
+		t.Fatalf("err = %v, want ErrEntryChanged", err)
+	}
+	if _, stored := s.saved[idLab]; stored || s.revision != 1 {
+		t.Errorf("verification stored %v, revision %d; want not stored, 1", stored, s.revision)
+	}
+	if w, kept := s.ocr[idLab]; !kept || w.Engine != "earlier check" {
+		t.Errorf("words %v from %q; want those stored before", kept, w.Engine)
+	}
+	if want := []string{"SaveCheck", "GetEntry"}; !slices.Equal(s.log, want) {
+		t.Errorf("calls %v, want %v", s.log, want)
+	}
+}
+
+// The entry was deleted between reading it and storing its check: nothing
+// is stored, so no words stay without an entry and none are removed.
+func TestVerifier_SaveAfterADelete(t *testing.T) {
+	s := newFakeVerifyStore()
+	s.missing = true
+	words := ocrResult("Hämoglobin 14,2 g/dl")
+	err := newTestVerifier(s, nil).Save(context.Background(), oldEntry(core.MimePDF), core.Verification{Status: core.VerificationChecked}, &words)
+	if !errors.Is(err, core.ErrEntryNotFound) {
+		t.Fatalf("err = %v, want ErrEntryNotFound", err)
+	}
+	if _, left := s.ocr[idLab]; left {
+		t.Error("words stored for a deleted entry")
+	}
+	if want := []string{"SaveCheck", "GetEntry"}; !slices.Equal(s.log, want) {
+		t.Errorf("calls %v, want %v", s.log, want)
+	}
+	onlyUser(t, "store", s.users, testUser)
 }
 
 func TestNeedsCheck(t *testing.T) {
