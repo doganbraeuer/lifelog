@@ -249,6 +249,7 @@ docs/API.md, section 1 "Language of a request".
 | 409 | – | `ROUTINE_LIMIT_REACHED` (since 2026-11-23) |
 | 409 | – | `ENTRY_NOT_READY` (proposed, background uploads) |
 | 409 | – | `ENTRY_NOT_FAILED` (proposed, background uploads) |
+| 503 | – | `UPLOAD_TIMEOUT` (since 2026-12-17) |
 
 ### App-only error codes
 
