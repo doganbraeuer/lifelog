@@ -106,6 +106,24 @@ func TestRoutineAPI_GetListUpdate(t *testing.T) {
 	}
 }
 
+func TestRoutineAPI_ResumeUpcoming(t *testing.T) {
+	a := newRoutineAPI(t)
+	body := strings.Replace(waterBody, "2026-11-23", "2026-11-25", 1)
+	rec := a.call(http.MethodPost, "/api/v1/routines", body)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	path := "/api/v1/routines/" + id(1)
+	rec = a.call(http.MethodPost, path+"/pause", "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"upcoming","pauses":[{"from":"2026-11-23","until":null}]`) {
+		t.Fatalf("pause: %d %s", rec.Code, rec.Body)
+	}
+	rec = a.call(http.MethodPost, path+"/resume", "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"upcoming","pauses":[]`) {
+		t.Errorf("resume: %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestRoutineAPI_PauseResumeDelete(t *testing.T) {
 	a := newRoutineAPI(t)
 	a.call(http.MethodPost, "/api/v1/routines", vitaminDBody)

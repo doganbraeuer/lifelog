@@ -96,6 +96,58 @@ void main() {
     expect(find.text('Eintragen'), findsOneWidget);
   });
 
+  testWidgets('ended routine hides an open pause covering today', (
+    tester,
+  ) async {
+    final mock = fastMock(withSampleData: false);
+    final routine = await mock.createRoutineFromJson({
+      'name': 'Kurs',
+      'schedule': {
+        'frequency': 'daily',
+        'interval': 1,
+        'times': ['08:00'],
+      },
+      'startDate': '2026-10-01',
+      'endDate': '2026-11-03',
+    });
+    await mock.pauseRoutine(routine.id);
+    await openDetail(tester, mock, routine.name);
+    expect(find.text('beendet'), findsOneWidget);
+    expect(find.text('pausiert'), findsNothing);
+    expect(find.text('Fortsetzen'), findsNothing);
+    expect(find.text('Pausieren'), findsNothing);
+  });
+
+  for (final (choice, label) in [
+    ('Bis ich fortsetze', 'pausiert'),
+    ('Für eine Woche', 'pausiert bis 10.11.2026'),
+  ]) {
+    testWidgets('upcoming routine: $choice, then resume', (tester) async {
+      final mock = fastMock(withSampleData: false);
+      final routine = await mock.createRoutineFromJson({
+        'name': 'Später',
+        'schedule': {
+          'frequency': 'daily',
+          'interval': 1,
+          'times': ['08:00'],
+        },
+        'startDate': '2026-11-20',
+      });
+      await openDetail(tester, mock, routine.name);
+      expect(find.text('geplant'), findsOneWidget);
+      await tapVisible(tester, find.text('Pausieren'));
+      await tester.tap(find.text(choice));
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+      expect(find.text('Pausieren'), findsNothing);
+
+      await tapVisible(tester, find.text('Fortsetzen'));
+      expect((await mock.getRoutine(routine.id)).pauses, isEmpty);
+      expect(find.text('geplant'), findsOneWidget);
+      expect(find.text('Pausieren'), findsOneWidget);
+    });
+  }
+
   testWidgets('pause for a week, then resume', (tester) async {
     await openDetail(tester, fastMock(), 'Vitamin D');
     await tapVisible(tester, find.text('Pausieren'));

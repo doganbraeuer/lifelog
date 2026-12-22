@@ -331,7 +331,16 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     final logs = _logs ?? const <RoutineLog>[];
     final progress = routine.progress;
     final period = progress.period;
-    final pause = routine.pauseOn(today);
+    final pause = routine.status == RoutineStatus.ended
+        ? null
+        : routine.pauseOn(today);
+    final statusLabel = switch (pause) {
+      null => routine.status.label(l10n),
+      RoutinePause(until: final until?) => l10n.statusRoutinePausedUntil(
+        formatDate(until, locale),
+      ),
+      _ => l10n.statusRoutinePaused,
+    };
 
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.only(top: 24, bottom: 8),
@@ -356,15 +365,20 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Measure the padding with the label so a wrapped date
+                  // gets its full height. Chip defaults to one fading line.
                   Chip(
-                    label: Text(
-                      routine.status == RoutineStatus.paused &&
-                              pause?.until != null
-                          ? l10n.statusRoutinePausedUntil(
-                              formatDate(pause!.until!, locale),
-                            )
-                          : routine.status.label(l10n),
-                      style: theme.textTheme.titleMedium,
+                    padding: EdgeInsets.zero,
+                    labelPadding: EdgeInsets.zero,
+                    label: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: DefaultTextStyle(
+                        style: theme.textTheme.titleMedium!,
+                        child: Text(statusLabel),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -524,7 +538,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
               ),
             ),
           heading(l10n.routineActions),
-          if (routine.status == RoutineStatus.paused)
+          if (pause != null)
             FilledButton.icon(
               style: largeFilled(context),
               onPressed: _busy ? null : () => _resume(routine),
