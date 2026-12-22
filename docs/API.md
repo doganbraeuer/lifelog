@@ -2966,6 +2966,7 @@ Rules:
 | Schedule fields | only those of the `frequency`; a field of another frequency is an error, also with `null` | `400 INVALID_REQUEST` |
 | `startDate`, `endDate`, `until` (3.21) | valid calendar dates `YYYY-MM-DD` from 2000-01-01 to 2099-12-31; `endDate` ≥ `startDate` | `400 INVALID_REQUEST` |
 | Pauses per routine | at most 100 | `409 ROUTINE_LIMIT_REACHED`, `details.limit`: `pauses` |
+| `takenAt` | local day on or after 2000-01-01 in the user's time zone, at most 5 minutes ahead of server time | `400 INVALID_REQUEST` |
 | Logs per routine and day | at most 100, local day of `takenAt` | `409 ROUTINE_LIMIT_REACHED`, `details.limit`: `logs` |
 | Body | a JSON object of at most 16 KB | `400 INVALID_REQUEST` |
 | Range of occurrences (3.24) | at most 31 days | `400 INVALID_PARAMETER` |
@@ -3268,11 +3269,10 @@ also for 3.20. A body that is not a JSON object has no `field` and no
 | `schedule.windowStart`, `schedule.windowEnd` | Not a string | `wrong_type` | `value` |
 | `schedule.windowStart`, `schedule.windowEnd` | Not `HH:MM` | `invalid_format` | `value` |
 | `schedule.windowEnd` | Not after `windowStart` | `before_start` | `value` |
-| `schedule.weekdays` | Missing, `null` or `[]` | `required` | – |
+| `schedule.weekdays`, `schedule.times` | Missing, `null` or `[]` | `required` | An empty list omits `details.value` for both fields. |
 | `schedule.weekdays` | Not a list, or an element is not a string | `wrong_type` | `value` |
 | `schedule.weekdays` | Unknown weekday | `unknown_value` | `value` (the element) |
 | `schedule.weekdays` | A weekday twice | `duplicate` | `value` |
-| `schedule.times` | Missing, `null` or `[]` | `required` | – |
 | `schedule.times` | Not a list, or an element is not a string | `wrong_type` | `value` |
 | `schedule.times` | More than 24 | `too_many` | `max`: `24` |
 | `schedule.times` | An element is not `HH:MM` | `invalid_format` | `value` (the element) |
@@ -3510,13 +3510,13 @@ No body.
 2. Delete the routine's logs, including those confirmed from entries
    (stage 2); the entries themselves stay.
 3. Delete the routine.
-4. Delete the routine's logs once more: a log added while steps 2 and 3
-   ran would otherwise stay without its routine.
+4. Delete the routine's logs once more to catch logs added during steps 2
+   and 3. An insert after this pass has its own check in 3.26.
 
-The routine comes **last** (before the second pass over the logs). If a step fails, the backend answers
-`500 INTERNAL_ERROR` and the routine stays visible; calling again cleans up
-the rest. If the app drops the connection after deleting has started, it
-still runs to completion.
+If deleting the logs fails before step 3, the routine stays visible and
+the user can retry. If step 4 fails, the routine has already been deleted.
+Both failures return `500 INTERNAL_ERROR`. Once deletion starts it continues
+even if the app disconnects.
 
 **Response `204 No Content`.** The app cancels the routine's reminders.
 
@@ -3686,6 +3686,9 @@ Content-Type: application/json
 1. Check the body:
    - `dueAt` must be an occurrence of the routine, and its day must not be
      after today. Occurrences on paused days may be logged.
+   - The day of `takenAt` in the user's time zone must be 2000-01-01 or
+     later. In Vienna, for example, `1999-12-31T23:00:00Z` is already
+     midnight on 2000-01-01.
    - `takenAt` must not be later than the server time plus 5 minutes. The
      5 minutes allow for a time picker that starts from the phone's clock.
    - `amount` must follow the rules of 3.16.
@@ -3694,13 +3697,19 @@ Content-Type: application/json
 4. Store the log with `userId`, the user's `timeZone` and `createdAt`.
    The unique index on the occurrence also catches two requests at the
    same moment (then `409` as in step 2).
+5. Read the user's routine again. If it is gone, remove the new log if
+   still present and return `404 ROUTINE_NOT_FOUND`. The check and cleanup
+   continue if the client disconnects. If the read itself fails, the log
+   was already stored. Return `201` and record the user, routine and log
+   IDs in a warning.
 
 If a request has several errors, the first in this order is reported:
 invalid ID, routine of the user (`404`), body not an object, unknown field
 (alphabetical), `status`, `source`, format of `dueAt`, format of
 `takenAt`, type of `amount`, `dueAt` is an occurrence, its day not after
-today, `takenAt` not in the future, `amount` with `skipped`, range of
-`amount`, `409`, limit per day.
+today, local day of `takenAt` on or after 2000-01-01, `takenAt` at most
+5 minutes ahead, `amount` with `skipped`, range of `amount`, `409`, limit
+per day.
 
 Logging works in every status of the routine (also paused, upcoming or
 ended), e.g. to add a log afterwards.
@@ -3715,6 +3724,7 @@ for a single log and therefore no `Location` header.
 | 400 | `INVALID_ID` | | |
 | 400 | `INVALID_REQUEST` | `dueAt` is no occurrence of the routine (`details.field`: `dueAt`) | Zu diesem Zeitpunkt ist kein Termin der Routine geplant. |
 | 400 | `INVALID_REQUEST` | `dueAt` after today | Termine in der Zukunft können noch nicht eingetragen werden. |
+| 400 | `INVALID_REQUEST` | Local day of `takenAt` before 2000-01-01 | Der Zeitpunkt darf nicht vor dem Jahr 2000 liegen. |
 | 400 | `INVALID_REQUEST` | `takenAt` in the future | Der Zeitpunkt darf nicht in der Zukunft liegen. |
 | 400 | `INVALID_REQUEST` | `amount` with `skipped` | Ausgelassene Termine haben keine Menge. |
 | 400 | `INVALID_REQUEST` | `status` missing or not `done`/`skipped` (`details.field`: `status`) | Unbekannter Status. |
@@ -3745,6 +3755,7 @@ and no `reason`.
 | `dueAt`, `takenAt` | Not an RFC 3339 point in time | `invalid_format` | `value` |
 | `dueAt` | No occurrence of the routine | `unknown_value` | `value` |
 | `dueAt` | Its day is after today | `in_future` | `value` |
+| `takenAt` | Local day before 2000-01-01 | `out_of_range` | `value`, `min`: `2000` (year) |
 | `takenAt` | Later than now + 5 minutes | `in_future` | `value` |
 | `amount` | Not a number | `wrong_type` | `value` |
 | `amount` | Not greater than 0, or above 100,000 | `out_of_range` | `max`: `100000` |
@@ -4419,6 +4430,16 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-22: Routine pauses and logs
+
+- The app shows a pause even before a routine starts, allows recording
+  on paused days and looks up older reminders across time zones.
+- Empty `weekdays` and `times` lists both omit `details.value` (3.18).
+- A new log requires a local `takenAt` date on or after 2000-01-01
+  (3.16, 3.26). If a concurrent deletion has removed the routine when
+  the backend checks after insertion, it removes the log and returns
+  `404 ROUTINE_NOT_FOUND` (3.23, 3.26).
 
 ### 2026-12-22: References without a source in answers
 

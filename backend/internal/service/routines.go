@@ -263,9 +263,9 @@ func (s *Routines) changePauses(ctx context.Context, user core.User, r core.Rout
 //  4. Delete its logs once more: a log added while step 2 and 3 ran would
 //     otherwise stay without its routine.
 //
-// The routine goes last: if a step fails, the answer is 500 and the
-// routine stays visible; deleting again cleans up the rest. From step 2
-// on, deleting runs to completion even if the app drops the connection.
+// If step 2 fails, the routine stays visible and the user can retry.
+// If step 4 fails, the routine is already gone. Both failures return 500.
+// From step 2 on, deletion continues even if the app disconnects.
 //
 // Errors: as Get.
 func (s *Routines) Delete(ctx context.Context, user core.User, id string) error {
