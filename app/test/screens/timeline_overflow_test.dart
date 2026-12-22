@@ -11,6 +11,7 @@ import 'dart:convert';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/l10n/app_language.dart';
@@ -22,6 +23,7 @@ import 'package:lifelog/model/series.dart';
 import 'package:lifelog/model/verification.dart';
 import 'package:lifelog/screens/entry_screen.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
+import 'package:lifelog/screens/verification_view.dart';
 
 import '../helpers.dart';
 import '../l10n/timeline_language_test.dart' show LimitAfterOneRetryMock;
@@ -286,6 +288,20 @@ Future<void> showValues(WidgetTester tester, AppLocalizations l) async {
 
 final cases = [
   TimelineCase('Values: list', showValues),
+  TimelineCase('Values: none yet', (tester, l) async {
+    await showTimeline(tester, l, mock: SeriesMock(const []));
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text(l.navSeries),
+      ),
+    );
+    final text = tester.renderObject<RenderParagraph>(
+      find.text(l.seriesEmptyText),
+    );
+    expect(text.didExceedMaxLines, isFalse);
+  }),
   TimelineCase('Values: detail with wide axis labels', (tester, l) async {
     await showValues(tester, l);
     await tap(tester, find.text('Thrombozyten (/µl)'));
@@ -435,6 +451,25 @@ final cases = [
   TimelineCase('entry: a photo, not checked', (tester, l) async {
     await showEntry(tester, l, otherId);
     expect(find.text(l.verificationNotChecked), findsOneWidget);
+  }),
+  TimelineCase('entry: checked by the user, a value not found', (
+    tester,
+    l,
+  ) async {
+    await showEntry(tester, l, labReportId);
+    final entry = await fastMock().getEntry(labReportId);
+    await scrollTo(tester, find.text(reviewedText(l, entry.reviewedAt)!));
+    await scrollTo(tester, find.text(l.verificationNotFoundReviewed));
+    expect(find.text(notFoundLabel(l)), findsNothing);
+  }),
+  TimelineCase('verification: the explanation, not compared', (
+    tester,
+    l,
+  ) async {
+    await showEntry(tester, l, xRayId);
+    await tap(tester, find.byTooltip(l.verificationExplanationTooltip));
+    expect(find.text(l.verificationExplanationTitle), findsOneWidget);
+    expect(find.text(notFoundLabel(l)), findsOneWidget);
   }),
   TimelineCase('entry: the delete question', (tester, l) async {
     await showEntry(tester, l, labReportId);

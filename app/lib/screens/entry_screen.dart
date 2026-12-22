@@ -679,6 +679,7 @@ class _EntryScreenState extends State<EntryScreen> {
     final catalog = ModuleCatalog.of(context);
     final l = context.l10n;
     String typeName(String type) => catalog.typeName(l, entry.module, type);
+    final reviewed = entry.reviewedAt != null;
 
     // Dates in the app's language.
     final locale = context.appLocale;
@@ -692,7 +693,7 @@ class _EntryScreenState extends State<EntryScreen> {
       children: [
         if (widget.review) const _ReviewNotice(),
         original,
-        VerificationSummary(verification: entry.verification, file: entry.file),
+        VerificationSummary(entry: entry),
         _Section(l.entrySectionDocument),
         _FieldRow(
           label: l.entryFieldType,
@@ -725,6 +726,7 @@ class _EntryScreenState extends State<EntryScreen> {
             },
           ),
           check: entry.verification.checkFor('documentDate'),
+          reviewed: reviewed,
           edit: edit(() => _correctDate(entry)),
           correctTooltip: l.correctionDocumentDate,
           showInOriginal: _jump(
@@ -739,6 +741,7 @@ class _EntryScreenState extends State<EntryScreen> {
           value: entry.issuer ?? l.entryNotDetected,
           correction: _correctionHint(l, entry.correctionFor('issuer')),
           check: entry.verification.checkFor('issuer'),
+          reviewed: reviewed,
           edit: edit(() => _correctIssuer(entry)),
           correctTooltip: l.correctionIssuer,
           showInOriginal: _jump(
@@ -772,6 +775,7 @@ class _EntryScreenState extends State<EntryScreen> {
               ),
             ].join('\n').nullIfEmpty,
             check: entry.verification.checkFor('facts.${fact.id}'),
+            reviewed: reviewed,
             edit: edit(() => _correctFact(entry, fact)),
             correctTooltip: l.correctionFact(fact.name),
             showInOriginal: _jump(
@@ -1004,7 +1008,8 @@ class _Section extends StatelessWidget {
 /// Marks of the verification (since 16.11., wish of Prof. Pree):
 /// - found: no mark; the summary at the top says how many were found;
 /// - not found: a red line „Bitte prüfen: nicht im Original gefunden“
-///   (careful wording: not found ≠ wrong);
+///   (careful wording: not found ≠ wrong); once the user has checked the
+///   entry ([reviewed]) a neutral grey „Nicht im Original gefunden“;
 /// - not found, but read the same by two models: a neutral grey line „Von
 ///   zwei KI-Modellen gleich gelesen“ (since 2026-12-13);
 /// - corrected: the result is added to the correction hint instead.
@@ -1022,6 +1027,7 @@ class _FieldRow extends StatelessWidget {
     this.correctTooltip,
     this.showInOriginal,
     this.note,
+    this.reviewed = false,
   });
 
   final String label;
@@ -1049,6 +1055,9 @@ class _FieldRow extends StatelessWidget {
 
   /// Opens the original at the value; `null` if it has no location.
   final VoidCallback? showInOriginal;
+
+  /// The user has checked the entry: nothing asks for a check any more.
+  final bool reviewed;
 
   @override
   Widget build(BuildContext context) {
@@ -1107,9 +1116,9 @@ class _FieldRow extends StatelessWidget {
             )
           else if (notFound)
             _Hint(
-              icon: Icons.error_outline,
-              text: notFoundLabel(l),
-              color: colors.error,
+              icon: reviewed ? Icons.info_outline : Icons.error_outline,
+              text: notFoundLabel(l, reviewed: reviewed),
+              color: reviewed ? colors.onSurfaceVariant : colors.error,
             )
           else if (check?.isModelConfirmed ?? false)
             _Hint(

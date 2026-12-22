@@ -324,6 +324,39 @@ void main() {
     await openSeries(tester, SeriesMock(const []));
 
     expect(find.text('Noch kein Verlauf'), findsOneWidget);
+    expect(
+      find.text(
+        'Hier erscheinen Werte, die in mindestens zwei Dokumenten mit Datum '
+        'stehen und durch den Abgleich bestätigt oder von dir geprüft sind. '
+        'Rezepte zählen nicht mit.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('English, empty: the notice', (tester) async {
+    usePhoneInEnglish(tester);
+    await tester.pumpWidget(testApp(SeriesMock(const [])));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Health'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Values'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No values over time yet'), findsOneWidget);
+    expect(
+      find.text(
+        'Values appear here once they are in at least two documents with a '
+        'date and are confirmed by the comparison or checked by you. '
+        'Prescriptions do not count.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('chart with band, marked point and every value', (tester) async {

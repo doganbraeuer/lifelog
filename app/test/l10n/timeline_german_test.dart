@@ -219,8 +219,8 @@ void main() {
   // The summary as a whole: test/screens/verification_view_test.dart.
   group('verification', () {
     test('summary: singular, plural and the percentage', () {
-      expect(de.verificationNotChecked, 'Nicht geprüft');
-      expect(de.verificationNoValues, 'Keine Werte zum Prüfen');
+      expect(de.verificationNotChecked, 'Nicht mit dem Original abgeglichen');
+      expect(de.verificationNoValues, 'Keine Werte zum Abgleichen');
       expect(de.verificationAllFound(1), 'Der Wert wurde im Original gefunden');
       expect(de.verificationAllFound(6), 'Alle 6 Werte im Original gefunden');
       expect(
@@ -293,23 +293,23 @@ void main() {
     test('why an entry was not checked', () {
       expect(
         de.verificationReasonOcrUnavailable,
-        'Die Prüfung ist auf diesem Server nicht eingerichtet.',
+        'Der automatische Abgleich ist auf diesem Server nicht eingerichtet.',
       );
       expect(
         de.verificationReasonOcrFailed,
-        'Das Original konnte beim Prüfen nicht gelesen werden.',
+        'Das Original konnte beim Abgleich nicht gelesen werden.',
       );
       expect(
         de.verificationReasonUnsupportedFileType,
-        'Dieser Dateityp kann nicht geprüft werden.',
+        'Dieser Dateityp kann nicht automatisch abgeglichen werden.',
       );
       expect(
         de.verificationReasonTooManyPages,
-        'Das PDF hat mehr als 10 Seiten und wird deshalb nicht geprüft.',
+        'Das PDF hat mehr als 10 Seiten und wird deshalb nicht automatisch abgeglichen.',
       );
       expect(
         de.verificationReasonImageTooLarge,
-        'Das Bild ist zu groß, um es zu prüfen.',
+        'Das Bild ist zu groß für den automatischen Abgleich.',
       );
       expect(
         de.verificationReasonNoText,
@@ -317,13 +317,16 @@ void main() {
       );
       expect(
         de.verificationReasonNotRun,
-        'Dieser Eintrag wurde noch nicht geprüft.',
+        'Dieser Eintrag wurde noch nicht automatisch abgeglichen.',
       );
     });
 
     test('explanation', () {
-      expect(de.verificationExplanationTooltip, 'Was bedeutet die Prüfung?');
-      expect(de.verificationExplanationTitle, 'So prüft Lifelog die Werte');
+      expect(de.verificationExplanationTooltip, 'Was bedeutet der Abgleich?');
+      expect(
+        de.verificationExplanationTitle,
+        'So gleicht Lifelog die Werte ab',
+      );
       expect(
         de.verificationExplanationIntro,
         'Lifelog liest das Original ein zweites Mal, unabhängig von '
@@ -348,11 +351,11 @@ void main() {
       expect(
         de.verificationAfterCorrection,
         'Nach einer Korrektur wird der neue Wert im Original gesucht. '
-        'Typ und Importdatum werden nicht geprüft.',
+        'Typ und Importdatum werden nicht abgeglichen.',
       );
       expect(
         de.verificationNotMedical,
-        'Die Prüfung sagt nichts darüber aus, ob ein Wert medizinisch '
+        'Der Abgleich sagt nichts darüber aus, ob ein Wert medizinisch '
         'in Ordnung ist.',
       );
       expect(de.verificationShowInOriginal, 'Im Original zeigen');
@@ -365,14 +368,14 @@ void main() {
       );
       expect(
         de.verificationCheckedAt('03.11.2026, 19:42'),
-        'Geprüft: 03.11.2026, 19:42',
+        'Abgeglichen: 03.11.2026, 19:42',
       );
       expect(
         de.verificationEngineCheckedAt(
           'pdftotext 26.11.0',
           '03.11.2026, 19:42',
         ),
-        'Programm: pdftotext 26.11.0 · Geprüft: 03.11.2026, 19:42',
+        'Programm: pdftotext 26.11.0 · Abgeglichen: 03.11.2026, 19:42',
       );
     });
   });

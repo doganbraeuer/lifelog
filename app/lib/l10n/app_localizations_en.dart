@@ -1353,7 +1353,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get seriesEmptyText =>
-      'A value appears here as soon as it is in at least two checked documents with a date.';
+      'Values appear here once they are in at least two documents with a date and are confirmed by the comparison or checked by you. Prescriptions do not count.';
 
   @override
   String seriesCount(int count) {
@@ -1670,10 +1670,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get entryOpenOriginal => 'Open original';
 
   @override
-  String get verificationNotChecked => 'Not checked';
+  String get verificationNotChecked => 'Not compared with the original';
 
   @override
-  String get verificationNoValues => 'No values to check';
+  String get verificationNoValues => 'No values to compare';
 
   @override
   String verificationAllFound(int total) {
@@ -1717,6 +1717,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verificationModelLabel => 'Read the same by two AI models';
 
   @override
+  String verificationReviewedAt(String date) {
+    return 'Checked by you on $date';
+  }
+
+  @override
+  String get verificationNotFoundReviewed => 'Not found in original';
+
+  @override
   String verificationSourceCorrected(String source, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1728,61 +1736,62 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get verificationSourcePdfText => 'Check against the PDF\'s text layer';
+  String get verificationSourcePdfText => 'Compared with the PDF\'s text layer';
 
   @override
   String get verificationSourceOcrPdf =>
-      'Check by text recognition in the scanned PDF';
+      'Compared using text recognition in the scanned PDF';
 
   @override
   String get verificationSourceOcrPhoto =>
-      'Check by text recognition in the photo';
+      'Compared using text recognition in the photo';
 
   @override
-  String get verificationSourceOcr => 'Check by text recognition';
+  String get verificationSourceOcr => 'Compared using text recognition';
 
   @override
-  String get verificationSourceText => 'Check against the typed text';
+  String get verificationSourceText => 'Compared with the typed text';
 
   @override
   String get verificationSourceMixed =>
-      'Check against text layer and text recognition in the PDF';
+      'Compared with text layer and text recognition in the PDF';
 
   @override
-  String get verificationSourceUnknown => 'Check against original';
+  String get verificationSourceUnknown => 'Compared with the original';
 
   @override
   String get verificationReasonOcrUnavailable =>
-      'Checking isn\'t set up on this server.';
+      'The automatic comparison isn\'t set up on this server.';
 
   @override
   String get verificationReasonOcrFailed =>
-      'The original couldn\'t be read for the check.';
+      'The original couldn\'t be read for the comparison.';
 
   @override
   String get verificationReasonUnsupportedFileType =>
-      'This file type can\'t be checked.';
+      'This file type can\'t be compared automatically.';
 
   @override
   String get verificationReasonTooManyPages =>
-      'The PDF has more than 10 pages, so it isn\'t checked.';
+      'The PDF has more than 10 pages, so it isn\'t compared automatically.';
 
   @override
   String get verificationReasonImageTooLarge =>
-      'The image is too large to check.';
+      'The image is too large for the automatic comparison.';
 
   @override
   String get verificationReasonNoText =>
       'No readable text was found in the original.';
 
   @override
-  String get verificationReasonNotRun => 'This entry hasn\'t been checked yet.';
+  String get verificationReasonNotRun =>
+      'This entry hasn\'t been compared automatically yet.';
 
   @override
-  String get verificationExplanationTooltip => 'What does the check mean?';
+  String get verificationExplanationTooltip => 'What does the comparison mean?';
 
   @override
-  String get verificationExplanationTitle => 'How Lifelog checks the values';
+  String get verificationExplanationTitle => 'How Lifelog compares the values';
 
   @override
   String get verificationExplanationIntro =>
@@ -1808,11 +1817,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get verificationAfterCorrection =>
-      'After a change, Lifelog looks for the new value in the original. Type and date added are not checked.';
+      'After a change, Lifelog looks for the new value in the original. Type and date added are not compared.';
 
   @override
   String get verificationNotMedical =>
-      'The check says nothing about whether a value is medically fine.';
+      'The comparison says nothing about whether a value is medically fine.';
 
   @override
   String get verificationShowInOriginal => 'Show in original';
@@ -1824,12 +1833,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String verificationCheckedAt(String dateTime) {
-    return 'Checked: $dateTime';
+    return 'Compared: $dateTime';
   }
 
   @override
   String verificationEngineCheckedAt(String engine, String dateTime) {
-    return 'Program: $engine · Checked: $dateTime';
+    return 'Program: $engine · Compared: $dateTime';
   }
 
   @override

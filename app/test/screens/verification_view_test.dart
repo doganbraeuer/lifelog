@@ -119,11 +119,11 @@ void main() {
       );
       expect(
         verificationTitle(de, checked(confirmed: 0, total: 0)),
-        'Keine Werte zum Prüfen',
+        'Keine Werte zum Abgleichen',
       );
       expect(
         verificationTitle(de, unchecked(VerificationReason.noText)),
-        'Nicht geprüft',
+        'Nicht mit dem Original abgeglichen',
       );
     });
 
@@ -151,7 +151,7 @@ void main() {
       // matchPercent null (e.g. total 0): only the sentence.
       expect(
         verificationTitle(de, checked(confirmed: 0, total: 0)),
-        'Keine Werte zum Prüfen',
+        'Keine Werte zum Abgleichen',
       );
       expect(
         verificationTitle(de, checked()),
@@ -250,11 +250,11 @@ void main() {
       };
       expect(
         sentences[VerificationReason.ocrUnavailable],
-        'Die Prüfung ist auf diesem Server nicht eingerichtet.',
+        'Der automatische Abgleich ist auf diesem Server nicht eingerichtet.',
       );
       expect(
         sentences[VerificationReason.notRun],
-        'Dieser Eintrag wurde noch nicht geprüft.',
+        'Dieser Eintrag wurde noch nicht automatisch abgeglichen.',
       );
       expect(
         sentences[VerificationReason.unknown],
@@ -268,7 +268,7 @@ void main() {
       expect({for (final r in known) sentences[r]}, hasLength(known.length));
       expect(
         verificationDetail(de, unchecked(VerificationReason.tooManyPages), pdf),
-        'Das PDF hat mehr als 10 Seiten und wird deshalb nicht geprüft.',
+        'Das PDF hat mehr als 10 Seiten und wird deshalb nicht automatisch abgeglichen.',
       );
     });
   });
@@ -322,15 +322,18 @@ void main() {
 
     testWidgets('unchecked: neutral, with the reason', (tester) async {
       await openEntryNamed(tester, fastMock(), 'Radiologie Beispiel');
-      expect(find.text('Nicht geprüft'), findsOneWidget);
+      expect(find.text('Nicht mit dem Original abgeglichen'), findsOneWidget);
       expect(
-        find.text('Die Prüfung ist auf diesem Server nicht eingerichtet.'),
+        find.text(
+          'Der automatische Abgleich ist auf diesem Server nicht eingerichtet.',
+        ),
         findsOneWidget,
       );
       // No error colors: the icon is in the neutral color.
       final icon = tester.widget<Icon>(find.byIcon(Icons.remove_done));
-      final colors = Theme.of(tester.element(find.text('Nicht geprüft')))
-          .colorScheme;
+      final colors = Theme.of(
+        tester.element(find.text('Nicht mit dem Original abgeglichen')),
+      ).colorScheme;
       expect(icon.color, colors.onSurfaceVariant);
       expect(icon.color, isNot(colors.error));
       await tapBack(tester);
@@ -338,7 +341,7 @@ void main() {
       await tester.tap(find.textContaining('Laborpraxis Nord'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Dieser Eintrag wurde noch nicht geprüft.'),
+        find.text('Dieser Eintrag wurde noch nicht automatisch abgeglichen.'),
         findsOneWidget,
       );
       await tapBack(tester);
@@ -353,10 +356,10 @@ void main() {
 
     testWidgets('the info button opens the explanation', (tester) async {
       await openEntryNamed(tester, fastMock(), labIssuer);
-      expect(find.text('So prüft Lifelog die Werte'), findsNothing);
+      expect(find.text('So gleicht Lifelog die Werte ab'), findsNothing);
 
-      await tapAndSettle(tester, find.byTooltip('Was bedeutet die Prüfung?'));
-      expect(find.text('So prüft Lifelog die Werte'), findsOneWidget);
+      await tapAndSettle(tester, find.byTooltip('Was bedeutet der Abgleich?'));
+      expect(find.text('So gleicht Lifelog die Werte ab'), findsOneWidget);
       expect(find.textContaining('nicht, dass er falsch ist'), findsOneWidget);
       expect(find.textContaining('medizinisch'), findsOneWidget);
       expect(
@@ -527,7 +530,7 @@ void main() {
 
     testWidgets('the explanation has a third point, grey', (tester) async {
       await openEntryNamed(tester, fastMock(), photoLabIssuer);
-      await tapAndSettle(tester, find.byTooltip('Was bedeutet die Prüfung?'));
+      await tapAndSettle(tester, find.byTooltip('Was bedeutet der Abgleich?'));
 
       expect(find.text(pointTitle), findsOneWidget);
       expect(
@@ -553,9 +556,137 @@ void main() {
     ) async {
       await openEntryNamed(tester, fastMock(), labIssuer);
       expect(find.textContaining('KI-Modell'), findsNothing);
-      await tapAndSettle(tester, find.byTooltip('Was bedeutet die Prüfung?'));
-      expect(find.text('So prüft Lifelog die Werte'), findsOneWidget);
+      await tapAndSettle(tester, find.byTooltip('Was bedeutet der Abgleich?'));
+      expect(find.text('So gleicht Lifelog die Werte ab'), findsOneWidget);
       expect(find.textContaining('KI-Modell'), findsNothing);
+    });
+  });
+
+  // „Abgleich“ is the automatic comparison, „geprüft“ what the user did.
+  group('after the review', () {
+    const reviewedLine = 'Von dir geprüft am 04.11.2026';
+    const notFoundReviewed = 'Nicht im Original gefunden';
+
+    ColorScheme colorsOf(WidgetTester tester, Finder finder) =>
+        Theme.of(tester.element(finder)).colorScheme;
+
+    Finder iconNextTo(Finder text) => find.descendant(
+      of: find.ancestor(of: text, matching: find.byType(Row)).first,
+      matching: find.byType(Icon),
+    );
+
+    /// The icon at the left of the card.
+    Icon cardIcon(WidgetTester tester) => tester.widget<Icon>(
+      find
+          .descendant(
+            of: find.byType(VerificationSummary),
+            matching: find.byType(Icon),
+          )
+          .first,
+    );
+
+    testWidgets('red before, calm after: the card names the day, a value '
+        'that was not found stays named', (tester) async {
+      await openEntryNamed(tester, fastMock(), 'Dr. Erika Beispiel');
+
+      final notFound = find.text(notFoundLabel(de));
+      expect(notFound, findsOneWidget);
+      final colors = colorsOf(tester, notFound);
+      expect(cardIcon(tester).color, colors.error);
+      expect(find.textContaining('Von dir geprüft'), findsNothing);
+      expect(find.text(notFoundReviewed), findsNothing);
+
+      await tapAndSettle(tester, find.byKey(const Key('markReviewed')));
+
+      final reviewed = find.text(reviewedLine);
+      expect(reviewed, findsOneWidget);
+      expect(tester.widget<Icon>(iconNextTo(reviewed)).icon, Icons.check);
+      expect(cardIcon(tester).icon, Icons.fact_check_outlined);
+      expect(cardIcon(tester).color, colors.primary);
+      // The result of the comparison stays as it is.
+      expect(
+        find.text('5 von 6 Werten im Original gefunden (83 %)'),
+        findsOneWidget,
+      );
+      // Nothing asks for a check any more.
+      expect(find.textContaining('Bitte prüfen'), findsNothing);
+      final line = find.text(notFoundReviewed);
+      expect(line, findsOneWidget);
+      expect(tester.widget<Text>(line).style?.color, colors.onSurfaceVariant);
+      expect(
+        tester.widget<Icon>(iconNextTo(line)).color,
+        colors.onSurfaceVariant,
+      );
+    });
+
+    testWidgets('an entry that was never compared: both statements side by '
+        'side, without a contradiction', (tester) async {
+      await openEntryNamed(tester, fastMock(), 'Laborpraxis Nord');
+      await tapAndSettle(tester, find.byKey(const Key('markReviewed')));
+
+      expect(find.text('Nicht mit dem Original abgeglichen'), findsOneWidget);
+      expect(find.text(reviewedLine), findsOneWidget);
+      expect(
+        find.text('Dieser Eintrag wurde noch nicht automatisch abgeglichen.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('nicht geprüft'), findsNothing);
+      final colors = colorsOf(tester, find.text(reviewedLine));
+      expect(cardIcon(tester).icon, Icons.remove_done);
+      expect(cardIcon(tester).color, colors.onSurfaceVariant);
+    });
+
+    testWidgets('a correction afterwards: still reviewed, neutral', (
+      tester,
+    ) async {
+      await openEntryNamed(tester, fastMock(), labIssuer);
+      await tapAndSettle(tester, find.byTooltip('Hämoglobin korrigieren'));
+      await tester.enterText(find.widgetWithText(TextField, 'Wert'), '15,0');
+      await tapAndSettle(
+        tester,
+        find.widgetWithText(FilledButton, 'Speichern'),
+      );
+      expect(find.text('Von dir geprüft am 03.11.2026'), findsOneWidget);
+      expect(
+        cardIcon(tester).color,
+        colorsOf(tester, find.byType(VerificationSummary)).primary,
+      );
+    });
+
+    testWidgets('screen readers hear the day with the card, and the neutral '
+        'line with the value', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openEntryNamed(tester, fastMock(), labIssuer);
+
+      expect(
+        tester.getSemantics(find.text('Von dir geprüft am 03.11.2026')).label,
+        '5 von 6 Werten im Original gefunden (83 %)\n'
+        'Von dir geprüft am 03.11.2026\n'
+        'Abgleich mit der Textebene des PDF · 1 Wert korrigiert',
+      );
+      expect(
+        tester.getSemantics(find.text(notFoundReviewed)).label,
+        endsWith('\n$notFoundReviewed'),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('the explanation names the line of the entry', (tester) async {
+      await openEntryNamed(tester, fastMock(), 'Dr. Erika Beispiel');
+      await tapAndSettle(tester, find.byTooltip('Was bedeutet der Abgleich?'));
+      // Behind the sheet and in it.
+      expect(find.text(notFoundLabel(de)), findsNWidgets(2));
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      await tapAndSettle(tester, find.byKey(const Key('markReviewed')));
+      await tapAndSettle(tester, find.byTooltip('Was bedeutet der Abgleich?'));
+      final titles = find.text(notFoundReviewed);
+      expect(titles, findsNWidgets(2));
+      expect(find.text(notFoundLabel(de)), findsNothing);
+      for (final icon in tester.widgetList<Icon>(iconNextTo(titles.last))) {
+        expect(icon.color, colorsOf(tester, titles.last).onSurfaceVariant);
+      }
     });
   });
 
@@ -567,20 +698,25 @@ void main() {
     testWidgets('found: no mark, not found: red line, corrected: hint', (
       tester,
     ) async {
-      await openEntryNamed(tester, fastMock(), labIssuer);
+      await openEntryNamed(tester, fastMock(), 'Dr. Erika Beispiel');
 
       expect(foundMarks(), findsNothing);
-      // CRP: the text layer says „unter 0,5“.
+      // Pulse: text recognition read „/mln“.
       expect(notFoundLines(), findsOneWidget);
-      expect(
-        find.text('Wert korrigiert, erkannt: 6,3 · im Original gefunden'),
-        findsOneWidget,
-      );
 
       // „Bitte prüfen“ in red.
       final colors = Theme.of(tester.element(notFoundLines())).colorScheme;
       final line = tester.widget<Text>(notFoundLines());
       expect(line.style?.color, colors.error);
+      await tapBack(tester);
+
+      await tester.tap(find.textContaining(labIssuer));
+      await tester.pumpAndSettle();
+      expect(foundMarks(), findsNothing);
+      expect(
+        find.text('Wert korrigiert, erkannt: 6,3 · im Original gefunden'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('photo and mixed PDF', (tester) async {
@@ -641,8 +777,10 @@ void main() {
       );
 
       expect(find.textContaining('korrigiert, erkannt'), findsNothing);
-      // 6,3 is not in the PDF: Leukozyten and CRP are not found.
-      expect(notFoundLines(), findsNWidgets(2));
+      // 6,3 is not in the PDF: Leukozyten and CRP are not found. The entry
+      // is reviewed already, so the lines are neutral.
+      expect(notFoundLines(), findsNothing);
+      expect(find.text('Nicht im Original gefunden'), findsNWidgets(2));
       expect(foundMarks(), findsNothing);
       expect(
         find.text('4 von 6 Werten im Original gefunden (67 %)'),
