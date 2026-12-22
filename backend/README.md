@@ -50,9 +50,14 @@ How it works:
   keeps only its SHA-256 hash in the collection `sessions`; a TTL index
   deletes sessions 30 days after the login.
 - The middleware (`internal/api/auth.go`) checks every request: token
-  hash, expiry, account exists and is not disabled. It locks by default: a
-  new route needs a token unless it is added to the two public ones. There
-  is no switch to turn login off, not even for development.
+  hash, expiry, account exists and is not disabled, session belongs to the
+  current password. It locks by default: a new route needs a token unless
+  it is added to the two public ones. There is no switch to turn login off,
+  not even for development.
+- Every new password raises `passwordVersion` of the user, in the same
+  write as the hash, and every session keeps the version of its login.
+  Sessions of an older password are refused, except the one that made the
+  change (`passwordSessionId`). Deleting them is only a clean-up.
 - An account with a start password (`mustChangePassword`) can only call
   `GET /me`, `POST /me/password` and `POST /auth/logout` until the password
   is changed; everything else is `403 PASSWORD_CHANGE_REQUIRED`.
@@ -105,22 +110,30 @@ A single account: `go run ./cmd/users add --username tester11
 
 ```sh
 go run ./cmd/users list                                 # username, displayName, role, disabled, mustChangePassword, entries, createdAt (never hashes)
-go run ./cmd/users reset-password --username tester03   # new start password (admin: 24 characters), ends all sessions
+go run ./cmd/users reset-password --username tester03   # new start password (admin: 24 characters), ends all sessions of older ones
 go run ./cmd/users disable --username tester03          # locked at once: every session ends, login refused
 go run ./cmd/users enable --username tester03
 go run ./cmd/users revoke-sessions --username tester03  # log out every device of one account
 go run ./cmd/users revoke-sessions --all                # log out everybody
-go run ./cmd/users delete --username tester03           # the account, its sessions and ALL its data
+go run ./cmd/users delete --username tester03           # the account, its sessions and ALL its data; stop the backend first (see below)
 go run ./cmd/users assign-orphans --username admin2     # give data without an owner to this account (see below)
 ```
 
 Every action writes an entry to the collection `auditLog`: time, action,
 target username and operator (operating system user and computer name),
-never passwords. `delete` removes the account with its sessions and all
-its data: routines and their logs, entries, chunks, OCR words, original
-files and daily counters.
-It then counts what is left and only deletes the account itself if
-nothing is; it prints the numbers and "remaining: 0".
+never passwords. `delete` first disables the account, then removes its
+sessions and all its data: routines and their logs, entries, chunks, OCR
+words, original files and daily counters. It then counts what is left and
+only deletes the account itself if nothing is; it prints the numbers and
+"remaining: 0". If disabling fails, nothing has been deleted. If a later
+step fails, the account stays disabled and `delete` can be run again. Only
+if deleting the account itself fails, it is not known whether it is gone:
+look with `list` first, because the name may already belong to a new
+account. If only the audit entry fails, the account is gone.
+
+Stop the backend before `delete` and start it again afterwards: an upload
+that was let in before the account was disabled can still store its entry
+minutes later, and without the account nobody finds it again.
 
 ### Per-user data
 
