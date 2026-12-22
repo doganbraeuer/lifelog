@@ -264,7 +264,10 @@ class _EntryScreenState extends State<EntryScreen> {
       current: entry.documentDate,
       correction: entry.correctionFor('documentDate'),
     );
-    if (date != null && date.value != entry.documentDate) {
+    // The day of the import is no recognized date: choosing the same day
+    // confirms it and is a correction (docs/API.md 3.5).
+    if (date != null &&
+        (date.value != entry.documentDate || entry.hasImportDate)) {
       await _save(EntryPatch(documentDate: date));
     }
   }
