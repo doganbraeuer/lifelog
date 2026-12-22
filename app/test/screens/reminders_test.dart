@@ -225,6 +225,48 @@ void main() {
     expect(reminders.clears, 1);
   });
 
+  // The same instant is on two different dates. At least one account
+  // therefore needs a different day from the phone, wherever the test runs.
+  for (final (zone, time) in [
+    ('America/New_York', '20:30'), // 31 October
+    ('Europe/Vienna', '01:30'), // 1 November
+  ]) {
+    testWidgets('older reminder across a month boundary in $zone', (
+      tester,
+    ) async {
+      final reminders = FakeReminders();
+      final mock = fastMock(withSampleData: false);
+      await mock.updateTimeZone(zone);
+      final routine = await mock.createRoutineFromJson({
+        'name': 'Abends',
+        'schedule': {
+          'frequency': 'daily',
+          'interval': 1,
+          'times': [time],
+        },
+        'startDate': '2026-10-30',
+      });
+      useLargeScreen(tester);
+      await tester.pumpWidget(
+        testApp(
+          mock,
+          reminders: reminders,
+          deviceTimeZone: FakeDeviceTimeZone(null),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final dueAt = DateTime.utc(2026, 11, 1, 0, 30);
+      reminders.onTap!(
+        ReminderTap(module: 'health', routineId: routine.id, dueAt: dueAt),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(OccurrenceSheet), findsOneWidget);
+      await tester.tap(find.text('Ja, erledigt'));
+      await tester.pumpAndSettle();
+      expect((await mock.listRoutineLogs(routine.id)).single.dueAt, dueAt);
+    });
+  }
+
   testWidgets('a tap on a reminder opens its occurrence', (tester) async {
     final reminders = FakeReminders();
     final mock = fastMock();
