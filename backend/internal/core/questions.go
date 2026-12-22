@@ -113,8 +113,17 @@ func NoHit(lang string) Answer {
 	return Answer{Text: NotFoundText(lang), Found: false, Sources: []Source{}}
 }
 
-// citation finds references like [1], [12] and also [1, 3] or [1,3].
-var citation = regexp.MustCompile(`\[(\d+(?:\s*,\s*\d+)*)\]`)
+// citationSpace is what may stand next to the comma in [1, 3]: the same
+// characters as \s in Dart, because the app finds the references with it
+// (app/lib/model/citations.dart). \s in Go is only space, \t, \n, \f and \r.
+const citationSpace = `[\x{09}-\x{0D}\x{20}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]*`
+
+var (
+	// citation finds references like [1], [12] and also [1, 3] or [1,3].
+	citation = regexp.MustCompile(`\[\d+(?:` + citationSpace + `,` + citationSpace + `\d+)*\]`)
+	// citationNumber finds the numbers within a reference.
+	citationNumber = regexp.MustCompile(`\d+`)
+)
 
 // ParseCitations returns the numbers the answer refers to, in order of first
 // appearance and without duplicates. Only numbers from 1 to count count; [7]
@@ -123,9 +132,9 @@ var citation = regexp.MustCompile(`\[(\d+(?:\s*,\s*\d+)*)\]`)
 func ParseCitations(text string, count int) []int {
 	numbers := []int{}
 	seen := map[int]bool{}
-	for _, m := range citation.FindAllStringSubmatch(text, -1) {
-		for _, part := range strings.Split(m[1], ",") {
-			n, err := strconv.Atoi(strings.TrimSpace(part))
+	for _, ref := range citation.FindAllString(text, -1) {
+		for _, digits := range citationNumber.FindAllString(ref, -1) {
+			n, err := strconv.Atoi(digits)
 			if err != nil || n < 1 || n > count || seen[n] {
 				continue
 			}
