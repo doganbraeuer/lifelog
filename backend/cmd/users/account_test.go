@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"lifelog/backend/internal/core"
+	"lifelog/backend/internal/store"
 )
 
 // fakeAccounts records the calls in their order and fails the ones named in
@@ -20,6 +22,8 @@ type fakeAccounts struct {
 	bytes.Buffer
 	calls []string
 	fail  map[string]error
+	left  store.DataCounts // what CountUserData finds
+	gone  bool             // DeleteUser finds no account
 	audit []core.AuditEntry
 }
 
@@ -41,6 +45,26 @@ func (f *fakeAccounts) ResetPassword(_ context.Context, _, _ string, _ bool) (bo
 
 func (f *fakeAccounts) DeleteOtherSessions(context.Context, string, string, int) (int64, error) {
 	return 2, f.call("sessions")
+}
+
+func (f *fakeAccounts) DeleteSessionsOfUser(context.Context, string) (int64, error) {
+	return 2, f.call("sessions")
+}
+
+func (f *fakeAccounts) SetDisabled(_ context.Context, _ string, disabled bool) (bool, error) {
+	return true, f.call(fmt.Sprintf("disabled %v", disabled))
+}
+
+func (f *fakeAccounts) DeleteUserData(context.Context, string) (store.DataCounts, error) {
+	return store.DataCounts{Entries: 3}, f.call("data")
+}
+
+func (f *fakeAccounts) CountUserData(context.Context, string) (store.DataCounts, error) {
+	return f.left, f.call("count")
+}
+
+func (f *fakeAccounts) DeleteUser(context.Context, string) (bool, error) {
+	return !f.gone, f.call("account")
 }
 
 func (f *fakeAccounts) WriteAudit(_ context.Context, e core.AuditEntry) error {
@@ -170,6 +194,52 @@ func TestResetPassword(t *testing.T) {
 			}
 			if len(f.audit) > 0 && (f.audit[0].Action != core.AuditResetPassword || f.audit[0].TargetUsername != "tester01") {
 				t.Errorf("audit entry = %+v", f.audit[0])
+			}
+		})
+	}
+}
+
+// The account is disabled before anything is deleted. If a later step
+// fails, the ones after it do not run, the account stays, and the message
+// says that it is disabled and what to do. Deleting the account itself is
+// different: if that fails, the account can be gone and its name can belong
+// to a new one, so the message does not say to run delete again. If another
+// run has deleted the account in the meantime, this one reports no success
+// and writes no audit entry.
+func TestDeleteAccount(t *testing.T) {
+	steps := []string{"disabled true", "sessions", "data", "count", "account", "audit"}
+	timeout := errors.New("timeout")
+	const again = "tester01 is disabled but not deleted, run delete again"
+	cases := map[string]struct {
+		fail  string
+		left  store.DataCounts
+		gone  bool
+		steps int    // how many of steps run
+		err   string // "" = none
+	}{
+		"all steps":            {"", store.DataCounts{}, false, 6, ""},
+		"disabling fails":      {"disabled true", store.DataCounts{}, false, 1, "nothing was deleted, tester01 could not be disabled: timeout"},
+		"sessions fail":        {"sessions", store.DataCounts{}, false, 2, "deleting the sessions: timeout; " + again},
+		"data fails":           {"data", store.DataCounts{}, false, 3, "deleting the data: timeout; " + again},
+		"count fails":          {"count", store.DataCounts{}, false, 4, "counting what is left: timeout; " + again},
+		"data is left":         {"", store.DataCounts{Chunks: 2}, false, 4, "deleting the data: something is left ({Entries:0 Chunks:2 OCR:0 Files:0 Usage:0 Routines:0 RoutineLogs:0}); " + again},
+		"account not deleted":  {"account", store.DataCounts{}, false, 5, "deleting the account: timeout; it is not known whether tester01 is deleted, look with list first"},
+		"account already gone": {"", store.DataCounts{}, true, 5, "the account tester01 is already gone, another run has deleted it"},
+		"audit log not stored": {"audit", store.DataCounts{}, false, 6, "done, but the audit log entry failed: timeout"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := &fakeAccounts{fail: map[string]error{c.fail: timeout}, left: c.left, gone: c.gone}
+			s, _ := testSession(f)
+			err := s.deleteAccount(f, testUser)
+			if got := errText(err); got != c.err {
+				t.Errorf("err = %q\nwant  %q", got, c.err)
+			}
+			if want := steps[:c.steps]; !slices.Equal(f.calls, want) {
+				t.Errorf("steps = %v, want %v", f.calls, want)
+			}
+			if printed := strings.Contains(f.String(), "User tester01 deleted"); printed != (c.steps == len(steps)) {
+				t.Errorf("reported as deleted = %v after %v", printed, f.calls)
 			}
 		})
 	}

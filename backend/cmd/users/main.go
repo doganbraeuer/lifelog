@@ -12,10 +12,14 @@
 //	go run ./cmd/users delete --username tester01
 //	go run ./cmd/users assign-orphans --username admin2
 //
-// delete removes the account with its sessions and all its data (routines
-// and their logs, entries, chunks, OCR words, originals, usage counters)
-// and checks that nothing is left. assign-orphans gives data from before 2026-11-18, which has no
-// owner yet, to one account.
+// delete disables the account first, then removes its sessions and all its
+// data (routines and their logs, entries, chunks, OCR words, originals,
+// usage counters), checks that nothing is left and removes the account.
+// Stop the backend before it: a request that was let in before the account
+// was disabled can still store something (backend/README.md).
+//
+// assign-orphans gives data from before 2026-11-18, which has no owner yet,
+// to one account.
 //
 // Role user gets a generated start password (12 characters) and must change
 // it at the first login. Role admin gets a generated password of 24
@@ -677,32 +681,64 @@ func cmdDelete(args []string) error {
 	if err != nil {
 		return err
 	}
-	// Sessions first: if a later step fails, nobody is logged in with a
-	// half-deleted account.
-	ended, err := s.db.DeleteSessionsOfUser(s.ctx, u.ID)
-	if err != nil {
-		return err
+	return s.deleteAccount(s.db, u)
+}
+
+// deletionStore is what deleteAccount changes. Implemented by store.Store.
+type deletionStore interface {
+	SetDisabled(ctx context.Context, id string, disabled bool) (found bool, err error)
+	DeleteSessionsOfUser(ctx context.Context, userID string) (int64, error)
+	DeleteUserData(ctx context.Context, userID string) (store.DataCounts, error)
+	CountUserData(ctx context.Context, userID string) (store.DataCounts, error)
+	DeleteUser(ctx context.Context, id string) (found bool, err error)
+}
+
+// deleteAccount deletes the account with everything it owns. It is disabled
+// first: from then on no login and no new request of it is let in. Only a
+// request from before can still store something, unless the backend is
+// stopped (see the top of this file).
+//
+// If disabling fails, nothing has been deleted. If a later step fails, the
+// account stays disabled, and delete can be run again. Only if deleting the
+// account itself fails, it is not known whether it is gone: the answer of the
+// database may be lost. If only the audit entry fails, the account is gone.
+func (s *session) deleteAccount(db deletionStore, u core.User) error {
+	if found, err := db.SetDisabled(s.ctx, u.ID, true); err != nil {
+		return fmt.Errorf("nothing was deleted, %s could not be disabled: %w", u.Username, err)
+	} else if !found {
+		return fmt.Errorf("user %q disappeared", u.Username)
 	}
-	// Then all data of the account: routine logs, routines, chunks, OCR
-	// words, originals, entries, usage counters. If this fails, the account
-	// stays, and running delete again cleans up the rest.
-	deleted, err := s.db.DeleteUserData(s.ctx, u.ID)
-	if err != nil {
-		return fmt.Errorf("deleting the data of %s stopped (run delete again): %w", username, err)
+	stopped := func(step string, err error) error {
+		return fmt.Errorf("%s: %w; %s is disabled but not deleted, run delete again", step, err, u.Username)
 	}
-	left, err := s.db.CountUserData(s.ctx, u.ID)
+	ended, err := db.DeleteSessionsOfUser(s.ctx, u.ID)
 	if err != nil {
-		return err
+		return stopped("deleting the sessions", err)
+	}
+	// Routine logs, routines, chunks, OCR words, originals, entries, usage
+	// counters.
+	deleted, err := db.DeleteUserData(s.ctx, u.ID)
+	if err != nil {
+		return stopped("deleting the data", err)
+	}
+	left, err := db.CountUserData(s.ctx, u.ID)
+	if err != nil {
+		return stopped("counting what is left", err)
 	}
 	if left.Total() != 0 {
-		return fmt.Errorf("data of %s is left after deleting (%+v); the account was kept, run delete again", username, left)
+		return stopped("deleting the data", fmt.Errorf("something is left (%+v)", left))
 	}
-	if _, err := s.db.DeleteUser(s.ctx, u.ID); err != nil {
-		return err
+	if found, err := db.DeleteUser(s.ctx, u.ID); err != nil {
+		// Not "run delete again": delete finds the account by its name, and if
+		// this one is gone, the name may already belong to a new account.
+		return fmt.Errorf("deleting the account: %w; it is not known whether %s is deleted, look with list first", err, u.Username)
+	} else if !found {
+		// That run normally reports it and writes the audit entry.
+		return fmt.Errorf("the account %s is already gone, another run has deleted it", u.Username)
 	}
-	fmt.Printf("User %s deleted with %d session(s) (database %q).\n", username, ended, s.database)
-	fmt.Printf("Deleted data: %d entries, %d chunks, %d OCR documents, %d originals, %d usage counters, "+
+	fmt.Fprintf(s.out, "User %s deleted with %d session(s) (database %q).\n", u.Username, ended, s.database)
+	fmt.Fprintf(s.out, "Deleted data: %d entries, %d chunks, %d OCR documents, %d originals, %d usage counters, "+
 		"%d routines, %d routine logs; remaining: 0.\n",
 		deleted.Entries, deleted.Chunks, deleted.OCR, deleted.Files, deleted.Usage, deleted.Routines, deleted.RoutineLogs)
-	return s.audit(core.AuditDelete, username)
+	return s.audit(core.AuditDelete, u.Username)
 }
