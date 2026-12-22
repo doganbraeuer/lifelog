@@ -4,10 +4,17 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/series.dart';
+import 'package:lifelog/screens/series_screen.dart';
 
 import '../helpers.dart';
 import '../l10n/frame_language_test.dart' show usePhoneInEnglish;
+import 'background_timeline_test.dart'
+    show CountingMock, startOnTimeline, uploadInBackground;
+import 'entry_screen_test.dart'
+    show confirmDelete, saveButton, tapAndSettle, textField;
+import 'module_shell_test.dart' show navItem;
 
 /// The mock with fixed series instead of those of its sample data. The
 /// entry IDs are those of the sample data, so a tap opens a real entry.
@@ -112,6 +119,190 @@ Future<void> openSeries(WidgetTester tester, MockApiClient mock) async {
 }
 
 void main() {
+  testWidgets('a correction from the chart updates both lines, the row and '
+      'the latest value in the list', (tester) async {
+    final mock = fastMock();
+    // Keep the corrected point eligible even though the original differs.
+    await mock.reviewEntry(noteId);
+    await openSeries(tester, mock);
+    await tapAndSettle(tester, find.text('Blutdruck (mmHg)'));
+    await tapAndSettle(tester, find.text('135/85 mmHg'));
+    await tapAndSettle(tester, find.byTooltip('Blutdruck korrigieren'));
+    await tester.enterText(textField('Wert'), '121/79');
+    await tapAndSettle(tester, saveButton());
+    expect(find.text('121/79 mmHg'), findsOneWidget);
+
+    await tapBack(tester);
+    final bars = tester
+        .widget<LineChart>(find.byType(LineChart))
+        .data
+        .lineBarsData;
+    final latest = [for (final bar in bars) bar.spots.last.y];
+    final row = find.text('121/79 mmHg').evaluate().length;
+    await tapBack(tester);
+    expect(find.textContaining('zuletzt 121/79 mmHg'), findsOneWidget);
+    expect(latest, [121, 79]);
+    expect(row, 1);
+  });
+
+  testWidgets('deleting one of two entries closes the vanished series', (
+    tester,
+  ) async {
+    await openSeries(tester, fastMock());
+    await tapAndSettle(tester, find.text('Blutdruck (mmHg)'));
+    await tapAndSettle(tester, find.text('135/85 mmHg'));
+    await tapAndSettle(tester, find.byTooltip(de.entryDelete));
+    await confirmDelete(tester);
+
+    expect(find.text(de.entryMessageDeleted), findsOneWidget);
+    expect(find.byType(SeriesDetailScreen), findsNothing);
+    expect(find.byType(SeriesScreen), findsOneWidget);
+    expect(find.text('Blutdruck (mmHg)'), findsNothing);
+  });
+
+  testWidgets('a review in the timeline adds the point when returning to '
+      'Values', (tester) async {
+    final mock = fastMock();
+    await mock.correct(
+      noteId,
+      const EntryPatch(facts: [FactPatch('f1', value: '121/79')]),
+    );
+    await openSeries(tester, mock);
+    expect(find.text('Blutdruck (mmHg)'), findsNothing);
+    await tapAndSettle(tester, navItem('Zeitleiste'));
+    await tapAndSettle(tester, find.byKey(const ValueKey('entry-$noteId')));
+    await tapAndSettle(tester, find.byKey(const Key('markReviewed')));
+    expect((await mock.getEntry(noteId)).reviewedAt, isNotNull);
+    await tapBack(tester);
+
+    await tapAndSettle(tester, navItem('Werte'));
+    expect(find.textContaining('zuletzt 121/79 mmHg'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Blutdruck (mmHg)'));
+    expect(find.text('121/79 mmHg'), findsOneWidget);
+  });
+
+  testWidgets('a finished batch adds its points to an already open Values '
+      'tab', (tester) async {
+    final mock = fastMock(withSampleData: false);
+    final chooser = FakeFileChooser()
+      ..pdfs = [testPdf('eins.pdf'), testPdf('zwei.pdf')];
+    useLargeScreen(tester);
+    await tester.pumpWidget(testApp(mock, chooser: chooser));
+    await tester.pumpAndSettle();
+    await openHealth(tester);
+    await tapAndSettle(tester, navItem('Werte'));
+    expect(find.text(de.seriesEmptyTitle), findsOneWidget);
+
+    await tapAndSettle(tester, navItem('Upload'));
+    await uploadPdfs(tester, 2);
+    expect(find.text(de.uploadGoToTimeline), findsOneWidget);
+    expect(
+      (await mock.listSeries(module: 'health')).single.points,
+      hasLength(2),
+    );
+    await tapAndSettle(tester, navItem('Werte'));
+    expect(find.text('Blutdruck (mmHg)'), findsOneWidget);
+    expect(find.textContaining('zuletzt 120/80 mmHg'), findsOneWidget);
+  });
+
+  testWidgets('a timeline poll adds a finished reading to the visible chart', (
+    tester,
+  ) async {
+    final mock = CountingMock();
+    await uploadInBackground(mock, 'messung.pdf');
+    await startOnTimeline(tester, mock);
+    await tapAndSettle(tester, navItem('Werte'));
+    await tapAndSettle(tester, find.text('Blutdruck (mmHg)'));
+    expect(find.text('120/80 mmHg'), findsNothing);
+    final before = mock.lists;
+
+    mock.advance(const Duration(seconds: 30));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(mock.lists, before + 1);
+    expect(find.text('120/80 mmHg'), findsOneWidget);
+  });
+
+  testWidgets('a failed refresh shows the error alongside the last list', (
+    tester,
+  ) async {
+    final mock = fastMock();
+    await openSeries(tester, mock);
+    final state = tester.state<SeriesScreenState>(find.byType(SeriesScreen));
+    mock.simulateError = true;
+    await state.reload();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Blutdruck (mmHg)'), findsOneWidget);
+    expect(find.text(de.errorInternal), findsOneWidget);
+    mock.simulateError = false;
+    await tapAndSettle(tester, find.text(de.commonTryAgain));
+    expect(find.text(de.errorInternal), findsNothing);
+  });
+
+  testWidgets('a failed refresh keeps the chart until retry succeeds', (
+    tester,
+  ) async {
+    final mock = fastMock();
+    await openSeries(tester, mock);
+    final state = tester.state<SeriesScreenState>(find.byType(SeriesScreen));
+    await tapAndSettle(tester, find.text('Blutdruck (mmHg)'));
+    await mock.deleteEntry(noteId);
+    mock.simulateError = true;
+    await state.reload();
+    await tester.pumpAndSettle();
+    expect(find.byType(LineChart), findsOneWidget);
+    expect(find.text(de.errorInternal), findsOneWidget);
+
+    mock.simulateError = false;
+    await tapAndSettle(tester, find.text(de.commonTryAgain));
+    expect(find.byType(SeriesScreen), findsOneWidget);
+    expect(find.text('Blutdruck (mmHg)'), findsNothing);
+    expect(find.text(de.errorInternal), findsNothing);
+  });
+
+  for (final (language, separator) in [('de', ','), ('en', '.')]) {
+    testWidgets('$language: the value axis distinguishes thousandths', (
+      tester,
+    ) async {
+      final small = Series(
+        key: 'crp|mg/dl',
+        name: 'CRP',
+        unit: 'mg/dl',
+        points: [
+          point('2026-03-01', '0,001', unit: 'mg/dl', number: 0.001),
+          point('2026-10-14', '0,003', unit: 'mg/dl', number: 0.003),
+        ],
+      );
+      await tester.pumpWidget(
+        localizedApp(
+          SeriesScreen(
+            api: SeriesMock([small]),
+            moduleId: 'health',
+            openEntry: (_) async {},
+          ),
+          locale: Locale(language),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapAndSettle(tester, find.text('CRP (mg/dl)'));
+
+      final labels = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(LineChart),
+              matching: find.textContaining(RegExp(r'^\d+([.,]\d+)?$')),
+            ),
+          )
+          .map((text) => text.data!)
+          .toList();
+      expect(labels, containsAll(['0${separator}001', '0${separator}003']));
+      expect(labels.toSet(), hasLength(labels.length));
+      expect(labels, everyElement(matches(RegExp(r'^0[.,]\d{1,4}$'))));
+      expect(find.text('0,003 mg/dl'), findsOneWidget);
+    });
+  }
+
   testWidgets('list: name, unit, count and latest value as printed', (
     tester,
   ) async {
