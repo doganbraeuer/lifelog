@@ -267,6 +267,10 @@ func TestIntegrationBackground_CompleteEntry(t *testing.T) {
 		len(got.Facts) != 1 || got.Verification.Status != core.VerificationChecked || !got.ImportedAt.Equal(p.ImportedAt) {
 		t.Errorf("after CompleteEntry: %+v, %v", got, err)
 	}
+	// Like every write of the values, it raises the revision.
+	if got.Revision != 1 {
+		t.Errorf("revision after CompleteEntry %d, want 1", got.Revision)
+	}
 	var raw bson.M
 	oid, _ := bson.ObjectIDFromHex(p.ID)
 	if err := s.entries.FindOne(ctx, bson.D{{Key: "_id", Value: oid}}).Decode(&raw); err != nil {

@@ -14,18 +14,23 @@ import (
 )
 
 // fakeCorrectionStore holds one entry in memory and remembers what was
-// written.
+// written. Like store.Store, SaveCorrection stores only if the entry still
+// has the revision of the correction, and then raises it.
 type fakeCorrectionStore struct {
 	entry    *core.Entry // nil: the entry does not exist
 	readErr  error
 	saveErr  error
 	gone     bool // the entry disappears between reading and writing
 	reads    int
+	saves    int // SaveCorrection calls, stored or not
 	saved    []core.Entry
 	ocr      *core.OCRResult // stored words; nil: none
 	ocrErr   error
 	ocrReads int
 	users    []string // user ID of every call; the data belongs to testUser
+	// beforeSave runs at the start of every SaveCorrection: another write
+	// between reading and storing.
+	beforeSave func()
 }
 
 func (s *fakeCorrectionStore) GetOCR(_ context.Context, userID, id string) (core.OCRResult, bool, error) {
@@ -53,13 +58,23 @@ func (s *fakeCorrectionStore) GetEntry(_ context.Context, userID, id string) (co
 }
 
 func (s *fakeCorrectionStore) SaveCorrection(_ context.Context, userID string, e core.Entry) (bool, error) {
+	s.saves++
 	s.users = append(s.users, userID)
+	if f := s.beforeSave; f != nil {
+		f()
+	}
 	if s.saveErr != nil {
 		return false, s.saveErr
 	}
-	if s.gone || userID != testUser {
+	if s.gone {
+		s.entry = nil
+	}
+	if s.entry == nil || s.entry.ID != e.ID || userID != testUser || s.entry.Revision != e.Revision {
 		return false, nil
 	}
+	stored := e
+	stored.Revision++
+	s.entry = &stored
 	s.saved = append(s.saved, e)
 	return true, nil
 }
@@ -189,8 +204,9 @@ func TestCorrect_Errors(t *testing.T) {
 			core.Change{Facts: []core.FactChange{{ID: "f9", Value: ptr("1")}}}, core.ErrFactNotFound, 1},
 		{"saving fails", func() *fakeCorrectionStore { s := correctionData(); s.saveErr = internal; return s }(),
 			idLab, valid, internal, 1},
+		// Reading again after the failed save finds nothing.
 		{"deleted in between", func() *fakeCorrectionStore { s := correctionData(); s.gone = true; return s }(),
-			idLab, valid, core.ErrEntryNotFound, 1},
+			idLab, valid, core.ErrEntryNotFound, 2},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -252,6 +268,147 @@ func TestCorrect_PassesTheUserToEveryCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	onlyUser(t, "store", s.users, testUser)
+}
+
+// advancingClock gives a later time, one minute apart, on every call, so a
+// test sees which request a correctedAt comes from.
+func advancingClock() func() time.Time {
+	at := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	return func() time.Time {
+		at = at.Add(time.Minute)
+		return at
+	}
+}
+
+// Two corrections of one entry at the same time (API.md 4, concurrent
+// corrections): B is stored between A's reading and A's storing. A does not
+// overwrite it: it reads the entry again and applies its request to it, so
+// both changes are kept, each with the time of its own request.
+func TestCorrect_ConcurrentCorrectionsBothSurvive(t *testing.T) {
+	ctx := context.Background()
+	s := correctionData()
+	c := NewCorrector(s)
+	c.now = advancingClock()
+	timeA := time.Date(2026, 12, 17, 10, 1, 0, 0, time.UTC) // A asks the clock first
+	timeB := time.Date(2026, 12, 17, 10, 2, 0, 0, time.UTC)
+	s.beforeSave = func() {
+		s.beforeSave = nil // only once: B itself runs through
+		if _, err := c.Correct(ctx, testUser, idLab, core.Change{Facts: []core.FactChange{{ID: "f2", Value: ptr("6,8")}}}); err != nil {
+			t.Fatalf("B: %v", err)
+		}
+	}
+
+	got, err := c.Correct(ctx, testUser, idLab, core.Change{Issuer: core.Nullable{Set: true, Value: ptr("Testlabor")}})
+	if err != nil {
+		t.Fatalf("A: %v", err)
+	}
+	stored := s.entry
+	if stored.Facts[0].Value != "6,8" || deref(stored.Issuer) != "Testlabor" || stored.Revision != 2 {
+		t.Fatalf("stored f2 %q, issuer %q, revision %d; want 6,8, Testlabor, 2", stored.Facts[0].Value, deref(stored.Issuer), stored.Revision)
+	}
+	want := []core.Correction{
+		{Field: "facts.f2.value", Recognized: ptr("6,3"), Corrected: ptr("6,8"), CorrectedAt: timeB},
+		{Field: "issuer", Recognized: ptr("Labor Muster GmbH"), Corrected: ptr("Testlabor"), CorrectedAt: timeA},
+	}
+	if len(stored.Corrections) != len(want) {
+		t.Fatalf("corrections %+v, want %d", stored.Corrections, len(want))
+	}
+	for i, w := range want {
+		g := stored.Corrections[i]
+		if g.Field != w.Field || deref(g.Recognized) != deref(w.Recognized) || deref(g.Corrected) != deref(w.Corrected) || !g.CorrectedAt.Equal(w.CorrectedAt) {
+			t.Errorf("correction %d = %s %q → %q at %v, want %s %q → %q at %v", i, g.Field, deref(g.Recognized),
+				deref(g.Corrected), g.CorrectedAt, w.Field, deref(w.Recognized), deref(w.Corrected), w.CorrectedAt)
+		}
+	}
+	// B stored, A's first try refused, A's second try stored; A read twice.
+	if s.saves != 3 || len(s.saved) != 2 || s.reads != 3 {
+		t.Errorf("saves %d, stored %d, reads %d; want 3, 2, 3", s.saves, len(s.saved), s.reads)
+	}
+	if got.Facts[0].Value != "6,8" || deref(got.Issuer) != "Testlabor" || len(got.Corrections) != 2 || got.Revision != 2 {
+		t.Errorf("response f2 %q, issuer %q, %d corrections, revision %d; want the stored entry",
+			got.Facts[0].Value, deref(got.Issuer), len(got.Corrections), got.Revision)
+	}
+}
+
+// The other request already set the same value: after reading again
+// nothing changes, nothing more is written, and the answer is the entry as
+// stored (as for a request whose values already apply, API.md 3.5).
+func TestCorrect_ConcurrentCorrectionWithTheSameValue(t *testing.T) {
+	ctx := context.Background()
+	s := correctionData()
+	c := newFixedCorrector(s)
+	change := core.Change{Facts: []core.FactChange{{ID: "f2", Value: ptr("6,8")}}}
+	s.beforeSave = func() {
+		s.beforeSave = nil
+		if _, err := c.Correct(ctx, testUser, idLab, change); err != nil {
+			t.Fatalf("other request: %v", err)
+		}
+	}
+	got, err := c.Correct(ctx, testUser, idLab, change)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.saves != 2 || len(s.saved) != 1 || s.entry.Revision != 1 {
+		t.Errorf("saves %d, stored %d, revision %d; want 2, 1, 1", s.saves, len(s.saved), s.entry.Revision)
+	}
+	if got.Facts[0].Value != "6,8" || len(got.Corrections) != 1 || got.Revision != 1 {
+		t.Errorf("response f2 %q, %d corrections, revision %d", got.Facts[0].Value, len(got.Corrections), got.Revision)
+	}
+}
+
+// Another write lands before every attempt: after the last one the request
+// gives up with ErrEntryChanged (500 INTERNAL_ERROR) and stores nothing.
+// The log names the entry, never a value.
+func TestCorrect_ChangedOnEveryAttempt(t *testing.T) {
+	var log bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	s := correctionData()
+	s.beforeSave = func() { s.entry.Revision++ }
+	_, err := newFixedCorrector(s).Correct(context.Background(), testUser, idLab,
+		core.Change{Issuer: core.Nullable{Set: true, Value: ptr("Testlabor")}})
+	if !errors.Is(err, ErrEntryChanged) {
+		t.Fatalf("err = %v, want ErrEntryChanged", err)
+	}
+	// One read per attempt and one more after the last: the entry is still
+	// there, so the request did change, it was not deleted.
+	if s.reads != correctAttempts+1 || s.saves != correctAttempts || len(s.saved) != 0 {
+		t.Errorf("reads %d, saves %d, stored %d; want %d, %d, 0", s.reads, s.saves, len(s.saved), correctAttempts+1, correctAttempts)
+	}
+	if deref(s.entry.Issuer) != "Labor Muster GmbH" {
+		t.Errorf("issuer %q stored", deref(s.entry.Issuer))
+	}
+	if n := strings.Count(log.String(), "applying the correction again"); n != correctAttempts-1 || !strings.Contains(log.String(), idLab) {
+		t.Errorf("log has %d retries, want %d with the entry ID: %s", n, correctAttempts-1, log.String())
+	}
+	if strings.Contains(log.String(), "Testlabor") || strings.Contains(err.Error(), "Testlabor") {
+		t.Errorf("value in the log or error: %s / %v", log.String(), err)
+	}
+}
+
+// Another write lands before the first attempts, and the entry is deleted
+// before the last one: the request answers as for a delete before the first
+// attempt (core.ErrEntryNotFound, 404), not 500. It reads the entry once
+// more to tell, and never writes a fourth time.
+func TestCorrect_DeletedBeforeTheLastAttempt(t *testing.T) {
+	s := correctionData()
+	s.beforeSave = func() {
+		if s.saves < correctAttempts {
+			s.entry.Revision++
+		} else {
+			s.gone = true
+		}
+	}
+	_, err := newFixedCorrector(s).Correct(context.Background(), testUser, idLab,
+		core.Change{Issuer: core.Nullable{Set: true, Value: ptr("Testlabor")}})
+	if !errors.Is(err, core.ErrEntryNotFound) {
+		t.Fatalf("err = %v, want ErrEntryNotFound", err)
+	}
+	if s.saves != correctAttempts || len(s.saved) != 0 || s.reads != correctAttempts+1 {
+		t.Errorf("saves %d, stored %d, reads %d; want %d, 0, %d", s.saves, len(s.saved), s.reads, correctAttempts, correctAttempts+1)
+	}
 }
 
 func TestCorrect_WithoutUser(t *testing.T) {

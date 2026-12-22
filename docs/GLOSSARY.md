@@ -529,6 +529,7 @@ Tight places: tab labels about 10 characters, the large button
 | – | `routineLogs`: unique index `routine_due_unique` on `(userId, routineId, dueLocal)`, partial `{dueLocal: {$type: "string"}}` (only logs with an occurrence; a log without one has no `dueLocal` at all; `dueLocal`: local date and time of the occurrence in the log's `timeZone`, e.g. `2026-11-23T08:00`); index `user_routine_taken` on `(userId, routineId, takenAt)` (since 2026-11-23); index `user_entry` on `(userId, entryId)` (deleting an entry; proposed, comes with stage 2) |
 | – | field `timeZone` on `users` (since 2026-11-23; missing = `Europe/Vienna`) |
 | – | fields `status`, `error`, `reviewedAt` on `entries` (proposed, background uploads; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 5 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
+| – | field `revision` on `entries` (internal only, since 2026-12-17; `core.Entry.Revision`): raised by every write of the values or the verification (`SaveCorrection`, `SaveCheck`, `CompleteEntry`); a correction and `cmd/ocrcheck -write` store only if the entry still has the revision they read; missing = 0, no migration (API.md 4, concurrent corrections) |
 
 ## Environment variables
 

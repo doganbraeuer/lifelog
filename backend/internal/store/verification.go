@@ -216,7 +216,10 @@ func (d ocrDoc) toCore() core.OCRResult {
 }
 
 // SaveOCR stores the words read from the user's original. The upload calls
-// it before SaveEntry (file → chunks → words → entry).
+// it before SaveEntry (file → chunks → words → entry), so it cannot require
+// the entry. The worker calls it before CompleteEntry and removes the words
+// again if that finds no entry. A check of an existing entry stores its
+// words with SaveCheck instead, together with the verification.
 func (s *Store) SaveOCR(ctx context.Context, userID, entryID string, r core.OCRResult) error {
 	uid, err := ownerID(userID)
 	if err != nil {
@@ -227,15 +230,22 @@ func (s *Store) SaveOCR(ctx context.Context, userID, entryID string, r core.OCRR
 		return err
 	}
 	doc.UserID = uid
-	// Replace instead of insert: a repeated upload step must not fail
-	// because of a leftover document with the same _id. The filter contains
-	// the owner: a document of another user with this _id is never
-	// replaced (the upsert then fails on the duplicate _id).
-	if _, err := s.ocr.ReplaceOne(ctx, bson.D{{Key: "_id", Value: doc.EntryID}, {Key: "userId", Value: uid}}, doc,
-		options.Replace().SetUpsert(true)); err != nil {
+	if err := s.replaceOCR(ctx, doc); err != nil {
 		return fmt.Errorf("save ocr words: %w", err)
 	}
 	return nil
+}
+
+// replaceOCR stores doc as the words of its entry. Replace instead of
+// insert: a repeated upload step must not fail because of a leftover
+// document with the same _id, and a new check replaces the words of the
+// one before. The filter contains the owner: a document of another user
+// with this _id is never replaced (the upsert then fails on the duplicate
+// _id).
+func (s *Store) replaceOCR(ctx context.Context, doc ocrDoc) error {
+	_, err := s.ocr.ReplaceOne(ctx, bson.D{{Key: "_id", Value: doc.EntryID}, {Key: "userId", Value: doc.UserID}}, doc,
+		options.Replace().SetUpsert(true))
+	return err
 }
 
 // GetOCR returns the stored words of the user's entry. found is false if
@@ -278,11 +288,22 @@ func (s *Store) DeleteOCR(ctx context.Context, userID, entryID string) error {
 	return nil
 }
 
-// SaveVerification sets only the verification of the user's entry
-// (cmd/ocrcheck fills it in for entries stored before 2026-11-11). Nothing
-// else is touched. found is false if the entry does not exist (anymore) or
-// is not the user's.
-func (s *Store) SaveVerification(ctx context.Context, userID, entryID string, v core.Verification) (found bool, err error) {
+// SaveCheck stores the result of a check of the user's entry (cmd/ocrcheck
+// fills in the verification of entries stored before 2026-11-11, or checks
+// every entry again): the verification and, if words is not nil, the words
+// it was computed from. Only if the entry still has revision, the revision
+// the check was computed from; the stored revision then goes up by 1.
+// Nothing else of the entry is touched.
+//
+// With words, both are stored in one transaction: either the verification
+// and the words, or nothing. A check that is not stored therefore never
+// replaces the words of the check before, which the entry's verification
+// and its next correction refer to (API.md 4, concurrent corrections).
+//
+// found is false if nothing was stored: the entry does not exist
+// (anymore), is not the user's, or changed since it was read; the caller
+// reads it again to tell these apart.
+func (s *Store) SaveCheck(ctx context.Context, userID, entryID string, revision int, v core.Verification, words *core.OCRResult) (found bool, err error) {
 	uid, err := ownerID(userID)
 	if err != nil {
 		return false, err
@@ -291,12 +312,47 @@ func (s *Store) SaveVerification(ctx context.Context, userID, entryID string, v 
 	if err != nil {
 		return false, fmt.Errorf("invalid entry ID: %w", err)
 	}
-	res, err := s.entries.UpdateOne(ctx, bson.D{{Key: "_id", Value: id}, {Key: "userId", Value: uid}},
-		bson.D{{Key: "$set", Value: bson.D{{Key: "verification", Value: toVerificationDoc(v)}}}})
-	if err != nil {
-		return false, fmt.Errorf("save verification: %w", err)
+	filter := bson.D{{Key: "_id", Value: id}, {Key: "userId", Value: uid}, revisionIs(revision)}
+	update := bson.D{{Key: "$set", Value: bson.D{{Key: "verification", Value: toVerificationDoc(v)}}}, raiseRevision}
+	if words == nil {
+		res, err := s.entries.UpdateOne(ctx, filter, update)
+		if err != nil {
+			return false, fmt.Errorf("save check: %w", err)
+		}
+		return res.MatchedCount > 0, nil
 	}
-	return res.MatchedCount > 0, nil
+
+	doc, err := toOCRDoc(entryID, *words)
+	if err != nil {
+		return false, err
+	}
+	doc.UserID = uid
+	sess, err := s.client.StartSession()
+	if err != nil {
+		return false, fmt.Errorf("save check: %w", err)
+	}
+	defer sess.EndSession(context.WithoutCancel(ctx))
+	// The driver runs this again after a transient conflict (e.g. with a
+	// correction or a delete of the same entry); the update then sees the
+	// entry as it is now. If it matches nothing, nothing was written, and
+	// the empty transaction is committed.
+	stored, err := sess.WithTransaction(ctx, func(ctx context.Context) (any, error) {
+		res, err := s.entries.UpdateOne(ctx, filter, update)
+		if err != nil {
+			return false, err
+		}
+		if res.MatchedCount == 0 {
+			return false, nil
+		}
+		if err := s.replaceOCR(ctx, doc); err != nil {
+			return false, err
+		}
+		return true, nil
+	})
+	if err != nil {
+		return false, fmt.Errorf("save check: %w", err)
+	}
+	return stored.(bool), nil
 }
 
 // OCRIDs returns the entry IDs of all stored words of the user, so

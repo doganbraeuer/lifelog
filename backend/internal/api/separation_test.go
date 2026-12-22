@@ -250,10 +250,11 @@ func (m *memData) SaveCorrection(_ context.Context, userID string, e core.Entry)
 	defer m.mu.Unlock()
 	m.record("SaveCorrection", userID)
 	old, ok := m.entries[e.ID]
-	if !ok || old.UserID != userID {
+	if !ok || old.UserID != userID || old.Revision != e.Revision { // as store.Store
 		return false, nil
 	}
 	e.UserID = userID
+	e.Revision++
 	m.entries[e.ID] = e
 	return true, nil
 }

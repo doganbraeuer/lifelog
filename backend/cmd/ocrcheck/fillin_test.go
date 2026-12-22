@@ -1,0 +1,475 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"lifelog/backend/internal/core"
+	ocrfake "lifelog/backend/internal/ocr/fake"
+	"lifelog/backend/internal/service"
+)
+
+const owner = "6730aaaaaaaaaaaaaaaaaaaa"
+
+// memStore is the database for fillIn: the entries as they are now (the
+// run read its list at the start), their originals and stored words. Like
+// store.Store, SaveCheck stores the verification and the words together,
+// only on the revision read, and raises it; or it stores nothing. The hooks
+// run in OpenFile, before or after the original is read: a tester changes
+// or deletes the entry during its check.
+type memStore struct {
+	entries     map[string]core.Entry
+	files       map[string][]byte // by file ID
+	ocr         map[string]core.OCRResult
+	wordsStored []string          // entry IDs whose words SaveCheck stored
+	beforeOpen  map[string]func() // by file ID
+	afterOpen   map[string]func() // by file ID
+	readErr     error             // GetEntry fails with it
+}
+
+func newMemStore() *memStore {
+	return &memStore{entries: map[string]core.Entry{}, files: map[string][]byte{}, ocr: map[string]core.OCRResult{},
+		beforeOpen: map[string]func(){}, afterOpen: map[string]func(){}}
+}
+
+func (s *memStore) put(e core.Entry) {
+	s.entries[e.ID] = e
+	s.files[e.File.ID] = []byte("%PDF-1.4 synthetic")
+}
+
+// remove deletes the entry with its original and words, as deleting does.
+func (s *memStore) remove(e core.Entry) {
+	delete(s.ocr, e.ID)
+	delete(s.files, e.File.ID)
+	delete(s.entries, e.ID)
+}
+
+func (s *memStore) GetEntry(_ context.Context, userID, id string) (core.Entry, bool, error) {
+	if s.readErr != nil {
+		return core.Entry{}, false, s.readErr
+	}
+	e, ok := s.entries[id]
+	if !ok || e.UserID != userID {
+		return core.Entry{}, false, nil
+	}
+	return e, true, nil
+}
+
+func (s *memStore) OpenFile(_ context.Context, _, fileID string) (io.ReadCloser, int64, error) {
+	if f := s.beforeOpen[fileID]; f != nil {
+		f()
+	}
+	data, ok := s.files[fileID]
+	if !ok {
+		return nil, 0, core.ErrOriginalMissing
+	}
+	if f := s.afterOpen[fileID]; f != nil {
+		f()
+	}
+	return io.NopCloser(bytes.NewReader(data)), int64(len(data)), nil
+}
+
+// ListUsers and OCRIDs: owner is the only account.
+func (s *memStore) ListUsers(context.Context) ([]core.User, error) {
+	return []core.User{{ID: owner}}, nil
+}
+
+func (s *memStore) OCRIDs(context.Context, string) ([]string, error) {
+	return slices.Sorted(maps.Keys(s.ocr)), nil
+}
+
+func (s *memStore) DeleteOCR(_ context.Context, _, id string) error {
+	delete(s.ocr, id)
+	return nil
+}
+
+func (s *memStore) SaveCheck(_ context.Context, userID, id string, revision int, v core.Verification, words *core.OCRResult) (bool, error) {
+	e, ok := s.entries[id]
+	if !ok || e.UserID != userID || e.Revision != revision {
+		return false, nil
+	}
+	e.Verification = v
+	e.Revision++
+	s.entries[id] = e
+	if words != nil {
+		s.wordsStored = append(s.wordsStored, id)
+		s.ocr[id] = *words
+	}
+	return true, nil
+}
+
+// pdfWords: the text layer of a synthetic lab report, one word per box.
+func pdfWords(text string) core.OCRResult {
+	r := core.OCRResult{Engine: "pdftotext test", Pages: []core.OCRPage{{Number: 1, Source: core.SourcePDFText, Width: 595, Height: 842}}}
+	for l, line := range strings.Split(text, "\n") {
+		for i, w := range strings.Fields(line) {
+			r.Words = append(r.Words, core.OCRWord{Text: w, Source: core.SourcePDFText, Page: 1, Line: l,
+				Box: core.Box{X: 0.1 * float64(i), Y: 0.03 * float64(l), W: 0.08, H: 0.02}})
+		}
+	}
+	return r
+}
+
+// ldlEntry: a ready lab report of owner with the fact LDL 154 mg/dl as
+// read, already checked once.
+func ldlEntry(n int) core.Entry {
+	unit := "mg/dl"
+	id := strings.Repeat("0", 23) + string(rune('0'+n))
+	return core.Entry{ID: id, UserID: owner, Module: "health", Type: "lab_report", Status: core.EntryReady,
+		Facts:        []core.Fact{{ID: "f1", Name: "LDL", Value: "154", Unit: &unit}},
+		File:         core.File{ID: strings.Repeat("f", 23) + string(rune('0'+n)), MimeType: core.MimePDF},
+		Corrections:  []core.Correction{},
+		Verification: core.Unchecked(core.ReasonOCRFailed)}
+}
+
+// corrected: e after a tester corrected LDL to 145 (one more revision).
+func corrected(e core.Entry) core.Entry {
+	c, _, err := core.Correct(e, core.Change{Facts: []core.FactChange{{ID: "f1", Value: ptrTo("145")}}},
+		time.Date(2026, 12, 17, 10, 1, 0, 0, time.UTC))
+	if err != nil {
+		panic(err)
+	}
+	c.Verification = core.Verification{Status: core.VerificationChecked, Source: core.SourcePDFText, Engine: "of the correction",
+		Total: 1, Corrected: 1, Fields: []core.FieldCheck{{Field: "facts.f1", Status: core.FieldCorrectedUnconfirmed}}}
+	c.Revision = e.Revision + 1
+	return c
+}
+
+func ptrTo(s string) *string { return &s }
+
+func factStatus(v core.Verification) string {
+	for _, f := range v.Fields {
+		if f.Field == "facts.f1" {
+			return f.Status
+		}
+	}
+	return ""
+}
+
+func newVerifier(s *memStore) *service.Verifier {
+	return service.NewVerifier(s, &ocrfake.Recognizer{Result: pdfWords("Labor Test\nLDL 154 mg/dl")})
+}
+
+// The run read its list at the start; testers change and delete entries
+// before and during their check. A check is stored only for the entry as
+// it is now, never over a correction, and no words stay without an entry.
+func TestFillIn_EntriesChangedOrDeletedDuringTheRun(t *testing.T) {
+	s := newMemStore()
+	start := make([]core.Entry, 6)
+	for i := range start {
+		start[i] = ldlEntry(i + 1)
+		s.put(start[i])
+	}
+	correctedBefore, deletedBefore, correctedDuring, deletedDuring, deletedBeforeOpen, unchanged :=
+		start[0], start[1], start[2], start[3], start[4], start[5]
+
+	// The entry corrected during its check has words stored by an earlier
+	// check; they stay those words.
+	earlier := pdfWords("LDL 154 mg/dl")
+	earlier.Engine = "earlier check"
+	s.ocr[correctedDuring.ID] = earlier
+
+	// Before the run reaches them: one corrected to 145, one deleted.
+	s.entries[correctedBefore.ID] = corrected(correctedBefore)
+	s.remove(deletedBefore)
+	// During their check: one corrected after its original was read, one
+	// deleted after its original was read, one deleted before.
+	s.afterOpen[correctedDuring.File.ID] = func() { s.entries[correctedDuring.ID] = corrected(correctedDuring) }
+	s.afterOpen[deletedDuring.File.ID] = func() { s.remove(deletedDuring) }
+	s.beforeOpen[deletedBeforeOpen.File.ID] = func() { s.remove(deletedBeforeOpen) }
+
+	var out bytes.Buffer
+	if err := fillIn(context.Background(), &out, s, newVerifier(s), start, true, true); err != nil {
+		t.Fatalf("run stopped: %v\n%s", err, out.String())
+	}
+
+	// Corrected before its check: checked with 145, which is not in the
+	// original; never "confirmed" from the value read at the start.
+	if got := s.entries[correctedBefore.ID]; factStatus(got.Verification) != core.FieldCorrectedUnconfirmed ||
+		got.Verification.Engine != "pdftotext test" || got.Revision != 2 {
+		t.Errorf("corrected before: facts.f1 %q, engine %q, revision %d; want %s, checked now, 2",
+			factStatus(got.Verification), got.Verification.Engine, got.Revision, core.FieldCorrectedUnconfirmed)
+	}
+	// Corrected during its check: the correction's verification stays.
+	if got := s.entries[correctedDuring.ID]; got.Verification.Engine != "of the correction" || got.Revision != 1 {
+		t.Errorf("corrected during: verification %+v, revision %d; want the correction's, 1", got.Verification, got.Revision)
+	}
+	// Its check was not stored, so neither are its words: the next
+	// correction checks against the words the stored verification refers to.
+	if w, ok := s.ocr[correctedDuring.ID]; !ok || w.Engine != "earlier check" {
+		t.Errorf("corrected during: words %v from %q; want those of the earlier check", ok, w.Engine)
+	}
+	// Unchanged: checked and stored.
+	if got := s.entries[unchanged.ID]; factStatus(got.Verification) != core.FieldConfirmed || got.Revision != 1 {
+		t.Errorf("unchanged: facts.f1 %q, revision %d; want confirmed, 1", factStatus(got.Verification), got.Revision)
+	}
+	// Deleted: no words, and the one deleted before its check was not even
+	// read.
+	for _, e := range []core.Entry{deletedBefore, deletedDuring, deletedBeforeOpen} {
+		if _, ok := s.ocr[e.ID]; ok {
+			t.Errorf("%s: words stored for a deleted entry", e.ID)
+		}
+		if _, ok := s.entries[e.ID]; ok {
+			t.Errorf("%s: deleted entry exists again", e.ID)
+		}
+	}
+	for _, id := range s.wordsStored {
+		if id == deletedBefore.ID || id == deletedBeforeOpen.ID {
+			t.Errorf("%s: words stored for an entry that was gone before its check", id)
+		}
+	}
+
+	text := out.String()
+	for _, want := range []string{
+		// The corrected entry's result reads the same before and after
+		// (0 of 1 confirmed), the unchanged one goes from unchecked to
+		// checked.
+		"Stored for 2 entries (1 changed).",
+		"Skipped: 1 changed and 3 deleted since the run started; nothing stored for them.",
+		deletedBefore.ID + "  deleted since the run started, skipped",
+		deletedBeforeOpen.ID + "  deleted during its check, skipped",
+		"not stored: the entry changed during its check",
+		"not stored: the entry was deleted during its check",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output without %q:\n%s", want, text)
+		}
+	}
+	// Only IDs, types and counts: no names or values.
+	for _, value := range []string{"LDL", "145", "154", "mg/dl"} {
+		if strings.Contains(text, value) {
+			t.Errorf("output contains %q:\n%s", value, text)
+		}
+	}
+}
+
+// deletingStore lets the real service.Deleter delete in memStore. Its
+// DeleteFile pauses the delete after the original is removed and before
+// the entry is: it reports on fileGone and goes on only after resume, as
+// when the run meets the entry between these two steps.
+type deletingStore struct {
+	*memStore
+	fileGone chan struct{}
+	resume   chan struct{}
+}
+
+func (s deletingStore) DeleteChunks(context.Context, string, string) error { return nil }
+
+func (s deletingStore) DeleteFile(_ context.Context, _, id string) error {
+	delete(s.files, id)
+	s.fileGone <- struct{}{}
+	<-s.resume
+	return nil
+}
+
+func (s deletingStore) DeleteEntry(_ context.Context, userID, id string) (bool, error) {
+	e, ok := s.entries[id]
+	if !ok || e.UserID != userID {
+		return false, nil
+	}
+	delete(s.entries, id)
+	return true, nil
+}
+
+// A tester deletes an entry while the run checks it: the delete has
+// removed the original but not yet the entry. The run goes on with the next
+// entry; the delete finishes meanwhile, and at the end the run counts the
+// entry as deleted, stores nothing for it and ends without an error.
+func TestFillIn_DeleteBetweenOriginalAndEntry(t *testing.T) {
+	ctx := context.Background()
+	s := newMemStore()
+	gone, next := ldlEntry(1), ldlEntry(2)
+	s.put(gone)
+	s.put(next)
+	d := deletingStore{memStore: s, fileGone: make(chan struct{}), resume: make(chan struct{})}
+	deleted := make(chan error)
+	go func() { deleted <- service.NewDeleter(d).Delete(ctx, owner, gone.ID) }()
+	<-d.fileGone // the original is gone, the entry not yet
+	// The delete finishes while the run checks the next entry.
+	s.beforeOpen[next.File.ID] = func() {
+		d.resume <- struct{}{}
+		if err := <-deleted; err != nil {
+			t.Errorf("delete: %v", err)
+		}
+	}
+
+	var out bytes.Buffer
+	if err := fillIn(ctx, &out, s, newVerifier(s), []core.Entry{gone, next}, true, true); err != nil {
+		t.Fatalf("run stopped: %v\n%s", err, out.String())
+	}
+	if got := s.entries[next.ID]; got.Revision != 1 || factStatus(got.Verification) != core.FieldConfirmed {
+		t.Errorf("next entry: revision %d, facts.f1 %q; want checked and stored", got.Revision, factStatus(got.Verification))
+	}
+	if _, ok := s.ocr[gone.ID]; ok {
+		t.Error("words stored for the deleted entry")
+	}
+	text := out.String()
+	for _, want := range []string{
+		gone.ID + "  original missing, looked at again at the end",
+		gone.ID + "  deleted during its check, skipped",
+		"Stored for 1 entries (1 changed).",
+		"Skipped: 0 changed and 1 deleted since the run started; nothing stored for them.",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output without %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "Not checked") {
+		t.Errorf("a completed delete reported as a missing original:\n%s", text)
+	}
+}
+
+// An entry whose original is missing while the entry stays: the run goes
+// on, stores the other entries and prints its summary with the entry apart;
+// then it ends with an error, because that original is really missing.
+func TestFillIn_OriginalMissing(t *testing.T) {
+	s := newMemStore()
+	lost, next := ldlEntry(1), ldlEntry(2)
+	s.put(lost)
+	s.put(next)
+	delete(s.files, lost.File.ID)
+
+	var out bytes.Buffer
+	err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{lost, next}, true, true)
+	text := out.String()
+	if err == nil || !strings.Contains(err.Error(), lost.ID) {
+		t.Errorf("err = %v, want an error naming %s", err, lost.ID)
+	}
+	if got := s.entries[next.ID]; got.Revision != 1 {
+		t.Errorf("next entry: revision %d, want 1 (checked and stored)", got.Revision)
+	}
+	if got := s.entries[lost.ID]; got.Revision != 0 || got.Verification.Reason != core.ReasonOCRFailed {
+		t.Errorf("entry without its original changed: revision %d, verification %+v", got.Revision, got.Verification)
+	}
+	for _, want := range []string{
+		lost.ID + "  original missing, looked at again at the end",
+		lost.ID + "  original missing, not checked",
+		"Stored for 1 entries (1 changed).",
+		"Not checked: 1 entries whose original is missing.",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output without %q:\n%s", want, text)
+		}
+	}
+}
+
+// A missing original ends the run with an error, but only after its other
+// parts: the words without an entry and the measurement are still reported.
+// An error of a later part does not hide the missing original.
+func TestParts_OriginalMissing(t *testing.T) {
+	errMeasure := errors.New("measurement failed")
+	for _, tc := range []struct {
+		name    string
+		measure error
+	}{
+		{"other parts succeed", nil},
+		{"measurement fails too", errMeasure},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newMemStore()
+			lost, next := ldlEntry(1), ldlEntry(2)
+			s.put(lost)
+			s.put(next)
+			delete(s.files, lost.File.ID)
+			const orphan = "00000000000000000000000a"
+			s.ocr[orphan] = pdfWords("left behind")
+
+			var out bytes.Buffer
+			measured := 0
+			err := parts(context.Background(), &out, s, newVerifier(s), []core.Entry{lost, next}, true, true,
+				func() error { measured++; return tc.measure })
+			if !errors.Is(err, core.ErrOriginalMissing) || !strings.Contains(err.Error(), lost.ID) {
+				t.Errorf("err = %v, want the missing original of %s", err, lost.ID)
+			}
+			if tc.measure != nil && !errors.Is(err, tc.measure) {
+				t.Errorf("err = %v, want also %v", err, tc.measure)
+			}
+			if measured != 1 {
+				t.Errorf("measurement ran %d times, want once", measured)
+			}
+			text := out.String()
+			for _, want := range []string{
+				"Not checked: 1 entries whose original is missing.",
+				"Stored words: 2, WITHOUT an entry: " + orphan + " (not deleted)",
+			} {
+				if !strings.Contains(text, want) {
+					t.Errorf("output without %q:\n%s", want, text)
+				}
+			}
+		})
+	}
+}
+
+// Any other error of the fill-in part (here the interrupted run) still
+// stops the run before the other parts.
+func TestParts_OtherErrorStops(t *testing.T) {
+	s := newMemStore()
+	e := ldlEntry(1)
+	s.put(e)
+	s.readErr = context.Canceled
+
+	var out bytes.Buffer
+	err := parts(context.Background(), &out, s, newVerifier(s), []core.Entry{e}, true, true,
+		func() error { t.Error("measurement ran"); return nil })
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want %v", err, context.Canceled)
+	}
+	if strings.Contains(out.String(), "Stored words") {
+		t.Errorf("orphan report ran:\n%s", out.String())
+	}
+}
+
+// Without -write nothing is stored; an entry deleted since the start is
+// still skipped and counted.
+func TestFillIn_DryRunSkipsDeletedEntries(t *testing.T) {
+	s := newMemStore()
+	kept, deleted := ldlEntry(1), ldlEntry(2)
+	s.put(kept)
+	s.put(deleted)
+	s.remove(deleted)
+
+	var out bytes.Buffer
+	if err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{kept, deleted}, true, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.wordsStored) != 0 || s.entries[kept.ID].Revision != 0 {
+		t.Errorf("dry run wrote: words for %v, revision %d", s.wordsStored, s.entries[kept.ID].Revision)
+	}
+	text := out.String()
+	for _, want := range []string{"Dry run: nothing was written (1 would change).", "Skipped: 0 changed and 1 deleted since the run started"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output without %q:\n%s", want, text)
+		}
+	}
+}
+
+// Filling in (without -recheck): an entry another run checked since the
+// start no longer needs a check and is skipped.
+func TestFillIn_SkipsEntriesCheckedSinceTheStart(t *testing.T) {
+	s := newMemStore()
+	e := ldlEntry(1)
+	e.Verification = core.Unchecked(core.ReasonNotRun)
+	s.put(e)
+	now := e
+	now.Verification = core.Verification{Status: core.VerificationChecked, Source: core.SourcePDFText, Engine: "other run", Fields: []core.FieldCheck{}}
+	now.Revision = 1
+	s.entries[e.ID] = now
+
+	var out bytes.Buffer
+	if err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{e}, false, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.entries[e.ID]; got.Verification.Engine != "other run" || got.Revision != 1 || len(s.wordsStored) != 0 {
+		t.Errorf("verification %+v, revision %d, words for %v; want the other run's, nothing written", got.Verification, got.Revision, s.wordsStored)
+	}
+	if !strings.Contains(out.String(), e.ID+"  checked since the run started, skipped") {
+		t.Errorf("output:\n%s", out.String())
+	}
+}

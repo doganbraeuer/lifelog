@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"lifelog/backend/internal/core"
+	"lifelog/backend/internal/service"
 )
 
 const correctionID = "6727a1f3c2b4e5d6f7a8b9c0"
@@ -64,6 +65,8 @@ func TestCorrect_SuccessExactlyAsAPIExample(t *testing.T) {
 					Locations: []core.Location{{Page: 1, Box: core.Box{X: 0.301849, Y: 0.31571, W: 0.0988, H: 0.01426}}}},
 			},
 		},
+		// Internal: never in the response (the body below has no revision).
+		Revision: 3,
 	}}
 	rec := correct(t, c, correctionID, `{"documentDate": "2026-10-15", "facts": [{"id": "f2", "value": "6,8"}]}`)
 
@@ -231,6 +234,10 @@ func TestCorrect_ServiceErrors(t *testing.T) {
 		{"entry missing", core.ErrEntryNotFound, 404, CodeEntryNotFound, "", "gibt es nicht"},
 		{"id", core.ErrInvalidID, 400, CodeInvalidID, "", "ungültig"},
 		{"internal", errors.New("Mongo: connection gone"), 500, CodeInternalError, "", "schiefgegangen"},
+		// The entry changed before every attempt (API.md 4, concurrent
+		// corrections): no code of its own, nothing of the request stored.
+		{"changed every time", fmt.Errorf("entry %s: changed during 3 attempts, correction not stored: %w", correctionID, service.ErrEntryChanged),
+			500, CodeInternalError, "", "schiefgegangen"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

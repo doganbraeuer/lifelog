@@ -1961,16 +1961,19 @@ No body. `{id}` is the ID of the entry.
 2. Delete the stored words of the original (collection `ocr`).
 3. Delete the original file.
 4. Delete the entry.
+5. Delete the stored words once more: a check by `cmd/ocrcheck -write` may
+   have stored them between steps 2 and 4. The entry is gone already, so a
+   failure here is only logged, and the delete counts as done.
 
 (Proposal, stage 2, 2026-11-23: before step 4 the backend also deletes the routine
 logs confirmed from this entry (`source: entry`, this `entryId`). Pending
 routine suggestions are part of the entry and go with it. See
 [routine suggestions](#routine-suggestions-proposal-stage-2).)
 
-The entry comes **last**. If a step fails, the backend responds with
-`500 INTERNAL_ERROR` and the entry stays visible. Calling again cleans up the
-rest. If the app drops the connection after deleting has started, it still
-runs to completion.
+Of the parts, the entry comes **last**. If one of the steps 1–4 fails, the
+backend responds with `500 INTERNAL_ERROR` and the entry stays visible.
+Calling again cleans up the rest. If the app drops the connection after
+deleting has started, it still runs to completion.
 
 Afterwards the same file can be uploaded again, because its hash is no
 longer stored.
@@ -1978,8 +1981,9 @@ longer stored.
 (Proposal, background uploads) Deleting works in every status. If the
 entry is `processing`, the worker still finishes reading it (a running
 model call is not stopped), but stores nothing: its final update finds no
-entry, and it removes whatever it had already stored. The upload is not
-given back to the daily limit.
+entry, and it removes whatever it had already stored, also when the
+backend is stopped at that moment (if the database answers before the
+backend ends). The upload is not given back to the daily limit.
 
 **Response `204 No Content`**
 
@@ -4156,12 +4160,24 @@ Planned behaviour:
   addresses are not embedded, such scores drop. `fullText` and the excerpts
   in `sources` stay unchanged; only what goes into the embedding changes.
   Recalibrate afterwards.
-- **Concurrent corrections:** `PATCH /entries/{id}` reads the entry,
-  changes it and writes it back without a lock. If two corrections of the
-  same entry arrive at the same time, the second wins and the first can be
-  lost. Each entry belongs to one user and is corrected in one dialog at a
-  time, so this is hardly reachable in the prototype. Later: a version counter in the entry, and
-  `409` on a conflict.
+- **Concurrent corrections** (solved 2026-12-17, without an API change):
+  every entry has an internal revision counter (field `revision`, never in
+  the API; missing in older entries, which counts as 0). Every write of the
+  values or the verification raises it. A correction (`PATCH
+  /entries/{id}`) and a check by `cmd/ocrcheck -write` store only if the
+  entry still has the revision they read. If another write came in
+  between, the correction reads the entry again and applies the same
+  request to it, up to three times, with the same `correctedAt`: both
+  changes are kept, and a field changed by both requests ends with the
+  value of the later one. The response is the entry as stored, including
+  the other change. Entry deleted in between: `404 ENTRY_NOT_FOUND`; the
+  values already apply: `200` without a write; changed before every
+  attempt: `500 INTERNAL_ERROR`, and nothing of the request is stored.
+  `ocrcheck -write` stores the words and the verification of a check
+  together, in one transaction, and only if the entry still has the
+  revision it read right before the check; otherwise it stores neither and
+  skips (and counts) the entry. Words stored just before a delete are
+  removed by its last step (3.7).
 - **Length limits for corrections:** `issuer`, `value` and `unit` have no
   maximum length of their own, only the limit for the whole body (64 KiB).
   Define later, e.g. matching what the app can display.

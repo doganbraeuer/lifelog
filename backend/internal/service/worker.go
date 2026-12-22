@@ -22,6 +22,7 @@ import (
 type WorkerStore interface {
 	ClaimNextEntry(ctx context.Context, now, lockedUntil time.Time) (e core.Entry, attempts int, found bool, err error)
 	OpenFile(ctx context.Context, userID, fileID string) (content io.ReadCloser, length int64, err error)
+	GetEntry(ctx context.Context, userID, id string) (e core.Entry, found bool, err error)
 	SaveChunks(ctx context.Context, userID string, chunks []core.Chunk) error
 	DeleteChunks(ctx context.Context, userID, entryID string) error
 	SaveOCR(ctx context.Context, userID, entryID string, r core.OCRResult) error
@@ -148,39 +149,73 @@ func (w *UploadWorker) process(ctx context.Context, e core.Entry) bool {
 // status ready LAST, as a conditional update (CompleteEntry: only if the
 // entry still exists and is still processing). Until then a question finds
 // nothing (only ready entries are sources). If the entry was deleted in the
-// meantime, the worker removes its chunks and words again.
+// meantime, the worker removes its chunks and words again, also when it is
+// stopping (settle).
 func (w *UploadWorker) save(ctx, ectx context.Context, e core.Entry, r readResult, start time.Time) bool {
 	// What an interrupted attempt may have left, so nothing is stored twice.
 	if err := w.removeParts(ectx, e); err != nil {
-		return w.fail(ctx, e, "save", err, start)
+		return w.settle(ctx, e, err, start)
 	}
 	if err := w.store.SaveChunks(ectx, e.UserID, r.chunks); err != nil {
-		return w.fail(ctx, e, "save", err, start)
+		return w.settle(ctx, e, err, start)
 	}
 	if r.words != nil {
 		if err := w.store.SaveOCR(ectx, e.UserID, e.ID, *r.words); err != nil {
-			return w.fail(ctx, e, "save", err, start)
+			return w.settle(ctx, e, err, start)
 		}
 	}
 	found, err := w.store.CompleteEntry(ectx, e.UserID, r.entry)
 	if err != nil {
-		w.fail(ctx, e, "save", err, start)
+		w.settle(ctx, e, err, start)
 		return false // the database failed: wait before the next entry
 	}
 	if !found {
-		// Deleted while it was read: store nothing of it. No refund.
-		cctx, cancel := cleanupContext(ctx)
-		defer cancel()
-		if err := w.removeParts(cctx, e); err != nil {
-			slog.Error("upload worker: parts of a deleted entry not removed", "entry", e.ID, "step", "save",
-				"code", core.EntryErrorInternal.Code, "error", err)
-		}
-		slog.Info("upload worker: entry deleted while it was read, result discarded", "entry", e.ID,
-			"step", "save", "duration", time.Since(start))
-		return true
+		return w.settle(ctx, e, nil, start)
 	}
 	slog.Info("upload worker: entry ready", "entry", e.ID, "step", "save", "duration", time.Since(start))
 	return true
+}
+
+// settle ends a save that did not succeed: err is the error of a save step,
+// or nil if CompleteEntry found no processing entry. It reads the entry
+// again with a context of its own: a worker that is stopping may have been
+// interrupted after a delete of the entry had finished, and then nothing
+// would read the entry again and remove what was stored.
+//
+//   - Deleted: its chunks and words are removed. No refund.
+//   - Ready: CompleteEntry was applied and only its answer was lost;
+//     everything stays.
+//   - Otherwise (still processing, or the read failed): after an error, as
+//     fail (a stopping worker leaves the entry processing); without one, the
+//     result is discarded.
+func (w *UploadWorker) settle(ctx context.Context, e core.Entry, err error, start time.Time) bool {
+	cctx, cancel := cleanupContext(ctx)
+	defer cancel()
+	current, found, rerr := w.store.GetEntry(cctx, e.UserID, e.ID)
+	switch {
+	case rerr == nil && found && core.StatusOrReady(current.Status) == core.EntryReady:
+		slog.Info("upload worker: entry ready", "entry", e.ID, "step", "save", "duration", time.Since(start))
+		return ctx.Err() == nil
+	case rerr == nil && !found:
+		w.discard(cctx, e, start)
+		return ctx.Err() == nil
+	case err != nil:
+		return w.fail(ctx, e, "save", err, start)
+	default:
+		w.discard(cctx, e, start)
+		return true
+	}
+}
+
+// discard removes the chunks and words of an entry deleted while it was
+// read: nothing of it is stored.
+func (w *UploadWorker) discard(ctx context.Context, e core.Entry, start time.Time) {
+	if err := w.removeParts(ctx, e); err != nil {
+		slog.Error("upload worker: parts of a deleted entry not removed", "entry", e.ID, "step", "save",
+			"code", core.EntryErrorInternal.Code, "error", err)
+	}
+	slog.Info("upload worker: entry deleted while it was read, result discarded", "entry", e.ID,
+		"step", "save", "duration", time.Since(start))
 }
 
 // fail ends a failed attempt: nothing read is kept (chunks and words are

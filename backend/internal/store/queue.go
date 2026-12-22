@@ -67,7 +67,8 @@ func stillProcessing(uid, id bson.ObjectID) bson.D {
 // are removed. Only if the user's entry still exists and is still
 // processing: found is false if it was deleted (or is no longer processing)
 // in the meantime; then nothing is changed and the worker removes its chunks
-// and words again.
+// and words again. Like every write of the values, it raises the revision
+// (core.Entry.Revision).
 func (s *Store) CompleteEntry(ctx context.Context, userID string, e core.Entry) (found bool, err error) {
 	uid, err := ownerID(userID)
 	if err != nil {
@@ -93,6 +94,7 @@ func (s *Store) CompleteEntry(ctx context.Context, userID string, e core.Entry) 
 		}},
 		// modelWaits too: a ready entry waits for nothing (Dylan, #53).
 		{Key: "$unset", Value: bson.D{{Key: "error", Value: ""}, {Key: "lockedUntil", Value: ""}, {Key: "modelWaits", Value: ""}}},
+		raiseRevision,
 	})
 	if err != nil {
 		return false, fmt.Errorf("complete entry: %w", err)

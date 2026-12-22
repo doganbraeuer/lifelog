@@ -47,7 +47,8 @@ func TestIntegration_SaveCorrection(t *testing.T) {
 		t.Fatal(err)
 	}
 	// There and back through MongoDB: exactly the corrected entry, including
-	// null values and the time in UTC.
+	// null values and the time in UTC; the revision is raised.
+	updated.Revision = 1
 	if !reflect.DeepEqual(read, updated) {
 		t.Errorf("read\n%+v\nwant\n%+v", read, updated)
 	}
@@ -60,6 +61,7 @@ func TestIntegration_SaveCorrection(t *testing.T) {
 	// creating a new one.
 	other := updated
 	other.ID = NewID()
+	other.Revision = 0
 	found, err = s.SaveCorrection(ctx, testOwner, other)
 	if err != nil || found {
 		t.Errorf("unknown entry: found %v, %v", found, err)

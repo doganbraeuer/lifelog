@@ -544,6 +544,20 @@ func (s *Store) DeleteChunks(ctx context.Context, userID, entryID string) error 
 	return nil
 }
 
+// revisionIs matches an entry whose revision is rev. An entry stored before
+// the counter existed has no field and counts as revision 0; $in with null
+// also matches a missing field.
+func revisionIs(rev int) bson.E {
+	if rev == 0 {
+		return bson.E{Key: "revision", Value: bson.D{{Key: "$in", Value: bson.A{nil, 0}}}}
+	}
+	return bson.E{Key: "revision", Value: rev}
+}
+
+// raiseRevision is the part of an update that raises the revision; on an
+// entry without the field it becomes 1.
+var raiseRevision = bson.E{Key: "$inc", Value: bson.D{{Key: "revision", Value: 1}}}
+
 // SaveCorrection writes the correctable fields of the user's entry back
 // (API.md 3.5): type, document date and its source (a correction removes the
 // mark "import"), issuer, facts and corrections, plus the verification
@@ -551,8 +565,11 @@ func (s *Store) DeleteChunks(ctx context.Context, userID, entryID string) error 
 // module, owner) is not touched, not even by accident, because only these
 // seven fields are in the $set.
 //
-// found is false if the entry does not exist (anymore) or is not the
-// user's.
+// Only if the stored entry still has e.Revision, the revision the
+// correction was computed from; the stored revision then goes up by 1
+// (API.md 4, concurrent corrections). found is false if the entry does not
+// exist (anymore), is not the user's, or changed since e was read; the
+// caller reads it again to tell these apart.
 func (s *Store) SaveCorrection(ctx context.Context, userID string, e core.Entry) (found bool, err error) {
 	uid, err := ownerID(userID)
 	if err != nil {
@@ -565,16 +582,19 @@ func (s *Store) SaveCorrection(ctx context.Context, userID string, e core.Entry)
 		return false, err
 	}
 	res, err := s.entries.UpdateOne(ctx,
-		bson.D{{Key: "_id", Value: doc.ID}, {Key: "userId", Value: uid}},
-		bson.D{{Key: "$set", Value: bson.D{
-			{Key: "type", Value: doc.Type},
-			{Key: "documentDate", Value: doc.DocumentDate},
-			{Key: "documentDateSource", Value: doc.DocumentDateSource},
-			{Key: "issuer", Value: doc.Issuer},
-			{Key: "facts", Value: doc.Facts},
-			{Key: "corrections", Value: doc.Corrections},
-			{Key: "verification", Value: doc.Verification},
-		}}},
+		bson.D{{Key: "_id", Value: doc.ID}, {Key: "userId", Value: uid}, revisionIs(e.Revision)},
+		bson.D{
+			{Key: "$set", Value: bson.D{
+				{Key: "type", Value: doc.Type},
+				{Key: "documentDate", Value: doc.DocumentDate},
+				{Key: "documentDateSource", Value: doc.DocumentDateSource},
+				{Key: "issuer", Value: doc.Issuer},
+				{Key: "facts", Value: doc.Facts},
+				{Key: "corrections", Value: doc.Corrections},
+				{Key: "verification", Value: doc.Verification},
+			}},
+			raiseRevision,
+		},
 	)
 	if err != nil {
 		return false, fmt.Errorf("save correction: %w", err)

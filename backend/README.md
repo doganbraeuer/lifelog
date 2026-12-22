@@ -357,6 +357,15 @@ go run ./cmd/ocrcheck -extra ~/Desktop/01_lab_report_2026-01-20_phone.jpg   # a 
 ```
 
 `cmd/ocrcheck` calls no model. Results and their assessment: `docs/ocr/`.
+It reads each entry again right before its check, so an entry corrected
+since the run started is checked with its current values. With `-write`
+it stores the words and the verification together, and only if the entry
+did not change during its check; otherwise it stores nothing for it and
+counts it as skipped. An entry whose original is missing is looked at
+again at the end: deleted in the meantime, it counts as deleted; otherwise
+it is reported, the report on stored words without an entry and the
+measurement still run, and `ocrcheck` ends with an error after them. So
+`-write` may run while the server is in use.
 
 ## Speech (transcription)
 
