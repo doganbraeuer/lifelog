@@ -94,12 +94,21 @@ type entryJSON struct {
 	File               fileJSON         `json:"file"`
 	Corrections        []correctionJSON `json:"corrections"`
 	Verification       verificationJSON `json:"verification"`
-	// Processing status and review (API.md, section 2). needsReview is
-	// computed on every read (core.NeedsReview).
-	Status      string          `json:"status"`
-	Error       *entryErrorJSON `json:"error"`
-	NeedsReview bool            `json:"needsReview"`
-	ReviewedAt  *string         `json:"reviewedAt"`
+	// Processing status and review (API.md, section 2). needsReview and
+	// reviewReasons are computed on every read (core.ReviewReasons); the
+	// reasons are only in the full entry.
+	Status        string             `json:"status"`
+	Error         *entryErrorJSON    `json:"error"`
+	NeedsReview   bool               `json:"needsReview"`
+	ReviewReasons []reviewReasonJSON `json:"reviewReasons"`
+	ReviewedAt    *string            `json:"reviewedAt"`
+}
+
+// reviewReasonJSON is one item of entry.reviewReasons. field stays visible
+// as null for a reason that is about the whole entry.
+type reviewReasonJSON struct {
+	Reason string  `json:"reason"`
+	Field  *string `json:"field"`
 }
 
 // verificationJSON is entry.verification (API.md, section 2). Empty texts
@@ -174,6 +183,11 @@ func entryToJSON(e core.Entry) entryJSON {
 			Field: c.Field, Recognized: c.Recognized, Corrected: c.Corrected, CorrectedAt: timeJSON(c.CorrectedAt),
 		})
 	}
+	why := core.ReviewReasons(e)
+	reasons := make([]reviewReasonJSON, 0, len(why)) // never nil
+	for _, r := range why {
+		reasons = append(reasons, reviewReasonJSON{Reason: r.Reason, Field: nullIfEmpty(r.Field)})
+	}
 	return entryJSON{
 		ID:                 e.ID,
 		Module:             e.Module,
@@ -188,12 +202,13 @@ func entryToJSON(e core.Entry) entryJSON {
 			ID: e.File.ID, FileName: e.File.FileName, MimeType: e.File.MimeType,
 			Size: e.File.Size, Sha256: e.File.Sha256,
 		},
-		Corrections:  corrections,
-		Verification: verificationToJSON(e.Verification),
-		Status:       string(core.StatusOrReady(e.Status)),
-		Error:        entryErrorToJSON(e.Error),
-		NeedsReview:  core.NeedsReview(e),
-		ReviewedAt:   timeOrNull(e.ReviewedAt),
+		Corrections:   corrections,
+		Verification:  verificationToJSON(e.Verification),
+		Status:        string(core.StatusOrReady(e.Status)),
+		Error:         entryErrorToJSON(e.Error),
+		NeedsReview:   len(why) > 0,
+		ReviewReasons: reasons,
+		ReviewedAt:    timeOrNull(e.ReviewedAt),
 	}
 }
 

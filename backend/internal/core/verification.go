@@ -60,8 +60,8 @@ type Verification struct {
 	Fields    []FieldCheck // never nil
 	// NameRowRule: true if Verify looked for every value only in the row of
 	// its name (findFactNameRow, verification_namerow.go). Only then can a
-	// digital PDF (pdf_text) count as needing no review (NeedsReview, rule
-	// 3). Verify sets it since 2026-12-03 (plan item F); VerifyText does
+	// digital PDF (pdf_text) count as needing no review (ReviewReasons,
+	// rule 3). Verify sets it since 2026-12-03 (plan item F); VerifyText does
 	// not (an entered text has no rows). Entries checked before keep false
 	// until ocrcheck -recheck -write. Stored, not part of the API response.
 	NameRowRule bool

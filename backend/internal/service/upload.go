@@ -142,7 +142,7 @@ func NewUploader(s UploadStore, r llm.Reader, e llm.Embedder, rec ocr.Recognizer
 //   - Cross-check: for a photo or a scanned page, whose values OCR alone
 //     does not confirm well enough, the second model reads the file too.
 //     Values both read the same count as confirmed (core.CrossCheck,
-//     core.NeedsReview rule 3). A photo is read by both at the same time,
+//     core.ReviewReasons rule 3). A photo is read by both at the same time,
 //     so the upload does not take longer, but only if OCR can read it; a
 //     PDF only after its check showed a page without a text layer.
 //

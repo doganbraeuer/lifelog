@@ -71,61 +71,102 @@ func (e *EntryNotFailedError) Error() string {
 	return fmt.Sprintf("entry is %s, not failed", e.Status)
 }
 
-// NeedsReview says whether the user should check the recognized values
+// ReviewReason says why an entry needs a review (docs/API.md, section 2,
+// reviewReasons). Field is the field it is about, named as in the
+// verification ("documentDate", "issuer", "facts.<id>"); empty for a reason
+// that is about the whole entry.
+type ReviewReason struct {
+	Reason string
+	Field  string
+}
+
+// The values of ReviewReason.Reason, in the order of the rules
+// (ReviewReasons).
+const (
+	ReviewNotChecked        = "not_checked"        // rule 1
+	ReviewNotFound          = "not_found"          // rule 2, with a field
+	ReviewReadDifferently   = "read_differently"   // rule 3, with a field
+	ReviewMoreValues        = "more_values"        // rule 3
+	ReviewNoSecondReading   = "no_second_reading"  // rule 3
+	ReviewOlderCheck        = "older_check"        // rule 3
+	ReviewNothingRecognized = "nothing_recognized" // rule 4
+)
+
+// ReviewReasons says why the user should check the recognized values
 // against the original (docs/API.md, section 2, "When an entry needs a
-// review"). It is computed on every read, for the full entry and the short
-// form, so entries stored before need no migration.
+// review"). It is the one place for the rules: an entry needs a review if
+// there is at least one reason (NeedsReview). They are computed on every
+// read, so entries stored before need no migration.
 //
-// Only a ready entry that is not reviewed yet can need a review; then any of
-// these is enough:
+// Only a ready entry that is not reviewed yet can need a review. The result
+// holds every reason that applies, in the order of the rules, then of the
+// fields; nil if there is none:
 //
-//  1. The verification is unchecked: nothing could be compared. Also an
-//     entry without verification (stored before 2026-11-11, seed data).
-//  2. A field is unconfirmed or corrected_unconfirmed.
+//  1. not_checked: the verification is unchecked, nothing could be
+//     compared. Also an entry without verification (stored before
+//     2026-11-11, seed data). Always alone: the other rules read the result
+//     of the check, and there is none.
+//  2. not_found: a field is unconfirmed or corrected_unconfirmed.
 //  3. The values were found by OCR (source ocr or mixed: a photo or a
-//     scanned page), unless a second reading model read every field the
-//     same (CrossCheck, plan of 10.12.): every field it did not agree on
-//     needs a review, a corrected field excepted (rule 2 covers it), and
-//     so does a value only the second model read (Extra). Or in a PDF text
-//     layer (pdf_text) while the check does not yet require every value in
-//     the row of its name (NameRowRule, plan item F). A text import needs
-//     none.
-//  4. It is a file and total is 0: nothing was recognized, so nothing was
+//     scanned page). They count as safe only if a second reading model read
+//     every field the same (CrossCheck, plan of 10.12.). read_differently:
+//     a confirmed field it did not read the same; a corrected field is
+//     excepted (rule 2 covers it). more_values: it read a value the first
+//     model did not (Extra). no_second_reading: there is no CrossCheck, so
+//     no field can be named. older_check: found in a PDF text layer
+//     (pdf_text), but the check did not yet require every value in the row
+//     of its name (NameRowRule, plan item F). A text import needs none.
+//  4. nothing_recognized: it is a file and total is 0, so nothing was
 //     confirmed. A text import with total 0 needs no review: the user wrote
 //     the text.
 //
-// false means "no check needed", not "certainly correct".
-func NeedsReview(e Entry) bool {
+// No reason means "no check needed", not "certainly correct".
+func ReviewReasons(e Entry) []ReviewReason {
 	if StatusOrReady(e.Status) != EntryReady || e.ReviewedAt != nil {
-		return false
+		return nil
 	}
 	v := e.Verification
 	if v.Status != VerificationChecked { // rule 1, also the zero value
-		return true
+		return []ReviewReason{{Reason: ReviewNotChecked}}
 	}
+	var reasons []ReviewReason
 	for _, f := range v.Fields { // rule 2
 		if f.Status == FieldUnconfirmed || f.Status == FieldCorrectedUnconfirmed {
-			return true
+			reasons = append(reasons, ReviewReason{Reason: ReviewNotFound, Field: f.Field})
 		}
 	}
 	switch v.Source { // rule 3
 	case SourceOCR, SourceMixed:
 		c := v.CrossCheck
-		if c == nil || c.Extra > 0 {
-			return true
+		if c == nil {
+			reasons = append(reasons, ReviewReason{Reason: ReviewNoSecondReading})
+			break
 		}
 		for _, f := range v.Fields {
 			if f.Status == FieldConfirmed && !c.agreed(f.Field) {
-				return true
+				reasons = append(reasons, ReviewReason{Reason: ReviewReadDifferently, Field: f.Field})
 			}
+		}
+		if c.Extra > 0 {
+			reasons = append(reasons, ReviewReason{Reason: ReviewMoreValues})
 		}
 	case SourcePDFText:
 		if !v.NameRowRule {
-			return true
+			reasons = append(reasons, ReviewReason{Reason: ReviewOlderCheck})
 		}
 	}
 	textImport := e.File.MimeType == MimeText
-	return v.Total == 0 && !textImport // rule 4
+	if v.Total == 0 && !textImport { // rule 4
+		reasons = append(reasons, ReviewReason{Reason: ReviewNothingRecognized})
+	}
+	return reasons
+}
+
+// NeedsReview says whether the user should check the recognized values
+// against the original: there is at least one reason (ReviewReasons). The
+// full entry and the short form both use it.
+func NeedsReview(e Entry) bool {
+	return len(ReviewReasons(e)) > 0
 }
 
 // ListStatus is the query parameter "status" of GET /entries (API.md 3.2):

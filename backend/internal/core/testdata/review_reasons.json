@@ -1,0 +1,264 @@
+{
+  "description": "Why an entry needs a review (docs/API.md, section 2, \"When an entry needs a review\"). Each case gives the parts of an entry the rules read and lists the expected reviewReasons in order; needsReview is true if there is at least one. nameRowRule and crossCheck are stored with the verification but are not part of the response. Used by backend/internal/core/status_test.go and by the app's mock (app/test/api/mock_review_reasons_test.dart). The expected values were worked out by hand from the rules in API.md, not taken from the implementation.",
+  "cases": [
+    {
+      "name": "rule 1: unchecked, nothing else is judged",
+      "status": "ready", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": { "status": "unchecked", "source": null, "total": 0, "fields": [] },
+      "reasons": [{ "reason": "not_checked", "field": null }]
+    },
+    {
+      "name": "rule 1: an old entry without status and verification",
+      "status": null, "reviewedAt": null, "mimeType": "application/pdf",
+      "verification": null,
+      "reasons": [{ "reason": "not_checked", "field": null }]
+    },
+    {
+      "name": "rule 1: a text import that was never checked",
+      "status": "ready", "reviewedAt": null, "mimeType": "text/plain; charset=utf-8",
+      "verification": { "status": "unchecked", "source": null, "total": 0, "fields": [] },
+      "reasons": [{ "reason": "not_checked", "field": null }]
+    },
+    {
+      "name": "rule 2: every field that was not found, in the order of the fields",
+      "status": "ready", "reviewedAt": null, "mimeType": "application/pdf",
+      "verification": {
+        "status": "checked", "source": "pdf_text", "nameRowRule": true, "total": 4,
+        "fields": [
+          { "field": "documentDate", "status": "unconfirmed" },
+          { "field": "issuer", "status": "confirmed" },
+          { "field": "facts.f1", "status": "corrected_confirmed" },
+          { "field": "facts.f2", "status": "corrected_unconfirmed" }
+        ]
+      },
+      "reasons": [
+        { "reason": "not_found", "field": "documentDate" },
+        { "reason": "not_found", "field": "facts.f2" }
+      ]
+    },
+    {
+      "name": "rule 2: a text import with a value that is not in the text",
+      "status": "ready", "reviewedAt": null, "mimeType": "text/plain; charset=utf-8",
+      "verification": {
+        "status": "checked", "source": "text", "total": 2,
+        "fields": [
+          { "field": "issuer", "status": "confirmed" },
+          { "field": "facts.f1", "status": "unconfirmed" }
+        ]
+      },
+      "reasons": [{ "reason": "not_found", "field": "facts.f1" }]
+    },
+    {
+      "name": "rule 3: all found by OCR, one read differently by the second model",
+      "status": "ready", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": {
+        "status": "checked", "source": "ocr", "nameRowRule": true, "total": 4,
+        "crossCheck": { "agreed": ["documentDate", "issuer", "facts.f1"], "extra": 0 },
+        "fields": [
+          { "field": "documentDate", "status": "confirmed" },
+          { "field": "issuer", "status": "confirmed" },
+          { "field": "facts.f1", "status": "confirmed" },
+          { "field": "facts.f2", "status": "confirmed" }
+        ]
+      },
+      "reasons": [{ "reason": "read_differently", "field": "facts.f2" }]
+    },
+    {
+      "name": "rule 3: a corrected field is not compared with the second model",
+      "status": "ready", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": {
+        "status": "checked", "source": "ocr", "nameRowRule": true, "total": 2,
+        "crossCheck": { "agreed": ["issuer"], "extra": 0 },
+        "fields": [
+          { "field": "issuer", "status": "confirmed" },
+          { "field": "facts.f1", "status": "corrected_confirmed" }
+        ]
+      },
+      "reasons": []
+    },
+    {
+      "name": "rule 3: the second model read a value the first one did not",
+      "status": "ready", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": {
+        "status": "checked", "source": "ocr", "nameRowRule": true, "total": 1,
+        "crossCheck": { "agreed": ["issuer"], "extra": 1 },
+        "fields": [{ "field": "issuer", "status": "confirmed" }]
+      },
+      "reasons": [{ "reason": "more_values", "field": null }]
+    },
+    {
+      "name": "rule 3: a photo both models read the same",
+      "status": "ready", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": {
+        "status": "checked", "source": "ocr", "nameRowRule": true, "total": 2,
+        "crossCheck": { "agreed": ["issuer", "facts.f1"], "extra": 0 },
+        "fields": [
+          { "field": "issuer", "status": "confirmed" },
+          { "field": "facts.f1", "status": "confirmed" }
+        ]
+      },
+      "reasons": []
+    },
+    {
+      "name": "rule 3: a photo without a second reading names no field",
+      "status": "ready", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": {
+        "status": "checked", "source": "ocr", "nameRowRule": true, "total": 2,
+        "fields": [
+          { "field": "issuer", "status": "confirmed" },
+          { "field": "facts.f1", "status": "confirmed" }
+        ]
+      },
+      "reasons": [{ "reason": "no_second_reading", "field": null }]
+    },
+    {
+      "name": "rule 3: a PDF with scanned pages, without a second reading",
+      "status": "ready", "reviewedAt": null, "mimeType": "application/pdf",
+      "verification": {
+        "status": "checked", "source": "mixed", "nameRowRule": true, "total": 1,
+        "fields": [{ "field": "issuer", "status": "confirmed" }]
+      },
+      "reasons": [{ "reason": "no_second_reading", "field": null }]
+    },
+    {
+      "name": "rule 3: a PDF with scanned pages, one value read differently",
+      "status": "ready", "reviewedAt": null, "mimeType": "application/pdf",
+      "verification": {
+        "status": "checked", "source": "mixed", "nameRowRule": true, "total": 2,
+        "crossCheck": { "agreed": ["facts.f1"], "extra": 0 },
+        "fields": [
+          { "field": "issuer", "status": "confirmed" },
+          { "field": "facts.f1", "status": "confirmed" }
+        ]
+      },
+      "reasons": [{ "reason": "read_differently", "field": "issuer" }]
+    },
+    {
+      "name": "rule 3: a digital PDF checked with the row of the name",
+      "status": "ready", "reviewedAt": null, "mimeType": "application/pdf",
+      "verification": {
+        "status": "checked", "source": "pdf_text", "nameRowRule": true, "total": 1,
+        "fields": [{ "field": "issuer", "status": "confirmed" }]
+      },
+      "reasons": []
+    },
+    {
+      "name": "rule 3: a digital PDF checked by the older rule",
+      "status": "ready", "reviewedAt": null, "mimeType": "application/pdf",
+      "verification": {
+        "status": "checked", "source": "pdf_text", "total": 1,
+        "fields": [{ "field": "issuer", "status": "confirmed" }]
+      },
+      "reasons": [{ "reason": "older_check", "field": null }]
+    },
+    {
+      "name": "rule 4: a file without any recognized value",
+      "status": "ready", "reviewedAt": null, "mimeType": "application/pdf",
+      "verification": { "status": "checked", "source": "pdf_text", "nameRowRule": true, "total": 0, "fields": [] },
+      "reasons": [{ "reason": "nothing_recognized", "field": null }]
+    },
+    {
+      "name": "rule 4: a text import without any recognized value needs none",
+      "status": "ready", "reviewedAt": null, "mimeType": "text/plain; charset=utf-8",
+      "verification": { "status": "checked", "source": "text", "total": 0, "fields": [] },
+      "reasons": []
+    },
+    {
+      "name": "all that apply: rule 2 before rule 3, the fields in their order, then the extra value",
+      "status": "ready", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": {
+        "status": "checked", "source": "ocr", "nameRowRule": true, "total": 5,
+        "crossCheck": { "agreed": ["facts.f2"], "extra": 2 },
+        "fields": [
+          { "field": "documentDate", "status": "confirmed" },
+          { "field": "issuer", "status": "unconfirmed" },
+          { "field": "facts.f1", "status": "confirmed" },
+          { "field": "facts.f2", "status": "confirmed" },
+          { "field": "facts.f3", "status": "corrected_unconfirmed" }
+        ]
+      },
+      "reasons": [
+        { "reason": "not_found", "field": "issuer" },
+        { "reason": "not_found", "field": "facts.f3" },
+        { "reason": "read_differently", "field": "documentDate" },
+        { "reason": "read_differently", "field": "facts.f1" },
+        { "reason": "more_values", "field": null }
+      ]
+    },
+    {
+      "name": "all that apply: not found and no second reading",
+      "status": "ready", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": {
+        "status": "checked", "source": "ocr", "nameRowRule": true, "total": 2,
+        "fields": [
+          { "field": "issuer", "status": "confirmed" },
+          { "field": "facts.f1", "status": "unconfirmed" }
+        ]
+      },
+      "reasons": [
+        { "reason": "not_found", "field": "facts.f1" },
+        { "reason": "no_second_reading", "field": null }
+      ]
+    },
+    {
+      "name": "all that apply: not found and an older check",
+      "status": "ready", "reviewedAt": null, "mimeType": "application/pdf",
+      "verification": {
+        "status": "checked", "source": "pdf_text", "total": 1,
+        "fields": [{ "field": "issuer", "status": "unconfirmed" }]
+      },
+      "reasons": [
+        { "reason": "not_found", "field": "issuer" },
+        { "reason": "older_check", "field": null }
+      ]
+    },
+    {
+      "name": "all that apply: a photo without any recognized value and without a second reading",
+      "status": "ready", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": { "status": "checked", "source": "ocr", "nameRowRule": true, "total": 0, "fields": [] },
+      "reasons": [
+        { "reason": "no_second_reading", "field": null },
+        { "reason": "nothing_recognized", "field": null }
+      ]
+    },
+    {
+      "name": "all that apply: only the second model recognized something",
+      "status": "ready", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": {
+        "status": "checked", "source": "ocr", "nameRowRule": true, "total": 0,
+        "crossCheck": { "agreed": [], "extra": 3 }, "fields": []
+      },
+      "reasons": [
+        { "reason": "more_values", "field": null },
+        { "reason": "nothing_recognized", "field": null }
+      ]
+    },
+    {
+      "name": "none once the user has reviewed the entry",
+      "status": "ready", "reviewedAt": "2026-12-03T09:30:00Z", "mimeType": "image/jpeg",
+      "verification": {
+        "status": "checked", "source": "ocr", "nameRowRule": true, "total": 1,
+        "fields": [{ "field": "issuer", "status": "unconfirmed" }]
+      },
+      "reasons": []
+    },
+    {
+      "name": "none for an old entry the user has reviewed",
+      "status": null, "reviewedAt": "2026-12-03T09:30:00Z", "mimeType": "application/pdf",
+      "verification": null,
+      "reasons": []
+    },
+    {
+      "name": "none while the entry is being read",
+      "status": "processing", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": { "status": "unchecked", "source": null, "total": 0, "fields": [] },
+      "reasons": []
+    },
+    {
+      "name": "none for an entry that could not be read",
+      "status": "failed", "reviewedAt": null, "mimeType": "image/jpeg",
+      "verification": { "status": "unchecked", "source": null, "total": 0, "fields": [] },
+      "reasons": []
+    }
+  ]
+}
