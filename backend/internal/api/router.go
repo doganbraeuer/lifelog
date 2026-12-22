@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"net/netip"
+	"time"
 )
 
 // Dependencies is everything the handlers need from outside. Through
@@ -34,6 +35,9 @@ type Dependencies struct {
 	// TrustedProxies (TRUSTED_PROXIES): only from these addresses is
 	// X-Forwarded-For believed for the client IP (auth.ClientIP).
 	TrustedProxies []netip.Prefix
+	// BodyTimeout: how long the form of an upload or a transcription may
+	// take to arrive; 0 means UploadBodyTimeout. Shorter in tests.
+	BodyTimeout time.Duration
 }
 
 // route is one registered pattern with its handler.
@@ -49,7 +53,7 @@ func routes(deps Dependencies) []route {
 	return []route{
 		{"GET /api/v1/status", statusHandler(deps.DB, deps.Transcriber)},
 		{"GET /api/v1/entries", listEntriesHandler(deps.Entries)},
-		{"POST /api/v1/entries", uploadHandler(deps.Uploader)},
+		{"POST /api/v1/entries", uploadHandler(deps.Uploader, bodyTimeout(deps.BodyTimeout))},
 		{"GET /api/v1/entries/{id}", entryHandler(deps.Entries)},
 		{"GET /api/v1/series", seriesHandler(deps.Entries)},
 		{"PATCH /api/v1/entries/{id}", correctHandler(deps.Corrector)},
@@ -58,7 +62,7 @@ func routes(deps Dependencies) []route {
 		{"POST /api/v1/entries/{id}/retry", retryHandler(deps.Retrier)},
 		{"PUT /api/v1/entries/{id}/review", reviewHandler(deps.Reviewer)},
 		{"POST /api/v1/questions", questionsHandler(deps.Asker)},
-		{"POST /api/v1/transcriptions", transcribeHandler(deps.Transcriber, deps.Usage)},
+		{"POST /api/v1/transcriptions", transcribeHandler(deps.Transcriber, deps.Usage, bodyTimeout(deps.BodyTimeout))},
 		{"POST /api/v1/auth/login", loginHandler(deps)},
 		{"POST /api/v1/auth/logout", logoutHandler(deps.Accounts)},
 		{"GET /api/v1/me", meHandler()},

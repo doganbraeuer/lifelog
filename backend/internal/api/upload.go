@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strings"
+	"time"
 
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
@@ -47,21 +48,19 @@ const (
 )
 
 // uploadHandler answers POST /api/v1/entries (API.md 3.1). Everything is
-// stored for the logged-in user.
-func uploadHandler(u Uploader) http.HandlerFunc {
+// stored for the logged-in user. The form may take up to bodyTimeout to
+// arrive (parseForm).
+func uploadHandler(u Uploader, bodyTimeout time.Duration) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, ok := requireUser(w, r)
 		if !ok {
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, core.MaxFileBytes+formOverhead)
-
-		// maxMemory as large as the allowed request: the whole form stays in
-		// memory. Otherwise Go stores large files as temporary files on disk,
-		// and health documents should not lie around there.
-		if err := r.ParseMultipartForm(core.MaxFileBytes + formOverhead); err != nil {
+		if err := parseForm(w, r, bodyTimeout); err != nil {
 			var tooLarge *http.MaxBytesError
 			switch {
+			case errors.Is(err, errBodyTimeout):
+				writeUploadTimeout(w, "entries")
 			case errors.As(err, &tooLarge):
 				writeError(w, http.StatusRequestEntityTooLarge, CodeFileTooLarge, "Die Datei ist größer als 10 MB.", nil)
 			case errors.Is(err, http.ErrNotMultipart):

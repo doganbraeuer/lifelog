@@ -292,6 +292,7 @@ language:
 | 500 | `INTERNAL_ERROR` | Unexpected error in the backend, e.g. database unreachable |
 | 502 | `EXTRACTION_FAILED` | The vision LLM returns a response that does not match the expected JSON |
 | 503 | `MODEL_UNAVAILABLE` | Language, embedding or speech recognition model does not respond or reports a limit; for questions also while the search index is being rebuilt (since 2026-11-18, see 3.6) |
+| 503 | `UPLOAD_TIMEOUT` | (since 2026-12-17) Upload or transcription: the form did not arrive completely within 5 minutes (slow connection). Nothing is stored or counted; send it again. `message`: „Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen.“ |
 
 ### Reasons for field errors (proposal, i18n, 2026-12-04)
 
@@ -1246,9 +1247,24 @@ Exception: if reading the original fails, the upload still succeeds and
 the entry gets `"status": "unchecked"` with a `reason`. The verification
 never causes an error code.
 
-The call is **synchronous** and can take up to about 60 seconds. The app
-shows a loading indicator meanwhile and sets its HTTP timeout for this call
-to at least 90 seconds. (Proposal, background uploads: with
+The call is **synchronous** and normally takes up to about 60 seconds, with
+a second reading model up to about 85 seconds. The app shows a loading
+indicator meanwhile and sets its HTTP timeout for this call to at least 90
+seconds. With a second reading model (see "Second reading model" under
+[processing status and review](#processing-status-and-review-proposal-background-uploads))
+the backend limits how long a synchronous upload waits for that model
+(since 2026-12-17), counted from when the form has been received: a
+cross-check still reading after 80 seconds is canceled and left out, and
+the entry then needs a review; a stand-in still reading after 60 seconds is
+canceled, the answer is `503 MODEL_UNAVAILABLE`, and the upload is given
+back. The limits cancel a call that is still running; an answer that has
+arrived completely by then may still be decoded and kept. They bound the
+second model, not the whole request: the upload then normally ends within
+about 85 seconds of receiving the form if the database answers quickly.
+Sending the form may take up to 5 minutes (since 2026-12-17, otherwise
+`503 UPLOAD_TIMEOUT`); every other request must arrive within 60 seconds.
+The app's timeout covers sending and reading. (Proposal, background
+uploads: with
 `mode=background` it answers at once, see
 [below](#in-the-background-proposal-background-uploads).)
 
@@ -1330,6 +1346,7 @@ If the original could not be read, `verification` looks like this:
 | 429 | `LIMIT_REACHED` | Daily limit reached, `details.limit`: `uploads` (see [daily limits](#daily-limits)) |
 | 502 | `EXTRACTION_FAILED` | Response of the vision LLM does not match the expected JSON |
 | 503 | `MODEL_UNAVAILABLE` | Vision LLM or embedding model unreachable |
+| 503 | `UPLOAD_TIMEOUT` | (since 2026-12-17) The form did not arrive completely within 5 minutes. Nothing is stored or counted; send it again. `message`: „Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen.“ |
 | 500 | `INTERNAL_ERROR` | e.g. database unreachable |
 
 `details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
@@ -2147,6 +2164,7 @@ least 130 seconds and shows a loading indicator.
 | 422 | `NO_SPEECH` | Silence, noise only, or shorter than 0.5 s | In der Aufnahme ist keine Sprache zu hören. |
 | 429 | `LIMIT_REACHED` | Daily limit reached, `details.limit`: `transcriptions` (since 2026-11-18, see [daily limits](#daily-limits)). Counted after the checks of size and format, before ffmpeg and Whisper; given back if the speech recognition is then unavailable (`503`). | Du hast dein Tageslimit erreicht. Morgen geht es weiter. |
 | 503 | `MODEL_UNAVAILABLE` | Speech recognition or `ffmpeg` not reachable, or the time limit was exceeded | Die Spracherkennung ist gerade nicht erreichbar. Bitte später noch einmal versuchen. |
+| 503 | `UPLOAD_TIMEOUT` | (since 2026-12-17) The form did not arrive completely within 5 minutes. Nothing is counted; send it again. | Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen. |
 | 500 | `INTERNAL_ERROR` | Unexpected error | |
 
 **How the backend does it** (for understanding; not part of the contract):
@@ -4395,6 +4413,27 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-17: Upload robustness
+
+1. **New code `503 UPLOAD_TIMEOUT`** for `POST /entries` (3.1) and
+   `POST /transcriptions` (3.9): their form may take up to 5 minutes to
+   arrive; before, every request had to arrive within 60 seconds, and a
+   slower form got `400 INVALID_REQUEST` („Das Formular ist nicht
+   lesbar.“), which a client treats as final. Nothing is stored or counted;
+   the client sends it again. The app's upload queue already retries it like
+   every `503`. Every other route keeps the 60 seconds.
+2. **Synchronous upload with a second reading model** (3.1): the second
+   model's call, if it is still running, is canceled 80 seconds
+   (cross-check) or 60 seconds (stand-in) after the form was received. A
+   canceled cross-check is left out (the entry then needs a review); a
+   canceled stand-in ends with `503 MODEL_UNAVAILABLE`, and the upload is
+   given back. An answer that has arrived completely by then may still be
+   decoded and kept. The upload then normally ends within about 85 seconds
+   of receiving the form if the database answers quickly. `mode=background`
+   is unchanged.
+3. **One time per upload:** the import time of a text import and the
+   "today" its model gets are the same, also around midnight.
 
 ### 2026-12-17: Stricter name-row rule
 

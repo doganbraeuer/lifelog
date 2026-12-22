@@ -233,6 +233,31 @@ func (u *Uploader) secondReads(data []byte, mimeType string) bool {
 // never fails because of it.
 const OCRTimeout = 30 * time.Second
 
+// Limits of the second reading model in a synchronous upload, from the
+// start of the upload (API.md 3.1: a client waits at least 90 seconds).
+// Reading takes up to 50 s and the embedding up to 20 s; a second model
+// that starts only after them (the cross-check of a scanned PDF) or after a
+// first model that gave up (stand-in) would take the upload past 90 s.
+//
+//   - SyncStandInLimit: a stand-in still reading has its call canceled
+//     then, so the embedding still fits. The first model's error stays (503
+//     MODEL_UNAVAILABLE, the upload is given back).
+//   - SyncCrossCheckLimit: a cross-check still reading has its call
+//     canceled then. The entry is stored without it and needs a review, as
+//     when the second model fails.
+//
+// They end the model call, not the use of its answer: an answer that has
+// arrived completely by then may still be decoded and kept. And they bound
+// the second model, not the whole request: with them an upload normally
+// ends within about 85 seconds of receiving the form if the database
+// answers quickly.
+//
+// The worker (mode=background) has no client waiting and no such limit.
+const (
+	SyncStandInLimit    = 60 * time.Second
+	SyncCrossCheckLimit = 80 * time.Second
+)
+
 // cleanupTimeout: time for removing half-stored parts. Runs with a context
 // of its own, because the request's context has often already expired or
 // been canceled by then.
@@ -275,7 +300,7 @@ func (u *Uploader) Upload(ctx context.Context, userID string, up Upload) (core.E
 	if err != nil {
 		return core.Entry{}, err
 	}
-	return u.process(ctx, u.fileInput(userID, module, up.Data, safeFileName(up.FileName), mimeType), up.Background)
+	return u.process(ctx, u.fileInput(userID, module, up.Data, safeFileName(up.FileName), mimeType), up.Background, u.now())
 }
 
 // UploadText imports an entered text. The procedure is as in Upload, with
@@ -306,9 +331,12 @@ func (u *Uploader) UploadText(ctx context.Context, userID string, up TextUpload)
 	if err := core.CheckText(up.Text); err != nil {
 		return core.Entry{}, err
 	}
-	// The model gets today's date, so "gestern" in a note can be resolved
-	// (API.md 3.1).
-	return u.process(ctx, u.textInput(userID, module, up.Text, u.now()), up.Background)
+	// One time for the whole import: the model gets it as today, so
+	// "gestern" in a note can be resolved (API.md 3.1), and the entry as its
+	// import time. Read twice, the two could fall on either side of
+	// midnight.
+	now := u.now()
+	return u.process(ctx, u.textInput(userID, module, up.Text, now), up.Background, now)
 }
 
 // fileInput is the input of a file: the vision LLM reads it.
@@ -371,17 +399,20 @@ func (u *Uploader) inputOf(e core.Entry, data []byte) input {
 }
 
 // process runs steps 2–7, the same for file and text; with background only
-// steps 2 and 3, then accept.
-func (u *Uploader) process(ctx context.Context, in input, background bool) (core.Entry, error) {
+// steps 2 and 3, then accept. now is the time of the upload, read once by
+// the caller: the import time of the entry.
+func (u *Uploader) process(ctx context.Context, in input, background bool, now time.Time) (core.Entry, error) {
+	// The real clock, not u.now: the limits become context deadlines.
+	start := time.Now()
 	hash, err := u.admit(ctx, in)
 	if err != nil {
 		return core.Entry{}, err
 	}
-	base := u.newEntry(in, hash)
+	base := u.newEntry(in, hash, now)
 	if background {
 		return u.accept(ctx, base, in.data)
 	}
-	r, err := u.read(ctx, in, base, base.ImportedAt)
+	r, err := u.read(ctx, in, base, base.ImportedAt, syncLimits(start))
 	if err != nil {
 		return core.Entry{}, err
 	}
@@ -417,7 +448,7 @@ func (u *Uploader) admit(ctx context.Context, in input) (hash string, err error)
 // new entry: owner, module, import time and file. Milliseconds, because
 // MongoDB stores times with that precision: the response and a later query
 // then show the same.
-func (u *Uploader) newEntry(in input, hash string) core.Entry {
+func (u *Uploader) newEntry(in input, hash string, now time.Time) core.Entry {
 	id := u.newID()
 	fileID := u.newID()
 	return core.Entry{
@@ -425,7 +456,7 @@ func (u *Uploader) newEntry(in input, hash string) core.Entry {
 		UserID:             in.userID,
 		Module:             in.module,
 		DocumentDateSource: core.DateSourceDocument,
-		ImportedAt:         u.now().UTC().Truncate(time.Millisecond),
+		ImportedAt:         now.UTC().Truncate(time.Millisecond),
 		Facts:              []core.Fact{},
 		Corrections:        []core.Correction{},
 		File: core.File{
@@ -477,6 +508,27 @@ type readResult struct {
 	words  *core.OCRResult
 }
 
+// readLimits: when a call of the second model is canceled
+// (SyncStandInLimit). The zero value has no limits (the worker).
+type readLimits struct {
+	standIn    time.Time
+	crossCheck time.Time
+}
+
+// syncLimits: the limits of a synchronous upload that started at start.
+func syncLimits(start time.Time) readLimits {
+	return readLimits{standIn: start.Add(SyncStandInLimit), crossCheck: start.Add(SyncCrossCheckLimit)}
+}
+
+// until returns ctx ending at deadline, or ctx with only a cancel if
+// deadline is zero.
+func until(ctx context.Context, deadline time.Time) (context.Context, context.CancelFunc) {
+	if deadline.IsZero() {
+		return context.WithCancel(ctx)
+	}
+	return context.WithDeadline(ctx, deadline)
+}
+
 // refundUpload gives the upload back if the model was unavailable, unless
 // in.noRefund (see input). It returns err unchanged.
 func (u *Uploader) refundUpload(ctx context.Context, in input, err error) error {
@@ -489,9 +541,11 @@ func (u *Uploader) refundUpload(ctx context.Context, in input, err error) error 
 // read runs steps 4–6 for in and gives the result the ID, owner, import
 // time and file of base. checkedAt is the time of the verification. The
 // synchronous upload and the worker use exactly this function, with the
-// same time limits. If the model is unavailable, the upload is given back to
-// the daily limit (refundIfUnavailable). Nothing is stored here.
-func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedAt time.Time) (readResult, error) {
+// same time limits for every model call; only the synchronous upload also
+// cancels the second model at a time counted from its start (lim,
+// SyncStandInLimit). If the model is unavailable, the upload is given back
+// to the daily limit (refundIfUnavailable). Nothing is stored here.
+func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedAt time.Time, lim readLimits) (readResult, error) {
 	module := in.module
 	if in.second != nil && !u.secondAllowed(ctx, in.userID) {
 		// Not agreed to the consent that names the second provider.
@@ -505,7 +559,7 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	defer cancelOCR()
 	ocrDone := u.startOCR(ocrCtx, in)
 	// The second model reads a photo at the same time (WithSecondReader).
-	secondCtx, cancelSecond := context.WithCancel(ctx)
+	secondCtx, cancelSecond := until(ctx, lim.crossCheck)
 	defer cancelSecond()
 	secondDone := u.startSecond(secondCtx, in)
 
@@ -517,13 +571,20 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 		// one without the full text (secondLean) is stopped and the file
 		// read again in full. If the second model fails too, the first
 		// model's error stays, so the worker waits and tries again
-		// (ModelWaitDelays).
+		// (ModelWaitDelays). In a synchronous upload its call is canceled
+		// at lim.standIn.
+		standInCtx, cancelStandIn := until(ctx, lim.standIn)
+		defer cancelStandIn()
 		var out secondOutcome
 		if secondDone != nil && !in.secondLean {
-			out = <-secondDone
+			select {
+			case out = <-secondDone:
+			case <-standInCtx.Done():
+				out = secondOutcome{err: standInCtx.Err()}
+			}
 		} else {
 			cancelSecond()
-			x, serr := in.second(ctx)
+			x, serr := in.second(standInCtx)
 			out = secondOutcome{x, serr}
 		}
 		if out.err == nil {
@@ -578,7 +639,9 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	var words *core.OCRResult
 	entry.Verification, words = u.verify(entry, in, ocrDone, checkedAt)
 	if !readBySecond && words != nil {
-		if c := u.crossCheck(ctx, in, entry, secondDone); c != nil {
+		checkCtx, cancelCheck := until(ctx, lim.crossCheck)
+		defer cancelCheck()
+		if c := u.crossCheck(checkCtx, in, entry, secondDone); c != nil {
 			// Check again with the cross-check: values OCR did not find but
 			// both models read the same count as confirmed.
 			entry.Verification.CrossCheck = c
