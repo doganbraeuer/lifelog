@@ -163,7 +163,8 @@ func TestAuth_MustChangePassword(t *testing.T) {
 }
 
 // Without a token nothing about the API can be probed: unknown paths and
-// wrong methods are 401 too. With a token they are 404 and 405 as before.
+// wrong methods are 401 too. With a token they are 404 and 405 (their
+// answer: unrouted_test.go).
 func TestAuth_UnknownPathAndWrongMethod(t *testing.T) {
 	router := newTestAccounts().router(Dependencies{})
 	checkUnauthorized(t, request(router, http.MethodGet, "/api/v1/nothing", "", ""))
@@ -171,12 +172,8 @@ func TestAuth_UnknownPathAndWrongMethod(t *testing.T) {
 	checkUnauthorized(t, request(router, http.MethodDelete, "/api/v1/status", "", ""))
 	checkUnauthorized(t, request(router, http.MethodGet, "/api/v1/auth/login", "", ""))
 
-	if rec := request(router, http.MethodGet, "/api/v1/nothing", "Bearer "+testToken, ""); rec.Code != http.StatusNotFound {
-		t.Errorf("unknown path with token: %d, want 404", rec.Code)
-	}
-	if rec := request(router, http.MethodDelete, "/api/v1/status", "Bearer "+testToken, ""); rec.Code != http.StatusMethodNotAllowed {
-		t.Errorf("wrong method with token: %d, want 405", rec.Code)
-	}
+	checkError(t, request(router, http.MethodGet, "/api/v1/nothing", "Bearer "+testToken, ""), http.StatusNotFound, CodeNotFound)
+	checkError(t, request(router, http.MethodDelete, "/api/v1/status", "Bearer "+testToken, ""), http.StatusMethodNotAllowed, CodeMethodNotAllowed)
 }
 
 // Every route except the two public ones needs a token. The test reads the

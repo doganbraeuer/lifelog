@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"log/slog"
+	"maps"
 	"net/http"
 
 	"lifelog/backend/internal/core"
@@ -17,6 +18,9 @@ import (
 // Error codes from docs/API.md, section 1. More come with the endpoints.
 const (
 	CodeInternalError = "INTERNAL_ERROR"
+	// No route for the path, or not with this method (writeUnrouted).
+	CodeNotFound         = "NOT_FOUND"
+	CodeMethodNotAllowed = "METHOD_NOT_ALLOWED"
 )
 
 type errorResponse struct {
@@ -75,3 +79,39 @@ func writeInternalError(w http.ResponseWriter, r *http.Request, err error) {
 	// The same text a failed entry carries (core.EntryErrorInternal).
 	writeError(w, http.StatusInternalServerError, CodeInternalError, core.EntryErrorInternal.Message, nil)
 }
+
+// writeUnrouted answers a request that matches no route. The mux decides,
+// as for every other request, and writes into a buffer: it answers 404 and
+// 405 in plain text, here they get the error format of the contract. 405
+// keeps the header Allow of the mux. Any other answer (a redirect to the
+// cleaned path, 400 for the request target "*") goes out as it is.
+//
+// Only for requests without a pattern: no handler of the API runs into the
+// buffer.
+func writeUnrouted(w http.ResponseWriter, r *http.Request, mux *http.ServeMux) {
+	answer := &bufferedResponse{header: http.Header{}, status: http.StatusOK}
+	mux.ServeHTTP(answer, r)
+	switch answer.status {
+	case http.StatusNotFound:
+		writeError(w, http.StatusNotFound, CodeNotFound, "Diese Adresse gibt es nicht.", nil)
+	case http.StatusMethodNotAllowed:
+		w.Header().Set("Allow", answer.header.Get("Allow"))
+		writeError(w, http.StatusMethodNotAllowed, CodeMethodNotAllowed,
+			"Diese Methode ist hier nicht möglich.", nil)
+	default:
+		maps.Copy(w.Header(), answer.header)
+		w.WriteHeader(answer.status)
+		_, _ = w.Write(answer.body.Bytes())
+	}
+}
+
+// bufferedResponse is a http.ResponseWriter that keeps the answer.
+type bufferedResponse struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (b *bufferedResponse) Header() http.Header         { return b.header }
+func (b *bufferedResponse) WriteHeader(status int)      { b.status = status }
+func (b *bufferedResponse) Write(p []byte) (int, error) { return b.body.Write(p) }

@@ -58,7 +58,9 @@ var passwordChangeRoutes = map[string]bool{
 //     paths and wrong methods also need a token, so without one nothing
 //     about the API can be probed.
 //  3. While mustChangePassword is true, only three patterns are allowed.
-//  4. The user and the session go into the request context
+//  4. Without a pattern there is no route: 404 or 405 in the error format
+//     (writeUnrouted).
+//  5. The user and the session go into the request context
 //     (auth.UserFrom, auth.SessionIDFrom).
 //
 // There is deliberately no switch to turn this off, not even for
@@ -90,6 +92,10 @@ func withAuth(mux *http.ServeMux, accounts Accounts) http.Handler {
 		if user.MustChangePassword && !passwordChangeRoutes[pattern] {
 			writeError(w, http.StatusForbidden, CodePasswordChangeRequired,
 				"Bitte ändere zuerst dein Startpasswort.", nil)
+			return
+		}
+		if pattern == "" {
+			writeUnrouted(w, r, mux)
 			return
 		}
 		mux.ServeHTTP(w, r.WithContext(auth.WithIdentity(r.Context(), user, sessionID)))

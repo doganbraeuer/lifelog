@@ -126,9 +126,7 @@ func TestRouter_WrongMethod(t *testing.T) {
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, authorized(httptest.NewRequest(http.MethodPost, "/api/v1/status", nil)))
 
-	if rec.Code != http.StatusMethodNotAllowed {
-		t.Errorf("status = %d, want 405", rec.Code)
-	}
+	checkError(t, rec, http.StatusMethodNotAllowed, CodeMethodNotAllowed)
 }
 
 func checkJSONHeader(t *testing.T, rec *httptest.ResponseRecorder) {
