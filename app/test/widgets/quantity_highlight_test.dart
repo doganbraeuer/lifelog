@@ -85,6 +85,13 @@ void main() {
       expect(marked('Mrz. 2029 Kontrolle'), ['2029']);
     });
 
+    test('a month name between a day and a year is no unit', () {
+      expect(marked('am 15 Oktober 2026 nüchtern'), ['15', '2026']);
+      expect(marked('am 15 Okt. 2026 nüchtern'), ['15', '2026']);
+      // Without a year it stays an unknown word.
+      expect(marked('am 15 Oktober nüchtern'), ['15 Oktober']);
+    });
+
     test('numbers that are no year keep their unit', () {
       expect(marked('2000 ml'), ['2000 ml']);
       expect(marked('Trinkmenge 2000 ml täglich'), ['2000 ml']);
@@ -113,6 +120,135 @@ void main() {
     test('no numbers, empty text', () {
       expect(marked('Kniegelenk rechts, leichter Erguss.'), isEmpty);
       expect(marked(''), isEmpty);
+    });
+
+    group('English', () {
+      test('“per” joins a unit like „pro“', () {
+        expect(marked('TSH 2.5 milliunits per liter'), [
+          '2.5 milliunits per liter',
+        ]);
+        expect(marked('3 per day'), ['3 per day']);
+        expect(marked('5 mg per 24 hours'), ['5 mg', '24 hours']);
+      });
+
+      test('a function word after a number is no unit', () {
+        expect(marked('Blood pressure 130 over 85 after lunch'), ['130', '85']);
+        expect(marked('130/85 and 72, then 128/82 before dinner'), [
+          '130/85',
+          '72',
+          '128/82',
+        ]);
+        expect(marked('130/85 was fine, 150/95 The day before'), [
+          '130/85',
+          '150/95',
+        ]);
+        expect(marked('130/85 with a pulse of 72 in the evening'), [
+          '130/85',
+          '72',
+        ]);
+      });
+
+      test('“to” before a number is no unit, else it can be a tonne', () {
+        expect(marked('3 to 5 tablets'), ['3', '5 tablets']);
+        expect(marked('130 to 85'), ['130', '85']);
+        expect(marked('Gewicht 5 to'), ['5 to']);
+      });
+
+      test('words that are also a unit stay marked', () {
+        // Are, ampere-second, technical atmosphere, year, Broteinheit, µ,
+        // a misread litre, a can.
+        for (final unit in ['are', 'As', 'at', 'a', 'BE', 'my', 'I', 'can']) {
+          expect(marked('5 $unit'), ['5 $unit'], reason: unit);
+        }
+      });
+
+      test('an unknown word after a number is still marked', () {
+        expect(marked('2.5 millyunits per litre, 3 puffs'), [
+          '2.5 millyunits per litre',
+          '3 puffs',
+        ]);
+      });
+
+      test('a year after a month name gets no unit', () {
+        for (final month in [
+          'January', 'February', 'March', 'April', 'May', 'June', 'July', //
+          'August', 'September', 'October', 'November', 'December', //
+          'Jan', 'Feb.', 'Mar', 'Apr.', 'Jun', 'Jul.', 'Aug', 'Sep.', //
+          'Sept.', 'Oct', 'Nov.', 'Dec',
+        ]) {
+          expect(marked('in $month 2029 fasting'), ['2029'], reason: month);
+          expect(marked('on $month 14, 2029 fasting'), [
+            '14',
+            '2029',
+          ], reason: month);
+          expect(marked('on 14 $month 2029 fasting'), [
+            '14',
+            '2029',
+          ], reason: month);
+        }
+      });
+
+      test('the forms of a date with the day after the month', () {
+        expect(marked('October 14, 2026 fasting'), ['14', '2026']);
+        expect(marked('October 14 2026 fasting'), ['14', '2026']);
+        expect(marked('October 14,2026 fasting'), ['14,2026']);
+        expect(marked('October 14th, 2026 fasting'), ['14th', '2026']);
+        expect(marked('14th of October 2026 fasting'), ['14th', '2026']);
+        expect(marked('october 14, 2026 fasting'), ['14', '2026']);
+      });
+
+      test('an amount after a date keeps its unit', () {
+        expect(marked('On October 14, 2500 ml of water'), ['14', '2500 ml']);
+        expect(marked('On October 14, 2026 mlx, 400 mg ibuprofen'), [
+          '14',
+          '2026',
+          '400 mg',
+        ]);
+        expect(marked('On October 14, 2000 ml of water'), ['14', '2000 ml']);
+        expect(marked('On October 14, 2000ml of water'), ['14', '2000ml']);
+        expect(marked('On October 14, 2000 steps'), ['14', '2000 steps']);
+        expect(marked('On October 14, 2000-2500 ml'), [
+          '14',
+          '2000',
+          '2500 ml',
+        ]);
+        expect(marked('14 October 2000 ml'), ['14 October', '2000 ml']);
+        expect(marked('In October 1500 ml of water'), ['1500 ml']);
+        expect(marked('In October 2000 ml of water'), ['2000 ml']);
+        expect(marked('Since October 3 tablets'), ['3 tablets']);
+        expect(marked('Mayer 14, 2026 mg'), ['14', '2026 mg']);
+        // No day of a month.
+        expect(marked('October 0, 2026 fasting'), ['0', '2026 fasting']);
+        expect(marked('October 99, 2026 fasting'), ['99', '2026 fasting']);
+      });
+
+      test('the German marks around a month and an amount stay', () {
+        expect(marked('am 14. Oktober 2000 ml'), ['14', '2000']);
+        expect(marked('Oktober 14, 2000 ml'), ['14', '2000 ml']);
+        expect(marked('am 14. Oktober, 2000 ml'), ['14', '2000 ml']);
+        expect(marked('Trinkmenge 14 April 2000 ml'), ['14 April', '2000']);
+      });
+
+      test('a comma between the month and the year', () {
+        expect(marked('14 October, 2026 fasting'), ['14', '2026']);
+        expect(marked('14th of October, 2026 fasting'), ['14th', '2026']);
+        expect(marked('14 Oct., 2026 fasting'), ['14', '2026']);
+        expect(marked('14 October, 2000 ml'), ['14 October', '2000 ml']);
+        expect(marked('In October, 2026 fasting people'), ['2026 fasting']);
+      });
+
+      test('“per” in any case', () {
+        expect(marked('5 mg PER day'), ['5 mg PER day']);
+        expect(marked('5 mg Per Liter'), ['5 mg Per Liter']);
+        expect(marked('3 PER day'), ['3 PER day']);
+      });
+
+      test('a short form in capitals is a unit, not a function word', () {
+        // Hounsfield units, also as speech recognition may write them.
+        expect(marked('Dichte 40 HE'), ['40 HE']);
+        expect(marked('Dichte 40 he'), ['40 he']);
+        expect(marked('2 ITS, 3 OR'), ['2 ITS', '3 OR']);
+      });
     });
   });
 
