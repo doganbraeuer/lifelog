@@ -24,6 +24,10 @@ import 'original_file_screen.dart';
 import 'original_location_screen.dart';
 import 'verification_view.dart';
 
+/// In a review series, what has just appeared takes no taps for this long: a
+/// second quick tap was meant for what was there before.
+const justAppeared = Duration(milliseconds: 500);
+
 /// Shows an entry and allows correcting wrongly recognized values.
 ///
 /// Every correction is its own PATCH. Afterwards the screen always shows
@@ -45,7 +49,10 @@ import 'verification_view.dart';
 ///   bar at the bottom offers „Geprüft“.
 ///
 /// In a series ([series], „Alle prüfen“) the bar has „Überspringen“ and
-/// „Geprüft“ instead, and the title says which entry of how many it is.
+/// „Geprüft“ instead, and the title says which entry of how many it is. The
+/// bar is also there while the entry is loading or cannot be loaded, so
+/// that one entry never holds up the others. Its buttons react only once the
+/// entry could be seen ([_EntryScreenState._holdSeriesBar]).
 class EntryScreen extends StatefulWidget {
   const EntryScreen({
     super.key,
@@ -100,6 +107,31 @@ class _EntryScreenState extends State<EntryScreen> {
 
   Timer? _pollTimer;
 
+  /// In a series: whether the buttons of the bar react to a tap.
+  var _seriesBarReacts = false;
+  Timer? _seriesBarTimer;
+
+  /// Without anything on screen, „Überspringen“ works after this time.
+  static const _longLoading = Duration(seconds: 1);
+
+  /// In a series, ignores taps on the bar for [time]: the bar stays in its
+  /// place while the entries change above it, so a second quick tap would
+  /// skip or mark an entry nobody has seen. The buttons look the same.
+  void _holdSeriesBar(Duration time) {
+    if (widget.series == null) return;
+    _seriesBarTimer?.cancel();
+    _seriesBarReacts = false;
+    _seriesBarTimer = Timer(time, () => _seriesBarReacts = true);
+  }
+
+  /// „Überspringen“ or „Geprüft“ is done: the next entry follows, and this
+  /// one takes no more taps.
+  void _leaveSeriesEntry(VoidCallback next) {
+    _seriesBarTimer?.cancel();
+    _seriesBarReacts = false;
+    next();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -118,6 +150,7 @@ class _EntryScreenState extends State<EntryScreen> {
   void dispose() {
     _lifecycle.dispose();
     _pollTimer?.cancel();
+    _seriesBarTimer?.cancel();
     super.dispose();
   }
 
@@ -128,18 +161,23 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 
   Future<void> _load() async {
+    if (_entry == null) _holdSeriesBar(_longLoading);
     setState(() => _error = null);
     try {
       final entry = await widget.api.getEntry(widget.entryId);
       if (!mounted) return;
       _show(entry);
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (!mounted) return;
+      _holdSeriesBar(justAppeared);
+      setState(() => _error = error);
     }
   }
 
   /// Shows [entry] and polls again if it is still being read.
   void _show(Entry entry) {
+    // New on screen, or its values are (read meanwhile).
+    if (_entry?.status != entry.status) _holdSeriesBar(justAppeared);
     setState(() {
       _entry = entry;
       if (entry.file.isImage) _image ??= widget.api.getFile(entry.id);
@@ -433,6 +471,7 @@ class _EntryScreenState extends State<EntryScreen> {
   /// „Geprüft“: the user has checked the recognized values. In a series
   /// the next entry follows.
   Future<void> _markReviewed() async {
+    if (_saving) return; // a second tap before the button is off
     final message = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     setState(() => _saving = true);
@@ -442,7 +481,7 @@ class _EntryScreenState extends State<EntryScreen> {
       widget.onChanged?.call();
       final onReviewed = widget.onReviewed;
       if (onReviewed != null) {
-        onReviewed();
+        _leaveSeriesEntry(onReviewed);
         return;
       }
       _show(entry);
@@ -518,9 +557,9 @@ class _EntryScreenState extends State<EntryScreen> {
       ),
       body: _content(context),
       bottomNavigationBar: switch (entry) {
+        _ when series != null => _seriesBar(context),
         null => null,
         _ when widget.review => _reviewBar(context),
-        _ when series != null => _seriesBar(context),
         final e when e.needsOpenReview => _checkedBar(context),
         _ => null,
       },
@@ -558,7 +597,14 @@ class _EntryScreenState extends State<EntryScreen> {
     Expanded(
       child: OutlinedButton.icon(
         key: const Key('seriesSkip'),
-        onPressed: _saving ? null : widget.onSkip,
+        onPressed: _saving
+            ? null
+            : () {
+                final onSkip = widget.onSkip;
+                if (_seriesBarReacts && onSkip != null) {
+                  _leaveSeriesEntry(onSkip);
+                }
+              },
         icon: const Icon(Icons.skip_next),
         label: Text(
           context.l10n.entrySkip,
@@ -571,13 +617,16 @@ class _EntryScreenState extends State<EntryScreen> {
     Expanded(
       child: FilledButton.icon(
         key: const Key('markReviewed'),
-        // Only a read entry can be marked; otherwise skip it.
+        // Only a read entry on screen can be marked; otherwise skip it.
         onPressed:
             _saving ||
+                _error != null ||
                 (_entry?.isProcessing ?? true) ||
                 (_entry?.isFailed ?? true)
             ? null
-            : _markReviewed,
+            : () {
+                if (_seriesBarReacts) _markReviewed();
+              },
         icon: const Icon(Icons.check),
         label: Text(
           context.l10n.entryMarkReviewed,

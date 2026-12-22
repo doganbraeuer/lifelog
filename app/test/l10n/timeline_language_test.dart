@@ -21,7 +21,7 @@ import 'package:lifelog/screens/verification_view.dart';
 
 import '../helpers.dart';
 import '../screens/background_timeline_test.dart'
-    show CountingMock, uploadInBackground;
+    show CountingMock, settleInSeries, uploadInBackground;
 import '../screens/verification_view_test.dart' as check;
 import 'frame_language_test.dart' show usePhoneInEnglish;
 
@@ -567,7 +567,7 @@ void main() {
       await openTimelineInEnglish(tester, mock);
 
       await tester.tap(find.text('Check all (6)'));
-      await tester.pumpAndSettle();
+      await settleInSeries(tester);
       expect(find.text('1 of 6'), findsOneWidget);
       expect(find.text('Skip'), findsOneWidget);
       expect(find.text('Checked'), findsOneWidget);
@@ -577,11 +577,11 @@ void main() {
       );
 
       await tester.tap(find.text('Skip'));
-      await tester.pumpAndSettle();
+      await settleInSeries(tester);
       for (var i = 2; i <= 6; i++) {
         expect(find.text('$i of 6'), findsOneWidget);
         await tester.tap(find.text('Checked'));
-        await tester.pumpAndSettle();
+        await settleInSeries(tester);
       }
       expect(find.text('5 entries checked, 1 skipped.'), findsOneWidget);
       expectNoGerman(tester);

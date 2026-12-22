@@ -13,6 +13,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/l10n/app_language.dart';
 import 'package:lifelog/l10n/app_localizations.dart';
@@ -27,7 +28,8 @@ import 'package:lifelog/screens/verification_view.dart';
 
 import '../helpers.dart';
 import '../l10n/timeline_language_test.dart' show LimitAfterOneRetryMock;
-import 'background_timeline_test.dart' show CountingMock, uploadInBackground;
+import 'background_timeline_test.dart'
+    show CountingMock, FirstEntryMock, uploadInBackground;
 import 'frame_overflow_test.dart' show scrollToEnd, useSmallPhone;
 import 'routine_overflow_test.dart' show loadRoboto, tap;
 import 'series_screen_test.dart' show SeriesMock, point;
@@ -416,6 +418,23 @@ final cases = [
     await showTimeline(tester, l, mock: await crowdedMock());
     await tester.tap(find.byKey(const Key('reviewAll')));
     await tester.pumpAndSettle();
+    expect(find.text(l.entrySkip), findsOneWidget);
+  }),
+  TimelineCase('the series of checks: an entry that cannot be loaded', (
+    tester,
+    l,
+  ) async {
+    final mock = FirstEntryMock();
+    mock.blocked = (await mock.waitingIds()).first;
+    mock.error = const ApiException(
+      httpStatus: 404,
+      code: ErrorCode.entryNotFound,
+      message: '',
+    );
+    await showTimeline(tester, l, mock: mock);
+    await tester.tap(find.byKey(const Key('reviewAll')));
+    await tester.pumpAndSettle();
+    expect(find.text(l.commonTryAgain), findsOneWidget);
     expect(find.text(l.entrySkip), findsOneWidget);
   }),
   TimelineCase('entry: processing', (tester, l) async {
