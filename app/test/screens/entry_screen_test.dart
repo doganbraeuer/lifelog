@@ -5,6 +5,7 @@ import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/entry_patch.dart';
+import 'package:lifelog/screens/original_file_screen.dart';
 
 import '../helpers.dart';
 
@@ -58,6 +59,30 @@ void main() {
 
     expect(find.byType(Image), findsOneWidget);
     expect(find.textContaining('· Bild'), findsOneWidget);
+  });
+
+  testWidgets('the preview: a tap opens the original, but a screen reader '
+      'gets only the button below', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openEntryNamed(tester, fastMock(), doctorIssuer);
+
+    // The file line does not become a second, tappable element.
+    expect(
+      tester.getSemantics(find.textContaining('· Bild')),
+      isSemantics(hasTapAction: false, isImage: false, isButton: false),
+    );
+    expect(
+      tester.getSemantics(find.text('Originaldatei öffnen')),
+      isSemantics(
+        label: 'Originaldatei öffnen',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+    semantics.dispose();
+
+    await tapAndSettle(tester, find.byType(Image));
+    expect(find.byType(OriginalFileScreen), findsOneWidget);
   });
 
   group('facts', () {

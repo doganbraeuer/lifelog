@@ -1251,7 +1251,9 @@ class _Hint extends StatelessWidget {
 }
 
 /// Original file: images as a preview, for PDFs name and size. Below it the
-/// button to open it; a tap on the preview image opens it as well.
+/// button to open it; a tap on the preview image opens it as well. Screen
+/// readers get only the button: the image would be a second element that
+/// does the same.
 class _OriginalFileCard extends StatelessWidget {
   const _OriginalFileCard({
     required this.file,
@@ -1292,17 +1294,19 @@ class _OriginalFileCard extends StatelessWidget {
                     child: CircularProgressIndicator(),
                   );
                 }
-                return InkWell(
-                  onTap: () => onOpen(content),
-                  child: Image.memory(
-                    content.bytes,
-                    // Full width: the whole area can be tapped, even
-                    // before the image is decoded.
-                    width: double.infinity,
-                    height: 220,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const _ImageFallback(
-                      child: Icon(Icons.broken_image_outlined, size: 48),
+                return ExcludeSemantics(
+                  child: InkWell(
+                    onTap: () => onOpen(content),
+                    child: Image.memory(
+                      content.bytes,
+                      // Full width: the whole area can be tapped, even
+                      // before the image is decoded.
+                      width: double.infinity,
+                      height: 220,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const _ImageFallback(
+                        child: Icon(Icons.broken_image_outlined, size: 48),
+                      ),
                     ),
                   ),
                 );
