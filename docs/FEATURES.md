@@ -327,7 +327,8 @@ Tab „Hochladen“ → „Text eingeben“.
   stand kein Datum. Importiert um 10:46 Uhr.“, and the timeline shows the
   date with the time („23.11.2026, 10:46“) instead of „ohne Datum“. Such a
   date is not in the text and is therefore not checked, so it is never
-  marked red; „gestern“ in the text confirms the date resolved from it.
+  marked red; „gestern“ in the text confirms the date resolved from it, and
+  so do English dates (since 2026-12-22: “yesterday”, “October 14, 2026”).
 
 ### Limits
 

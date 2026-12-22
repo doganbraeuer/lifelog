@@ -226,6 +226,7 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 			for _, w := range RelativeDateWords(*e.DocumentDate, e.ImportedAt) {
 				all = append(all, d.find(normalizeKey(w))...)
 			}
+			all = append(all, d.findEnglishDate(*e.DocumentDate, e.ImportedAt)...)
 			all = sortedUnique(all)
 		}
 		add("documentDate", head(all), all)
@@ -528,18 +529,13 @@ var weekdayNames = [7]string{"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donne
 // the import day, "gestern" one day before, "vorgestern" two days before,
 // and the weekday ("Montag") for one to seven days before ("letzten
 // Montag"). Only for text imports; a document on paper has its own date.
+// The English words: englishRelativeWords.
 // An invalid date or a date after the import day gives no words.
 func RelativeDateWords(date string, importedAt time.Time) []string {
-	d, err := time.Parse(time.DateOnly, date)
-	if err != nil || !isDateFormat(date) {
+	daysBefore, weekday, ok := daysBeforeImport(date, importedAt)
+	if !ok {
 		return nil
 	}
-	day, err := time.Parse(time.DateOnly, LocalDay(importedAt))
-	if err != nil {
-		return nil
-	}
-	// Both are midnight UTC, so the difference is whole days.
-	daysBefore := int(day.Sub(d).Hours() / 24)
 	var words []string
 	switch daysBefore {
 	case 0:
@@ -550,9 +546,25 @@ func RelativeDateWords(date string, importedAt time.Time) []string {
 		words = append(words, "vorgestern")
 	}
 	if daysBefore >= 1 && daysBefore <= 7 {
-		words = append(words, weekdayNames[d.Weekday()])
+		words = append(words, weekdayNames[weekday])
 	}
 	return words
+}
+
+// daysBeforeImport returns how many days a date "YYYY-MM-DD" lies before the
+// day of the import in Europe/Vienna (negative after it), and its weekday.
+// ok is false for an invalid date.
+func daysBeforeImport(date string, importedAt time.Time) (days int, weekday time.Weekday, ok bool) {
+	d, err := time.Parse(time.DateOnly, date)
+	if err != nil || !isDateFormat(date) {
+		return 0, 0, false
+	}
+	day, err := time.Parse(time.DateOnly, LocalDay(importedAt))
+	if err != nil {
+		return 0, 0, false
+	}
+	// Both are midnight UTC, so the difference is whole days.
+	return int(day.Sub(d).Hours() / 24), d.Weekday(), true
 }
 
 // DateForms returns the forms in which a date "YYYY-MM-DD" can appear on a

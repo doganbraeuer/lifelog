@@ -46,7 +46,7 @@ user-visible terms is in [UI terms](#ui-terms-2026-12-04).
 | Dokumentdatum | document date | `DocumentDate` |
 | Herkunft des Dokumentdatums: aus dem Dokument / Tag des Imports (since 2026-11-23) | document date source: `document` / `import` | `DocumentDateSource`; Go `core.DateSourceDocument`, `core.DateSourceImport`; Dart `DocumentDateSource.document`, `.importDay` (`import` is no valid name in Dart), `EntrySummary.hasImportDate`, time of the import `formatLocalTime`; app text „(Importdatum)“ |
 | Importtag einsetzen (Textimport ohne Datum) | import date | `core.ImportDate`; day in Europe/Vienna: `core.LocalDay`, `core.LocalTime` |
-| relatives Datumswort („heute“, „gestern“, „vorgestern“, Wochentag) | relative date word | `core.RelativeDateWords` (verification of text imports) |
+| relatives Datumswort („heute“, „gestern“, „vorgestern“, Wochentag) | relative date word | `core.RelativeDateWords` (verification of text imports); the English ones (“today”, “yesterday”, “the day before yesterday”, weekday; since 2026-12-22): `englishRelativeWords` |
 | Importdatum | imported at | `ImportedAt` |
 | Quelle (ausstellende Stelle) | issuer | `Issuer` |
 | Volltext | full text | `FullText` |

@@ -603,8 +603,23 @@ all three sources):
    day, „gestern“ one day before, „vorgestern“ two days before, and the
    weekday („Montag“) for one to seven days before. A note says „gestern“,
    and the language model turns it into the date (3.1); without this rule
-   that date would never be found. A file is never searched for these
-   words: a document on paper has its own date.
+   that date would never be found. A text import is also searched for
+   the English forms, whatever language the app has (since 2026-12-22):
+   the date written with the month as a word and the full year, day before
+   or after it (`October 14, 2026`, `Oct. 14 2026`, `14 October 2026`,
+   `14th of October 2026`), never a numeric American form (in `10/11/2026`
+   nobody knows which number is the month); and seen from the day of the
+   import “today”, “yesterday”, “(the) day before yesterday” and the
+   weekday (“Monday”) for the same days as in German. Inside the written
+   date only a comma before the year, the point of an abbreviated month and
+   the point of a day in front of the month count, each directly after the
+   word before it; any other mark separates (“in October: 14, 2026 …” is no
+   date), and so do a mark in front of the next word (`October 14 ,2026`)
+   and a missing space (`October 14,2026`). An English word after “before”
+   does not count, so “the day before yesterday” does not confirm
+   yesterday's date; only a single `.`, `,`, `;`, `:`, `!` or `?` at the
+   end of “before” separates the two. A file is never searched for any of
+   these: a document on paper has its own date.
 3. `issuer` is confirmed if it appears as a whole (also across line breaks),
    or if each of its comma-separated parts appears somewhere in the document
    (`Labor Muster GmbH, Salzburg`: the name in the letterhead, the city in
@@ -4430,6 +4445,20 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-22: English dates in a text import
+
+[Verification](#verification), rule 2. No change for the app: no field,
+code or path is new or different.
+
+In a text import (also a voice note), English dates now confirm
+`documentDate` like the German ones: written out (`October 14, 2026`,
+`14th of October 2026`), “today”, “yesterday”, “the day before yesterday”
+and the weekday for one to seven days before the import. Before, only a day
+in front of a month spelled the same in German was found (`14 April 2026`);
+the other English forms stayed `unconfirmed`. Files are checked as before.
+Entries stored before keep their result until they are checked again, for
+example after a correction.
 
 ### 2026-12-22: Routine pauses and logs
 
