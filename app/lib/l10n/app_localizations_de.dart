@@ -684,6 +684,9 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get occurrencePaused => 'An diesem Tag ist die Routine pausiert.';
+
+  @override
   String occurrenceAlreadyRecorded(String status) {
     return 'Schon eingetragen: $status.';
   }

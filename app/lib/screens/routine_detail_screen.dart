@@ -576,8 +576,8 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
 
 enum _PauseChoice { untilResumed, week, date }
 
-/// One occurrence in the detail: when, status, and „Eintragen“ (open, up to
-/// today) or „Zurücknehmen“ (done or skipped).
+/// One occurrence in the detail: when, status, and „Eintragen“ (open or
+/// paused, up to today) or „Zurücknehmen“ (done or skipped).
 class _OccurrenceRow extends StatelessWidget {
   const _OccurrenceRow({
     required this.occurrence,
@@ -608,7 +608,9 @@ class _OccurrenceRow extends StatelessWidget {
       ),
       OccurrenceStatus.open => (Icons.radio_button_unchecked, null),
     };
-    final canLog = o.isOpen && o.date.compareTo(today) <= 0;
+    final canLog =
+        (o.isOpen || o.status == OccurrenceStatus.paused) &&
+        o.date.compareTo(today) <= 0;
     return ListTile(
       leading: Icon(icon, color: color, size: 32),
       title: Text(

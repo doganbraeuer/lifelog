@@ -518,6 +518,17 @@ final cases = {
       await tester.pumpAndSettle();
       expect(find.text(l.errorFieldAmount), findsOneWidget);
     }),
+    RoutineCase('paused without a log', (tester, l) async {
+      await showSheet(tester, l, 'Wasser', status: OccurrenceStatus.paused);
+      final message = l.localeName == 'de'
+          ? 'An diesem Tag ist die Routine pausiert.'
+          : 'The routine is paused on this day.';
+      expect(find.text(message), findsOneWidget);
+      expect(find.text(l.occurrenceSaveAmount), findsOneWidget);
+      expect(find.text(l.occurrenceYesDone), findsOneWidget);
+      expect(find.text(l.occurrenceNoSkipped), findsOneWidget);
+      expect(find.text(l.commonClose), findsNothing);
+    }),
     RoutineCase('recorded already', (tester, l) async {
       await showSheet(tester, l, 'Wasser', status: OccurrenceStatus.skipped);
       expect(find.text(l.commonClose), findsOneWidget);

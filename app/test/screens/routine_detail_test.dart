@@ -7,7 +7,7 @@ import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/screens/routine_detail_screen.dart';
 
 import '../helpers.dart';
-import 'routines_screen_test.dart' show card, inCard, openRoutines;
+import 'routines_screen_test.dart' show card, idOf, inCard, openRoutines;
 
 Future<void> openDetail(
   WidgetTester tester,
@@ -147,6 +147,30 @@ void main() {
       expect(find.text('Pausieren'), findsOneWidget);
     });
   }
+
+  testWidgets('record a paused time today but not tomorrow', (tester) async {
+    final mock = fastMock();
+    final id = await idOf(mock, 'Blutdruck messen');
+    await mock.pauseRoutine(id);
+    await openDetail(tester, mock, 'Blutdruck messen');
+    expect(find.text('morgen, 08:00'), findsOneWidget);
+    expect(find.text('Eintragen'), findsNWidgets(2));
+    await tapVisible(tester, find.text('Eintragen').first);
+    expect(
+      find.text('An diesem Tag ist die Routine pausiert.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Schon eingetragen'), findsNothing);
+    expect(find.text('Ja, erledigt'), findsOneWidget);
+    await tester.tap(find.text('Nein, ausgelassen'));
+    await tester.pumpAndSettle();
+    expect(
+      (await mock.listRoutineLogs(id)).single.dueAt,
+      DateTime.utc(2026, 11, 4, 7),
+    );
+    expect(find.text('Zurücknehmen'), findsOneWidget);
+    expect(find.text('Eintragen'), findsOneWidget);
+  });
 
   testWidgets('pause for a week, then resume', (tester) async {
     await openDetail(tester, fastMock(), 'Vitamin D');

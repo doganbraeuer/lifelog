@@ -177,6 +177,7 @@
   "reminderChannelDescription": "Erinnert an die Termine deiner Routinen.",
   "occurrenceDue": "Termin: {when}",
   "occurrenceDueOpen": "Termin: {when} (noch offen)",
+  "occurrencePaused": "An diesem Tag ist die Routine pausiert.",
   "occurrenceAlreadyRecorded": "Schon eingetragen: {status}.",
   "occurrenceSaveAmount": "Menge speichern",
   "occurrenceYesDone": "Ja, erledigt",
