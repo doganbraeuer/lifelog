@@ -7,7 +7,7 @@
 #      (docs/calibration/2026-11-11-baseline.md).
 #
 # Afterwards: wait about a minute, then measure with
-#   cd backend && go run ./cmd/calibrate
+#   cd backend && go run ./cmd/calibrate --username NAME
 #
 # Since 2026-11-18 every upload needs a token (docs/API.md 3.10). Log in
 # once and put the token into LIFELOG_TOKEN (see demo/README.md); seed
@@ -133,4 +133,4 @@ if [ "$failed" -gt 0 ]; then
   exit 1
 fi
 echo "Wait about a minute until Atlas has indexed the new chunks, then:"
-echo "  cd backend && go run ./cmd/calibrate"
+echo "  cd backend && go run ./cmd/calibrate --username $username"
