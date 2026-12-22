@@ -610,16 +610,110 @@ all three sources):
    (`Labor Muster GmbH, Salzburg`: the name in the letterhead, the city in
    the address).
 4. Facts in a file (since 2026-12-03, plan item F, `nameRowRule`): the
-   `value` must be the **first value after the fact's `name` in the row of
-   the name** (flags like `H`, `*` and the unit are skipped), so a
-   reference bound or a number from another row never confirms it. The
-   `unit` (or a common other spelling: `µg/l` = `ng/ml`, `G/l` =
-   `x10^9/l` …) must be in that row, before or after the value; if the row
-   holds several different units (`HbA1c 5,4 % 36 mmol/mol`), right next to
-   the value. Name words of at most 3 characters must match a whole word
-   (`MCH` ≠ `MCHC`). A name spelled differently in the document stays
-   unconfirmed (safe side). Rules and measurement:
-   `backend/internal/core/verification_namerow.go`, `layout_survey_test.go`.
+   `value` must be the **first result after the fact's `name` in the row
+   of the name**. In the tested layouts (the files named below) a
+   reference stands after the result or after a label, so a reference
+   bound, a range or a number from another row does not confirm the
+   fact there; a layout these rules do not cover can still let a
+   reference value through. Since 2026-12-17 the result is read from the
+   row alone, the same way whatever `value` the fact proposes. After the
+   name:
+   - The fact's `unit`, letter marks (`H`, `L`, `*`, `!`, arrows) and a
+     colon are skipped.
+   - A lone dash (`-`, `–`, `—`) is skipped before a number that is no
+     bound and starts no range (`LDL-Cholesterin - 104`) and before a word
+     that a number or another word follows (`HBs-Antigen – Serum
+     negativ`). Otherwise (a single last word, a bound, a range, a mark,
+     a reference label, the end of the row) it is the result: in
+     `Eiweiß - negativ` the result is `-`.
+   - `+`, `++`, `+++` and `--` are the result: in `Eiweiß ++ negativ` the
+     result is `++`, not the reference `negativ`.
+   - A token that starts a number, also signed, with a comparison sign
+     or written together with a unit (`94`, `-2mmol/l`, `<115`,
+     `< 0,5`), is the result. A bound counts only if nothing but the
+     unit, letter marks or a colon stands between the name and it:
+     `LDL-Cholesterin nicht bestimmbar <115`, `Eiweiß ++ <15` and
+     `LDL-Cholesterin ... <115` print the reference, not the result.
+   - A range is never a result: a number that a lone dash and another
+     number follow (`0,27 - 4,20`), or both in one token (`0,27-4,20`),
+     ends the scan like a reference label. `Glukose 70 - 100 mg/dl` has
+     no result, so it confirms neither `70` nor `70-100`.
+   - A number followed by `min`, `Std` or `Stunden` belongs to the name
+     (`Glukose 60 min 155 mg/dl`), unless that word is the fact's
+     `unit`, the number is written together with a unit, a unit (the
+     fact's or another known one) stands between the name and the
+     number, the word is `Min.` printed with a period (the label of a
+     minimum), or the row has a `Max.` label. Then the number is the
+     result: 58 in `HDL-Cholesterin mg/dl 58 Min. 40` and in
+     `HDL-Cholesterin 58 Min. 40 mg/dl`, 4,1 in
+     `Kalium 4,1 Min. 3,5 Max. 5,1`.
+   - A word belongs to the name if a number that is no bound and starts
+     no range follows it in the row before any bound, range or reference
+     label (`nüchtern` in `Glukose nüchtern 110`); otherwise it is the
+     result, with the words after it (`positiv` in
+     `Nitrit positiv negativ`, `negativ` in `Glukose negativ <50`,
+     `nicht bestimmbar` in `TSH-basal nicht bestimmbar 0,27 - 4,20`).
+   - A reference label (`Ref.`, `Referenz`, `Referenzbereich`, `Norm`,
+     `Normbereich`; `Min.` and `Max.` in a row with `Max.`, unless that
+     word is the fact's `unit`) ends the scan: before a result it leaves
+     the row without one (`Nitrit Ref. negativ` confirms neither
+     `negativ` nor `Ref.`), and a unit after it does not count for the
+     row (`LDL-Cholesterin 3,5 g/100ml Ref. 70 mg/dl` does not confirm
+     `3,5 mg/dl`).
+
+   A number is the result as printed, compared after normalizing (case,
+   a decimal comma counts as a point): `9 4 - 15` shows 9, so `94` is not
+   confirmed there, nor `9470` in `94 70 - 100`; a value written
+   together with its unit counts (`Kalium 4,1mmol/l`). The `unit` (or a
+   common other spelling: `µg/l` = `ng/ml`, `G/l` = `x10^9/l` …) must be
+   in that row, before or after the value, not after a reference label;
+   if that part of the row holds several different units
+   (`HbA1c 5,4 % 36 mmol/mol`), right next to the value. The row of the
+   name (since 2026-12-17):
+   - The words of the `name` stand in the row in order, from the first
+     on; a lone dash between two of them does not count
+     (`LDL-Cholesterin – direkt` for `LDL Cholesterin direkt`), no other
+     mark (`Eiweiß ++ Urin negativ`: for `Eiweiß Urin` the result is
+     `++`). Two name words may be one hyphenated word (`Gamma GT` in
+     `Gamma-GT`).
+   - The row may print only the first words of the `name` (the model
+     added words that are not printed: `Mittelwert Tag: 133/85` for
+     `Mittelwert Tag Blutdruck`), but only if the missing words have no
+     digit (`Glukose 60 min` is not the row of `Glukose 120 min`) and no
+     words of a name stand between the printed words and the result:
+     `Bilirubin direkt 1` is not the row of `Bilirubin gesamt`, nor
+     `LDL-Cholesterin – direkt 104` of `LDL Cholesterin berechnet`. A
+     word that no number follows is the result here too, so
+     `Blutgruppe Mutter A` confirms `Mutter` for `Blutgruppe Kind`.
+   - Name words of at most 3 characters must match a whole word
+     (`MCH` ≠ `MCHC`, `Vitamin D` ≠ `Vitamin-D3`); a longer word may only
+     continue with a non-letter (`Glukose` in `Glukose-nüchtern`, not
+     `Eisen` in `Eisenbindungskapazität`).
+   - Which rows count: the rows with the whole name and the result after
+     it (`Glukose 94` next to `Glukose nüchtern 110` gives `Glukose`
+     only 94); otherwise the rows with a result and the most matched
+     name words, but none with fewer words if a row with every name word
+     has no result, also a name that goes on in the next row
+     (`LDL-Cholesterin berechnet` / `88 mg/dl` /
+     `LDL-Cholesterin 104 mg/dl` confirms nothing for
+     `LDL Cholesterin berechnet`). If the selected rows show different
+     results, in kind or after normalizing (a number without a unit
+     written together with it, a decimal comma as a point), nothing is
+     confirmed (`Glukose 94` and `Glukose 110` for `Glukose`;
+     `HBs-Antigen negativ` and `HBs-Antigen 2 IU/l` for `HBs Antigen`;
+     `Bilirubin gesamt 0,8` and `Bilirubin direkt 0,2` for `Bilirubin`).
+     The same result in several rows is no conflict (`Kalium 4,1mmol/l`
+     and `Kalium 4,1 mmol/l`). Only then is the result compared with the
+     fact's `value`.
+
+   Name words are compared after normalizing (case, Unicode forms), and
+   a hyphenated word in the document matches them (`LDL-Cholesterin` for
+   `LDL Cholesterin`). A name the document prints in other words
+   (`25-OH-Vitamin D3` for `Vitamin D`), or as two words where the
+   `name` is hyphenated (`Gamma GT` for `Gamma-GT`), stays unconfirmed
+   (safe side). Rules and measurement:
+   `backend/internal/core/verification_namerow.go`, `layout_survey_test.go`,
+   `verification_namerow_cases_test.go`.
    Facts in a **text import** keep the earlier rule: the `value` must
    appear as a whole; its `unit` must follow in the
    same line within the next three words. "Line" means a visual row,
@@ -1884,16 +1978,19 @@ No body. `{id}` is the ID of the entry.
 2. Delete the stored words of the original (collection `ocr`).
 3. Delete the original file.
 4. Delete the entry.
+5. Delete the stored words once more: a check by `cmd/ocrcheck -write` may
+   have stored them between steps 2 and 4. The entry is gone already, so a
+   failure here is only logged, and the delete counts as done.
 
 (Proposal, stage 2, 2026-11-23: before step 4 the backend also deletes the routine
 logs confirmed from this entry (`source: entry`, this `entryId`). Pending
 routine suggestions are part of the entry and go with it. See
 [routine suggestions](#routine-suggestions-proposal-stage-2).)
 
-The entry comes **last**. If a step fails, the backend responds with
-`500 INTERNAL_ERROR` and the entry stays visible. Calling again cleans up the
-rest. If the app drops the connection after deleting has started, it still
-runs to completion.
+Of the parts, the entry comes **last**. If one of the steps 1–4 fails, the
+backend responds with `500 INTERNAL_ERROR` and the entry stays visible.
+Calling again cleans up the rest. If the app drops the connection after
+deleting has started, it still runs to completion.
 
 Afterwards the same file can be uploaded again, because its hash is no
 longer stored.
@@ -1901,8 +1998,9 @@ longer stored.
 (Proposal, background uploads) Deleting works in every status. If the
 entry is `processing`, the worker still finishes reading it (a running
 model call is not stopped), but stores nothing: its final update finds no
-entry, and it removes whatever it had already stored. The upload is not
-given back to the daily limit.
+entry, and it removes whatever it had already stored, also when the
+backend is stopped at that moment (if the database answers before the
+backend ends). The upload is not given back to the daily limit.
 
 **Response `204 No Content`**
 
@@ -3924,30 +4022,30 @@ print different ranges, so there is no common range per series.
           "entryId": "6727a1f3c2b4e5d6f7a8b9c0",
           "factId": "f3",
           "date": "2026-01-20",
-          "value": "13,1",
-          "unit": "g/dl",
-          "reference": "13,5 - 17,5",
+          "value": "131",
+          "unit": "g/l",
+          "reference": "135 - 175",
           "flag": "L",
           "number": 13.1,
           "number2": null,
           "low": 13.5,
           "high": 17.5,
-          "converted": false,
+          "converted": true,
           "issuer": "Labor Muster GmbH"
         },
         {
           "entryId": "6750a1b2c3d4e5f6a7b8c9d0",
           "factId": "f1",
           "date": "2026-10-28",
-          "value": "142",
-          "unit": "g/l",
-          "reference": "135 - 175",
+          "value": "14,2",
+          "unit": "g/dl",
+          "reference": "13,5 - 17,5",
           "flag": null,
           "number": 14.2,
           "number2": null,
           "low": 13.5,
           "high": 17.5,
-          "converted": true,
+          "converted": false,
           "issuer": "Labor Beispiel, Wien"
         }
       ]
@@ -4080,12 +4178,24 @@ Planned behaviour:
   addresses are not embedded, such scores drop. `fullText` and the excerpts
   in `sources` stay unchanged; only what goes into the embedding changes.
   Recalibrate afterwards.
-- **Concurrent corrections:** `PATCH /entries/{id}` reads the entry,
-  changes it and writes it back without a lock. If two corrections of the
-  same entry arrive at the same time, the second wins and the first can be
-  lost. Each entry belongs to one user and is corrected in one dialog at a
-  time, so this is hardly reachable in the prototype. Later: a version counter in the entry, and
-  `409` on a conflict.
+- **Concurrent corrections** (solved 2026-12-17, without an API change):
+  every entry has an internal revision counter (field `revision`, never in
+  the API; missing in older entries, which counts as 0). Every write of the
+  values or the verification raises it. A correction (`PATCH
+  /entries/{id}`) and a check by `cmd/ocrcheck -write` store only if the
+  entry still has the revision they read. If another write came in
+  between, the correction reads the entry again and applies the same
+  request to it, up to three times, with the same `correctedAt`: both
+  changes are kept, and a field changed by both requests ends with the
+  value of the later one. The response is the entry as stored, including
+  the other change. Entry deleted in between: `404 ENTRY_NOT_FOUND`; the
+  values already apply: `200` without a write; changed before every
+  attempt: `500 INTERNAL_ERROR`, and nothing of the request is stored.
+  `ocrcheck -write` stores the words and the verification of a check
+  together, in one transaction, and only if the entry still has the
+  revision it read right before the check; otherwise it stores neither and
+  skips (and counts) the entry. Words stored just before a delete are
+  removed by its last step (3.7).
 - **Length limits for corrections:** `issuer`, `value` and `unit` have no
   maximum length of their own, only the limit for the whole body (64 KiB).
   Define later, e.g. matching what the app can display.
@@ -4324,6 +4434,35 @@ Collected with the proposal
    is unchanged.
 3. **One time per upload:** the import time of a text import and the
    "today" its model gets are the same, also around midnight.
+
+### 2026-12-17: Stricter name-row rule
+
+Facts in a file ([verification](#verification), rule 4): the row of the
+name must hold the fact's name words in order, or only the first of them
+(no digit in the missing words, no words of a name between them and the
+result); a longer name word continues only with a non-letter. The first
+result of each row is read from the row alone, whatever value the fact
+proposes: the unit, letter marks and a colon are skipped; a lone dash is
+skipped only before a number that is no bound and starts no range or
+before a word that a number or another word follows, otherwise it is the
+result; `+` and `++` are the result; a number (also signed, a bound or
+written together with its unit) is the result as printed (compared after
+normalizing), a bound only right after the name, the unit, a letter mark
+or a colon; a range (`0,27 - 4,20`, `0,27-4,20`) is never a result and
+ends the scan like a reference label; a number followed by `min`, `Std`
+or `Stunden` belongs to the name unless that word is the unit, the
+number carries a unit, a unit stands between the name and the number,
+the word is `Min.` printed with a period or the row has a `Max.` label,
+and then the number is the result; a word is the result unless a number
+that starts no range follows it before any bound, range or reference
+label; a reference label ends the scan, and a unit after it does not
+count. The complete rows with a result count, otherwise those with the
+most matched name words, but none with fewer words if a row with every
+name word has no result; selected rows with different results (in kind
+or after normalizing) confirm nothing. In the tested layouts a reference
+value does not confirm a fact; other layouts can still let one through.
+No field, code or path is new or different. Stored verifications change
+only when an entry is corrected or checked again.
 
 ### 2026-12-16: Second reading model, follow-ups (Dylan, to be agreed with Dogan)
 

@@ -458,8 +458,8 @@ class _LocationBar extends StatelessWidget {
       color: colors.surfaceContainerHigh,
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 56,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
           child: Row(
             children: [
               if (several)

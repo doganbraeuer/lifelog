@@ -237,6 +237,7 @@ class UploadQueue extends ChangeNotifier {
 
   /// Writes of `queue.json` one after another, never two at once.
   Future<void> _saving = Future.value();
+  Future<void>? _loading;
 
   /// Files still waiting, the next one first.
   List<QueueItem> get items => List.unmodifiable(_items);
@@ -275,8 +276,15 @@ class UploadQueue extends ChangeNotifier {
     _active = true;
     if (_userId != userId) {
       _userId = userId;
-      await _load(userId);
-      if (generation != _generation) return;
+      _loading = _load(userId, generation);
+    }
+    if (_loading case final loading?) {
+      try {
+        await loading;
+      } finally {
+        if (identical(_loading, loading)) _loading = null;
+      }
+      if (generation != _generation || _userId != userId) return;
     }
     _send();
   }
@@ -304,13 +312,18 @@ class UploadQueue extends ChangeNotifier {
     _generation++;
     suspend();
     _userId = null;
+    _loading = null;
     _items.clear();
     _resetBatch();
     _sending = false;
     notifyListeners();
+    await _clearStorage();
+  }
+
+  Future<void> _clearStorage() {
     final storage = _storage;
     _saving = _saving.then((_) => storage.clear()).catchError((_) {});
-    await _saving;
+    return _saving;
   }
 
   @override
@@ -333,6 +346,11 @@ class UploadQueue extends ChangeNotifier {
   /// copied; a line says so.
   Future<void> add(List<PickedFile> files, {required String module}) async {
     final generation = _generation;
+    // A copy written during startup could look like an orphan.
+    if (_loading case final loading?) {
+      await loading;
+      if (generation != _generation) return;
+    }
     // A finished batch makes room for a new one.
     if (_items.isEmpty) _resetBatch();
     for (final file in files) {
@@ -392,7 +410,8 @@ class UploadQueue extends ChangeNotifier {
           if (generation != _generation) return;
           if (bytes == null) {
             // The copy is gone (iOS emptied the cache): no crash, next file.
-            _remove(item);
+            _items.remove(item);
+            _persist();
             _notPossible(item.fileName, QueueNoticeReason.fileMissing);
             continue;
           }
@@ -421,12 +440,12 @@ class UploadQueue extends ChangeNotifier {
   }
 
   void _accepted(QueueItem item, Entry entry) {
-    _remove(item);
+    _items.remove(item);
     _sent++;
     // 201 without status: an older backend read it at once (fallback A).
     if (!entry.statusKnown) _legacy = true;
     _lastEntryId = entry.id;
-    _persist();
+    _persist(deleteAfterSave: item.file);
     notifyListeners();
     if (_items.isEmpty && _legacy && _total == 1 && _sent == 1) {
       onLegacySingleUpload?.call(entry.id, item.module);
@@ -438,9 +457,9 @@ class UploadQueue extends ChangeNotifier {
   bool _failed(QueueItem item, ApiException error) {
     switch (error.code) {
       case ErrorCode.duplicate:
-        _remove(item);
+        _items.remove(item);
         _notices.add(_duplicateNotice(item.fileName, error));
-        _persist();
+        _persist(deleteAfterSave: item.file);
         notifyListeners();
         return true;
       case ErrorCode.limitReached:
@@ -459,7 +478,7 @@ class UploadQueue extends ChangeNotifier {
     }
     // 400, 413, 415, and from an older backend 422 UNREADABLE and 502: the
     // same file would fail again.
-    _remove(item);
+    _items.remove(item);
     _notices.add(
       QueueNotice(
         reason: QueueNoticeReason.rejected,
@@ -468,7 +487,7 @@ class UploadQueue extends ChangeNotifier {
       ),
     );
     notifyListeners();
-    _persist();
+    _persist(deleteAfterSave: item.file);
     return true;
   }
 
@@ -514,16 +533,9 @@ class UploadQueue extends ChangeNotifier {
     );
   }
 
-  void _remove(QueueItem item) {
-    _items.remove(item);
-    final storage = _storage;
-    _saving = _saving
-        .then((_) => storage.deleteFile(item.file))
-        .catchError((_) {});
-  }
-
   /// Writes `queue.json`: the user, the batch and the waiting files.
-  void _persist() {
+  /// If the write fails, the previous index still needs its copy.
+  void _persist({String? deleteAfterSave}) {
     final userId = _userId;
     if (userId == null) return;
     final json = jsonEncode({
@@ -535,48 +547,97 @@ class UploadQueue extends ChangeNotifier {
       'items': [for (final item in _items) item.toJson()],
     });
     final storage = _storage;
-    _saving = _saving.then((_) => storage.writeIndex(json)).catchError((_) {});
+    _saving = _saving
+        .then((_) async {
+          await storage.writeIndex(json);
+          if (deleteAfterSave != null) {
+            await storage.deleteFile(deleteAfterSave);
+          }
+        })
+        .catchError((_) {});
   }
 
   /// Waits until every write to the phone is done (for tests).
   @visibleForTesting
   Future<void> get saved => _saving;
 
-  Future<void> _load(String userId) async {
+  Future<void> _load(String userId, int generation) async {
+    bool isCurrent() => generation == _generation && _userId == userId;
+
     _items.clear();
     _resetBatch();
+    await _saving;
+    if (!isCurrent()) return;
     String? text;
     try {
       text = await _storage.readIndex();
     } catch (_) {
-      text = null;
-    }
-    if (text == null) return;
-    Map<String, dynamic>? json;
-    try {
-      json = jsonDecode(text) as Map<String, dynamic>;
-    } on FormatException {
-      json = null;
-    } on TypeError {
-      json = null;
-    }
-    if (json == null || json['userId'] != userId) {
-      // Another user's list (or a broken one): it must not be sent.
-      final storage = _storage;
-      _saving = _saving.then((_) => storage.clear()).catchError((_) {});
-      await _saving;
+      // An unreadable index may still reference every copy.
       return;
     }
-    final items = [
-      for (final item in json['items'] as List? ?? const [])
-        QueueItem.fromJson(item as Map<String, dynamic>),
-    ];
+    if (!isCurrent()) return;
+    // Validate the entire index before deleting or sending any copies.
+    final List<QueueItem> items;
+    final int total, sent;
+    final bool legacy;
+    final String? lastEntryId;
+    try {
+      final json = text == null
+          ? {'userId': userId}
+          : jsonDecode(text) as Map<String, dynamic>;
+      if (json['userId'] != userId) {
+        await _clearStorage();
+        return;
+      }
+      items = [
+        for (final item in json['items'] as List? ?? const [])
+          QueueItem.fromJson(item as Map<String, dynamic>),
+      ];
+      total = json['total'] as int? ?? items.length;
+      sent = json['sent'] as int? ?? 0;
+      legacy = json['legacy'] as bool? ?? false;
+      lastEntryId = json['lastEntryId'] as String?;
+    } on FormatException {
+      return _clearStorage();
+    } on TypeError {
+      return _clearStorage();
+    }
+    Set<String>? copies;
+    try {
+      copies = await _storage.listCopies();
+    } catch (_) {
+      // Keep the saved list. Sending checks each copy again.
+    }
+    if (!isCurrent()) return;
+    if (copies != null) {
+      final referenced = {for (final item in items) item.file};
+      for (final name in copies.difference(referenced)) {
+        try {
+          await _storage.deleteFile(name);
+        } catch (_) {
+          // A later start can try again.
+        }
+        if (!isCurrent()) return;
+      }
+    }
     if (items.isEmpty) return; // the last batch was finished
-    _items.addAll(items);
-    _total = json['total'] as int? ?? items.length;
-    _sent = json['sent'] as int? ?? 0;
-    _legacy = json['legacy'] as bool? ?? false;
-    _lastEntryId = json['lastEntryId'] as String?;
+    for (final item in items) {
+      if (copies == null || copies.contains(item.file)) {
+        _items.add(item);
+      } else {
+        _notices.add(
+          QueueNotice(
+            reason: QueueNoticeReason.fileMissing,
+            fileName: item.fileName,
+          ),
+        );
+      }
+    }
+    _total = total;
+    _sent = sent;
+    _legacy = legacy;
+    _lastEntryId = lastEntryId;
+    if (_items.length != items.length) _persist();
     notifyListeners();
   }
 }

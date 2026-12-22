@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_client.dart';
 import 'package:lifelog/api/mock_api_client.dart';
@@ -408,11 +409,25 @@ final cases = [
   ) async {
     // „Ramipril 5 mg“ is on page 1 and on page 2 of the prescription.
     await showPlace(tester, l, prescriptionId, '5 mg');
-    expect(
-      find.text('${l.originalMatch(1, 2)} · ${l.originalPage(1)}'),
-      findsOneWidget,
+    final label = find.text('${l.originalMatch(1, 2)} · ${l.originalPage(1)}');
+    expect(label, findsOneWidget);
+    for (final tooltip in [l.originalPreviousMatch, l.originalNextMatch]) {
+      final button = find.byWidgetPredicate(
+        (w) => w is IconButton && w.tooltip == tooltip,
+      );
+      expect(tester.getSize(button), const Size.square(48));
+    }
+    // A clipped paragraph need not produce a layout overflow.
+    final paragraph = tester.renderObject<RenderParagraph>(label);
+    final requiredHeight = paragraph.getMaxIntrinsicHeight(
+      paragraph.size.width,
     );
-    expect(find.byTooltip(l.originalNextMatch), findsOneWidget);
+    expect(paragraph.didExceedMaxLines, isFalse);
+    expect(
+      paragraph.size.height,
+      greaterThanOrEqualTo(requiredHeight - 0.5),
+      reason: 'The full match and page label needs $requiredHeight dp',
+    );
   }),
   UploadCase('original: a place that can\'t be shown', (tester, l) async {
     await showPlace(

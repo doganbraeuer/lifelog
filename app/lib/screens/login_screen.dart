@@ -122,11 +122,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     if (_error case final error?) ...[
                       const SizedBox(height: 12),
-                      Text(
-                        error,
-                        style: TextStyle(color: colors.error),
-                        // Read out by a screen reader as soon as it appears.
-                        semanticsLabel: error,
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          error,
+                          style: TextStyle(color: colors.error),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 24),

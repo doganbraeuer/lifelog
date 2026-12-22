@@ -77,6 +77,28 @@ int openReviews(List<EntrySummary> entries) =>
 
 void main() {
   group('polling', () {
+    testWidgets('a failed silent reload ends the progress of a visible '
+        'reload it overtook', (tester) async {
+      final mock = CountingMock();
+      await startOnTimeline(tester, mock);
+      final state = tester.state<TimelineScreenState>(
+        find.byType(TimelineScreen),
+      );
+      final before = mock.lists;
+
+      // Start both before yielding, so the first reply is already stale.
+      final visible = state.reload();
+      mock.failLists = true;
+      await state.reload(silent: true);
+      await visible;
+      await tester.pump();
+
+      expect(mock.lists, before + 2);
+      expect(find.byKey(const ValueKey('entry-$noteId')), findsOneWidget);
+      expect(find.byType(ErrorView), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    });
+
     testWidgets('every 5 s while something is read; stops once all are '
         'done', (tester) async {
       final mock = CountingMock();

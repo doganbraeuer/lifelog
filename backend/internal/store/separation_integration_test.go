@@ -107,8 +107,8 @@ func TestIntegrationSeparation_ChangingOnlyOwnEntries(t *testing.T) {
 	if found, err := s.SaveCorrection(ctx, userB, changed); err != nil || found {
 		t.Errorf("B corrects A's entry: found = %v, %v", found, err)
 	}
-	if found, err := s.SaveVerification(ctx, userB, a.ID, core.Unchecked(core.ReasonOCRFailed)); err != nil || found {
-		t.Errorf("B sets A's verification: found = %v, %v", found, err)
+	if found, err := s.SaveCheck(ctx, userB, a.ID, a.Revision, core.Unchecked(core.ReasonOCRFailed), &core.OCRResult{Engine: "von B"}); err != nil || found {
+		t.Errorf("B stores a check of A's entry: found = %v, %v", found, err)
 	}
 	// SaveOCR as B must not replace A's words (same _id).
 	if err := s.SaveOCR(ctx, userB, a.ID, core.OCRResult{Engine: "von B"}); err == nil {

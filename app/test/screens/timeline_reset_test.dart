@@ -2,6 +2,7 @@
 // Re-sorting builds a new list instead of moving the rows of the old one.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/api_client.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/screens/entry_screen.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
@@ -74,6 +75,40 @@ Future<void> chooseSort(WidgetTester tester, String item) async {
 }
 
 void main() {
+  testWidgets('the link after a batch upload shows the failed file at the '
+      'top of a scrolled timeline', (tester) async {
+    usePhoneScreen(tester);
+    final mock = fastMock();
+    final chooser = FakeFileChooser()
+      ..pdfs = [testPdf('unreadable.pdf'), testPdf('labor.pdf')];
+    await tester.pumpWidget(testApp(mock, chooser: chooser));
+    await tester.pumpAndSettle();
+    await openHealth(tester);
+    await scrollDown(tester);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Upload'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await uploadPdfs(tester, 2);
+    await tester.ensureVisible(find.text('Zur Zeitleiste'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zur Zeitleiste'));
+    await tester.pumpAndSettle();
+
+    final entries = await mock.listEntries(
+      module: 'health',
+      status: ListStatus.all,
+    );
+    expect(entries.first.isFailed, isTrue);
+    expect(entries.first.fileName, 'unreadable.pdf');
+    final file = findFileName('unreadable.pdf').hitTestable();
+    expect((offset(tester), file.evaluate().isNotEmpty), (0.0, true));
+  });
+
   testWidgets('toggling the order starts the list at the top', (tester) async {
     await openTimeline(tester, await longMock());
     await scrollDown(tester);

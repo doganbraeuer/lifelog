@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -9,11 +10,24 @@ import (
 	"lifelog/backend/internal/core"
 )
 
+// ErrEntryChanged: the entry changed between reading it and storing what
+// was computed from it (another correction, or a check by cmd/ocrcheck).
+// Never an API code of its own: a correction applies the request again
+// (Correct), and after the last attempt the request answers 500.
+var ErrEntryChanged = errors.New("entry changed since it was read")
+
+// correctAttempts: how often Correct applies a request to the entry as it
+// is stored. Each new attempt needs another write of the same entry in the
+// few milliseconds between reading and storing.
+const correctAttempts = 3
+
 // CorrectionStore is what correcting and reviewing need from the database.
 // Implemented by store.Store. Every method filters by the user.
 type CorrectionStore interface {
 	GetEntry(ctx context.Context, userID, id string) (e core.Entry, found bool, err error)
 	GetOCR(ctx context.Context, userID, entryID string) (r core.OCRResult, found bool, err error)
+	// SaveCorrection stores only if the entry still has e.Revision; found
+	// is false if it changed or no longer exists.
 	SaveCorrection(ctx context.Context, userID string, e core.Entry) (found bool, err error)
 	MarkReviewed(ctx context.Context, userID, id string, at time.Time) (found bool, err error)
 }
@@ -40,49 +54,81 @@ func NewCorrector(s CorrectionStore) *Corrector {
 //     (API.md 3.5).
 //  4. Check the values again (reverify), so corrected fields show whether
 //     the new value is in the original.
-//  5. Store the correctable fields and the verification.
+//  5. Store the correctable fields and the verification, only if the
+//     entry still has the revision read in step 1 (store.SaveCorrection).
 //
-// Without a lock: two simultaneous corrections of the same entry can
-// overwrite each other (API.md 4, concurrent corrections).
+// If another write came between steps 1 and 5 (a simultaneous correction,
+// or a check by cmd/ocrcheck), nothing is stored and the request starts
+// again at step 1 with the entry as it is now: both changes are kept, and
+// a field changed by both ends with the value of the later request (API.md
+// 4, concurrent corrections). All attempts use the same correctedAt. A
+// change that no longer applies answers as if it came first: the entry was
+// deleted (core.ErrEntryNotFound), or its values already apply (no write).
+// After the last of correctAttempts attempts the entry is read once more,
+// without another write: if it was deleted, the error is
+// core.ErrEntryNotFound as on the first attempt; otherwise it wraps
+// ErrEntryChanged. Either way nothing of the request is stored.
 //
 // Errors: core.ErrNoUser, core.ErrInvalidID, core.ErrEntryNotFound,
 // *core.EntryNotReadyError, the errors of core.Correct
-// (*core.CorrectionError) or an internal error.
+// (*core.CorrectionError), ErrEntryChanged or an internal error.
 func (c *Corrector) Correct(ctx context.Context, userID, id string, ch core.Change) (core.Entry, error) {
-	e, err := c.readyEntry(ctx, userID, id)
-	if err != nil {
-		return core.Entry{}, err
-	}
-
 	// Milliseconds, because MongoDB stores times with that precision: the
 	// response and a later query then show the same (as on upload).
 	now := c.now().UTC().Truncate(time.Millisecond)
+	for attempt := 1; ; attempt++ {
+		e, err := c.readyEntry(ctx, userID, id)
+		if err != nil {
+			return core.Entry{}, err
+		}
+		updated, saved, err := c.apply(ctx, userID, e, ch, now)
+		if err != nil || saved {
+			return updated, err
+		}
+		if attempt == correctAttempts {
+			// A miss means changed or deleted; only a read tells them apart.
+			if _, found, err := c.store.GetEntry(ctx, userID, id); err != nil {
+				return core.Entry{}, err
+			} else if !found {
+				return core.Entry{}, core.ErrEntryNotFound
+			}
+			return core.Entry{}, fmt.Errorf("entry %s: changed during %d attempts, correction not stored: %w",
+				id, correctAttempts, ErrEntryChanged)
+		}
+		// Only IDs and the count, never values.
+		slog.Info("entry changed while correcting, applying the correction again", "entry", id, "user", userID,
+			"attempt", attempt+1)
+	}
+}
+
+// apply runs steps 2–5 of Correct on the entry e as read. saved is false if
+// the entry changed (or was deleted) since it was read; then nothing is
+// stored. Without a change it stores nothing and reports saved, with the
+// entry as read.
+func (c *Corrector) apply(ctx context.Context, userID string, e core.Entry, ch core.Change, now time.Time) (core.Entry, bool, error) {
 	updated, changed, err := core.Correct(e, ch, now)
 	if err != nil {
-		return core.Entry{}, err
+		return core.Entry{}, false, err
 	}
 	if len(changed) == 0 {
-		slog.Info("correction without change", "entry", id, "user", userID)
-		return updated, nil
+		slog.Info("correction without change", "entry", e.ID, "user", userID)
+		return updated, true, nil
 	}
 
 	updated.Verification, err = c.reverify(ctx, userID, updated, changed, now)
 	if err != nil {
-		return core.Entry{}, err
+		return core.Entry{}, false, err
 	}
 
-	found, err := c.store.SaveCorrection(ctx, userID, updated)
-	if err != nil {
-		return core.Entry{}, err
+	saved, err := c.store.SaveCorrection(ctx, userID, updated)
+	if err != nil || !saved {
+		return core.Entry{}, false, err
 	}
-	if !found {
-		// Deleted between reading and writing.
-		return core.Entry{}, core.ErrEntryNotFound
-	}
+	updated.Revision++
 	// Only field names and counts, never values.
-	slog.Info("correction saved", "entry", id, "user", userID, "fields", changed,
+	slog.Info("correction saved", "entry", e.ID, "user", userID, "fields", changed,
 		"confirmed", updated.Verification.Confirmed, "corrected", updated.Verification.Corrected)
-	return updated, nil
+	return updated, true, nil
 }
 
 // readyEntry checks the user and the ID and loads the user's entry; it must

@@ -27,6 +27,17 @@
 //     (collection ocr) and the verification. With -recheck it checks every
 //     entry again (e.g. after a change to OCR or the rules), not only the
 //     unchecked ones, and shows old → new; it stores only with -write.
+//     Each entry is read again right before its check, so an entry
+//     corrected since the run started is checked with its current values.
+//     With -write the words and the verification are stored together, and
+//     only if the entry did not change during its check (a correction,
+//     another run); an entry changed or deleted during its check is skipped
+//     and counted, and nothing is stored for it. Without -write a change
+//     during a check is not noticed. An entry whose original is missing is
+//     looked at again at the end: deleted in the meantime, it is counted
+//     as deleted; otherwise it is reported, parts 2 and 3 still run, and
+//     ocrcheck ends with an error after them. So -write may run while the
+//     server is in use.
 //  2. Words without an entry: lists stored words whose entry no longer
 //     exists (deleting should remove them). Only reports, deletes nothing.
 //  3. Measure: reads every file in demo/ (PDFs once via the text layer and
@@ -43,6 +54,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -137,34 +149,52 @@ func run(o options) error {
 	}
 	fmt.Printf("Database %q: %d entries. Programs: %s. No model is called.\n\n", c.MongoDB, len(entries), programs)
 
-	if err := fillIn(ctx, service.NewVerifier(db, pipeline), entries, o.recheck, o.write); err != nil {
-		return err
-	}
-	if err := orphans(ctx, db, entries); err != nil {
-		return err
-	}
-
-	// The measurement needs the synthetic demo files; on the server there
-	// are none, so it is skipped there instead of failing.
-	if _, err := os.Stat(o.demoDir); err != nil {
-		fmt.Printf("No demo folder %s: measurement skipped.\n", o.demoDir)
-		return nil
-	}
-	rep, err := measure(ctx, pipeline, entries, o.demoDir, extra)
-	if err != nil {
-		return err
-	}
-	rep.Programs, rep.Database, rep.AllValues, rep.Upscale = programs, c.MongoDB, o.values, imageNote(images)
-	rep.Date = time.Now().Format("2006-01-02")
-	md := rep.Markdown()
-	fmt.Println(md)
-	if o.out != "" {
-		if err := os.WriteFile(o.out, []byte(md), 0o644); err != nil {
+	return parts(ctx, os.Stdout, db, service.NewVerifier(db, pipeline), entries, o.recheck, o.write, func() error {
+		// The measurement needs the synthetic demo files; on the server there
+		// are none, so it is skipped there instead of failing.
+		if _, err := os.Stat(o.demoDir); err != nil {
+			fmt.Printf("No demo folder %s: measurement skipped.\n", o.demoDir)
+			return nil
+		}
+		rep, err := measure(ctx, pipeline, entries, o.demoDir, extra)
+		if err != nil {
 			return err
 		}
-		fmt.Println("Measurement written to", o.out)
+		rep.Programs, rep.Database, rep.AllValues, rep.Upscale = programs, c.MongoDB, o.values, imageNote(images)
+		rep.Date = time.Now().Format("2006-01-02")
+		md := rep.Markdown()
+		fmt.Println(md)
+		if o.out != "" {
+			if err := os.WriteFile(o.out, []byte(md), 0o644); err != nil {
+				return err
+			}
+			fmt.Println("Measurement written to", o.out)
+		}
+		return nil
+	})
+}
+
+// partsStore is what the fill-in part and the orphan report read from the
+// database (store.Store).
+type partsStore interface {
+	entryReader
+	ListUsers(ctx context.Context) ([]core.User, error)
+	OCRIDs(ctx context.Context, userID string) ([]string, error)
+}
+
+// parts runs the three parts one after the other: fill in, words without an
+// entry, measure. A missing original does not stop the run: the other parts
+// still run, and the error for it is returned at the end, together with an
+// error of those parts. Any other error stops the run where it happens.
+func parts(ctx context.Context, w io.Writer, db partsStore, v *service.Verifier, entries []core.Entry, recheck, write bool, measurement func() error) error {
+	missing := fillIn(ctx, w, db, v, entries, recheck, write)
+	if missing != nil && !errors.Is(missing, core.ErrOriginalMissing) {
+		return missing
 	}
-	return nil
+	if err := orphans(ctx, w, db, entries); err != nil {
+		return errors.Join(missing, err)
+	}
+	return errors.Join(missing, measurement())
 }
 
 // imageNote describes the image settings for the report.
@@ -209,9 +239,24 @@ func allEntries(ctx context.Context, db *store.Store) ([]core.Entry, error) {
 	return out, nil
 }
 
+// entryReader reads an entry again right before its check (store.Store).
+type entryReader interface {
+	GetEntry(ctx context.Context, userID, id string) (e core.Entry, found bool, err error)
+}
+
 // fillIn checks the entries that were never checked (with recheck: all
-// entries) and, with write, stores the result.
-func fillIn(ctx context.Context, v *service.Verifier, entries []core.Entry, recheck, write bool) error {
+// entries) and, with write, stores the result. entries were read at the
+// start; each one is read again right before its check, so an entry
+// corrected since the start is checked with its current values. An entry
+// deleted since the start is skipped, in fill-in mode also one checked
+// since the start. With write, the words and the verification are stored
+// together, and only if the entry did not change during its check
+// (service.Verifier.Save); otherwise nothing is stored for it and the run
+// goes on. An entry whose original is missing is looked at again after the
+// batch: gone by then, it was deleted during the run; still there, it is
+// reported, and fillIn returns an error after the summary. Skipped entries
+// are counted. Output goes to w: only IDs, types and counts.
+func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifier, entries []core.Entry, recheck, write bool) error {
 	var todo []core.Entry
 	for _, e := range entries {
 		if recheck || service.NeedsCheck(e) {
@@ -219,13 +264,44 @@ func fillIn(ctx context.Context, v *service.Verifier, entries []core.Entry, rech
 		}
 	}
 	if recheck {
-		fmt.Printf("Recheck: all %d entries.\n", len(todo))
+		fmt.Fprintf(w, "Recheck: all %d entries.\n", len(todo))
 	} else {
-		fmt.Printf("Fill in: %d of %d entries were never checked (not_run).\n", len(todo), len(entries))
+		fmt.Fprintf(w, "Fill in: %d of %d entries were never checked (not_run).\n", len(todo), len(entries))
 	}
-	changed := 0
-	for _, e := range todo {
+	changed, stored, skippedChanged, skippedDeleted := 0, 0, 0, 0
+	var missing []core.Entry
+	for _, start := range todo {
+		e, found, err := db.GetEntry(ctx, start.UserID, start.ID)
+		if err != nil {
+			return fmt.Errorf("entry %s: %w", start.ID, err)
+		}
+		if !found {
+			skippedDeleted++
+			fmt.Fprintf(w, "  %s  deleted since the run started, skipped\n", start.ID)
+			continue
+		}
+		if !recheck && !service.NeedsCheck(e) {
+			skippedChanged++
+			fmt.Fprintf(w, "  %s  checked since the run started, skipped\n", e.ID)
+			continue
+		}
 		ver, words, err := v.Check(ctx, e)
+		if errors.Is(err, core.ErrOriginalMissing) {
+			// Deleting removes the original before the entry, so a delete
+			// may still be on its way: look again after the batch.
+			_, found, rerr := db.GetEntry(ctx, e.UserID, e.ID)
+			switch {
+			case rerr != nil:
+				return fmt.Errorf("entry %s: %w", e.ID, rerr)
+			case !found:
+				skippedDeleted++
+				fmt.Fprintf(w, "  %s  deleted during its check, skipped\n", e.ID)
+			default:
+				missing = append(missing, e)
+				fmt.Fprintf(w, "  %s  original missing, looked at again at the end\n", e.ID)
+			}
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("entry %s: %w", e.ID, err)
 		}
@@ -237,34 +313,71 @@ func fillIn(ctx context.Context, v *service.Verifier, entries []core.Entry, rech
 				line = "unchanged: " + after
 			}
 		}
-		if before != after {
-			changed++
-		}
 		if words != nil {
 			line += fmt.Sprintf(", %d words", len(words.Words))
 		}
 		// Only ID, type and counts: on the server the entries belong to
 		// testers, and file names, dates and values can be health data.
-		fmt.Printf("  %s  %-13s %s\n", e.ID, e.Type, line)
+		fmt.Fprintf(w, "  %s  %-13s %s\n", e.ID, e.Type, line)
 		if words != nil && ver.Confirmed < ver.Total {
 			for _, r := range sortedReasons(core.FactMissReasons(e, *words)) {
-				fmt.Printf("      not confirmed: %2d × %s\n", r.n, r.reason)
+				fmt.Fprintf(w, "      not confirmed: %2d × %s\n", r.n, r.reason)
 			}
 		}
-		if write {
-			if err := v.Save(ctx, e, ver, words); err != nil {
-				return fmt.Errorf("entry %s: %w", e.ID, err)
+		if !write {
+			if before != after {
+				changed++
+			}
+			continue
+		}
+		switch err := v.Save(ctx, e, ver, words); {
+		case errors.Is(err, service.ErrEntryChanged):
+			skippedChanged++
+			fmt.Fprintln(w, "      not stored: the entry changed during its check")
+		case errors.Is(err, core.ErrEntryNotFound):
+			skippedDeleted++
+			fmt.Fprintln(w, "      not stored: the entry was deleted during its check")
+		case err != nil:
+			return fmt.Errorf("entry %s: %w", e.ID, err)
+		default:
+			stored++
+			if before != after {
+				changed++
 			}
 		}
+	}
+	var notChecked []string
+	for _, e := range missing {
+		_, found, err := db.GetEntry(ctx, e.UserID, e.ID)
+		if err != nil {
+			return fmt.Errorf("entry %s: %w", e.ID, err)
+		}
+		if !found {
+			skippedDeleted++
+			fmt.Fprintf(w, "  %s  deleted during its check, skipped\n", e.ID)
+			continue
+		}
+		notChecked = append(notChecked, e.ID)
+		fmt.Fprintf(w, "  %s  original missing, not checked\n", e.ID)
 	}
 	switch {
 	case len(todo) == 0:
 	case write:
-		fmt.Printf("Stored for %d entries (%d changed).\n", len(todo), changed)
+		fmt.Fprintf(w, "Stored for %d entries (%d changed).\n", stored, changed)
 	default:
-		fmt.Printf("Dry run: nothing was written (%d would change). Run with -write to store these results.\n", changed)
+		fmt.Fprintf(w, "Dry run: nothing was written (%d would change). Run with -write to store these results.\n", changed)
 	}
-	fmt.Println()
+	if skippedChanged+skippedDeleted > 0 {
+		fmt.Fprintf(w, "Skipped: %d changed and %d deleted since the run started; nothing stored for them.\n",
+			skippedChanged, skippedDeleted)
+	}
+	if len(notChecked) > 0 {
+		fmt.Fprintf(w, "Not checked: %d entries whose original is missing.\n", len(notChecked))
+	}
+	fmt.Fprintln(w)
+	if len(notChecked) > 0 {
+		return fmt.Errorf("entries %s: %w", strings.Join(notChecked, ", "), core.ErrOriginalMissing)
+	}
 	return nil
 }
 
@@ -297,7 +410,7 @@ func result(v core.Verification) string {
 }
 
 // orphans reports stored words whose entry no longer exists.
-func orphans(ctx context.Context, db *store.Store, entries []core.Entry) error {
+func orphans(ctx context.Context, w io.Writer, db partsStore, entries []core.Entry) error {
 	users, err := db.ListUsers(ctx)
 	if err != nil {
 		return err
@@ -321,10 +434,10 @@ func orphans(ctx context.Context, db *store.Store, entries []core.Entry) error {
 		}
 	}
 	if len(left) == 0 {
-		fmt.Printf("Stored words: %d, none without an entry.\n\n", len(ids))
+		fmt.Fprintf(w, "Stored words: %d, none without an entry.\n\n", len(ids))
 		return nil
 	}
-	fmt.Printf("Stored words: %d, WITHOUT an entry: %s (not deleted)\n\n", len(ids), strings.Join(left, ", "))
+	fmt.Fprintf(w, "Stored words: %d, WITHOUT an entry: %s (not deleted)\n\n", len(ids), strings.Join(left, ", "))
 	return nil
 }
 

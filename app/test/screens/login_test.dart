@@ -102,6 +102,20 @@ void main() {
       expect(tester.widget<TextField>(passwordField()).controller!.text, '');
     });
 
+    testWidgets('a new login error is a live region', (tester) async {
+      await startSignedOut(tester, fastMock(signedIn: false));
+      final error = find.text(de.loginMissingFields);
+      expect(error, findsNothing);
+
+      await tester.tap(find.widgetWithText(FilledButton, de.loginLogIn));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(error),
+        isSemantics(label: de.loginMissingFields, isLiveRegion: true),
+      );
+    });
+
     testWidgets('empty fields: asked in the app, no request', (tester) async {
       await startSignedOut(tester, fastMock(signedIn: false));
       await tester.tap(find.widgetWithText(FilledButton, 'Anmelden'));

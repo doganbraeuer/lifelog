@@ -387,6 +387,9 @@ class MemoryQueueStorage implements QueueStorage {
   Future<Uint8List?> readFile(String name) async => files[name];
 
   @override
+  Future<Set<String>> listCopies() async => files.keys.toSet();
+
+  @override
   Future<void> deleteFile(String name) async => files.remove(name);
 
   @override

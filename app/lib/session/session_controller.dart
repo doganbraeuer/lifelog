@@ -196,8 +196,8 @@ class SessionController extends ChangeNotifier {
   Future<void> logout() async {
     try {
       await _raw.logout();
-    } on ApiException {
-      // The app logs out in any case (3.11).
+    } catch (_) {
+      // API.md 3.11 requires local logout even if the server call fails.
     }
     await _endSession(null);
   }

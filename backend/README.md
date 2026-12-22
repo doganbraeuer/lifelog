@@ -357,6 +357,15 @@ go run ./cmd/ocrcheck -extra ~/Desktop/01_lab_report_2026-01-20_phone.jpg   # a 
 ```
 
 `cmd/ocrcheck` calls no model. Results and their assessment: `docs/ocr/`.
+It reads each entry again right before its check, so an entry corrected
+since the run started is checked with its current values. With `-write`
+it stores the words and the verification together, and only if the entry
+did not change during its check; otherwise it stores nothing for it and
+counts it as skipped. An entry whose original is missing is looked at
+again at the end: deleted in the meantime, it counts as deleted; otherwise
+it is reported, the report on stored words without an entry and the
+measurement still run, and `ocrcheck` ends with an error after them. So
+`-write` may run while the server is in use.
 
 ## Speech (transcription)
 
@@ -555,10 +564,11 @@ go run ./cmd/calibrate --username admin2 -threshold 0.82
 are measured, as `POST /questions` would search them; use the account that
 `demo/upload.sh` filled.
 
-Asks 45 fixed questions (`cmd/calibrate/questions.go`): 30 relevant ones (6
-of them with the answer in two entries), 7 health questions whose answer is
-in no document ("near"), and 8 unrelated ones. The questions are German,
-because users ask in German. The program finds the seed entries by their
+Asks 61 fixed questions (`cmd/calibrate/questions.go`), first 45 in German
+and then 16 in English. The documents stay German. The set includes 40
+relevant questions (7 need two entries), 9 health questions whose answer
+is in no document ("near"), and 12 unrelated questions.
+The program finds the seed entries by their
 fixed IDs and the demo uploads by the file name of the original; the two
 text notes are all called `text.txt` and are found by their document date.
 If an entry is missing or there twice, it stops before the first embedding.

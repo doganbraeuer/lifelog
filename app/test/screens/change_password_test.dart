@@ -82,6 +82,19 @@ void main() {
     });
   }
 
+  testWidgets('a new password error is a live region', (tester) async {
+    await toMandatoryChange(tester);
+    const message = 'Das bisherige Passwort stimmt nicht.';
+    expect(find.text(message), findsNothing);
+
+    await fillIn(tester, current: 'falsch-falsch', next: newPassword);
+
+    expect(
+      tester.getSemantics(find.text(message)),
+      isSemantics(label: message, isLiveRegion: true),
+    );
+  });
+
   testWidgets('wrong current password: the server message', (tester) async {
     await toMandatoryChange(tester);
     await fillIn(tester, current: 'falsch-falsch', next: newPassword);

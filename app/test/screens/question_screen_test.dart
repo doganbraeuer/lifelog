@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/model/answer.dart';
 import 'package:lifelog/screens/original_location_screen.dart';
+import 'package:lifelog/screens/question_screen.dart' show maxQuestionLength;
 
 import '../helpers.dart';
 
@@ -64,6 +65,42 @@ void main() {
     await tester.pump();
 
     expect(find.text('500/500'), findsOneWidget);
+  });
+
+  for (final extra in ['', 'x']) {
+    final length = maxQuestionLength + extra.length;
+    testWidgets('question counts code points in a paste of $length', (
+      tester,
+    ) async {
+      await goToQuestions(tester, fastMock());
+      // Two visible characters, four code points and six UTF-16 units.
+      const end = 'e\u0301👍🏽';
+      final prefix = 'a' * (maxQuestionLength - end.runes.length);
+      final field = find.byType(TextField);
+      await tester.enterText(field, '$prefix$end$extra');
+      await tester.pump();
+
+      final value = tester.widget<TextField>(field).controller!.text;
+      expect(value.runes.length, maxQuestionLength);
+      expect(value, '$prefix$end');
+      final counter = find.textContaining(RegExp(r'^\d+/\d+$'));
+      expect(
+        tester.widget<Text>(counter).data,
+        '$maxQuestionLength/$maxQuestionLength',
+      );
+    });
+  }
+
+  testWidgets('the question counter ignores surrounding whitespace', (
+    tester,
+  ) async {
+    await goToQuestions(tester, fastMock());
+    final field = find.byType(TextField);
+    final question = 'a' * maxQuestionLength;
+    await tester.enterText(field, '  $question  ');
+    await tester.pump();
+    expect(tester.widget<TextField>(field).controller!.text.trim(), question);
+    expect(find.text('$maxQuestionLength/$maxQuestionLength'), findsOne);
   });
 
   testWidgets('answer with a collapsed source, tapping opens the entry', (

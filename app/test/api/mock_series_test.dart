@@ -51,32 +51,33 @@ void main() {
           'entryId': 'a',
           'factId': 'f3',
           'date': '2026-01-20',
-          'value': '13,1',
-          'unit': 'g/dl',
-          'reference': '13,5 - 17,5',
+          'value': '131',
+          'unit': 'g/l',
+          'reference': '135 - 175',
           'flag': 'L',
           'number': 13.1,
           'low': 13.5,
           'high': 17.5,
-          'converted': false,
+          'converted': true,
         },
         {
           'entryId': 'b',
           'factId': 'f1',
           'date': '2026-10-28',
-          'value': '142',
-          'unit': 'g/l',
-          'reference': '135 - 175',
+          'value': '14,2',
+          'unit': 'g/dl',
+          'reference': '13,5 - 17,5',
           'flag': null,
           'number': 14.2,
           'low': 13.5,
           'high': 17.5,
-          'converted': true,
+          'converted': false,
         },
       ],
     });
     expect(s.points, hasLength(2));
-    expect(s.points.last.converted, isTrue);
+    expect(s.points.first.converted, isTrue);
+    expect(s.points.last.converted, isFalse);
     expect(s.points.first.flag, 'L');
     expect(s.hasBand, isTrue);
     expect(s.numeric, hasLength(2));
@@ -155,6 +156,54 @@ void main() {
       expect([for (final p in series.single.points) p.entryId], ['b', 'c']);
     },
   );
+
+  test('mockSeries: an unchecked second value still makes the entry '
+      'ambiguous', () {
+    final mixed =
+        entry('a', '2026-01-01', [
+            fact('Glukose', '11', 'mg/dl'),
+            {...fact('Glukose', '12', 'mg/dl'), 'id': 'f2'},
+          ])
+          ..['verification'] = {
+            'fields': [
+              {'field': 'facts.f1', 'status': 'confirmed'},
+              {'field': 'facts.f2', 'status': 'unconfirmed'},
+            ],
+          };
+    final reviewed = entry(
+      'r',
+      '2026-01-15',
+      [
+        fact('Glukose', '13', 'mg/dl'),
+        {...fact('Glukose', '14', 'mg/dl'), 'id': 'f2'},
+      ],
+      confirmed: false,
+      reviewedAt: '2026-12-01T11:00:00Z',
+    );
+    final b = entry('b', '2026-02-01', [fact('Glukose', '95', 'mg/dl')]);
+    final c = entry('c', '2026-03-01', [fact('Glukose', '98', 'mg/dl')]);
+    final series = mockSeries([mixed, reviewed, b, c], 'health');
+    expect([for (final p in series.single.points) p.entryId], ['b', 'c']);
+  });
+
+  test('mockSeries: a blood-pressure pair has no band', () {
+    const refs = ['100 - 140', '< 140', '<140/90'];
+    Map<String, dynamic> bp(String value, String ref) => {
+      ...fact('Blutdruck', value, 'mmHg'),
+      'reference': ref,
+    };
+    final series = mockSeries([
+      entry('a', '2026-09-02', [bp('128/82', refs[0])]),
+      entry('b', '2026-10-02', [bp('135/85', refs[1])]),
+      entry('c', '2026-11-05', [bp('130/80', refs[2])]),
+    ], 'health');
+    final points = series.single.points;
+    expect([for (final p in points) p.number], [128, 135, 130]);
+    expect([for (final p in points) p.number2], [82, 85, 80]);
+    expect([for (final p in points) p.low], [null, null, null]);
+    expect([for (final p in points) p.high], [null, null, null]);
+    expect([for (final p in points) p.reference], refs);
+  });
 
   test('values only a second model confirmed count, as in the backend', () {
     final photo = sampleData().firstWhere((e) => e.json['id'] == photoLabId);
