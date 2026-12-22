@@ -2,8 +2,10 @@ package api
 
 import (
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -136,17 +138,17 @@ func TestAuth_MustChangePassword(t *testing.T) {
 	router := ta.router(Dependencies{Entries: &fakeStore{}})
 	auth := "Bearer start-token"
 
-	// Everything else: 403.
-	for _, route := range [][2]string{
-		{http.MethodGet, "/api/v1/entries"},
-		{http.MethodGet, "/api/v1/entries/6727a1f3c2b4e5d6f7a8b9c0"},
-		{http.MethodPatch, "/api/v1/me"},
-		{http.MethodPost, "/api/v1/questions"},
-		{http.MethodGet, "/api/v1/nothing"},
-	} {
-		rec := request(router, route[0], route[1], auth, "")
-		checkError(t, rec, http.StatusForbidden, CodePasswordChangeRequired)
+	// Everything else: 403. That is every other route that needs a token,
+	// and an unknown path.
+	for _, rt := range requestPerRoute(t) {
+		if publicRoutes[rt.pattern] || passwordChangeRoutes[rt.pattern] {
+			continue
+		}
+		t.Run(rt.pattern, func(t *testing.T) {
+			checkError(t, request(router, rt.method, rt.path, auth, ""), http.StatusForbidden, CodePasswordChangeRequired)
+		})
 	}
+	checkError(t, request(router, http.MethodGet, "/api/v1/nothing", auth, ""), http.StatusForbidden, CodePasswordChangeRequired)
 
 	// The three allowed routes reach their handlers.
 	rec := request(router, http.MethodGet, "/api/v1/me", auth, "")
@@ -177,31 +179,72 @@ func TestAuth_UnknownPathAndWrongMethod(t *testing.T) {
 	}
 }
 
-// Every route except the two public ones needs a token. A new route that
-// is forgotten here is still protected (withAuth locks by default); this
-// list makes sure none of the existing ones slipped through.
+// Every route except the two public ones needs a token. The test reads the
+// routes the router registers, so a new route is checked without a change
+// here.
 func TestAuth_AllProtectedRoutesNeedToken(t *testing.T) {
 	router := newTestAccounts().router(Dependencies{})
-	id := "6727a1f3c2b4e5d6f7a8b9c0"
-	for _, route := range [][2]string{
-		{http.MethodGet, "/api/v1/entries"},
-		{http.MethodPost, "/api/v1/entries"},
-		{http.MethodGet, "/api/v1/entries/" + id},
-		{http.MethodPatch, "/api/v1/entries/" + id},
-		{http.MethodDelete, "/api/v1/entries/" + id},
-		{http.MethodGet, "/api/v1/entries/" + id + "/file"},
-		{http.MethodPost, "/api/v1/questions"},
-		{http.MethodPost, "/api/v1/transcriptions"},
-		{http.MethodPost, "/api/v1/auth/logout"},
-		{http.MethodGet, "/api/v1/me"},
-		{http.MethodPatch, "/api/v1/me"},
-		{http.MethodPost, "/api/v1/me/password"},
-		{http.MethodPut, "/api/v1/me/consent"},
-	} {
-		t.Run(route[0]+" "+route[1], func(t *testing.T) {
-			checkUnauthorized(t, request(router, route[0], route[1], "", ""))
+	for _, rt := range requestPerRoute(t) {
+		if publicRoutes[rt.pattern] {
+			continue
+		}
+		t.Run(rt.pattern, func(t *testing.T) {
+			checkUnauthorized(t, request(router, rt.method, rt.path, "", ""))
 		})
 	}
+}
+
+// The routes without a token and the routes with a start password are
+// exactly those of the contract (API.md, section 1). The tests of the other
+// routes leave them out, so a route added to one of the maps by mistake
+// would otherwise just drop out of those tests.
+func TestAuth_ExceptionsAreTheContracts(t *testing.T) {
+	public := map[string]bool{
+		"GET /api/v1/status":      true,
+		"POST /api/v1/auth/login": true,
+	}
+	if !maps.Equal(publicRoutes, public) {
+		t.Errorf("publicRoutes = %v, want %v", publicRoutes, public)
+	}
+	passwordChange := map[string]bool{
+		"GET /api/v1/me":           true,
+		"POST /api/v1/me/password": true,
+		"POST /api/v1/auth/logout": true,
+	}
+	if !maps.Equal(passwordChangeRoutes, passwordChange) {
+		t.Errorf("passwordChangeRoutes = %v, want %v", passwordChangeRoutes, passwordChange)
+	}
+}
+
+// routeRequest is a request that reaches one registered pattern.
+type routeRequest struct{ pattern, method, path string }
+
+var placeholder = regexp.MustCompile(`\{[^}]+\}`)
+
+// requestPerRoute returns one request for every route of the router, with an
+// ID for each placeholder. A mux without the middleware confirms that the
+// request reaches exactly this pattern: a path that matches nothing is
+// refused as well and would prove nothing about the route.
+func requestPerRoute(t *testing.T) []routeRequest {
+	t.Helper()
+	list := routes(Dependencies{})
+	mux := http.NewServeMux()
+	for _, rt := range list {
+		mux.HandleFunc(rt.pattern, rt.handler)
+	}
+	var requests []routeRequest
+	for _, rt := range list {
+		method, path, _ := strings.Cut(rt.pattern, " ")
+		path = placeholder.ReplaceAllString(path, "6727a1f3c2b4e5d6f7a8b9c0")
+		if _, pattern := mux.Handler(httptest.NewRequest(method, path, nil)); pattern != rt.pattern {
+			t.Fatalf("%s %s reaches %q, want %q", method, path, pattern, rt.pattern)
+		}
+		requests = append(requests, routeRequest{rt.pattern, method, path})
+	}
+	if len(requests) == 0 {
+		t.Fatal("no routes, the test would prove nothing")
+	}
+	return requests
 }
 
 // The user the middleware found is the one the handler sees.
