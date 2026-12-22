@@ -78,7 +78,8 @@ Done when: tests cover the corrections, the date bounds and deleting from an ope
 The backend checks whether each extracted value really appears in the original (verification in docs/API.md). Show this in the entry:
 - At the top a summary such as „5 von 6 Werten im Original gefunden (83 %)“ with the source in plain German (text layer of the PDF, text recognition in the photo, typed text). Without a percentage, show only the sentence.
 - Since 2026-11-22 (wish of 16.11.): no mark for found values; an unconfirmed value gets a red line „Bitte prüfen: nicht im Original gefunden“ (careful wording: not found ≠ wrong); if all are found, the summary says „Alle N Werte im Original gefunden“. Show corrected values together with the correction mark, not twice.
-- Unchecked entries stay neutral, with a short German sentence per reason, for example „Die Prüfung ist auf diesem Server nicht eingerichtet.“ An entry without verification counts as unchecked.
+- Unchecked entries stay neutral, with a short German sentence per reason, for example „Der automatische Abgleich ist auf diesem Server nicht eingerichtet.“ An entry without verification counts as unchecked.
+- Since 2026-12-22: „Abgleich“ is this automatic comparison, „geprüft“ only what the user did. While the entry waits for a review, the icon is red and the reasons (reviewReasons in docs/API.md) stand at their value (also a corrected one) or in the summary, an unknown one as a general sentence. After „Geprüft“ the summary says „Von dir geprüft am …“ and nothing is red.
 - A short explanation behind an info icon. After a correction, show the new verification from the response.
 Done when: the mock covers every source, field status and reason, and tests cover the model, the mock and the display.
 ```

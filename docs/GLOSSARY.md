@@ -364,7 +364,8 @@ Tight places: tab labels about 10 characters, the large button
 | Fehlgeschlagen | Failed | entry status |
 | Bitte prüfen | Please check | entry status |
 | In Ordnung | OK | entry status, screen reader |
-| Geprüft / Nicht geprüft | Checked / Not checked | review button, verification |
+| Geprüft | Checked | only what the user did: the review button, „Als geprüft markiert.“ → „Marked as checked.“; the automatic one is „Abgleich“ |
+| Von dir geprüft am 03.11.2026 | Checked by you on Nov 3, 2026 | card of the comparison, once the user has checked the entry |
 | Alle prüfen (n) | Check all (n) | timeline button |
 | Überspringen | Skip | review series |
 | 2 von 5 | 2 of 5 | title in the review series |
@@ -384,24 +385,28 @@ Tight places: tab labels about 10 characters, the large button
 | Typ korrigieren / Quelle korrigieren | Change type / Change issuer | correction dialogs; a detail: „Hämoglobin korrigieren“ → „Change Hämoglobin“. „korrigieren“ is always „change“, never „correct“ |
 | Korrektur gespeichert. | Change saved. | message after a correction |
 | korrigiert, erkannt: 6,3 | Changed (detected: 6,3) | note below a changed value; „Wert korrigiert …“ / „Einheit korrigiert …“ → „Value changed …“ / „Unit changed …“; „erkannt: nichts“ → „(nothing detected)“ |
-| im Original gefunden / nicht im Original gefunden | found in original / not found in original | after a correction note: „Changed (detected: 6,3) · found in original“ |
-| Bitte prüfen: nicht im Original gefunden | Please check: not found in original | red line below a value |
+| im Original gefunden / nicht im Original gefunden | found in original / not found in original | after a correction note: „Changed (detected: 6,3) · found in original“; “not found” only once the user has checked the entry, before that the red line below the note |
+| Bitte prüfen: nicht im Original gefunden | Please check: not found in original | red line below a value, also below the note of a corrected one, until the user has checked the entry |
+| Nicht im Original gefunden | Not found in original | the same value afterwards, if it is not corrected: a neutral grey line |
+| Bitte prüfen: von zwei KI-Modellen nicht gleich gelesen | Please check: not read the same by two AI models | red line below a value (`read_differently`), until the user has checked the entry |
+| Bitte vergleiche die Werte mit dem Original. | Please compare the values with the original. | card of the comparison while the entry waits for a check; the sentence of each reason: ARB keys `reviewReason…` |
+| durch den Abgleich bestätigt oder von dir geprüft | confirmed by the comparison or checked by you | empty page „Werte im Verlauf“: which values count there. „bestätigt“ covers values read the same by two AI models too; it is said only of this rule, never of a single value. „Rezepte zählen nicht mit.“ → „Prescriptions do not count.“ |
 | Erkannten Wert übernehmen: 6,3 | Use detected value: 6,3 | correction dialogs; „leer“ → „empty“ |
 | (erkannt) | (detected) | the detected type in the type dialog |
 | Datum wählen / Datum entfernen | Choose date / Remove date | document date; „Erkanntes Datum wiederherstellen“ → „Restore detected date“ |
 | Wert leeren / Einheit leeren / Quelle leeren | Clear value / Clear unit / Clear issuer | button in a text field of a correction dialog |
 | Originaldatei öffnen | Open original | entry |
 | Im Original zeigen | Show in original | verification |
-| Prüfung | check | the second reading of the original: „Was bedeutet die Prüfung?“ → „What does the check mean?“, „So prüft Lifelog die Werte“ → „How Lifelog checks the values“; not the user's review („Geprüft“) |
+| Abgleich, abgeglichen | comparison, compared | the automatic second reading of the original (`verification`): „Was bedeutet der Abgleich?“ → „What does the comparison mean?“, „So gleicht Lifelog die Werte ab“ → „How Lifelog compares the values“, „Nicht mit dem Original abgeglichen“ → „Not compared with the original“; since 2026-12-22, before „Prüfung“ / “check”. Never „geprüft“ / “checked”: that is the user |
 | 5 von 6 Werten im Original gefunden (83 %) | 5 of 6 values found in the original (83%) | verification title; „Alle 6 Werte …“ → „All 6 values …“ |
-| Abgleich mit dem Original | Check against original | verification; „Abgleich mit der Textebene des PDF“ → „Check against the PDF's text layer“ |
-| Texterkennung | text recognition | verification: „Abgleich per Texterkennung im Foto“ → „Check by text recognition in the photo“; never „OCR“ in the app |
-| Ohne Markierung: im Original gefunden | No mark: found in original | explanation of the check |
-| KI-Modell | AI model | the models that read a document (Gemini, Claude); in the texts of the check |
+| Abgleich mit dem Original | Compared with the original | verification; „Abgleich mit der Textebene des PDF“ → „Compared with the PDF's text layer“ |
+| Texterkennung | text recognition | verification: „Abgleich per Texterkennung im Foto“ → „Compared using text recognition in the photo“; never „OCR“ in the app |
+| Ohne Markierung: im Original gefunden | No mark: found in original | explanation of the comparison |
+| KI-Modell | AI model | the models that read a document (Gemini, Claude); in the texts of the comparison |
 | Von zwei KI-Modellen gleich gelesen | Read the same by two AI models | neutral grey line below a value that is not found in the original (`source: model`); never „gefunden“, „bestätigt“ or „richtig“ / “found”, “confirmed” or “correct” |
 | 2 weitere Werte von zwei KI-Modellen gleich gelesen | 2 more values read the same by two AI models | line below the verification title; one: „1 weiterer Wert …“ → „1 more value …“ |
-| Grau: von zwei KI-Modellen gleich gelesen | Grey: read the same by two AI models | explanation of the check; only if the entry has such values |
-| Programm: … · Geprüft: … | Program: … · Checked: … | explanation of the check, small line; the program's name is never translated |
+| Grau: von zwei KI-Modellen gleich gelesen | Grey: read the same by two AI models | explanation of the comparison; only if the entry has such values |
+| Programm: … · Abgeglichen: … | Program: … · Compared: … | explanation of the comparison, small line; the program's name is never translated |
 | Eintrag löschen | Delete entry | entry |
 | Eintrag, Originaldatei und Suchabschnitte werden endgültig gelöscht. | The entry, its original file and its search data will be deleted for good. | „Eintrag löschen?“; „Suchabschnitte“ → „search data“, never „chunks“ |
 | Foto aufnehmen | Take photo | upload |
@@ -647,7 +652,7 @@ the text layer of a PDF, or OCR for photos and scans.
 | Prüfquelle (App) | verification source | Dart `VerificationSource` (`pdfText`, `ocr`, `text`, `mixed`, `model`, `unknown`) |
 | nur von zwei Modellen gleich gelesen, nicht im Original gefunden (App) | model confirmed | Dart `FieldCheck.isModelConfirmed`, `Verification.modelConfirmed` (how many) |
 | wirklich im Original gefunden (App) | found in original | Dart `FieldCheck.isFoundInOriginal`, `Verification.foundInOriginal` (how many: `confirmed` without those of the models) |
-| Grund, warum nicht geprüft (App) | verification reason | Dart `VerificationReason` (one value per `reason`, plus `unknown`) |
+| Grund, warum nicht abgeglichen (App) | verification reason | Dart `VerificationReason` (one value per `reason`, plus `unknown`) |
 | Status eines Felds (App) | field check status | Dart `FieldCheckStatus` (`confirmed`, `unconfirmed`, `correctedConfirmed`, `correctedUnconfirmed`, `unknown`) |
 | Fundstelle in einer Datei / in einem Text-Import (App) | page location / text location | Dart `PageLocation`, `TextLocation` (both a `Location`) |
 | Fundstelle im Original zeigen, Sprung ins Original (App) | show in original | Dart `OriginalLocationScreen`; `app/lib/screens/original_location_screen.dart`; screen reader hint from the ARB key `verificationShowInOriginal` („Im Original zeigen“; before: `showInOriginalHint`); the button and tooltip „Ganzes Original öffnen“ from the ARB key `originalOpenWhole` (before: the constant `openWholeOriginalLabel`) |
@@ -666,10 +671,10 @@ the text layer of a PDF, or OCR for photos and scans.
 | Grenzen der Markierung (App) | — | Dart `maxMarkedSegments`, `minScoreShare`, `maxMarkedShare` |
 | stark markierte Fundstellen in der Textansicht (App) | strong locations | Dart `TextLocationView.strongLocations` |
 | Mock-Foto mit Wortblöcken, Layout einer Mock-Seite (App) | mock photo, mock layout | Dart `createMockPhoto`, `MockLayout` (`pdfA4`, `photo`) |
-| geprüft / nicht geprüft | `checked` / `unchecked` | |
+| abgeglichen / nicht abgeglichen | `checked` / `unchecked` | `verification.status`; not the review by the user (`reviewedAt`) |
 | bestätigt / unbestätigt | `confirmed` / `unconfirmed` | |
 | korrigiert und bestätigt / korrigiert und unbestätigt | `corrected_confirmed` / `corrected_unconfirmed` | |
-| Grund (warum nicht geprüft) | reason | |
+| Grund (warum nicht abgeglichen) | reason | |
 | Übereinstimmung in Prozent | match percent | `matchPercent` |
 | Prüfquelle | source: `pdf_text` (text layer), `ocr`, `text` (text import), `mixed` (entry only), `model` (field only, since 2026-12-12: not in the original, but a second reading model read the same) | `Source` |
 | Programme mit Version und Sprache (Anzeige) | engine | `OCRResult.Engine` |
@@ -1020,7 +1025,8 @@ the Dart names below are those in the code.
 | Warteschlange, Verarbeitung im Backend | queue, worker | `service.UploadWorker` (`NewUploadWorker`, `Run`), `service.MaxAttempts` (3), `service.WorkerPoll` (30 s); store `ClaimNextEntry` (the only store function across users), `CompleteEntry`, `FailEntry` (`store/queue.go`); BSON `queuedAt`, `attempts`, `lockedUntil` | |
 | erneut verarbeiten | retry | `POST /entries/{id}/retry`; Go `Uploader.Retry`, store `RetryEntry`, api `Retrier` | „Erneut versuchen“ |
 | Eintrag noch nicht gelesen / nicht fehlgeschlagen (Fehlercodes) | entry not ready / not failed | `409 ENTRY_NOT_READY`, `409 ENTRY_NOT_FAILED`; Go `api.CodeEntryNotReady`, `api.CodeEntryNotFailed` | „Dieser Eintrag wird noch verarbeitet.“, „Dieser Eintrag konnte nicht verarbeitet werden.“, „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
-| Prüfung nötig | needs review | `needsReview`; Go `core.NeedsReview` (computed on every read; `core.EntrySummary.NeedsReview` for the short form) | „Bitte prüfen“ |
+| Prüfung nötig | needs review | `needsReview`; Go `core.NeedsReview` (computed on every read; `core.EntrySummary.NeedsReview` for the short form); Dart `needsReview`, `needsOpenReview` | „Bitte prüfen“ |
+| Grund, warum eine Prüfung nötig ist | review reason | `reviewReasons[]` (`reason`, `field`; full entry only): `not_checked`, `not_found`, `read_differently`, `more_values`, `no_second_reading`, `older_check`, `nothing_recognized`; Go `core.ReviewReason`, `core.ReviewReasons` (the one place for the rules), constants `core.ReviewNotChecked` …; Dart `ReviewReason`, `ReviewReasonKind` (plus `unknown`), `Entry.reviewReasons` (`null` from an older backend), `Entry.isReadDifferently`, `reviewReasonTexts` and `reviewRequestText` (`screens/verification_view.dart`) | the lines and sentences under [UI terms](#ui-terms-2026-12-04), ARB keys `reviewReason…`, `verificationReadDifferentlyLabel` |
 | als geprüft markieren, Zeitpunkt der Prüfung | review, reviewed at | `PUT /entries/{id}/review`; `reviewedAt`; Go `Corrector.Review`, store `MarkReviewed`, api `Reviewer` | „Geprüft“ |
 | Status-Symbol in der Zeitleiste | status icon | size from the „Symbolgröße“ (24, 32 or 40 dp; also in the entry screen and the review series since 2026-12-03); Dart `EntryStatusIcon`, `EntryStatusKind` (`.processing`, `.failed`, `.review`, `.ok`), `statusFailedColor`, `statusReviewColor`, `statusOkColor` (`widgets/status_icon.dart`); orange (!) and red (X) in a filled circle (something to do), „In Ordnung“ only a small muted green check without a circle (`okCheckRatio` 2/3 of the space, contrast at least 3:1 to every surface; since 2026-12-03), Ladekreis (with „Animationen entfernen“ a still hourglass) | screen reader texts „In Ordnung“, „Bitte prüfen“, „Fehlgeschlagen“, „Wird verarbeitet“ |
 | Symbolgröße (Einstellung) | icon size | Dart `IconSize` (`.normal` 24, `.large` 32, `.extraLarge` 40; the check of „In Ordnung“ two thirds), `DisplaySettings`, `DisplaySettingsScope` (above the MaterialApp, a change applies at once), `DisplaySettingsStore`, `FileDisplaySettingsStore` (`display_settings.json` in the application support folder, per device, kept after logout); `settings/display_settings.dart`; in the entry screen key `entryStatus` (app bar, read entries) | „Symbolgröße“, „Normal“, „Groß“, „Sehr groß“ |
