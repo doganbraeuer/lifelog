@@ -200,6 +200,8 @@ Map<String, dynamic> checkEntry(
     'total': total,
     'matchPercent': total == 0 ? null : (confirmed * 100 / total).round(),
     'fields': fields,
+    // Stored, not in the response (`entryView`).
+    'nameRowRule': rowRule,
     'crossCheck': ?crossCheck,
   };
 }

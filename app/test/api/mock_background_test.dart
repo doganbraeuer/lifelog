@@ -449,7 +449,13 @@ void main() {
               ..['verification']['source'] = source;
         expect(needsReviewFor(from('ocr')), isTrue);
         expect(needsReviewFor(from('mixed')), isTrue);
-        expect(needsReviewFor(from('pdf_text')), isFalse);
+        expect(needsReviewFor(from('pdf_text')), isTrue);
+        expect(
+          needsReviewFor(
+            from('pdf_text')..['verification']['nameRowRule'] = true,
+          ),
+          isFalse,
+        );
       },
     );
 
