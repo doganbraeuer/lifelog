@@ -151,7 +151,8 @@ func TestBuildAnswer(t *testing.T) {
 	if a := BuildAnswer("Hb 14,2 g/dl [1,\u00A02].", sources, "de"); !a.Found || len(a.Sources) != 2 {
 		t.Errorf("non-breaking space in the reference: %+v", a)
 	}
-	// An answer with references stays as the model wrote it, in any language.
+	// An answer whose references all have a source stays as the model wrote
+	// it, in any language.
 	if a := BuildAnswer("Your haemoglobin was 14.2 g/dl [1].", sources, "en"); !a.Found || len(a.Sources) != 1 {
 		t.Errorf("en answer = %+v", a)
 	}

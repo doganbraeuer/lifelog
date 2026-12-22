@@ -3,8 +3,10 @@ package core
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -145,6 +147,109 @@ func ParseCitations(text string, count int) []int {
 	return numbers
 }
 
+// dropMissingReferences takes references without a source out of the text:
+// numbers outside 1 to count, a mistake of the model. A list keeps its valid
+// numbers: "[1, 4]" with 3 sources becomes "[1]". A reference without any
+// valid number goes only where missingReferenceEnds allows it, with the
+// spaces before it; everywhere else it stays, because without it the text
+// could say something else ("12 [4]34" must not become "1234").
+//
+// It works from the last reference to the first, so that "[4] [5]." goes
+// completely. If the text then contains any reference other than those that
+// were meant to stay, the model's text comes back unchanged: without [9],
+// "[2[9]\n,3]" would be a reference to 2 and 3 that the model never wrote.
+func dropMissingReferences(text string, count int) string {
+	refs := citation.FindAllStringIndex(text, -1)
+	kept := []string{} // from the last to the first
+	rest := ""         // the cleaned text from end on
+	end := len(text)
+	for _, ref := range slices.Backward(refs) {
+		rest = text[ref[1]:end] + rest
+		end = ref[0]
+
+		reduced := validReference(text[ref[0]:ref[1]], count)
+		if reduced == "" && !missingReferenceEnds(rest) {
+			reduced = text[ref[0]:ref[1]]
+		}
+		if reduced != "" {
+			kept = append(kept, reduced)
+			rest = reduced + rest
+			continue
+		}
+		switch {
+		case end == 0 || text[end-1] == '\n':
+			rest = strings.TrimLeft(rest, " ")
+		case strings.HasPrefix(rest, "["):
+			// The space before it now separates the next bracket.
+		default:
+			end = len(strings.TrimRight(text[:end], " "))
+		}
+	}
+	cleaned := text[:end] + rest
+
+	slices.Reverse(kept)
+	if !slices.Equal(citation.FindAllString(cleaned, -1), kept) {
+		return text
+	}
+	return cleaned
+}
+
+// validReference reduces a reference to its numbers from 1 to count, "" if
+// there is none. With valid numbers only, it stays exactly as written.
+func validReference(ref string, count int) string {
+	numbers := citationNumber.FindAllString(ref, -1)
+	valid := make([]string, 0, len(numbers))
+	for _, digits := range numbers {
+		if n, err := strconv.Atoi(digits); err == nil && n >= 1 && n <= count {
+			valid = append(valid, digits)
+		}
+	}
+	switch len(valid) {
+	case 0:
+		return ""
+	case len(numbers):
+		return ref
+	}
+	return "[" + strings.Join(valid, ", ") + "]"
+}
+
+// missingReferenceEnds tells whether a reference without a source can go,
+// judged by the text after it (rest):
+//
+//   - the end or a line break,
+//   - closing punctuation and then the end, a line break, or spaces and a
+//     visible character that is no digit ("14,2 [4]. Danach"),
+//   - spaces and a letter ("14,2 [4] mg"),
+//   - the next bracket, with or without spaces.
+//
+// Only U+0020 counts as a space here. Anything else (a digit, a sign, a
+// quote, another or an invisible space) could join with the text before the
+// reference.
+func missingReferenceEnds(rest string) bool {
+	if atLineEnd(rest) {
+		return true
+	}
+	if after := strings.TrimLeft(rest, ".,;:!?)"); after != rest {
+		if atLineEnd(after) {
+			return true
+		}
+		next := strings.TrimLeft(after, " ")
+		r, _ := utf8.DecodeRuneInString(next)
+		return next != after && unicode.IsPrint(r) && !unicode.IsNumber(r)
+	}
+	next := strings.TrimLeft(rest, " ")
+	if strings.HasPrefix(next, "[") {
+		return true
+	}
+	r, _ := utf8.DecodeRuneInString(next)
+	return next != rest && unicode.IsLetter(r)
+}
+
+// atLineEnd: a carriage return alone is no line break, it may be invisible.
+func atLineEnd(rest string) bool {
+	return rest == "" || strings.HasPrefix(rest, "\n") || strings.HasPrefix(rest, "\r\n")
+}
+
 // BuildAnswer turns the language model's text into the answer for the app.
 //
 // Rule (CLAUDE.md: "always with sources"): if the text refers to none of the
@@ -152,6 +257,10 @@ func ParseCitations(text string, count int) []int {
 // This also covers the case where the model writes the fixed sentence
 // itself. Otherwise Sources contains exactly the cited sources, in the order
 // of their numbers.
+//
+// References without a source leave the text where that is safe
+// (dropMissingReferences). That changes neither the sources nor what counts
+// as "nothing found".
 func BuildAnswer(text string, sources []Source, lang string) Answer {
 	cited := ParseCitations(text, len(sources))
 	if len(cited) == 0 {
@@ -167,5 +276,6 @@ func BuildAnswer(text string, sources []Source, lang string) Answer {
 			used = append(used, s)
 		}
 	}
-	return Answer{Text: strings.TrimSpace(text), Found: true, Sources: used}
+	cleaned := dropMissingReferences(strings.TrimSpace(text), len(sources))
+	return Answer{Text: strings.TrimSpace(cleaned), Found: true, Sources: used}
 }

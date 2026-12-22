@@ -54,7 +54,8 @@ func NewAsker(s QuestionStore, e llm.Embedder, a llm.Answerer, usage UsageCounte
 //     model.
 //  7. Otherwise: language model with the question and numbered sources.
 //  8. Second layer: core.BuildAnswer. Without a valid reference the answer
-//     counts as "nothing found".
+//     counts as "nothing found"; references without a source leave the
+//     text where that is safe.
 //
 // Answer and fixed sentence come in the language of the request
 // (core.LanguageOf: Accept-Language, without it German). The search does
