@@ -94,8 +94,10 @@ upload and the last answer are kept when switching.
 
 **Mock mode:** without `--dart-define=API_BASE_URL=…` the app uses built-in
 sample data (`MockApiClient`) and shows a „Mock“ badge, so nobody mistakes
-sample data for real results. With `API_BASE_URL` it talks to the backend
-(e.g. `http://10.0.2.2:8080` from the Android emulator).
+sample data for real results. Its answers to questions come in the
+app's language (since 2026-12-22); the sample documents and the sample
+recording stay German. With `API_BASE_URL` it talks to the backend (e.g.
+`http://10.0.2.2:8080` from the Android emulator).
 
 ---
 

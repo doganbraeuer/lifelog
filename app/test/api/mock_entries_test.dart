@@ -91,6 +91,20 @@ void main() {
       );
     });
 
+    test('an empty parameter is its default, as in the backend', () async {
+      final mock = fastMock();
+      final list = await mock.listEntriesWithParameters({
+        'module': '',
+        'sort': '',
+        'order': '',
+        'status': '',
+      });
+      expect(
+        [for (final e in list) e.id],
+        [for (final e in await mock.listEntries(module: 'health')) e.id],
+      );
+    });
+
     test('without entries an empty list', () async {
       expect(
         await fastMock(withSampleData: false).listEntries(module: 'health'),

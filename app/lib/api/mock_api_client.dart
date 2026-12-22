@@ -30,8 +30,55 @@ import 'mock/mock_time_zones.dart';
 import 'mock/mock_verification.dart';
 import 'timeline_sort.dart';
 
-/// Answer without a hit, literally from docs/API.md.
+/// The German answer without a hit, literally from docs/API.md.
 const notFoundAnswer = 'Dazu finde ich nichts in deinen Dokumenten.';
+
+/// What the mock writes itself in an answer, per language. The same
+/// languages as in the backend (core/language.go).
+typedef _AnswerTexts = ({
+  /// The fixed sentence for „nothing found“, word for word as there.
+  String notFound,
+
+  /// The sentence around the excerpt of a hit.
+  String Function(
+    String type,
+    String? issuer,
+    PlainDate? date,
+    String excerpt,
+    int number,
+  )
+  hit,
+});
+
+final _answerTexts = <String, _AnswerTexts>{
+  'de': (
+    notFound: notFoundAnswer,
+    hit: (type, issuer, date, excerpt, number) {
+      final byIssuer = issuer == null ? '' : ' von $issuer';
+      final onDate = date == null ? '' : ' vom ${date.display}';
+      return 'Im Dokument „$type“$byIssuer$onDate steht: '
+          '$excerpt [$number].';
+    },
+  ),
+  'en': (
+    notFound: "I can't find anything about that in your documents.",
+    hit: (type, issuer, date, excerpt, number) {
+      final byIssuer = issuer == null ? '' : ' from $issuer';
+      final onDate = date == null ? '' : ', dated ${_englishDate(date)},';
+      return 'The document “$type”$byIssuer$onDate says: '
+          '$excerpt [$number].';
+    },
+  ),
+};
+
+/// `Oct 14, 2026`, as the backend writes dates in an English answer.
+String _englishDate(PlainDate date) {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${months[date.month - 1]} ${date.day}, ${date.year}';
+}
 
 /// An in-memory backend that behaves like docs/API.md: same sorting, same
 /// correction rules, same error codes. That way switching to the real
@@ -103,6 +150,7 @@ class MockApiClient implements ApiClient {
     this.backgroundDelay,
     DateTime Function()? clock,
     ModuleCatalog? catalog,
+    this._language,
   }) : _clock = clock ?? (() => DateTime.now().toUtc()),
        _catalog = catalog ?? ModuleCatalog.defaults() {
     if (withSampleData) {
@@ -142,9 +190,21 @@ class MockApiClient implements ApiClient {
   /// Allowed types per module, as the backend checks them too.
   final ModuleCatalog _catalog;
 
-  /// German texts for the contents the mock writes itself (answers); the
-  /// mock's contents are never translated.
-  static final _german = lookupAppLocalizations(const Locale('de'));
+  /// The tag of the app's language, as [HttpApiClient] sends it in
+  /// `Accept-Language`: read anew for each question. Without it the mock
+  /// answers in German, as the backend does without the header.
+  final String Function()? _language;
+
+  /// The language of an answer, as the backend picks it (api/language.go)
+  /// for the one tag the app sends: only the base language counts (`de-AT`
+  /// is `de`), and a language without [_answerTexts] gets English.
+  String get _answerLanguage {
+    final tag = _language?.call().trim() ?? '';
+    if (tag.isEmpty) return 'de';
+    final base = tag.split(RegExp('[-_]')).first.toLowerCase();
+    return _answerTexts.containsKey(base) ? base : 'en';
+  }
+
   final _entries = <String, Map<String, dynamic>>{};
   final _files = <String, Uint8List>{};
 
@@ -218,15 +278,7 @@ class MockApiClient implements ApiClient {
     Map<String, String> parameter,
   ) async {
     await _wait(delay);
-    final module = parameter['module'] ?? '';
-    if (!_isKnownModule(module)) {
-      throw ApiException(
-        httpStatus: 400,
-        code: ErrorCode.invalidParameter,
-        message: _unknownModule,
-        details: {'parameter': 'module', 'value': module},
-      );
-    }
+    final chosen = _checkModuleParameter(parameter['module'] ?? '');
     final sort = _enumParameter(
       parameter,
       'sort',
@@ -249,7 +301,6 @@ class MockApiClient implements ApiClient {
       'Unbekannter Status. Erlaubt sind ready und all.',
     );
     _runWorker();
-    final chosen = _moduleOrDefault(module);
     // Without status=all only read entries, as before background uploads.
     // Those that are not ready come first (timeline_sort.dart, rule 0).
     return sortTimeline(
@@ -276,11 +327,26 @@ class MockApiClient implements ApiClient {
   static String _moduleOrDefault(String module) =>
       module.isEmpty ? 'health' : module;
 
-  /// Every module from the catalog is known. (In the prototype the real
-  /// backend only knows `health`; but the app does not request other
-  /// modules at all while they are inactive.)
+  /// Every module from the catalog is known. The real backend only knows
+  /// `health` so far and refuses the others (and its message names the
+  /// allowed modules). On purpose: the app does not request other modules
+  /// while they are inactive, and the mock can show one that is active.
   bool _isKnownModule(String module) =>
       _catalog.byId(_moduleOrDefault(module)) != null;
+
+  /// Checks the module in the query of a GET request: an unknown one
+  /// results in `400 INVALID_PARAMETER`. Returns the valid module ID.
+  String _checkModuleParameter(String module) {
+    if (!_isKnownModule(module)) {
+      throw ApiException(
+        httpStatus: 400,
+        code: ErrorCode.invalidParameter,
+        message: _unknownModule,
+        details: {'parameter': 'module', 'value': module},
+      );
+    }
+    return _moduleOrDefault(module);
+  }
 
   /// Checks the module for upload, text import and question: an unknown one
   /// results in `400 INVALID_REQUEST`. Returns the valid module ID.
@@ -328,8 +394,9 @@ class MockApiClient implements ApiClient {
     T defaultValue,
     String message,
   ) {
-    final value = parameter[name];
-    if (value == null) return defaultValue;
+    // Missing or empty: the default, as in the backend.
+    final value = parameter[name] ?? '';
+    if (value.isEmpty) return defaultValue;
     for (final w in values) {
       if (w.name == value) return w;
     }
@@ -1184,11 +1251,13 @@ class MockApiClient implements ApiClient {
   Future<List<Series>> listSeries({required String module}) async {
     await _wait(delay);
     _runWorker();
-    return mockSeries(_entries.values, _checkModule(module));
+    return mockSeries(_entries.values, _checkModuleParameter(module));
   }
 
   @override
   Future<Answer> ask(String question, {required String module}) async {
+    // Before the wait: the real client sends the language with the request.
+    final language = _answerLanguage;
     await _wait(delay);
     // As in the backend: check the question first, then the module.
     if (question.trim().isEmpty) {
@@ -1234,8 +1303,9 @@ class MockApiClient implements ApiClient {
         if (score > 0) hits.add((score, json, line.trim()));
       }
     }
+    final texts = _answerTexts[language]!;
     if (hits.isEmpty) {
-      return const Answer(answer: notFoundAnswer, found: false, sources: []);
+      return Answer(answer: texts.notFound, found: false, sources: const []);
     }
 
     // At most two chunks with the best score.
@@ -1243,6 +1313,7 @@ class MockApiClient implements ApiClient {
     final best = hits.where((t) => t.$1 == hits.first.$1).take(2);
     final sources = <Source>[];
     final sentences = <String>[];
+    final names = lookupAppLocalizations(Locale(language));
     for (final (_, json, excerpt) in best) {
       final summary = EntrySummary.fromJson(json);
       // Only ready entries are searched, and they always have a type.
@@ -1259,16 +1330,15 @@ class MockApiClient implements ApiClient {
           excerpt: excerpt,
         ),
       );
-      final byIssuer = summary.issuer == null ? '' : ' von ${summary.issuer}';
-      final onDate = summary.documentDate == null
-          ? ''
-          : ' vom ${summary.documentDate!.display}';
-      // The mock's answers stay German, like the model's answers so far.
-      final typeName = _catalog.typeName(_german, summary.module, type);
+      // The excerpt stays as it is in the document.
       sentences.add(
-        'Im Dokument „$typeName“$byIssuer$onDate '
-        'steht: '
-        '$excerpt [$number].',
+        texts.hit(
+          _catalog.typeName(names, summary.module, type),
+          summary.issuer,
+          summary.documentDate,
+          excerpt,
+          number,
+        ),
       );
     }
     return Answer(answer: sentences.join(' '), found: true, sources: sources);
@@ -1279,7 +1349,8 @@ class MockApiClient implements ApiClient {
   static Iterable<String> _words(String text) =>
       _wordPattern.allMatches(text.toLowerCase()).map((m) => m[0]!);
 
-  // German on purpose: the questions are German user input.
+  // German on purpose, like the sample documents: filler words of a German
+  // question would hit lines that say nothing about it.
   static const _stopWords = {
     'aber',
     'alle',
@@ -1333,8 +1404,9 @@ class MockApiClient implements ApiClient {
   // POST /transcriptions and GET /status
   // ---------------------------------------------------------------------
 
-  /// Fixed sample text instead of a speech recognition. German on purpose:
-  /// it stands for what a user says. It has numbers with units, so that
+  /// Fixed sample text instead of a speech recognition. It stands for what a
+  /// user says, so it is in the language of the recording (German), whatever
+  /// language the app has. It has numbers with units, so that
   /// their marks in the app can be seen (`widgets/quantity_highlight.dart`).
   static const sampleTranscript =
       'Notiz vom 12.11.2026 nach dem Arzttermin. Kniegelenk rechts, '

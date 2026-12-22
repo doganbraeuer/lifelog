@@ -12,7 +12,7 @@ const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 /// [baseUrl] and [client] only exist for tests.
 ///
 /// [language] returns the tag of the app's language for the header
-/// `Accept-Language` of the real backend; the mock does not need it.
+/// `Accept-Language` of the real backend; the mock answers in it too.
 ApiClient createApiClient({
   String baseUrl = apiBaseUrl,
   String Function()? language,
@@ -20,6 +20,6 @@ ApiClient createApiClient({
 }) {
   final url = baseUrl.trim();
   return url.isEmpty
-      ? MockApiClient()
+      ? MockApiClient(language: language)
       : HttpApiClient(baseUrl: url, client: client, language: language);
 }

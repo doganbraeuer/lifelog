@@ -35,10 +35,14 @@ void main() {
     expect(sent, 'en');
   });
 
-  test('without API_BASE_URL the language is not needed: mock', () {
+  test('without API_BASE_URL: the mock answers in the language', () async {
+    final api = createApiClient(baseUrl: '', language: () => 'en');
+    expect(api, isA<MockApiClient>());
+    await api.login('admin', MockApiClient.mockAdminPassword);
+    final answer = await api.ask('Wetter in Paris', module: 'health');
     expect(
-      createApiClient(baseUrl: '', language: () => 'en'),
-      isA<MockApiClient>(),
+      answer.answer,
+      "I can't find anything about that in your documents.",
     );
   });
 
