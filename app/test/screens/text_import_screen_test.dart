@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/api_client.dart' show maxTextLength;
 import 'package:lifelog/api/mock/mock_data.dart' show sampleCount;
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/screens/entry_screen.dart';
@@ -79,6 +80,52 @@ void main() {
     await tester.enterText(textField(), lines(95000));
     await tester.pump();
     expect(find.text('95.000 / 100.000'), findsOneWidget);
+  });
+
+  for (final extra in ['', 'x']) {
+    final length = maxTextLength + extra.length;
+    testWidgets('text import counts code points in a paste of $length', (
+      tester,
+    ) async {
+      await openTextField(tester, fastMock());
+      // Keep lines short. The final accent and skin tone each count too.
+      const end = 'e\u0301👍🏽';
+      final prefix = ('abcdefghi\n' * (maxTextLength ~/ 10 + 1)).substring(
+        0,
+        maxTextLength - end.runes.length,
+      );
+      await tester.enterText(textField(), '$prefix$end$extra');
+      await tester.pump();
+
+      final value = tester.widget<TextField>(textField()).controller!.text;
+      expect(value.runes.length, maxTextLength);
+      expect(value.endsWith(end), isTrue);
+      final counter = find.textContaining(RegExp(r'^[\d.]+ / 100\.000$'));
+      expect(tester.widget<Text>(counter).data, '100.000 / 100.000');
+    });
+  }
+
+  testWidgets('an overlong transcript stays editable but cannot be sent', (
+    tester,
+  ) async {
+    await openTextField(tester, fastMock());
+    // Dictation updates the controller directly, bypassing input formatters.
+    final controller = tester.widget<TextField>(textField()).controller!;
+    final long = 'abcdefghi\n' * (maxTextLength ~/ 10) + 'ab';
+    controller.text = long;
+    await tester.pump();
+    expect(controller.text.length, maxTextLength + 2);
+    expect(button(tester, importButton()).onPressed, isNull);
+    expect(find.text(de.errorTextTooLong), findsOne);
+
+    await tester.enterText(textField(), long.substring(1));
+    await tester.pump();
+    expect(controller.text.length, maxTextLength + 1);
+    expect(controller.text.endsWith('ab'), isTrue);
+    await tester.enterText(textField(), long.substring(2));
+    await tester.pump();
+    expect(button(tester, importButton()).onPressed, isNotNull);
+    expect(find.text(de.errorTextTooLong), findsNothing);
   });
 
   testWidgets('importing text: the entry opens, the original file is the '

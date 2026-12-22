@@ -13,6 +13,7 @@ import '../model/server_status.dart';
 import '../platform/file_chooser.dart';
 import '../platform/voice_recorder.dart';
 import '../uploads/upload_queue.dart';
+import '../widgets/code_point_limit.dart';
 import '../widgets/motion.dart';
 import '../widgets/file_name_text.dart';
 import '../widgets/mock_banner.dart';
@@ -101,6 +102,7 @@ class _UploadScreenState extends State<UploadScreen> {
 
   /// `true` while the text field for the text import is open.
   var _textMode = false;
+  final _limit = CodePointLimit(maxTextLength);
   final _text = QuantityHighlightController();
 
   /// `true` while recording or transcribing a spoken note. Only in the text
@@ -293,9 +295,13 @@ class _UploadScreenState extends State<UploadScreen> {
     _error = null;
   });
 
+  // Dictation updates the controller directly, bypassing input formatters.
+  bool get _canImport =>
+      _text.text.trim().isNotEmpty && _limit.count(_text.text) <= maxTextLength;
+
   Future<void> _importText() async {
+    if (!_canImport) return;
     final text = _text.text;
-    if (text.trim().isEmpty) return;
     // Close the keyboard. Unfocus the field itself, not the scope: a scope
     // would remember the field and give the focus back later.
     FocusManager.instance.primaryFocus?.unfocus();
@@ -476,7 +482,7 @@ class _UploadScreenState extends State<UploadScreen> {
               Expanded(
                 flex: 2,
                 child: FilledButton.icon(
-                  onPressed: _text.text.trim().isEmpty ? null : _importText,
+                  onPressed: _canImport ? _importText : null,
                   icon: Icon(retry ? Icons.refresh : Icons.cloud_upload),
                   label: Text(
                     retry
@@ -610,6 +616,7 @@ class _UploadScreenState extends State<UploadScreen> {
   /// field, and an empty suffixIcon keeps the text clear of it.
   Widget _textField() {
     final l10n = context.l10n;
+    final length = _limit.count(_text.text);
     // Switched off on the server: no microphone at all. Otherwise only
     // usable when /status says the speech recognition answers.
     final microphone = _speech != SpeechStatus.off;
@@ -628,11 +635,15 @@ class _UploadScreenState extends State<UploadScreen> {
               // which on a phone could not be scrolled down (16.11.).
               minLines: 6,
               maxLines: null,
-              maxLength: maxTextLength,
-              buildCounter: _textCounter,
+              inputFormatters: [_limit],
               keyboardType: TextInputType.multiline,
               decoration: InputDecoration(
                 labelText: l10n.uploadTextLabel,
+                counterText: _textCounter(length),
+                errorText: length > maxTextLength
+                    ? l10n.errorTextTooLong
+                    : null,
+                errorMaxLines: 3,
                 hintText: canRecord
                     ? l10n.uploadTextHintDictation
                     : l10n.uploadTextHint,
@@ -663,23 +674,10 @@ class _UploadScreenState extends State<UploadScreen> {
   /// The counter under „Dokumentinhalt“: only from 90 % of the limit on,
   /// with thousands separators („95.000 / 100.000“). Below that it said
   /// nothing useful and drew the eye away from the text.
-  Widget? _textCounter(
-    BuildContext context, {
-    required int currentLength,
-    required bool isFocused,
-    required int? maxLength,
-  }) {
-    if (maxLength == null || currentLength < maxLength * 0.9) return null;
-    final theme = Theme.of(context);
-    // A custom counter gets no style from the field; this is the style of
-    // the default one.
-    return Text(
-      '${formatLocalizedAmount(currentLength.toDouble(), context.appLocale)} / '
-      '${formatLocalizedAmount(maxLength.toDouble(), context.appLocale)}',
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
-    );
+  String? _textCounter(int length) {
+    if (length < maxTextLength * 0.9) return null;
+    return '${formatLocalizedAmount(length.toDouble(), context.appLocale)} / '
+        '${formatLocalizedAmount(maxTextLength.toDouble(), context.appLocale)}';
   }
 
   /// The chosen files with a thumbnail, name, size and an X each; below
