@@ -40,6 +40,22 @@ type User struct {
 	// checked by CheckTimeZone. "" = never set; counts as DefaultTimeZone
 	// (UserTimeZone).
 	TimeZone string
+	// PasswordVersion goes up by one with every new password, in the same
+	// write as the hash. 0 = no new password since the field exists.
+	PasswordVersion int
+	// PasswordSessionID is the session that made the last password change
+	// itself; it stays logged in (AcceptsSession). "" = none, also after a
+	// reset by cmd/users.
+	PasswordSessionID string
+}
+
+// AcceptsSession: does the session belong to the current password of the
+// account? Either its login checked this password, or it made the change to
+// it. Every other session ends with a new password, whether or not its
+// document has been deleted.
+func (u User) AcceptsSession(s Session) bool {
+	return s.PasswordVersion == u.PasswordVersion ||
+		(u.PasswordSessionID != "" && s.ID == u.PasswordSessionID)
 }
 
 // ProfileChange is the content of PATCH /me (API.md 3.13). nil = the field
@@ -57,6 +73,9 @@ type Session struct {
 	UserID    string
 	CreatedAt time.Time
 	ExpiresAt time.Time
+	// PasswordVersion is User.PasswordVersion as the login read it, together
+	// with the hash it checked. 0 also for a session without the field.
+	PasswordVersion int
 }
 
 // LoginResult is what a successful login returns (API.md 3.10). Token is the
@@ -108,12 +127,13 @@ var (
 	// username, wrong password and disabled account (401 INVALID_CREDENTIALS).
 	ErrInvalidCredentials = errors.New("invalid credentials")
 
-	// ErrUnauthorized: token missing, unknown or expired, or the account is
-	// disabled or gone (401 UNAUTHORIZED).
+	// ErrUnauthorized: token missing, unknown or expired, the account is
+	// disabled or gone, or its password is a new one since the login (401
+	// UNAUTHORIZED).
 	ErrUnauthorized = errors.New("unauthorized")
 
-	// ErrWrongPassword: the current password at a password change is wrong
-	// (400 WRONG_PASSWORD).
+	// ErrWrongPassword: the current password at a password change is wrong,
+	// or another change replaced it meanwhile (400 WRONG_PASSWORD).
 	ErrWrongPassword = errors.New("current password is wrong")
 
 	ErrUserNotFound       = errors.New("user not found")

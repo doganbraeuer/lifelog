@@ -36,6 +36,10 @@ type userDoc struct {
 	// Missing until the app sets a time zone; missing = Europe/Vienna
 	// (API.md 3.12). omitempty: a new account gets no field.
 	TimeZone string `bson:"timeZone,omitempty"`
+	// Both missing until the first new password; missing = 0 and none.
+	// Only ChangePassword and ResetPassword write them.
+	PasswordVersion   int            `bson:"passwordVersion,omitempty"`
+	PasswordSessionID *bson.ObjectID `bson:"passwordSessionId,omitempty"`
 }
 
 type sessionDoc struct {
@@ -47,6 +51,8 @@ type sessionDoc struct {
 	// time has passed. Its background job runs about once a minute, so the
 	// service checks the time itself as well.
 	ExpiresAt time.Time `bson:"expiresAt"`
+	// The password version of the user at the login; missing = 0.
+	PasswordVersion int `bson:"passwordVersion,omitempty"`
 }
 
 type auditDoc struct {
@@ -88,6 +94,10 @@ func (d userDoc) toCore() core.User {
 		t := d.ConsentAt.UTC()
 		consentAt = &t
 	}
+	passwordSessionID := ""
+	if d.PasswordSessionID != nil {
+		passwordSessionID = d.PasswordSessionID.Hex()
+	}
 	return core.User{
 		ID:                 d.ID.Hex(),
 		Username:           d.Username,
@@ -100,16 +110,19 @@ func (d userDoc) toCore() core.User {
 		ConsentVersion:     d.ConsentVersion,
 		ConsentAt:          consentAt,
 		TimeZone:           d.TimeZone,
+		PasswordVersion:    d.PasswordVersion,
+		PasswordSessionID:  passwordSessionID,
 	}
 }
 
 func (d sessionDoc) toCore() core.Session {
 	return core.Session{
-		ID:        d.ID.Hex(),
-		TokenHash: d.TokenHash,
-		UserID:    d.UserID.Hex(),
-		CreatedAt: d.CreatedAt.UTC(),
-		ExpiresAt: d.ExpiresAt.UTC(),
+		ID:              d.ID.Hex(),
+		TokenHash:       d.TokenHash,
+		UserID:          d.UserID.Hex(),
+		CreatedAt:       d.CreatedAt.UTC(),
+		ExpiresAt:       d.ExpiresAt.UTC(),
+		PasswordVersion: d.PasswordVersion,
 	}
 }
 
@@ -138,8 +151,8 @@ func (s *Store) createAccountIndexes(ctx context.Context) error {
 			Options: options.Index().SetName("expires_at_ttl").SetExpireAfterSeconds(0),
 		},
 		{
-			// Password change, disable, revoke and delete remove all
-			// sessions of one user.
+			// Password change and reset delete the older sessions of one
+			// user, disable, revoke and delete all of them.
 			Keys:    bson.D{{Key: "userId", Value: 1}},
 			Options: options.Index().SetName("userId"),
 		},
@@ -209,13 +222,67 @@ func (s *Store) ListUsers(ctx context.Context) ([]core.User, error) {
 	return list, nil
 }
 
-// SetPassword stores a new password hash and mustChangePassword. found is
-// false if the user does not exist (anymore).
-func (s *Store) SetPassword(ctx context.Context, id, passwordHash string, mustChange bool) (found bool, err error) {
-	return s.updateUser(ctx, id, bson.D{
-		{Key: "passwordHash", Value: passwordHash},
-		{Key: "mustChangePassword", Value: mustChange},
+// ChangePassword stores the password hash a user chose, with the next
+// password version, and the session that made the change. One update, and
+// only if the user still has the password version version: of two changes at
+// the same time one succeeds. changed is false if the version is another one
+// or the user does not exist (anymore).
+func (s *Store) ChangePassword(ctx context.Context, id string, version int, passwordHash, sessionID string) (changed bool, err error) {
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return false, core.ErrInvalidID
+	}
+	sid, err := bson.ObjectIDFromHex(sessionID)
+	if err != nil {
+		return false, fmt.Errorf("invalid session ID: %w", err)
+	}
+	return s.newPassword(ctx, bson.D{
+		{Key: "_id", Value: oid},
+		{Key: "passwordVersion", Value: isPasswordVersion(version)},
+	}, bson.D{
+		{Key: "$set", Value: bson.D{
+			{Key: "passwordHash", Value: passwordHash},
+			{Key: "mustChangePassword", Value: false},
+			{Key: "passwordSessionId", Value: sid},
+		}},
+		{Key: "$inc", Value: bson.D{{Key: "passwordVersion", Value: 1}}},
 	})
+}
+
+// ResetPassword stores a password hash set by an administrator (cmd/users),
+// with the next password version, whatever the version was. No session made
+// this change, so none stays logged in. found is false if the user does not
+// exist (anymore).
+func (s *Store) ResetPassword(ctx context.Context, id, passwordHash string, mustChange bool) (found bool, err error) {
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return false, core.ErrInvalidID
+	}
+	return s.newPassword(ctx, bson.D{{Key: "_id", Value: oid}}, bson.D{
+		{Key: "$set", Value: bson.D{
+			{Key: "passwordHash", Value: passwordHash},
+			{Key: "mustChangePassword", Value: mustChange},
+		}},
+		{Key: "$inc", Value: bson.D{{Key: "passwordVersion", Value: 1}}},
+		{Key: "$unset", Value: bson.D{{Key: "passwordSessionId", Value: ""}}},
+	})
+}
+
+func (s *Store) newPassword(ctx context.Context, filter, update bson.D) (bool, error) {
+	res, err := s.users.UpdateOne(ctx, filter, update)
+	if err != nil {
+		return false, fmt.Errorf("store new password: %w", err)
+	}
+	return res.MatchedCount > 0, nil
+}
+
+// isPasswordVersion is the filter for a password version. null also finds a
+// document without the field, which counts as 0.
+func isPasswordVersion(version int) any {
+	if version == 0 {
+		return bson.D{{Key: "$in", Value: bson.A{nil, 0}}}
+	}
+	return version
 }
 
 // SetProfile stores a new display name and/or time zone (both already
@@ -290,11 +357,12 @@ func (s *Store) CreateSession(ctx context.Context, sess core.Session) error {
 		return fmt.Errorf("invalid user ID: %w", err)
 	}
 	_, err = s.sessions.InsertOne(ctx, sessionDoc{
-		ID:        id,
-		TokenHash: sess.TokenHash,
-		UserID:    userID,
-		CreatedAt: sess.CreatedAt.UTC(),
-		ExpiresAt: sess.ExpiresAt.UTC(),
+		ID:              id,
+		TokenHash:       sess.TokenHash,
+		UserID:          userID,
+		CreatedAt:       sess.CreatedAt.UTC(),
+		ExpiresAt:       sess.ExpiresAt.UTC(),
+		PasswordVersion: sess.PasswordVersion,
 	})
 	if err != nil {
 		return fmt.Errorf("create session: %w", err)
@@ -340,9 +408,10 @@ func (s *Store) DeleteSessionsOfUser(ctx context.Context, userID string) (int64,
 	return s.deleteSessions(ctx, bson.D{{Key: "userId", Value: oid}})
 }
 
-// DeleteOtherSessions ends all sessions of a user except keepID (password
-// change: the device that changed it stays logged in).
-func (s *Store) DeleteOtherSessions(ctx context.Context, userID, keepID string) (int64, error) {
+// DeleteOtherSessions deletes the sessions of a user that belong to a
+// password older than version, except keepID, the session that changed it. A
+// login with the new password may already have a session: it stays.
+func (s *Store) DeleteOtherSessions(ctx context.Context, userID, keepID string, version int) (int64, error) {
 	oid, err := bson.ObjectIDFromHex(userID)
 	if err != nil {
 		return 0, fmt.Errorf("invalid user ID: %w", err)
@@ -354,6 +423,8 @@ func (s *Store) DeleteOtherSessions(ctx context.Context, userID, keepID string) 
 	return s.deleteSessions(ctx, bson.D{
 		{Key: "userId", Value: oid},
 		{Key: "_id", Value: bson.D{{Key: "$ne", Value: keep}}},
+		// Not {$lt: version}: that would leave out sessions without the field.
+		{Key: "passwordVersion", Value: bson.D{{Key: "$not", Value: bson.D{{Key: "$gte", Value: version}}}}},
 	})
 }
 

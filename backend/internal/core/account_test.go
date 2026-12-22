@@ -153,3 +153,32 @@ func TestRetryAfterSeconds(t *testing.T) {
 		}
 	}
 }
+
+func TestUser_AcceptsSession(t *testing.T) {
+	cases := map[string]struct {
+		userVersion     int
+		passwordSession string // PasswordSessionID of the user
+		sessionID       string
+		sessionVersion  int
+		want            bool
+	}{
+		"both from before the field":                      {0, "", "s1", 0, true},
+		"login with the current password":                 {3, "", "s1", 3, true},
+		"login with the current password, others changed": {3, "s2", "s1", 3, true},
+		"login with an older password":                    {3, "", "s1", 2, false},
+		"session without the field after a change":        {1, "s2", "s1", 0, false},
+		"the session that made the change":                {1, "s1", "s1", 0, true},
+		"the same, several changes later":                 {4, "s1", "s1", 0, true},
+		"a session without an ID is not the changing one": {1, "", "", 0, false},
+		"a newer version than the user's":                 {0, "", "s1", 2, false},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			u := User{PasswordVersion: c.userVersion, PasswordSessionID: c.passwordSession}
+			s := Session{ID: c.sessionID, PasswordVersion: c.sessionVersion}
+			if got := u.AcceptsSession(s); got != c.want {
+				t.Errorf("AcceptsSession = %v, want %v", got, c.want)
+			}
+		})
+	}
+}

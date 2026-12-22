@@ -224,9 +224,16 @@ func passwordFor(role core.Role, fromStdin bool) (password string, generated boo
 // for the output, the operator for the audit log and a time limit.
 type session struct {
 	db       *store.Store
+	auditLog auditLog // db; a fake in the tests
 	database string
 	operator string
 	ctx      context.Context
+	// out is standard output, warn standard error.
+	out, warn io.Writer
+}
+
+type auditLog interface {
+	WriteAudit(ctx context.Context, e core.AuditEntry) error
 }
 
 func open() (*session, func(), error) {
@@ -254,7 +261,8 @@ func open() (*session, func(), error) {
 		closeAll()
 		return nil, nil, err
 	}
-	return &session{db: db, database: c.MongoDB, operator: operator(), ctx: ctx}, closeAll, nil
+	return &session{db: db, auditLog: db, database: c.MongoDB, operator: operator(), ctx: ctx,
+		out: os.Stdout, warn: os.Stderr}, closeAll, nil
 }
 
 // operator: "<os user>@<computer>" for the audit log.
@@ -271,7 +279,7 @@ func operator() string {
 }
 
 func (s *session) audit(action, target string) error {
-	err := s.db.WriteAudit(s.ctx, core.AuditEntry{
+	err := s.auditLog.WriteAudit(s.ctx, core.AuditEntry{
 		Time: time.Now(), Action: action, TargetUsername: target, Operator: s.operator,
 	})
 	if err != nil {
@@ -330,7 +338,7 @@ func cmdAdd(args []string) error {
 		return err
 	}
 	fmt.Printf("User %s created (role %s, database %q).\n", username, role, s.database)
-	printPassword(role, password, generated)
+	printPassword(s.out, role, password, generated)
 	return s.audit(core.AuditAdd, username)
 }
 
@@ -354,16 +362,16 @@ func createUser(s *session, username, displayName string, role core.Role, passwo
 	return err
 }
 
-func printPassword(role core.Role, password string, generated bool) {
+func printPassword(out io.Writer, role core.Role, password string, generated bool) {
 	if !generated {
-		fmt.Println("Password set from standard input.")
+		fmt.Fprintln(out, "Password set from standard input.")
 	} else if role == core.RoleAdmin {
-		fmt.Printf("Password (shown only this once): %s\n", password)
+		fmt.Fprintf(out, "Password (shown only this once): %s\n", password)
 	} else {
-		fmt.Printf("Start password (shown only this once): %s\n", password)
+		fmt.Fprintf(out, "Start password (shown only this once): %s\n", password)
 	}
 	if mustChangeFor(role) {
-		fmt.Println("The user must change it at the first login.")
+		fmt.Fprintln(out, "The user must change it at the first login.")
 	}
 }
 
@@ -461,19 +469,35 @@ func cmdResetPassword(args []string) error {
 	if err != nil {
 		return err
 	}
-	if found, err := s.db.SetPassword(s.ctx, u.ID, hash, mustChangeFor(u.Role)); err != nil {
+	return s.resetPassword(s.db, u, hash, password, generated)
+}
+
+// passwordStore is what resetPassword changes. Implemented by store.Store.
+type passwordStore interface {
+	ResetPassword(ctx context.Context, id, passwordHash string, mustChange bool) (found bool, err error)
+	DeleteOtherSessions(ctx context.Context, userID, keepID string, version int) (int64, error)
+}
+
+// resetPassword stores the hash and prints the password. From the first
+// write on the old password is gone and no device stays logged in with it,
+// so what follows must not keep the new one from being printed: if the old
+// sessions cannot be deleted, that is only a warning.
+func (s *session) resetPassword(db passwordStore, u core.User, hash, password string, generated bool) error {
+	if found, err := db.ResetPassword(s.ctx, u.ID, hash, mustChangeFor(u.Role)); err != nil {
 		return err
 	} else if !found {
-		return fmt.Errorf("user %q disappeared", username)
+		return fmt.Errorf("user %q disappeared", u.Username)
 	}
-	// After a reset no device stays logged in with the old password.
-	ended, err := s.db.DeleteSessionsOfUser(s.ctx, u.ID)
-	if err != nil {
-		return err
+	// Only sessions older than the new password: a login with it may already
+	// have one. There is no session to keep, so the ID to keep is a new one.
+	if deleted, err := db.DeleteOtherSessions(s.ctx, u.ID, store.NewID(), u.PasswordVersion+1); err != nil {
+		fmt.Fprintf(s.out, "Password of %s reset (role %s, database %q).\n", u.Username, u.Role, s.database)
+		fmt.Fprintf(s.warn, "Warning: the old sessions were not deleted (%v). They are refused all the same.\n", err)
+	} else {
+		fmt.Fprintf(s.out, "Password of %s reset (role %s, database %q); %d old session(s) deleted.\n", u.Username, u.Role, s.database, deleted)
 	}
-	fmt.Printf("Password of %s reset (role %s, database %q); %d session(s) ended.\n", username, u.Role, s.database, ended)
-	printPassword(u.Role, password, generated)
-	return s.audit(core.AuditResetPassword, username)
+	printPassword(s.out, u.Role, password, generated)
+	return s.audit(core.AuditResetPassword, u.Username)
 }
 
 func cmdSetDisabled(args []string, disabled bool) error {

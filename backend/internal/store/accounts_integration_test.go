@@ -69,8 +69,8 @@ func TestIntegrationAccounts_UpdateAndList(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if found, err := s.SetPassword(ctx, a.ID, "$2a$04$other", false); err != nil || !found {
-		t.Fatalf("SetPassword = %v, %v", found, err)
+	if found, err := s.ResetPassword(ctx, a.ID, "$2a$04$other", false); err != nil || !found {
+		t.Fatalf("ResetPassword = %v, %v", found, err)
 	}
 	name, zone := "Erika", "Europe/Lisbon"
 	if found, err := s.SetProfile(ctx, a.ID, &name, nil); err != nil || !found {
@@ -133,7 +133,7 @@ func TestIntegrationAccounts_Sessions(t *testing.T) {
 
 	// Password change on the phone: tablet and laptop end, phone and the
 	// other user stay.
-	n, err := s.DeleteOtherSessions(ctx, u.ID, phone.ID)
+	n, err := s.DeleteOtherSessions(ctx, u.ID, phone.ID, 1)
 	if err != nil || n != 2 {
 		t.Errorf("DeleteOtherSessions = %d, %v; want 2", n, err)
 	}
