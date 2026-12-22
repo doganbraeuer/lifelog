@@ -1379,11 +1379,11 @@
   },
   "errorTooManyAttempts": "Too many failed tries. Please try again in a few minutes.",
   "@errorTooManyAttempts": {
-    "description": "Error message after too many wrong passwords. 'errorWaitMinutes' may follow in the same line."
+    "description": "Error message after too many wrong passwords, if the server does not say how long to wait."
   },
-  "errorWaitMinutes": "{minutes, plural, =1{Please wait about 1 minute.} other{Please wait about {minutes} minutes.}}",
-  "@errorWaitMinutes": {
-    "description": "Added after 'errorTooManyAttempts' when the server says how long to wait, in whole minutes rounded up.",
+  "errorTooManyAttemptsWait": "{minutes, plural, =1{Too many failed tries. Please try again in a few minutes. Please wait about 1 minute.} other{Too many failed tries. Please try again in a few minutes. Please wait about {minutes} minutes.}}",
+  "@errorTooManyAttemptsWait": {
+    "description": "Error message after too many wrong passwords, with the wait the server names, in whole minutes rounded up.",
     "placeholders": {
       "minutes": {
         "type": "int",

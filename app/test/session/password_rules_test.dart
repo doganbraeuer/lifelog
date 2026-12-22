@@ -117,18 +117,4 @@ void main() {
       });
     }
   });
-
-  group('waitHint', () {
-    test('singular for one minute, plural otherwise, rounded up', () {
-      expect(waitHint(de, 1), 'Bitte warte etwa 1 Minute.');
-      expect(waitHint(de, 60), 'Bitte warte etwa 1 Minute.');
-      expect(waitHint(de, 61), 'Bitte warte etwa 2 Minuten.');
-      expect(waitHint(de, 180), 'Bitte warte etwa 3 Minuten.');
-      expect(waitHint(de, 900), 'Bitte warte etwa 15 Minuten.');
-    });
-
-    test('0 seconds still says one minute', () {
-      expect(waitHint(de, 0), 'Bitte warte etwa 1 Minute.');
-    });
-  });
 }

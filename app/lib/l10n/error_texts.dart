@@ -103,7 +103,7 @@ String errorText(AppLocalizations l, ApiException error) {
     ErrorCode.invalidCredentials => l.errorInvalidCredentials,
     ErrorCode.wrongPassword => l.errorWrongPassword,
     ErrorCode.tooManyAttempts => switch (error.retryAfterSeconds) {
-      final seconds? => '${l.errorTooManyAttempts} ${waitHint(l, seconds)}',
+      final seconds? => l.errorTooManyAttemptsWait(_waitMinutes(seconds)),
       null => l.errorTooManyAttempts,
     },
     ErrorCode.limitReached => l.errorLimitReached,
@@ -188,11 +188,8 @@ String newPasswordProblemText(AppLocalizations l, NewPasswordProblem problem) =>
       NewPasswordProblem.mismatch => l.passwordErrorMismatch,
     };
 
-/// The wait after too many failed attempts, in whole minutes rounded up
-/// and at least 1: „Bitte warte etwa 1 Minute.“, „Bitte warte etwa 3
-/// Minuten.“
-String waitHint(AppLocalizations l, int seconds) =>
-    l.errorWaitMinutes((seconds / 60).ceil().clamp(1, 1 << 30));
+/// Seconds in whole minutes, rounded up and at least 1.
+int _waitMinutes(int seconds) => (seconds / 60).ceil().clamp(1, 1 << 30);
 
 /// The German `message` is shown as it is while it says the same in other
 /// words (see the top of this file); every other language gets [own].

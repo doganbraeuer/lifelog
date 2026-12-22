@@ -3,12 +3,15 @@
 // main (7284bcb, backend/internal/api and backend/internal/core) and from
 // the mock, so German stays as it was before the texts moved.
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io' as io;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/http_api_client.dart';
+import 'package:lifelog/l10n/app_localizations.dart';
 import 'package:lifelog/l10n/error_texts.dart';
 import 'package:lifelog/model/entry.dart';
 
@@ -1332,15 +1335,57 @@ void main() {
     });
   });
 
-  group('waitHint', () {
-    test('one minute and three minutes, rounded up, at least one', () {
-      expect(waitHint(de, 1), 'Bitte warte etwa 1 Minute.');
-      expect(waitHint(de, 60), 'Bitte warte etwa 1 Minute.');
-      expect(waitHint(de, 61), 'Bitte warte etwa 2 Minuten.');
-      expect(waitHint(de, 180), 'Bitte warte etwa 3 Minuten.');
-      expect(waitHint(de, 0), 'Bitte warte etwa 1 Minute.');
-      expect(waitHint(en, 1), 'Please wait about 1 minute.');
-      expect(waitHint(en, 180), 'Please wait about 3 minutes.');
+  group('TOO_MANY_ATTEMPTS is one message', () {
+    test('the whole text with the wait stands in one entry of each ARB', () {
+      for (final (file, start, wait) in [
+        ('app_de.arb', 'Zu viele Fehlversuche.', '{minutes} Minuten.'),
+        ('app_en.arb', 'Too many failed tries.', '{minutes} minutes.'),
+      ]) {
+        final arb = jsonDecode(
+          io.File('lib/l10n/$file').readAsStringSync(),
+        ) as Map<String, dynamic>;
+        expect(
+          arb.values.whereType<String>().where(
+            (text) => text.contains(start) && text.contains(wait),
+          ),
+          hasLength(1),
+          reason: file,
+        );
+      }
+    });
+
+    String textFor(AppLocalizations l, int? seconds) => errorText(
+      l,
+      ApiException(
+        code: ErrorCode.tooManyAttempts,
+        message: 'Servertext',
+        details: {'retryAfterSeconds': ?seconds},
+      ),
+    );
+
+    // Character for character the texts from when the code joined two
+    // messages.
+    test('German', () {
+      const start =
+          'Zu viele Fehlversuche. Bitte versuche es in einigen Minuten erneut.';
+      expect(textFor(de, null), start);
+      expect(textFor(de, 0), '$start Bitte warte etwa 1 Minute.');
+      expect(textFor(de, 1), '$start Bitte warte etwa 1 Minute.');
+      expect(textFor(de, 59), '$start Bitte warte etwa 1 Minute.');
+      expect(textFor(de, 60), '$start Bitte warte etwa 1 Minute.');
+      expect(textFor(de, 61), '$start Bitte warte etwa 2 Minuten.');
+      expect(textFor(de, 900), '$start Bitte warte etwa 15 Minuten.');
+    });
+
+    test('English', () {
+      const start = 'Too many failed tries. Please try again in a few minutes.';
+      expect(textFor(en, null), start);
+      expect(textFor(en, 0), '$start Please wait about 1 minute.');
+      expect(textFor(en, 1), '$start Please wait about 1 minute.');
+      expect(textFor(en, 59), '$start Please wait about 1 minute.');
+      expect(textFor(en, 60), '$start Please wait about 1 minute.');
+      expect(textFor(en, 61), '$start Please wait about 2 minutes.');
+      expect(textFor(en, 900), '$start Please wait about 15 minutes.');
     });
   });
 }
