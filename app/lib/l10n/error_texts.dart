@@ -327,6 +327,7 @@ String? _fixedFieldText(
       l.errorFieldInstant,
     ('dueAt', 'unknown_value') => l.errorFieldNoOccurrence,
     ('dueAt', 'in_future') => l.errorFieldFutureOccurrence,
+    ('takenAt', 'out_of_range') => l.errorFieldEarlyTakenAt,
     ('takenAt', 'in_future') => l.errorFieldFutureTakenAt,
     _ => null,
   };

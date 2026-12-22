@@ -1342,6 +1342,26 @@ void main() {
             'in_future',
           ),
           (
+            'dueAt before takenAt range',
+            {
+              ...freeLog('1999-12-31T00:00:00Z'),
+              'dueAt': '2026-11-24T07:00:00Z',
+            },
+            'dueAt',
+            'Termine in der Zukunft können noch nicht eingetragen werden.',
+            'in_future',
+          ),
+          (
+            'takenAt before skipped amount',
+            {
+              ...freeLog('1999-12-31T00:00:00Z', amount: 1),
+              'status': 'skipped',
+            },
+            'takenAt',
+            'Der Zeitpunkt darf nicht vor dem Jahr 2000 liegen.',
+            'out_of_range',
+          ),
+          (
             'takenAt in the future',
             {
               'status': 'done',
@@ -1425,6 +1445,37 @@ void main() {
         expect(error.details['field'], field);
         expect(error.details['reason'], reason);
         expect(errorText(de, error), message, reason: 'shown in German');
+      });
+    }
+
+    for (final (zone, before, midnight) in [
+      ('UTC', '1999-12-31T23:59:59.999Z', '2000-01-01T00:00:00Z'),
+      ('Europe/Vienna', '1999-12-31T22:59:59.999Z', '1999-12-31T23:00:00Z'),
+      ('America/New_York', '2000-01-01T04:59:59.999Z', '2000-01-01T05:00:00Z'),
+    ]) {
+      test('takenAt minimum at local midnight in $zone', () async {
+        final mock = emptyMock();
+        await mock.updateTimeZone(zone);
+        final r = await mock.createRoutineFromJson(body());
+        final log = await mock.addRoutineLogFromJson(r.id, freeLog(midnight));
+        expect(log.takenAt, DateTime.parse(midnight));
+        final error = await errorOf(
+          mock.addRoutineLogFromJson(r.id, freeLog(before)),
+        );
+        expect(error.httpStatus, 400);
+        expect(error.code, ErrorCode.invalidRequest);
+        expect(
+          error.message,
+          'Der Zeitpunkt darf nicht vor dem Jahr 2000 liegen.',
+        );
+        expect(error.details, {
+          'field': 'takenAt',
+          'reason': 'out_of_range',
+          'min': 2000,
+          'value': before,
+        });
+        expect(errorText(de, error), error.message);
+        expect(errorText(en, error), "The time can't be before the year 2000.");
       });
     }
 

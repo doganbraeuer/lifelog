@@ -1802,6 +1802,12 @@ abstract class AppLocalizations {
   /// **'Future times can\'t be recorded yet.'**
   String get errorFieldFutureOccurrence;
 
+  /// Error when the local date of a routine log is before 2000.
+  ///
+  /// In en, this message translates to:
+  /// **'The time can\'t be before the year 2000.'**
+  String get errorFieldEarlyTakenAt;
+
   /// Error message when recording with a point in time in the future.
   ///
   /// In en, this message translates to:

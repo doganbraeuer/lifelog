@@ -293,6 +293,7 @@
   "errorFieldInstant": "Bitte einen gültigen Zeitpunkt angeben.",
   "errorFieldNoOccurrence": "Zu diesem Zeitpunkt ist kein Termin der Routine geplant.",
   "errorFieldFutureOccurrence": "Termine in der Zukunft können noch nicht eingetragen werden.",
+  "errorFieldEarlyTakenAt": "Der Zeitpunkt darf nicht vor dem Jahr 2000 liegen.",
   "errorFieldFutureTakenAt": "Der Zeitpunkt darf nicht in der Zukunft liegen.",
   "commonCancel": "Abbrechen",
   "commonSave": "Speichern",

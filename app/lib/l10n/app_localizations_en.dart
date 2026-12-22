@@ -1105,6 +1105,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Future times can\'t be recorded yet.';
 
   @override
+  String get errorFieldEarlyTakenAt =>
+      'The time can\'t be before the year 2000.';
+
+  @override
   String get errorFieldFutureTakenAt => 'The time can\'t be in the future.';
 
   @override

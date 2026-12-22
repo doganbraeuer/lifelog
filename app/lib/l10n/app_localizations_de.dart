@@ -1122,6 +1122,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Termine in der Zukunft können noch nicht eingetragen werden.';
 
   @override
+  String get errorFieldEarlyTakenAt =>
+      'Der Zeitpunkt darf nicht vor dem Jahr 2000 liegen.';
+
+  @override
   String get errorFieldFutureTakenAt =>
       'Der Zeitpunkt darf nicht in der Zukunft liegen.';
 

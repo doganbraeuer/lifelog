@@ -79,6 +79,7 @@ const _msgNoOccurrence =
     'Zu diesem Zeitpunkt ist kein Termin der Routine geplant.';
 const _msgFutureOccurrence =
     'Termine in der Zukunft können noch nicht eingetragen werden.';
+const _msgEarlyTakenAt = 'Der Zeitpunkt darf nicht vor dem Jahr 2000 liegen.';
 const _msgFutureTakenAt = 'Der Zeitpunkt darf nicht in der Zukunft liegen.';
 const _msgSkippedAmount = 'Ausgelassene Termine haben keine Menge.';
 const _msgRangeReversed =
@@ -1405,6 +1406,16 @@ class MockRoutines {
         );
       }
     }
+    final takenDay = localDay(takenAt.millisecondsSinceEpoch, loc);
+    if (takenDay < _minDay) {
+      throw _invalid(
+        _msgEarlyTakenAt,
+        'takenAt',
+        'out_of_range',
+        value: body['takenAt'],
+        min: _minYear,
+      );
+    }
     if (takenAt.isAfter(now.add(_logFutureTolerance))) {
       throw _invalid(
         _msgFutureTakenAt,
@@ -1436,7 +1447,6 @@ class MockRoutines {
         }
       }
     }
-    final takenDay = localDay(takenAt.millisecondsSinceEpoch, loc);
     final sameDay = _logsOf(
       id,
     ).where((l) => localDay(l.takenAt.millisecondsSinceEpoch, loc) == takenDay);
