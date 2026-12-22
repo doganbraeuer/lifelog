@@ -35,8 +35,7 @@ type RoutineStore interface {
 	DeleteRoutineLogs(ctx context.Context, userID, routineID string) (int64, error)
 }
 
-// routineDeleteTimeout: time for the three steps of deleting a routine.
-// They keep running without the request's context (see Delete).
+// Bound the work that continues after a disconnect in Delete and AddLog.
 const routineDeleteTimeout = 30 * time.Second
 
 // pauseAttempts: how often Pause and Resume read, change and write the
@@ -367,6 +366,8 @@ func (s *Routines) Logs(ctx context.Context, user core.User, id, from, to string
 //     make it 101.
 //  5. Store it with the owner and the user's time zone. The unique index
 //     on the occurrence also catches two requests at the same moment.
+//  6. Check that the routine still exists. Delete may have finished both
+//     passes over the logs before this insert.
 //
 // Errors: as Get, plus *core.RoutineError, *core.RoutineLogExistsError and
 // *core.RoutineLimitError.
@@ -407,6 +408,19 @@ func (s *Routines) AddLog(ctx context.Context, user core.User, id string, body m
 			return core.RoutineLog{}, &core.RoutineLogExistsError{LogID: existing}
 		}
 		return core.RoutineLog{}, err
+	}
+	checkCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), routineDeleteTimeout)
+	defer cancel()
+	_, found, err := s.store.GetRoutine(checkCtx, user.ID, id)
+	if err != nil {
+		// The insert succeeded. A retry could duplicate an extra log.
+		slog.Warn("routine check after log insert failed", "routine", id, "log", l.ID, "user", user.ID, "error", err)
+	} else if !found {
+		// Delete may already have removed this log.
+		if _, err := s.store.DeleteRoutineLog(checkCtx, user.ID, id, l.ID); err != nil {
+			slog.Error("orphaned routine log removal failed", "routine", id, "log", l.ID, "user", user.ID, "error", err)
+		}
+		return core.RoutineLog{}, core.ErrRoutineNotFound
 	}
 	slog.Info("routine log added", "routine", id, "log", l.ID, "user", user.ID)
 	return l, nil
