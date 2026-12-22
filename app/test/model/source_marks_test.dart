@@ -254,6 +254,246 @@ void main() {
         ['Ferritin 84 ng/ml (Ref. 15-150)', 'Eisen 92 µg/dl (Ref. 60-180)'],
       );
     });
+
+    // The backend writes English dates like "Oct 14, 2026" (Accept-Language:
+    // en). They are dates, not the numbers 14 and 2026.
+    group('English answers', () {
+      /// Synthetic English lab report. The header holds the date twice in
+      /// written form, once with other numbers.
+      const englishReport =
+          'Example Laboratory, Salzburg\n'
+          'Lab report of October 14, 2026\n'
+          'Sample taken on 14 Oct 2026 at 08:30\n'
+          'Patient: Erika Beispiel, born Apr 3, 1985\n'
+          '\n'
+          'Hemoglobin 13.1 g/dl (Ref. 12.0-16.0)\n'
+          'Ferritin 84 ng/ml (Ref. 15-150)\n'
+          'Iron 92 µg/dl (Ref. 60-180)\n'
+          'CRP 0.3 mg/dl (Ref. <0.5)\n'
+          '\n'
+          'Reviewed by Dr. Max Muster';
+
+      test('an English document: only the line of the value', () {
+        for (final date in [
+          'Oct 14, 2026',
+          'October 14, 2026',
+          'Oct. 14th, 2026',
+          '14 October 2026',
+          'the 14th of October 2026',
+        ]) {
+          expect(
+            marked(englishReport, 'On $date your ferritin was 84 ng/ml [1].'),
+            ['Ferritin 84 ng/ml (Ref. 15-150)'],
+            reason: date,
+          );
+        }
+      });
+
+      test('a German document: only the line of the value', () {
+        expect(
+          marked(
+            '$ferritinReport\nProbe Nr. 14, Archiv 2026',
+            'On Oct 14, 2026 your ferritin was 84 ng/ml [1].',
+          ),
+          ['Ferritin 84 ng/ml (Ref. 15-150)'],
+        );
+      });
+
+      test('a date alone marks the line with that date, however written', () {
+        expect(marked(ferritinReport, 'The report is from Oct 14, 2026 [1].'), [
+          'Laborbefund vom 14.10.2026',
+        ]);
+      });
+
+      test('a general answer marks nothing', () {
+        expect(
+          marked(
+            englishReport,
+            'According to your documents there is a lab report with your '
+            'results from Oct 14, 2026, and the doctor has reviewed them [1].',
+            question: 'What do my documents say?',
+          ),
+          isEmpty,
+        );
+      });
+
+      test('two filler words or general words do not qualify a line', () {
+        const letter =
+            'Letter from the doctor about your results\n'
+            'Ibuprofen 400 mg, three times a day\n'
+            'Please call us with any questions\n'
+            'Greetings, Erika Beispiel, Salzburg, Austria, Europe';
+        expect(
+          marked(
+            letter,
+            'Your doctor has written about these results in the letter [1].',
+          ),
+          isEmpty,
+        );
+      });
+    });
+  });
+
+  // The filler words of one language must not take a word with a meaning
+  // from another one.
+  group('German words spelled like English filler words', () {
+    test('a noun or a short form counts', () {
+      for (final line in [
+        'Virale Last',
+        'Klinik am See',
+        'Akute Not',
+        'Süßer Most',
+        'Lange her',
+        'Abszess After',
+        'Syndrom Down',
+        'Empfehlung WHO',
+        'Bündel His',
+        'Aufnahme ITS',
+        'Rezidiv ALL',
+        'Welt All',
+        'Skala HAD',
+        'Verdacht ARE',
+        'Gleiche Range',
+        'Bestes Level',
+        'Diagnose Report',
+        'Niemand will',
+        'Beschwerden still',
+        'Gabe per Infusion',
+        'Messer Cut-off',
+        'Zustand Burn-out',
+      ]) {
+        expect(
+          marked(
+            '$line\n'
+                'Zusatzblatt zur Ablage der Unterlagen\n'
+                'Kontrolle bei Bedarf, Besprechung nach Vereinbarung\n',
+            '$line [1].',
+          ),
+          [line],
+          reason: line,
+        );
+      }
+    });
+
+    test('the noun decides between two lines', () {
+      expect(
+        marked(
+          'Klinik am See 14 Fälle\n'
+              'Klinik am Berg 14 Fälle\n'
+              'Zusatzblatt zur Ablage der Unterlagen\n'
+              'Kontrolle bei Bedarf, Besprechung nach Vereinbarung\n',
+          'Klinik am See 14 [1].',
+        ),
+        ['Klinik am See 14 Fälle'],
+      );
+    });
+
+    test('in lowercase they are English filler words', () {
+      expect(
+        findTerms(
+          'after all, you can see the last of his most recent results; it was '
+          'not the same level as the date on its report, who is down for that',
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  // `On October 14, 2000 ml …`: the 2000 can be an amount.
+  group('an amount after a day and a month', () {
+    test('with a unit it stays an amount', () {
+      const rest =
+          '\nZusatzblatt zur Ablage der Unterlagen\n'
+          'Kontrolle bei Bedarf, Besprechung nach Vereinbarung\n';
+      for (final (line, answer) in [
+        (
+          'On October 14, 2000 ml of water recorded',
+          'You recorded 2000 ml [1].',
+        ),
+        (
+          'On October 14, 2000ml of water recorded',
+          'You recorded 2000 ml [1].',
+        ),
+        ('On 14 October 2000 ml of water', 'You recorded 2000 ml [1].'),
+        ('On October 14, 2000 steps', 'You walked 2000 steps [1].'),
+        ('Trinkmenge 14 April 2000 ml', 'Du hast 2000 ml getrunken [1].'),
+        ('Am 14 August 2000 Schritte', 'Du bist 2000 Schritte gegangen [1].'),
+      ]) {
+        expect(marked('$line$rest', answer), [line], reason: line);
+      }
+      expect(findTerms('October 14, 2000 ml'), {
+        const Term(TermKind.word, 'october'),
+        const Term(TermKind.number, '14'),
+        const Term(TermKind.number, '2000'),
+        const Term(TermKind.unit, 'ml'),
+      });
+    });
+
+    test('a range with a unit is an amount too', () {
+      for (final text in [
+        'April 14, 2000-2500 ml',
+        '14 April 2000–2500 ml',
+        '14 April 2000 bis 2500 ml',
+        'April 14, 2000 to 2500 ml',
+      ]) {
+        expect(
+          findTerms(text),
+          contains(const Term(TermKind.number, '2000')),
+          reason: text,
+        );
+      }
+    });
+
+    test('nor is it a year with a letter, a digit or outside 1900–2099', () {
+      for (final text in [
+        'October 14, 2026x',
+        'October 14, 20265',
+        'October 14, 2000.5',
+        'October 14, 2000,5',
+        'October 14, 1899',
+        'October 14, 2100',
+        'October 0, 2026',
+        'October 32, 2026',
+        '14 October 2500',
+      ]) {
+        expect(
+          findTerms(text).where((t) => t.kind == TermKind.date),
+          isEmpty,
+          reason: text,
+        );
+      }
+    });
+
+    test('another word or the end of the line after it: a date', () {
+      for (final text in [
+        'October 14, 2026',
+        'October 14, 2026 at 08:30',
+        'October 14, 2026 in Salzburg',
+        'October 14, 2026: 84',
+        'October 14, 2026, 5 mg',
+        'October 14, 2026 – 5 mg',
+        'October 14, 2026 G. Muster',
+        'October 14, 2026 mlx',
+        'October 14, 2026.',
+      ]) {
+        expect(
+          findTerms(text),
+          contains(const Term(TermKind.date, '14.10.2026')),
+          reason: text,
+        );
+      }
+    });
+
+    test('the German form with a dot is always a date', () {
+      expect(findTerms('14. Oktober 2000 ml'), {
+        const Term(TermKind.date, '14.10.2000'),
+        const Term(TermKind.unit, 'ml'),
+      });
+      expect(findTerms('14. April 2000 ml'), {
+        const Term(TermKind.date, '14.4.2000'),
+        const Term(TermKind.unit, 'ml'),
+      });
+    });
   });
 
   group('markSources', () {
@@ -364,6 +604,66 @@ void main() {
       ]);
       expect(sentences('  '), isEmpty);
     });
+
+    test('English: a month name does start a sentence', () {
+      expect(sentences('Hemoglobin was 14.2 g/dl. October was better [1].'), [
+        'Hemoglobin was 14.2 g/dl.',
+        'October was better [1].',
+      ]);
+      expect(sentences('Ferritin was fine. May I ask why? Mar. 3 is next.'), [
+        'Ferritin was fine.',
+        'May I ask why?',
+        'Mar. 3 is next.',
+      ]);
+      // A date with an abbreviated month stays whole.
+      expect(sentences('Seen on Oct. 14, 2026. Next on 3 Nov. 2026.'), [
+        'Seen on Oct. 14, 2026.',
+        'Next on 3 Nov. 2026.',
+      ]);
+    });
+
+    // Spelled the same in both languages, so the word cannot decide.
+    test('before a month only the dot of a day ends no sentence', () {
+      for (final month in ['April', 'August', 'October', 'Oktober', 'Mai']) {
+        expect(sentences('Iron 81 [2]. $month 14, 2026 ferritin 84 [1].'), [
+          'Iron 81 [2].',
+          '$month 14, 2026 ferritin 84 [1].',
+        ]);
+        for (final day in ['1', '14', '31', '10.-14', '12./13', '12/13']) {
+          expect(sentences('Am $day. $month 2026 war Ruhe.'), [
+            'Am $day. $month 2026 war Ruhe.',
+          ], reason: '$day. $month');
+        }
+        for (final end in [
+          'g/dl.', '14.2.', '14,2.', '84.', '0.', '32.', 'B12.', '14!', //
+          '14 [2].',
+        ]) {
+          expect(sentences('Es waren $end $month war besser.'), [
+            'Es waren $end',
+            '$month war besser.',
+          ], reason: '$end $month');
+        }
+      }
+    });
+
+    test('English abbreviations end no sentence, "no" and "ms" do', () {
+      expect(
+        sentences(
+          'Mr. Muster and Mrs. Beispiel saw Ms. Example, approx. 5 min.',
+        ),
+        ['Mr. Muster and Mrs. Beispiel saw Ms. Example, approx. 5 min.'],
+      );
+      expect(sentences('Ferritin vs. CRP.'), ['Ferritin vs. CRP.']);
+      expect(sentences('Any pain? No. Ferritin was fine.'), [
+        'Any pain?',
+        'No.',
+        'Ferritin was fine.',
+      ]);
+      expect(sentences('QT was 400 ms. Everything fine.'), [
+        'QT was 400 ms.',
+        'Everything fine.',
+      ]);
+    });
   });
 
   group('anchorText', () {
@@ -426,6 +726,151 @@ void main() {
       expect(findTerms('Vitamin B12'), {
         const Term(TermKind.word, 'vitamin'),
         const Term(TermKind.word, 'b12'),
+      });
+    });
+
+    test('English dates equal the numeric ones', () {
+      final date = {const Term(TermKind.date, '14.10.2026')};
+      for (final text in [
+        '14.10.2026',
+        '2026-10-14',
+        'October 14, 2026',
+        'october 14 2026',
+        'Oct 14, 2026',
+        'Oct. 14 2026',
+        'October 14,2026',
+        'October 14th, 2026',
+        '14 October 2026',
+        '14 Oct. 2026',
+        '14 October, 2026',
+        '14th October 2026',
+        '14 of October 2026',
+        '14th of\nOctober 2026',
+      ]) {
+        expect(findTerms(text), date, reason: text);
+      }
+      expect(findTerms('Oct 04, 2026'), {
+        const Term(TermKind.date, '4.10.2026'),
+      });
+    });
+
+    test('every English month, with its abbreviations', () {
+      const months = [
+        ['January', 'Jan'],
+        ['February', 'Feb'],
+        ['March', 'Mar'],
+        ['April', 'Apr'],
+        ['May'],
+        ['June', 'Jun'],
+        ['July', 'Jul'],
+        ['August', 'Aug'],
+        ['September', 'Sept', 'Sep'],
+        ['October', 'Oct'],
+        ['November', 'Nov'],
+        ['December', 'Dec'],
+      ];
+      for (final (i, names) in months.indexed) {
+        for (final name in names) {
+          for (final text in [
+            '$name 7, 2026',
+            '$name. 7th 2026',
+            '7 $name 2026',
+          ]) {
+            expect(findTerms(text), {
+              Term(TermKind.date, '7.${i + 1}.2026'),
+            }, reason: text);
+          }
+        }
+      }
+    });
+
+    test('ordinal endings: only the right one makes a date', () {
+      for (final day in [
+        '1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '20th', '21st', //
+        '22nd', '23rd', '24th', '30th', '31st',
+      ]) {
+        final number = day.substring(0, day.length - 2);
+        for (final text in ['May $day, 2026', '$day of May 2026']) {
+          expect(findTerms(text), {
+            Term(TermKind.date, '$number.5.2026'),
+          }, reason: text);
+        }
+      }
+      for (final day in [
+        '1th',
+        '2st',
+        '11st',
+        '12nd',
+        '13rd',
+        '22th',
+        '31th',
+      ]) {
+        for (final text in ['May $day, 2026', '$day of May 2026']) {
+          expect(
+            findTerms(text).where((t) => t.kind == TermKind.date),
+            isEmpty,
+            reason: text,
+          );
+        }
+      }
+    });
+
+    test('an English month name without day and year is a word', () {
+      expect(findTerms('Ferritin in October'), {
+        const Term(TermKind.word, 'ferritin'),
+        const Term(TermKind.word, 'october'),
+      });
+      expect(findTerms('It may rise'), {
+        const Term(TermKind.word, 'may'),
+        const Term(TermKind.word, 'rise'),
+      });
+      expect(findTerms('October 2026'), {
+        const Term(TermKind.word, 'october'),
+        const Term(TermKind.number, '2026'),
+      });
+      expect(findTerms('Oct 14'), {
+        const Term(TermKind.word, 'oct'),
+        const Term(TermKind.number, '14'),
+      });
+      // Part of another word or number: no date.
+      expect(
+        findTerms('Mayer 14, 2026').where((t) => t.kind == TermKind.date),
+        isEmpty,
+      );
+      expect(
+        findTerms('Oct 14, 20265').where((t) => t.kind == TermKind.date),
+        isEmpty,
+      );
+    });
+
+    test('an old long s in a month name', () {
+      for (final text in ['14. Augu\u017ft 2026', 'Augu\u017ft 14, 2026']) {
+        expect(findTerms(text), {
+          const Term(TermKind.date, '14.8.2026'),
+        }, reason: text);
+      }
+    });
+
+    test('a numeric American form is no date: nobody knows the month', () {
+      expect(findTerms('10/11/2026'), {
+        const Term(TermKind.number, '10/11/2026'),
+      });
+    });
+
+    test('English filler and general words are ignored', () {
+      expect(
+        findTerms(
+          'According to the lab results in your documents, these values were '
+          "within the reference range; the doctor's report doesn't show more",
+        ),
+        isEmpty,
+      );
+      // Words with a meaning of their own stay.
+      expect(findTerms('Never smoked, normal weight'), {
+        const Term(TermKind.word, 'never'),
+        const Term(TermKind.word, 'smoked'),
+        const Term(TermKind.word, 'normal'),
+        const Term(TermKind.word, 'weight'),
       });
     });
   });

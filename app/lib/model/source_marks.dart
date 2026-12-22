@@ -23,6 +23,7 @@ library;
 import 'answer.dart';
 import 'citations.dart';
 import 'excerpt_location.dart';
+import 'known_units.dart';
 import 'verification.dart';
 
 /// At most this many segments are marked for one source.
@@ -220,8 +221,8 @@ String anchorText(String answer, int number) {
 /// of a sentence (`… 84 ng/ml. [1]`) belong to it.
 ///
 /// Not split: inside numbers and dates (`2.1`, `14.10.2026`), after common
-/// abbreviations (`Dr.`, `z. B.`, `ca.`), before a month name (`14. Oktober`)
-/// and before a lowercase letter or digit.
+/// abbreviations (`Dr.`, `z. B.`, `ca.`, `approx.`), between a day and a
+/// month name (`14. Oktober`) and before a lowercase letter or digit.
 ///
 /// Returns trimmed, non-empty ranges as UTF-16 indices (for `substring`).
 List<(int, int)> splitSentences(String text) {
@@ -305,39 +306,86 @@ class Term {
 }
 
 /// The terms of [text]: numbers (`2,1` and `2.1` equal; also `130/85`),
-/// dates (`02.09.2026`, `2.9.2026`, `2026-09-02` and `2. September 2026`
-/// equal), units from a fixed list (`mg/dl`, `mmol/l`, `%`, `mmHg`, …) and
-/// words of at least 3 characters that are not filler or general words
-/// (`Befund`, `Wert`, `Patient`, …). Case, umlauts and ß do not matter.
+/// dates (`02.09.2026`, `2.9.2026`, `2026-09-02`, `2. September 2026`,
+/// `Sep 2, 2026` and `2nd of September 2026` equal), units from a fixed
+/// list (`mg/dl`, `mmol/l`, `%`, `mmHg`, …) and words of at least 3
+/// characters that are not filler or general words of any language
+/// (`Befund`, `Wert`, `result`, …). Umlauts and ß do not matter, nor does
+/// case, except for filler words that are more than that in another
+/// spelling ([_MarkLanguage.ignoredLowercase]).
 Set<Term> findTerms(String text) {
   final terms = <Term>{};
-  for (final match in _term.allMatches(text)) {
-    if (match[1] != null) {
-      final month = _months[_normalize(match[2]!)]!;
-      terms.add(
-        Term(TermKind.date, '${int.parse(match[1]!)}.$month.${match[3]}'),
-      );
-    } else if (match[4] != null) {
+  for (final match in _termMatches(text)) {
+    if (match[1] ?? match[2] case final date?) {
+      terms.add(_writtenDate(date));
+    } else if (match[3] != null) {
       terms.add(
         Term(
           TermKind.date,
-          '${int.parse(match[6]!)}.${int.parse(match[5]!)}.${match[4]}',
+          '${int.parse(match[5]!)}.${int.parse(match[4]!)}.${match[3]}',
         ),
       );
+    } else if (match[6] != null) {
+      terms.add(_number(match[6]!));
     } else if (match[7] != null) {
-      terms.add(_number(match[7]!));
-    } else if (match[8] != null) {
-      final unit = match[8]!.toLowerCase().replaceAll('μ', 'µ');
+      final unit = match[7]!.toLowerCase().replaceAll('μ', 'µ');
       terms.add(Term(TermKind.unit, _unitAliases[unit] ?? unit));
     } else {
-      final word = match[9]!;
+      final word = match[8]!;
       if (word.length < 3) continue;
       final normalized = _normalize(word);
-      if (_ignoredWords.contains(normalized)) continue;
+      if (_isIgnored(text, match, normalized)) continue;
       terms.add(Term(TermKind.word, normalized));
     }
   }
   return terms;
+}
+
+/// The matches of [_term] in [text]. In a form without a dot the year can
+/// be an amount (`October 14, 2000 ml`). With a unit after it, it is one,
+/// and the place is read again without these forms.
+Iterable<RegExpMatch> _termMatches(String text) sync* {
+  var at = 0;
+  while (true) {
+    var match = _term.allMatches(text, at).firstOrNull;
+    if (match == null) return;
+    if (match[2] != null && isFollowedByUnit(text, match.end)) {
+      match = _termWithAmounts.matchAsPrefix(text, match.start)! as RegExpMatch;
+    }
+    yield match;
+    at = match.end;
+  }
+}
+
+/// Whether the word [match] is a filler or general word of any language. The
+/// words of [_MarkLanguage.ignoredWords] always are. The others are not in
+/// capitals, because that is a short form (`ARE`, `HAD`), and not next to a
+/// hyphen, because that is a longer word (`Cut-off`, `Burn-out`).
+bool _isIgnored(String text, RegExpMatch match, String normalized) {
+  if (_ignoredWords.contains(normalized)) return true;
+  final word = match[0]!;
+  if (word == word.toUpperCase()) return false;
+  if (_hyphenBefore.matchAsPrefix(text, match.start) != null ||
+      _hyphenAfter.matchAsPrefix(text, match.end) != null) {
+    return false;
+  }
+  return _ignoredUnlessShortForm.contains(normalized) ||
+      (word == word.toLowerCase() && _ignoredLowercase.contains(normalized));
+}
+
+/// A date with a month name, in any form of [_MarkLanguage.dates]: the first
+/// number is the day, the last one the year.
+Term _writtenDate(String text) {
+  final numbers = _digits.allMatches(text);
+  final month = _letters
+      .allMatches(text)
+      .map((word) => _monthNumbers[_normalize(word[0]!)])
+      .nonNulls
+      .first;
+  return Term(
+    TermKind.date,
+    '${int.parse(numbers.first[0]!)}.$month.${numbers.last[0]}',
+  );
 }
 
 /// A number, or a date if it has the form `d.m.yyyy` (also `dd.mm.yy`).
@@ -362,7 +410,9 @@ String _normalize(String word) => word
     .replaceAll('ä', 'ae')
     .replaceAll('ö', 'oe')
     .replaceAll('ü', 'ue')
-    .replaceAll('ß', 'ss');
+    .replaceAll('ß', 'ss')
+    // The old long s: a pattern that ignores case takes it for an s.
+    .replaceAll('\u017f', 's');
 
 /// [start]–[end] without whitespace at both ends, or `null` if nothing is
 /// left.
@@ -394,13 +444,18 @@ int _length(Iterable<TextLocation> locations) =>
 bool _overlaps(TextLocation a, TextLocation b) =>
     a.start < b.end && b.start < a.end;
 
-/// Whether the sentence end [match] is none: after an abbreviation, before a
-/// month name, a lowercase letter or a digit.
+/// Whether the sentence end [match] is none: after an abbreviation or title,
+/// between a day and a month name (`14. Oktober`), before a lowercase letter
+/// or a digit.
 bool _keepsSentence(String text, RegExpMatch match) {
   final next = _nextWord.matchAsPrefix(text, match.end);
   if (next != null) {
     final word = next[1]!;
-    if (_months.containsKey(_normalize(word))) return true;
+    if (match[0] == '.' &&
+        _monthNumbers.containsKey(_normalize(word)) &&
+        _dayAtEnd.hasMatch(text.substring(0, match.start))) {
+      return true;
+    }
     final first = word[0];
     if (first != first.toUpperCase() || RegExp(r'\d').hasMatch(first)) {
       return true;
@@ -408,7 +463,9 @@ bool _keepsSentence(String text, RegExpMatch match) {
   }
   if (match[0] != '.') return false;
   final before = _wordBefore.firstMatch(text.substring(0, match.start));
-  return before != null && _abbreviations.contains(before[1]!.toLowerCase());
+  if (before == null) return false;
+  final word = before[1]!;
+  return _abbreviations.contains(word.toLowerCase()) || _titles.contains(word);
 }
 
 /// The end of a sentence (punctuation, closing quotes, citations right after
@@ -420,32 +477,24 @@ final _sentenceEnd = RegExp(
 final _nextWord = RegExp(r'\s+([\p{L}\p{N}]+)', unicode: true);
 final _wordBefore = RegExp(r'(?<![\p{L}])(\p{L}+)$', unicode: true);
 
-/// Words with a dot that end no sentence.
-const _abbreviations = {
-  'a', 'b', 'bzw', 'ca', 'd', 'dr', 'evtl', 'ggf', 'h', 'inkl', 'mag', //
-  'med', 'nr', 'prof', 'ref', 'st', 'str', 'tel', 'u', 'usw', 'vgl', 'z', //
-};
+/// A day from 1 to 31 at the end, not the last digits of a number (`14.2`).
+final _dayAtEnd = RegExp(
+  r'(?<![\p{L}\p{N}]|\d[.,:])(?:0?[1-9]|[12]\d|3[01])$',
+  unicode: true,
+);
+
+/// A hyphen that joins the word to the one before it or after it.
+final _hyphenBefore = RegExp(r'(?<=[\p{L}\p{N}][-‐‑])', unicode: true);
+final _hyphenAfter = RegExp(r'[-‐‑](?=[\p{L}\p{N}])', unicode: true);
+
+final _digits = RegExp(r'\d+');
+final _letters = RegExp(r'\p{L}+', unicode: true);
 
 /// All citations, also `[1, 3]` (as in `findCitations`).
 final _citationList = RegExp(r'\[\d+(?:\s*,\s*\d+)*\]');
 
 /// `dd.mm.yyyy`, `d.m.yyyy` or `dd.mm.yy`.
 final _numericDate = RegExp(r'^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})$');
-
-const _months = {
-  'januar': 1, 'jaenner': 1, 'februar': 2, 'feber': 2, 'maerz': 3, //
-  'april': 4, 'mai': 5, 'juni': 6, 'juli': 7, 'august': 8, //
-  'september': 9, 'oktober': 10, 'november': 11, 'dezember': 12,
-};
-
-/// Units in their normalized spelling (lowercase, `µ`). Longer ones first,
-/// so that `mg/dl` is not read as `mg`.
-const _units = [
-  'mmol/l', 'µmol/l', 'umol/l', 'nmol/l', 'pmol/l', 'ml/min', //
-  'mg/dl', 'µg/dl', 'ug/dl', 'ng/ml', 'pg/ml', 'mg/l', 'µg/l', 'ug/l', //
-  'mu/l', 'iu/l', 'ie/l', 'u/l', 'g/dl', 'g/l', 'mmhg', 'prozent', //
-  '/min', '°c', 'mg', 'ml', 'µg', 'kg', 'ie', '%',
-];
 
 const _unitAliases = {
   'umol/l': 'µmol/l',
@@ -455,70 +504,223 @@ const _unitAliases = {
 };
 
 /// One pass over the text, tried in this order at each position:
-/// 1–3 date with a month name, 4–6 ISO date, 7 number, 8 unit, 9 word.
-final _term = RegExp(
+/// 1 date with a month name after a dot, 2 other date with a month name,
+/// 3–5 ISO date, 6 number, 7 unit, 8 word.
+final _term = _termPattern(
+  _languages.map((l) => l.datesWithoutDot).nonNulls.join('|'),
+);
+
+/// [_term] without group 2, see [_termMatches].
+final _termWithAmounts = _termPattern('(?!)');
+
+RegExp _termPattern(String datesWithoutDot) => RegExp(
   r'(?<![\p{L}\p{N}])(?:'
-  r'(\d{1,2})\.\s?('
-  '$_monthPattern'
-  r')\s(\d{4})(?![\p{N}])'
+  '(${_languages.map((l) => l.datesWithDot).nonNulls.join('|')})'
+  r'(?![\p{N}])'
+  '|($datesWithoutDot)'
+  r'(?![\p{L}\p{N}]|[.,:/]\d)'
   r'|(\d{4})-(\d{1,2})-(\d{1,2})(?![\p{N}])'
   r'|(\d+(?:[.,:/]\d+)*)'
   r')'
   r'|(?<![\p{L}])('
-  '$_unitPattern'
+  '${unitPattern(measurementUnits)}'
   r')(?![\p{L}\p{N}])'
   r'|(\p{L}[\p{L}\p{N}]*)',
   unicode: true,
   caseSensitive: false,
 );
 
-/// The month names, also with `ä` instead of `ae`.
-final _monthPattern = _months.keys.join('|').replaceAll('ae', '(?:ae|ä)');
+/// What marking needs to know about one language. The language of a
+/// document or an answer says nothing about the language of the app, so
+/// every language in [_languages] always counts.
+class _MarkLanguage {
+  const _MarkLanguage({
+    required this.months,
+    this.datesWithDot,
+    this.datesWithoutDot,
+    required this.abbreviations,
+    this.titles = const {},
+    this.ignoredWords = const {},
+    this.ignoredUnlessShortForm = const {},
+    this.ignoredLowercase = const {},
+  });
 
-/// The units, `µ` also as the Greek letter μ.
-final _unitPattern = _units
-    .map((u) => u.replaceAll('/', r'\/').replaceAll('µ', '[µμ]'))
-    .join('|');
+  /// The number of each month name, normalized ([_normalize]).
+  final Map<String, int> months;
 
-/// German filler and general words that say nothing about a line. Written
-/// normalized (ae, oe, ue, ss).
-const _ignoredWords = {
-  // Function words.
-  'aber', 'alle', 'allem', 'allen', 'aller', 'alles', 'als', 'also', //
-  'andere', 'anderen', 'anderer', 'auch', 'auf', 'aus', 'bei', 'beim', //
-  'bereits', 'bis', 'bzw', 'circa', 'dabei', 'damit', 'dann', 'darauf', //
-  'darin', 'das', 'dass', 'davon', 'dazu', 'dein', 'deine', 'deinem', //
-  'deinen', 'deiner', 'deines', 'dem', 'den', 'denn', 'der', 'des', 'die', //
-  'dies', 'diese', 'diesem', 'diesen', 'dieser', 'dieses', 'doch', 'dort', //
-  'durch', 'ein', 'eine', 'einem', 'einen', 'einer', 'eines', 'etwa', //
-  'etwas', 'euch', 'fuer', 'gab', 'gegen', 'gibt', 'habe', 'haben', 'hast', //
-  'hat', 'hatte', 'hatten', 'heute', 'hier', 'ihm', 'ihn', 'ihr', 'ihre', //
-  'ihrem', 'ihren', 'ihrer', 'immer', 'jede', 'jedem', 'jeden', 'jeder', //
-  'jedes', 'jeweils', 'kann', 'kein', 'keine', 'keinem', 'keinen', //
-  'keiner', 'koennen', 'konnte', 'lag', 'lagen', 'laut', 'letzte', //
-  'letzten', 'letzter', 'liegt', 'liegen', 'man', 'mehr', 'mein', 'meine', //
-  'meinem', 'meinen', 'meiner', 'meines', 'mit', 'nach', 'nicht', 'nichts', //
-  'noch', 'nur', 'ohne', 'oder', 'schon', 'sehr', 'seit', 'sein', 'seine', //
-  'seinem', 'seinen', 'seiner', 'sich', 'sie', 'sind', 'sowie', 'stand', //
-  'standen', 'steht', 'stehen', 'ueber', 'uns', 'und', 'unter', 'viel', //
-  'viele', 'vom', 'von', 'vor', 'war', 'waren', 'was', 'wann', 'warum', //
-  'welche', 'welchem', 'welchen', 'welcher', 'welches', 'wem', 'wen', //
-  'wer', 'werden', 'wie', 'wieder', 'wir', 'wird', 'wurde', //
-  'wurden', 'zum', 'zur', 'zuletzt', 'betrug', 'betraegt', 'betragen', //
-  'finde', 'findet', 'finden', 'gefunden', 'zeigt', 'zeigen', 'bitte', //
-  'aktuell', 'aktuelle', 'aktuellen', 'neueste', 'neuesten', 'ich', //
-  'mir', 'mich', 'dir', 'dich', 'bin', 'bist', 'ist', 'seid', 'muss', //
-  'musst', 'soll', 'sollte', 'worden', 'gewesen', 'waere', 'haette', //
-  // General words of documents.
-  'angabe', 'angaben', 'arzt', 'aerztin', 'aerzte', 'arztbrief', //
-  'arztbriefe', 'arztbriefen', 'befund', 'befunde', 'befunden', 'befundes', //
-  'befundbericht', 'datum', 'daten', 'dokument', 'dokumente', 'dokumenten', //
-  'dokuments', 'eintrag', 'eintraege', 'eintraegen', 'ergebnis', //
-  'ergebnisse', 'ergebnissen', 'information', 'informationen', 'labor', //
-  'labors', 'laborbefund', 'laborbefunde', 'laborbefunden', 'laborwert', //
-  'laborwerte', 'laborwerten', 'messung', 'messungen', 'normbereich', //
-  'normbereiche', 'normwert', 'normwerte', 'patient', 'patientin', //
-  'patienten', 'quelle', 'quellen', 'ref', 'referenz', 'referenzbereich', //
-  'referenzwert', 'referenzwerte', 'text', 'texte', 'wert', 'werte', //
-  'werten', 'wertes',
+  /// The forms of a date with a month name, as a pattern without groups of
+  /// its own. It starts with the day or the month and ends with the year.
+  /// With a dot after the day (`14. Oktober 2026`) it always is a date.
+  final String? datesWithDot;
+
+  /// Like [datesWithDot], for the forms in which the year can be an amount
+  /// ([_termMatches]). Here only 1900 to 2099 is a year.
+  final String? datesWithoutDot;
+
+  /// Words with a dot that end no sentence, in lowercase.
+  final Set<String> abbreviations;
+
+  /// Like [abbreviations], but only in exactly this spelling.
+  final Set<String> titles;
+
+  /// Filler and general words that say nothing about a line, normalized
+  /// (ae, oe, ue, ss). Every language counts in every text, so a new word
+  /// must not take one with a meaning from another language: `last` is the
+  /// German `Last`, too. That is what the two sets below are for. A word
+  /// that means something in lowercase as well (`her`, `still`, `will`) is
+  /// in none of them.
+  final Set<String> ignoredWords;
+
+  /// Like [ignoredWords], but not in capitals and not next to a hyphen
+  /// ([_isIgnored]).
+  final Set<String> ignoredUnlessShortForm;
+
+  /// Like [ignoredUnlessShortForm], but only if every letter is lowercase:
+  /// with a capital it is a German noun or a name (`Last`, `See`, `Down`).
+  final Set<String> ignoredLowercase;
+}
+
+/// A new language needs one entry here.
+const _languages = [_german, _english];
+
+final _monthNumbers = {for (final l in _languages) ...l.months};
+final _abbreviations = {for (final l in _languages) ...l.abbreviations};
+final _titles = {for (final l in _languages) ...l.titles};
+final _ignoredWords = {for (final l in _languages) ...l.ignoredWords};
+final _ignoredUnlessShortForm = {
+  for (final l in _languages) ...l.ignoredUnlessShortForm,
 };
+final _ignoredLowercase = {for (final l in _languages) ...l.ignoredLowercase};
+
+const _german = _MarkLanguage(
+  months: {
+    'januar': 1, 'jaenner': 1, 'februar': 2, 'feber': 2, 'maerz': 3, //
+    'april': 4, 'mai': 5, 'juni': 6, 'juli': 7, 'august': 8, //
+    'september': 9, 'oktober': 10, 'november': 11, 'dezember': 12,
+  },
+  // `14. Oktober 2026`.
+  datesWithDot:
+      r'\d{1,2}\.\s?'
+      '(?:januar|j(?:ae|ä)nner|februar|feber|m(?:ae|ä)rz|april|mai|juni|'
+      'juli|august|september|oktober|november|dezember)'
+      r'\s\d{4}',
+  abbreviations: {
+    'a', 'b', 'bzw', 'ca', 'd', 'dr', 'evtl', 'ggf', 'h', 'inkl', 'mag', //
+    'med', 'nr', 'prof', 'ref', 'st', 'str', 'tel', 'u', 'usw', 'vgl', 'z', //
+  },
+  ignoredWords: {
+    // Function words.
+    'aber', 'alle', 'allem', 'allen', 'aller', 'alles', 'als', 'also', //
+    'andere', 'anderen', 'anderer', 'auch', 'auf', 'aus', 'bei', 'beim', //
+    'bereits', 'bis', 'bzw', 'circa', 'dabei', 'damit', 'dann', 'darauf', //
+    'darin', 'das', 'dass', 'davon', 'dazu', 'dein', 'deine', 'deinem', //
+    'deinen', 'deiner', 'deines', 'dem', 'den', 'denn', 'der', 'des', 'die', //
+    'dies', 'diese', 'diesem', 'diesen', 'dieser', 'dieses', 'doch', 'dort', //
+    'durch', 'ein', 'eine', 'einem', 'einen', 'einer', 'eines', 'etwa', //
+    'etwas', 'euch', 'fuer', 'gab', 'gegen', 'gibt', 'habe', 'haben', 'hast', //
+    'hat', 'hatte', 'hatten', 'heute', 'hier', 'ihm', 'ihn', 'ihr', 'ihre', //
+    'ihrem', 'ihren', 'ihrer', 'immer', 'jede', 'jedem', 'jeden', 'jeder', //
+    'jedes', 'jeweils', 'kann', 'kein', 'keine', 'keinem', 'keinen', //
+    'keiner', 'koennen', 'konnte', 'lag', 'lagen', 'laut', 'letzte', //
+    'letzten', 'letzter', 'liegt', 'liegen', 'man', 'mehr', 'mein', 'meine', //
+    'meinem', 'meinen', 'meiner', 'meines', 'mit', 'nach', 'nicht', 'nichts', //
+    'noch', 'nur', 'ohne', 'oder', 'schon', 'sehr', 'seit', 'sein', 'seine', //
+    'seinem', 'seinen', 'seiner', 'sich', 'sie', 'sind', 'sowie', 'stand', //
+    'standen', 'steht', 'stehen', 'ueber', 'uns', 'und', 'unter', 'viel', //
+    'viele', 'vom', 'von', 'vor', 'war', 'waren', 'was', 'wann', 'warum', //
+    'welche', 'welchem', 'welchen', 'welcher', 'welches', 'wem', 'wen', //
+    'wer', 'werden', 'wie', 'wieder', 'wir', 'wird', 'wurde', //
+    'wurden', 'zum', 'zur', 'zuletzt', 'betrug', 'betraegt', 'betragen', //
+    'finde', 'findet', 'finden', 'gefunden', 'zeigt', 'zeigen', 'bitte', //
+    'aktuell', 'aktuelle', 'aktuellen', 'neueste', 'neuesten', 'ich', //
+    'mir', 'mich', 'dir', 'dich', 'bin', 'bist', 'ist', 'seid', 'muss', //
+    'musst', 'soll', 'sollte', 'worden', 'gewesen', 'waere', 'haette', //
+    // General words of documents.
+    'angabe', 'angaben', 'arzt', 'aerztin', 'aerzte', 'arztbrief', //
+    'arztbriefe', 'arztbriefen', 'befund', 'befunde', 'befunden', 'befundes', //
+    'befundbericht', 'datum', 'daten', 'dokument', 'dokumente', 'dokumenten', //
+    'dokuments', 'eintrag', 'eintraege', 'eintraegen', 'ergebnis', //
+    'ergebnisse', 'ergebnissen', 'information', 'informationen', 'labor', //
+    'labors', 'laborbefund', 'laborbefunde', 'laborbefunden', 'laborwert', //
+    'laborwerte', 'laborwerten', 'messung', 'messungen', 'normbereich', //
+    'normbereiche', 'normwert', 'normwerte', 'patient', 'patientin', //
+    'patienten', 'quelle', 'quellen', 'ref', 'referenz', 'referenzbereich', //
+    'referenzwert', 'referenzwerte', 'text', 'texte', 'wert', 'werte', //
+    'werten', 'wertes',
+  },
+);
+
+const _english = _MarkLanguage(
+  months: {
+    'january': 1, 'jan': 1, 'february': 2, 'feb': 2, 'march': 3, 'mar': 3, //
+    'april': 4, 'apr': 4, 'may': 5, 'june': 6, 'jun': 6, 'july': 7, //
+    'jul': 7, 'august': 8, 'aug': 8, 'september': 9, 'sept': 9, 'sep': 9, //
+    'october': 10, 'oct': 10, 'november': 11, 'nov': 11, 'december': 12, //
+    'dec': 12,
+  },
+  // `Oct 14, 2026` and `14th of October 2026`. More forms than the backend
+  // confirms in a text import (core/verification_english.go), for example
+  // `October 14,2026`: a mark is only a hint.
+  datesWithoutDot:
+      '$_englishMonth'
+      r'\.?\s+'
+      '$_englishDay'
+      r'(?:\s*,\s*|\s+)(?:19|20)\d{2}'
+      '|$_englishDay'
+      r'\.?\s+(?:of\s+)?'
+      '$_englishMonth'
+      r'\.?(?:\s*,\s*|\s+)(?:19|20)\d{2}',
+  // Not "no": it often is a whole sentence.
+  abbreviations: {'approx', 'vs'},
+  // "ms" in lowercase is a unit: "QT was 400 ms. Everything fine."
+  titles: {'Mr', 'Mrs', 'Ms'},
+  // "may" is not here: like every month name it stays a word. Nor are "her",
+  // "just", "per", "still", "via" and "will", which are German words too.
+  ignoredUnlessShortForm: {
+    // Function words.
+    'about', 'above', 'according', 'again', 'already', 'always', //
+    'and', 'any', 'are', 'aren', 'around', 'because', 'been', //
+    'before', 'being', 'below', 'between', 'both', 'but', 'can', //
+    'could', 'couldn', 'current', 'currently', 'did', 'didn', 'does', //
+    'doesn', 'during', 'each', 'either', 'every', 'few', 'find', //
+    'finds', 'for', 'found', 'from', 'gave', 'get', 'give', 'given', //
+    'gives', 'had', 'hadn', 'has', 'hasn', 'have', 'haven', 'having', //
+    'here', 'him', 'how', 'into', 'isn', 'latest', 'least', 'less', //
+    'many', 'might', 'more', 'much', 'must', 'newest', 'nor', //
+    'nothing', 'now', 'once', 'one', 'only', 'other', 'others', 'our', //
+    'over', 'please', 'recent', 'recently', 'said', 'say', 'says', //
+    'she', 'should', 'shouldn', 'showed', 'shown', 'since', 'some', //
+    'such', 'than', 'that', 'the', 'their', 'them', 'then', 'there', //
+    'they', 'this', 'those', 'through', 'today', 'under', 'until', //
+    'upon', 'very', 'wasn', 'were', 'weren', 'what', 'when', 'where', //
+    'whether', 'which', 'while', 'whom', 'whose', 'why', 'with', //
+    'within', 'without', 'would', 'wouldn', 'yet', 'you', 'your', //
+    'yours', //
+    // General words of documents.
+    'data', 'doctor', 'doctors', 'document', 'documents', 'entries', //
+    'entry', 'finding', 'findings', 'laboratory', 'measured', //
+    'measurement', 'measurements', 'patients', 'physician', //
+    'physicians', 'reference', 'references', 'result', 'results', //
+    'source', 'sources', 'texts', 'value', 'values',
+  },
+  ignoredLowercase: {
+    // Function words.
+    'after', 'all', 'don', 'down', 'his', 'its', 'last', 'most', 'not', //
+    'off', 'out', 'same', 'see', 'seen', 'show', 'shows', 'these', //
+    'who', 'won', //
+    // General words of documents.
+    'date', 'dates', 'lab', 'labs', 'letter', 'letters', 'level', //
+    'levels', 'range', 'ranges', 'report', 'reports',
+  },
+);
+
+/// The English month names and their usual abbreviations.
+const _englishMonth =
+    '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|'
+    'aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|'
+    'dec(?:ember)?)';
+
+/// A day from 1 to 31, also with its right ending: 1st, 2nd, 3rd, 11th.
+const _englishDay =
+    '(?:0?[1-9]|[12][0-9]|3[01]|[23]?1st|2?2nd|2?3rd|'
+    '(?:1[0-9]|2?[4-9]|[23]0)th)';

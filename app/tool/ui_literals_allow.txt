@@ -36,4 +36,4 @@ lib/model/source_marks.dart | ö | Folds umlauts to match words of German docume
 lib/model/source_marks.dart | ü | Folds umlauts to match words of German document text; not UI.
 lib/model/source_marks.dart | ß | Folds umlauts to match words of German document text; not UI.
 lib/model/source_marks.dart | \n|[.!?]+["“”»«)]*(?:\s*\[\d+(?:\s*,\s*\d+)*\])*(?=\s|$) | Regex for the end of a sentence in document text, with German quotation marks; not UI.
-lib/model/source_marks.dart | (?:ae|ä) | Regex for month names with an umlaut in document text; not UI.
+lib/model/source_marks.dart | \d{1,2}\.\s?(?:januar|j(?:ae|ä)nner|februar|feber|m(?:ae|ä)rz|april|mai|juni|juli|august|september|oktober|november|dezember)\s\d{4} | Regex for a German date with a month name in document text; not UI.

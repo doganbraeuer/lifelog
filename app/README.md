@@ -134,6 +134,9 @@ for French:
 5. Optional: a table for the language in `_unitPlurals` in
    `lib/l10n/language_rules.dart`, for units whose plural differs. Without
    one, units typed in this language stay as typed.
+   Also optional, for documents and answers in this language: one entry in
+   `_languages` of `lib/model/source_marks.dart` (month names, date forms,
+   filler words). It counts whatever language the app has.
 6. Some tests use `fr` as an example of a language the app does not ship
    (`app_language_test`, `app_locale_test`, `reminder_language_test` in
    `test/l10n`, `http_language_test` in `test/api`), and
