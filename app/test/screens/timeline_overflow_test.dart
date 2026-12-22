@@ -462,6 +462,50 @@ final cases = [
     await scrollTo(tester, find.text(l.verificationNotFoundReviewed));
     expect(find.text(notFoundLabel(l)), findsNothing);
   }),
+  TimelineCase('entry: every reason for a review', (tester, l) async {
+    await showEntry(
+      tester,
+      l,
+      photoLabId,
+      mock: ReasonsMock(photoLabId, const [
+        ReviewReason(ReviewReasonKind.readDifferently, field: 'documentDate'),
+        ReviewReason(ReviewReasonKind.readDifferently, field: 'facts.f1'),
+        ReviewReason(ReviewReasonKind.moreValues),
+        ReviewReason(ReviewReasonKind.noSecondReading),
+        ReviewReason(ReviewReasonKind.olderCheck),
+        ReviewReason(ReviewReasonKind.nothingRecognized),
+        ReviewReason(ReviewReasonKind.unknown),
+        ReviewReason(ReviewReasonKind.notChecked),
+      ]),
+    );
+    for (final text in [
+      l.reviewReasonMoreValues,
+      l.reviewReasonNoSecondReading,
+      l.reviewReasonOlderCheck,
+      l.reviewReasonNothingRecognized,
+      l.reviewReasonGeneral,
+      l.reviewReasonNotChecked,
+    ]) {
+      await scrollTo(tester, find.text(text));
+    }
+    await scrollTo(tester, find.text('4,3 mmol/l'));
+    expect(find.text(l.verificationReadDifferentlyLabel), findsWidgets);
+  }),
+  TimelineCase('verification: the explanation of a value read differently', (
+    tester,
+    l,
+  ) async {
+    await showEntry(
+      tester,
+      l,
+      photoLabId,
+      mock: ReasonsMock(photoLabId, const [
+        ReviewReason(ReviewReasonKind.readDifferently, field: 'facts.f1'),
+      ]),
+    );
+    await tap(tester, find.byTooltip(l.verificationExplanationTooltip));
+    expect(find.text(l.verificationReadDifferentlyText), findsOneWidget);
+  }),
   TimelineCase('verification: the explanation, not compared', (
     tester,
     l,

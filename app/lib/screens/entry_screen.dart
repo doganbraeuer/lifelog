@@ -727,6 +727,7 @@ class _EntryScreenState extends State<EntryScreen> {
           ),
           check: entry.verification.checkFor('documentDate'),
           reviewed: reviewed,
+          readDifferently: entry.isReadDifferently('documentDate'),
           edit: edit(() => _correctDate(entry)),
           correctTooltip: l.correctionDocumentDate,
           showInOriginal: _jump(
@@ -742,6 +743,7 @@ class _EntryScreenState extends State<EntryScreen> {
           correction: _correctionHint(l, entry.correctionFor('issuer')),
           check: entry.verification.checkFor('issuer'),
           reviewed: reviewed,
+          readDifferently: entry.isReadDifferently('issuer'),
           edit: edit(() => _correctIssuer(entry)),
           correctTooltip: l.correctionIssuer,
           showInOriginal: _jump(
@@ -776,6 +778,7 @@ class _EntryScreenState extends State<EntryScreen> {
             ].join('\n').nullIfEmpty,
             check: entry.verification.checkFor('facts.${fact.id}'),
             reviewed: reviewed,
+            readDifferently: entry.isReadDifferently('facts.${fact.id}'),
             edit: edit(() => _correctFact(entry, fact)),
             correctTooltip: l.correctionFact(fact.name),
             showInOriginal: _jump(
@@ -1012,7 +1015,11 @@ class _Section extends StatelessWidget {
 ///   entry ([reviewed]) a neutral grey „Nicht im Original gefunden“;
 /// - not found, but read the same by two models: a neutral grey line „Von
 ///   zwei KI-Modellen gleich gelesen“ (since 2026-12-13);
-/// - corrected: the result is added to the correction hint instead.
+/// - corrected: the result is added to the correction hint instead; but not
+///   found and not [reviewed], the row has the red line below the hint;
+/// - not read the same by two models while the entry waits for a review
+///   ([readDifferently]): a red line „Bitte prüfen: von zwei KI-Modellen
+///   nicht gleich gelesen“, also below another line (since 2026-12-22).
 ///
 /// A value with a location in the original can be tapped (the whole row
 /// except the pencil) and carries a small grey icon as a hint.
@@ -1028,6 +1035,7 @@ class _FieldRow extends StatelessWidget {
     this.showInOriginal,
     this.note,
     this.reviewed = false,
+    this.readDifferently = false,
   });
 
   final String label;
@@ -1059,6 +1067,10 @@ class _FieldRow extends StatelessWidget {
   /// The user has checked the entry: nothing asks for a check any more.
   final bool reviewed;
 
+  /// The backend names this field as one to check, because the second reading
+  /// model did not read it the same.
+  final bool readDifferently;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1067,10 +1079,12 @@ class _FieldRow extends StatelessWidget {
     final found = check?.isFoundInOriginal ?? false;
     final notFound = check?.status.isNotFound ?? false;
     // A corrected field shows its result in the correction note, not twice.
+    // Not found, it asks for a check in the red line like every other value,
+    // until the user has checked the entry.
     final correction = switch (this.correction) {
       null => null,
       final hint when found => l.entryCorrectedFound(hint),
-      final hint when notFound => l.entryCorrectedNotFound(hint),
+      final hint when notFound && reviewed => l.entryCorrectedNotFound(hint),
       final hint => hint,
     };
     final tile = ListTile(
@@ -1113,24 +1127,30 @@ class _FieldRow extends StatelessWidget {
               icon: Icons.edit_note,
               text: correction,
               color: colors.tertiary,
-            )
-          else if (notFound)
+            ),
+          if (notFound && (correction == null || !reviewed))
             _Hint(
               icon: reviewed ? Icons.info_outline : Icons.error_outline,
               text: notFoundLabel(l, reviewed: reviewed),
               color: reviewed ? colors.onSurfaceVariant : colors.error,
             )
-          else if (check?.isModelConfirmed ?? false)
+          else if (correction == null && (check?.isModelConfirmed ?? false))
             _Hint(
               icon: Icons.info_outline,
               text: l.verificationModelLabel,
               color: colors.onSurfaceVariant,
             )
-          else if (note != null)
+          else if (correction == null && note != null)
             _Hint(
               icon: Icons.info_outline,
               text: note!,
               color: colors.onSurfaceVariant,
+            ),
+          if (readDifferently)
+            _Hint(
+              icon: Icons.error_outline,
+              text: l.verificationReadDifferentlyLabel,
+              color: colors.error,
             ),
         ],
       ),

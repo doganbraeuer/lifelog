@@ -2630,7 +2630,7 @@ abstract class AppLocalizations {
   /// **'{hint} · found in original'**
   String entryCorrectedFound(String hint);
 
-  /// Entry view: entryCorrected or entryCorrectedNothing when the changed value could not be found in the original file. Like statusNotFoundInOriginal, careful: not found does not mean wrong.
+  /// Entry view: entryCorrected or entryCorrectedNothing when the changed value could not be found in the original file, once the user has marked the entry as checked. Before that the note stands alone, with statusNotFoundInOriginal on a line below it. Careful: not found does not mean wrong.
   ///
   /// In en, this message translates to:
   /// **'{hint} · not found in original'**
@@ -2749,6 +2749,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not found in original'**
   String get verificationNotFoundReviewed;
+
+  /// Entry view: red line below a value that was found in the original, but that a second AI model read differently or not at all; shown until the user marks the entry as checked. Also the title of its paragraph in the explanation of the comparison. Same form as statusNotFoundInOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check: not read the same by two AI models'**
+  String get verificationReadDifferentlyLabel;
+
+  /// Entry view, sentence in the summary while the entry waits for the user's check: the second AI model found values the first one did not.
+  ///
+  /// In en, this message translates to:
+  /// **'A second AI model read more values. Please compare with the original to see if something is missing.'**
+  String get reviewReasonMoreValues;
+
+  /// Entry view, sentence in the summary while the entry waits for the user's check: a photo or scan that no second AI model has read.
+  ///
+  /// In en, this message translates to:
+  /// **'For photos and scans, please compare the values with the original yourself.'**
+  String get reviewReasonNoSecondReading;
+
+  /// Entry view, sentence in the summary while the entry waits for the user's check: the automatic comparison ran before it became stricter.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry was compared using older rules. Please compare the values with the original.'**
+  String get reviewReasonOlderCheck;
+
+  /// Entry view, sentence in the summary while the entry waits for the user's check: nothing was recognized in the file.
+  ///
+  /// In en, this message translates to:
+  /// **'No details were found. Please compare with the original.'**
+  String get reviewReasonNothingRecognized;
+
+  /// Entry view, last sentence in the summary while the entry waits for the user's check; it follows the reason why the values were not compared automatically (verificationReason texts).
+  ///
+  /// In en, this message translates to:
+  /// **'Please compare the values with the original yourself.'**
+  String get reviewReasonNotChecked;
+
+  /// Entry view, sentence in the summary while the entry waits for the user's check and the app does not know why (an older or a newer server).
+  ///
+  /// In en, this message translates to:
+  /// **'Please compare the values with the original.'**
+  String get reviewReasonGeneral;
 
   /// Entry view, second line of the summary of the comparison: what Lifelog compared against, and how many values the user changed.
   ///
@@ -2875,6 +2917,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The value couldn\'t be found in the original. That doesn\'t mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.'**
   String get verificationNotFoundText;
+
+  /// Explanation of the comparison: text below verificationReadDifferentlyLabel; only shown if the entry has such a value. Careful wording: it does not say which reading is right, nor how the value was found (text recognition, or the text layer of a page in a PDF).
+  ///
+  /// In en, this message translates to:
+  /// **'The value was found in the original, but a second AI model read it differently or didn\'t read it. Compare it with the original and change it if needed.'**
+  String get verificationReadDifferentlyText;
 
   /// Explanation of the comparison: what the grey line verificationModelLabel means. Title of a short paragraph; only shown if the entry has such values.
   ///

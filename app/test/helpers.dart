@@ -12,6 +12,7 @@ import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/l10n/app_localizations.dart';
 import 'package:lifelog/main.dart';
 import 'package:lifelog/model/entry.dart';
+import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/verification.dart';
 import 'package:lifelog/module/module_catalog.dart';
 import 'package:lifelog/platform/device_time_zone.dart';
@@ -596,6 +597,52 @@ class LegacyMock extends MockApiClient {
     corrections: entry.corrections,
     verification: entry.verification,
   );
+}
+
+/// Lets the entry [id] wait for a review with [reasons], also those no entry
+/// of the sample data has; `null` stands for a backend from before
+/// `reviewReasons`. „Geprüft“ ends it, as in the backend.
+class ReasonsMock extends MockApiClient {
+  ReasonsMock(this.id, this.reasons)
+    : super(
+        delay: Duration.zero,
+        uploadDelay: Duration.zero,
+        clock: () => mockNow,
+      ) {
+    useToken(signInForTest('admin'));
+  }
+
+  final String id;
+  final List<ReviewReason>? reasons;
+
+  @override
+  Future<Entry> getEntry(String id) async => _waiting(await super.getEntry(id));
+
+  @override
+  Future<Entry> correct(String id, EntryPatch patch) async =>
+      _waiting(await super.correct(id, patch));
+
+  Entry _waiting(Entry entry) => entry.id != id || entry.reviewedAt != null
+      ? entry
+      : Entry(
+          id: entry.id,
+          module: entry.module,
+          type: entry.type,
+          documentDate: entry.documentDate,
+          documentDateSource: entry.documentDateSource,
+          importedAt: entry.importedAt,
+          issuer: entry.issuer,
+          status: entry.status,
+          statusKnown: entry.statusKnown,
+          needsReview: true,
+          reviewReasons: reasons,
+          fileName: entry.fileName,
+          fullText: entry.fullText,
+          facts: entry.facts,
+          file: entry.file,
+          corrections: entry.corrections,
+          verification: entry.verification,
+        );
 }
 
 /// The photo lab report, but text recognition found none of its values:

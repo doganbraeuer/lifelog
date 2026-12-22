@@ -63,6 +63,58 @@ class EntryError {
   final String message;
 }
 
+/// Why an entry needs a review: `reviewReasons[].reason` (docs/API.md,
+/// section 2, "When an entry needs a review").
+enum ReviewReasonKind {
+  /// The values were not compared with the original at all.
+  notChecked('not_checked'),
+
+  /// A field was not found in the original.
+  notFound('not_found'),
+
+  /// A field was found, but a second reading model did not read the same.
+  readDifferently('read_differently'),
+
+  /// The second reading model read a value the first one did not.
+  moreValues('more_values'),
+
+  /// A photo or scan without a second reading model.
+  noSecondReading('no_second_reading'),
+
+  /// Compared by rules that are no longer enough.
+  olderCheck('older_check'),
+
+  /// Nothing was recognized in the file.
+  nothingRecognized('nothing_recognized'),
+
+  /// A reason a newer backend adds.
+  unknown('');
+
+  const ReviewReasonKind(this.code);
+
+  /// The value in the JSON.
+  final String code;
+
+  static ReviewReasonKind parse(String value) =>
+      values.firstWhere((r) => r.code == value, orElse: () => unknown);
+}
+
+/// One item of `reviewReasons`.
+class ReviewReason {
+  const ReviewReason(this.kind, {this.field});
+
+  factory ReviewReason.fromJson(Map<String, dynamic> json) => ReviewReason(
+    ReviewReasonKind.parse(readString(json, 'reason')),
+    field: readStringOrNull(json, 'field'),
+  );
+
+  final ReviewReasonKind kind;
+
+  /// `documentDate`, `issuer` or `facts.<id>`; `null` for a reason about the
+  /// whole entry.
+  final String? field;
+}
+
 /// Short form of an entry for the timeline (docs/API.md, section 2).
 class EntrySummary {
   const EntrySummary({
@@ -184,6 +236,7 @@ class Entry extends EntrySummary {
     super.needsReview,
     super.reviewedAt,
     super.fileName,
+    this.reviewReasons,
     required this.fullText,
     required this.facts,
     required this.file,
@@ -209,6 +262,9 @@ class Entry extends EntrySummary {
       reviewedAt: summary.reviewedAt,
       // The full entry has no `fileName` of its own; it is in `file`.
       fileName: summary.fileName ?? file.fileName,
+      reviewReasons: json['reviewReasons'] == null
+          ? null
+          : readList(json, 'reviewReasons', ReviewReason.fromJson),
       fullText: readString(json, 'fullText'),
       facts: readList(json, 'facts', Fact.fromJson),
       file: file,
@@ -222,6 +278,18 @@ class Entry extends EntrySummary {
             ),
     );
   }
+
+  /// Why the entry needs a review, in the order of the backend; empty if it
+  /// needs none. `null` from an older backend, which does not say why.
+  final List<ReviewReason>? reviewReasons;
+
+  /// Whether [field] (`documentDate`, `issuer`, `facts.<id>`) is open because
+  /// the second reading model did not read it the same.
+  bool isReadDifferently(String field) =>
+      needsOpenReview &&
+      (reviewReasons ?? const []).any(
+        (r) => r.kind == ReviewReasonKind.readDifferently && r.field == field,
+      );
 
   final String fullText;
   final List<Fact> facts;

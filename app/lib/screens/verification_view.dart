@@ -113,6 +113,52 @@ String reasonText(AppLocalizations l, VerificationReason? reason) =>
       null => l.verificationReasonNotRun,
     };
 
+/// What the card asks for while [entry] waits for a review: one sentence per
+/// reason, in the order of the backend. A reason about one field stands at
+/// its row instead, and `not_checked` has its place after the reason why the
+/// entry was not compared ([reviewRequestText]).
+///
+/// Whatever has no place of its own gets one general sentence, so that an
+/// entry never asks for a review without a word: a reason the app does not
+/// know, a field the entry does not show, or no reasons at all (an older
+/// backend).
+List<String> reviewReasonTexts(AppLocalizations l, Entry entry) {
+  if (!entry.needsOpenReview) return const [];
+  final reasons = entry.reviewReasons ?? const [];
+  final rows = {
+    'documentDate',
+    'issuer',
+    for (final fact in entry.facts) 'facts.${fact.id}',
+  };
+  return {
+    if (reasons.isEmpty) l.reviewReasonGeneral,
+    for (final reason in reasons)
+      ?switch (reason.kind) {
+        ReviewReasonKind.moreValues => l.reviewReasonMoreValues,
+        ReviewReasonKind.noSecondReading => l.reviewReasonNoSecondReading,
+        ReviewReasonKind.olderCheck => l.reviewReasonOlderCheck,
+        ReviewReasonKind.nothingRecognized => l.reviewReasonNothingRecognized,
+        ReviewReasonKind.notChecked => null,
+        ReviewReasonKind.notFound || ReviewReasonKind.readDifferently
+            when rows.contains(reason.field) =>
+          null,
+        ReviewReasonKind.notFound ||
+        ReviewReasonKind.readDifferently ||
+        ReviewReasonKind.unknown => l.reviewReasonGeneral,
+      },
+  }.toList();
+}
+
+/// The request below the reason why an entry was not compared; `null` if it
+/// does not wait for a review because of that.
+String? reviewRequestText(AppLocalizations l, Entry entry) =>
+    entry.needsOpenReview &&
+        (entry.reviewReasons ?? const []).any(
+          (r) => r.kind == ReviewReasonKind.notChecked,
+        )
+    ? l.reviewReasonNotChecked
+    : null;
+
 /// Summary at the top of the entry, with the info button for the
 /// explanation.
 class VerificationSummary extends StatelessWidget {
@@ -127,12 +173,14 @@ class VerificationSummary extends StatelessWidget {
     final verification = entry.verification;
     final checked = verification.isChecked;
     // Something to check: red, like the lines under those values, until the
-    // user has checked the entry. A value two models read the same is not
-    // one of them (docs/API.md, "When an entry needs a review").
+    // user has checked the entry. That is whenever the entry waits for a
+    // review, also if every value was found; and a value that was not found,
+    // from a backend that knows no review.
     final open =
-        checked &&
-        entry.reviewedAt == null &&
-        verification.confirmed < verification.total;
+        entry.needsOpenReview ||
+        (checked &&
+            entry.reviewedAt == null &&
+            verification.confirmed < verification.total);
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
       elevation: 0,
@@ -140,16 +188,16 @@ class VerificationSummary extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.only(left: 16, right: 4),
         leading: Icon(
-          !checked
-              ? Icons.remove_done
-              : open
+          open
               ? Icons.error_outline
-              : Icons.fact_check_outlined,
-          color: !checked
-              ? colors.onSurfaceVariant
-              : open
+              : checked
+              ? Icons.fact_check_outlined
+              : Icons.remove_done,
+          color: open
               ? colors.error
-              : colors.primary,
+              : checked
+              ? colors.primary
+              : colors.onSurfaceVariant,
         ),
         title: Text(verificationTitle(l, verification)),
         subtitle: Column(
@@ -157,8 +205,10 @@ class VerificationSummary extends StatelessWidget {
           children: [
             if (reviewedText(l, entry.reviewedAt) case final text?)
               _ReviewedLine(text),
+            for (final text in reviewReasonTexts(l, entry)) _request(text),
             if (modelCountText(l, verification) case final text?) Text(text),
             Text(verificationDetail(l, verification, entry.file)),
+            if (reviewRequestText(l, entry) case final text?) _request(text),
           ],
         ),
         trailing: IconButton(
@@ -170,6 +220,13 @@ class VerificationSummary extends StatelessWidget {
     );
   }
 }
+
+/// A sentence of the card that asks for something, set apart from the lines
+/// around it.
+Widget _request(String text) => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 4),
+  child: Text(text),
+);
 
 /// „Von dir geprüft am …“ with a check, like the button „Geprüft“. The icon
 /// says nothing the text does not say.
@@ -243,6 +300,15 @@ Future<void> showVerificationExplanation(BuildContext context, Entry entry) {
                 title: notFoundLabel(l, reviewed: reviewed),
                 text: l.verificationNotFoundText,
               ),
+              if (verification.fields.any(
+                (f) => entry.isReadDifferently(f.field),
+              ))
+                _Meaning(
+                  icon: Icons.error_outline,
+                  color: theme.colorScheme.error,
+                  title: l.verificationReadDifferentlyLabel,
+                  text: l.verificationReadDifferentlyText,
+                ),
               if (verification.modelConfirmed > 0)
                 _Meaning(
                   icon: Icons.info_outline,

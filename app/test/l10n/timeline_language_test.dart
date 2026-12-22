@@ -429,10 +429,17 @@ void main() {
       final prescription = await mock.getEntry(prescriptionId);
       await openEntryInEnglish(tester, mock, prescriptionId);
 
+      expect(find.text('Value changed (detected: 2)'), findsOneWidget);
+      expect(find.text('Please check: not found in original'), findsOneWidget);
+      expectNoGerman(tester, content: contentOf(prescription));
+
+      await tester.tap(find.byKey(const Key('markReviewed')));
+      await tester.pumpAndSettle();
       expect(
         find.text('Value changed (detected: 2) · not found in original'),
         findsOneWidget,
       );
+      expect(find.textContaining('Please check'), findsNothing);
       expectNoGerman(tester, content: contentOf(prescription));
     });
 
@@ -941,6 +948,50 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('every reason for a review', (tester) async {
+      final mock = ReasonsMock(photoLabId, const [
+        ReviewReason(ReviewReasonKind.readDifferently, field: 'facts.f1'),
+        ReviewReason(ReviewReasonKind.moreValues),
+        ReviewReason(ReviewReasonKind.noSecondReading),
+        ReviewReason(ReviewReasonKind.olderCheck),
+        ReviewReason(ReviewReasonKind.nothingRecognized),
+        ReviewReason(ReviewReasonKind.unknown),
+        ReviewReason(ReviewReasonKind.notChecked),
+      ]);
+      final photo = await mock.getEntry(photoLabId);
+      await openEntryInEnglish(tester, mock, photoLabId);
+      for (final text in [
+        'A second AI model read more values. Please compare with the '
+            'original to see if something is missing.',
+        'For photos and scans, please compare the values with the original '
+            'yourself.',
+        'This entry was compared using older rules. Please compare the '
+            'values with the original.',
+        'No details were found. Please compare with the original.',
+        'Please compare the values with the original.',
+        'Please compare the values with the original yourself.',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expectNoGerman(tester, content: contentOf(photo));
+
+      await tester.tap(find.byTooltip('What does the comparison mean?'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Please check: not read the same by two AI models'),
+        findsWidgets,
+      );
+      expect(
+        find.text(
+          'The value was found in the original, but a second AI model read '
+          "it differently or didn't read it. Compare it with the original "
+          'and change it if needed.',
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: contentOf(photo));
     });
 
     testWidgets('not checked: neutral, with the reason', (tester) async {

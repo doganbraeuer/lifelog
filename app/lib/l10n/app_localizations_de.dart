@@ -1747,6 +1747,34 @@ class AppLocalizationsDe extends AppLocalizations {
   String get verificationNotFoundReviewed => 'Nicht im Original gefunden';
 
   @override
+  String get verificationReadDifferentlyLabel =>
+      'Bitte prüfen: von zwei KI-Modellen nicht gleich gelesen';
+
+  @override
+  String get reviewReasonMoreValues =>
+      'Ein zweites KI-Modell hat noch weitere Werte gelesen. Bitte vergleiche mit dem Original, ob etwas fehlt.';
+
+  @override
+  String get reviewReasonNoSecondReading =>
+      'Bei Fotos und Scans bitte die Werte selbst mit dem Original vergleichen.';
+
+  @override
+  String get reviewReasonOlderCheck =>
+      'Dieser Eintrag wurde nach älteren Regeln abgeglichen. Bitte vergleiche die Werte mit dem Original.';
+
+  @override
+  String get reviewReasonNothingRecognized =>
+      'Es wurden keine Angaben erkannt. Bitte vergleiche mit dem Original.';
+
+  @override
+  String get reviewReasonNotChecked =>
+      'Bitte vergleiche die Werte selbst mit dem Original.';
+
+  @override
+  String get reviewReasonGeneral =>
+      'Bitte vergleiche die Werte mit dem Original.';
+
+  @override
   String verificationSourceCorrected(String source, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1827,6 +1855,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get verificationNotFoundText =>
       'Der Wert ließ sich im Original nicht wiederfinden. Das heißt nicht, dass er falsch ist, zum Beispiel bei einem unscharfen Foto oder einer anders gelesenen Einheit. Vergleiche ihn mit dem Original und korrigiere ihn bei Bedarf.';
+
+  @override
+  String get verificationReadDifferentlyText =>
+      'Der Wert wurde im Original gefunden, aber ein zweites KI-Modell hat ihn anders oder gar nicht gelesen. Vergleiche ihn mit dem Original und korrigiere ihn bei Bedarf.';
 
   @override
   String get verificationModelTitle =>

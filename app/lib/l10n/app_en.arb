@@ -2494,7 +2494,7 @@
   },
   "entryCorrectedNotFound": "{hint} · not found in original",
   "@entryCorrectedNotFound": {
-    "description": "Entry view: entryCorrected or entryCorrectedNothing when the changed value could not be found in the original file. Like statusNotFoundInOriginal, careful: not found does not mean wrong.",
+    "description": "Entry view: entryCorrected or entryCorrectedNothing when the changed value could not be found in the original file, once the user has marked the entry as checked. Before that the note stands alone, with statusNotFoundInOriginal on a line below it. Careful: not found does not mean wrong.",
     "placeholders": {
       "hint": {
         "type": "String",
@@ -2643,6 +2643,34 @@
   "@verificationNotFoundReviewed": {
     "description": "Entry view: neutral grey line below a value that was not found in the original, once the user has marked the entry as checked. Before that it is statusNotFoundInOriginal, which asks for a check. Not a warning."
   },
+  "verificationReadDifferentlyLabel": "Please check: not read the same by two AI models",
+  "@verificationReadDifferentlyLabel": {
+    "description": "Entry view: red line below a value that was found in the original, but that a second AI model read differently or not at all; shown until the user marks the entry as checked. Also the title of its paragraph in the explanation of the comparison. Same form as statusNotFoundInOriginal."
+  },
+  "reviewReasonMoreValues": "A second AI model read more values. Please compare with the original to see if something is missing.",
+  "@reviewReasonMoreValues": {
+    "description": "Entry view, sentence in the summary while the entry waits for the user's check: the second AI model found values the first one did not."
+  },
+  "reviewReasonNoSecondReading": "For photos and scans, please compare the values with the original yourself.",
+  "@reviewReasonNoSecondReading": {
+    "description": "Entry view, sentence in the summary while the entry waits for the user's check: a photo or scan that no second AI model has read."
+  },
+  "reviewReasonOlderCheck": "This entry was compared using older rules. Please compare the values with the original.",
+  "@reviewReasonOlderCheck": {
+    "description": "Entry view, sentence in the summary while the entry waits for the user's check: the automatic comparison ran before it became stricter."
+  },
+  "reviewReasonNothingRecognized": "No details were found. Please compare with the original.",
+  "@reviewReasonNothingRecognized": {
+    "description": "Entry view, sentence in the summary while the entry waits for the user's check: nothing was recognized in the file."
+  },
+  "reviewReasonNotChecked": "Please compare the values with the original yourself.",
+  "@reviewReasonNotChecked": {
+    "description": "Entry view, last sentence in the summary while the entry waits for the user's check; it follows the reason why the values were not compared automatically (verificationReason texts)."
+  },
+  "reviewReasonGeneral": "Please compare the values with the original.",
+  "@reviewReasonGeneral": {
+    "description": "Entry view, sentence in the summary while the entry waits for the user's check and the app does not know why (an older or a newer server)."
+  },
   "verificationSourceCorrected": "{source} · {count, plural, =1{1 value changed} other{{count} values changed}}",
   "@verificationSourceCorrected": {
     "description": "Entry view, second line of the summary of the comparison: what Lifelog compared against, and how many values the user changed.",
@@ -2738,6 +2766,10 @@
   "verificationNotFoundText": "The value couldn't be found in the original. That doesn't mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.",
   "@verificationNotFoundText": {
     "description": "Explanation of the comparison: text below statusNotFoundInOriginal. Careful wording: not found does not mean wrong."
+  },
+  "verificationReadDifferentlyText": "The value was found in the original, but a second AI model read it differently or didn't read it. Compare it with the original and change it if needed.",
+  "@verificationReadDifferentlyText": {
+    "description": "Explanation of the comparison: text below verificationReadDifferentlyLabel; only shown if the entry has such a value. Careful wording: it does not say which reading is right, nor how the value was found (text recognition, or the text layer of a page in a PDF)."
   },
   "verificationModelTitle": "Grey: read the same by two AI models",
   "@verificationModelTitle": {

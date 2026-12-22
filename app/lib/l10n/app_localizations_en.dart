@@ -1725,6 +1725,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verificationNotFoundReviewed => 'Not found in original';
 
   @override
+  String get verificationReadDifferentlyLabel =>
+      'Please check: not read the same by two AI models';
+
+  @override
+  String get reviewReasonMoreValues =>
+      'A second AI model read more values. Please compare with the original to see if something is missing.';
+
+  @override
+  String get reviewReasonNoSecondReading =>
+      'For photos and scans, please compare the values with the original yourself.';
+
+  @override
+  String get reviewReasonOlderCheck =>
+      'This entry was compared using older rules. Please compare the values with the original.';
+
+  @override
+  String get reviewReasonNothingRecognized =>
+      'No details were found. Please compare with the original.';
+
+  @override
+  String get reviewReasonNotChecked =>
+      'Please compare the values with the original yourself.';
+
+  @override
+  String get reviewReasonGeneral =>
+      'Please compare the values with the original.';
+
+  @override
   String verificationSourceCorrected(String source, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1807,6 +1835,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get verificationNotFoundText =>
       'The value couldn\'t be found in the original. That doesn\'t mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.';
+
+  @override
+  String get verificationReadDifferentlyText =>
+      'The value was found in the original, but a second AI model read it differently or didn\'t read it. Compare it with the original and change it if needed.';
 
   @override
   String get verificationModelTitle => 'Grey: read the same by two AI models';

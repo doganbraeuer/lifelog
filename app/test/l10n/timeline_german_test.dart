@@ -321,6 +321,49 @@ void main() {
       );
     });
 
+    test('why an entry waits for a review', () {
+      expect(
+        de.verificationReadDifferentlyLabel,
+        'Bitte prüfen: von zwei KI-Modellen nicht gleich gelesen',
+      );
+      expect(
+        de.reviewReasonMoreValues,
+        'Ein zweites KI-Modell hat noch weitere Werte gelesen. Bitte '
+        'vergleiche mit dem Original, ob etwas fehlt.',
+      );
+      expect(
+        de.reviewReasonNoSecondReading,
+        'Bei Fotos und Scans bitte die Werte selbst mit dem Original '
+        'vergleichen.',
+      );
+      expect(
+        de.reviewReasonOlderCheck,
+        'Dieser Eintrag wurde nach älteren Regeln abgeglichen. Bitte '
+        'vergleiche die Werte mit dem Original.',
+      );
+      expect(
+        de.reviewReasonNothingRecognized,
+        'Es wurden keine Angaben erkannt. Bitte vergleiche mit dem '
+        'Original.',
+      );
+      expect(
+        de.reviewReasonNotChecked,
+        'Bitte vergleiche die Werte selbst mit dem Original.',
+      );
+      expect(
+        de.reviewReasonGeneral,
+        'Bitte vergleiche die Werte mit dem Original.',
+      );
+    });
+
+    test('after the review', () {
+      expect(
+        de.verificationReviewedAt('03.11.2026'),
+        'Von dir geprüft am 03.11.2026',
+      );
+      expect(de.verificationNotFoundReviewed, 'Nicht im Original gefunden');
+    });
+
     test('explanation', () {
       expect(de.verificationExplanationTooltip, 'Was bedeutet der Abgleich?');
       expect(

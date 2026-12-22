@@ -152,6 +152,47 @@ void main() {
       expect(reviewed.reviewedAt, DateTime.utc(2026, 12, 3, 10));
     });
 
+    test('reviewReasons: the reasons in the order of the backend', () {
+      Entry read(Object? reasons) =>
+          Entry.fromJson(sample()..['reviewReasons'] = reasons);
+      final reasons = read([
+        {'reason': 'not_found', 'field': 'documentDate'},
+        {'reason': 'read_differently', 'field': 'facts.f2'},
+        for (final code in [
+          'more_values',
+          'no_second_reading',
+          'older_check',
+          'nothing_recognized',
+          'not_checked',
+        ])
+          {'reason': code, 'field': null},
+      ]).reviewReasons!;
+      expect(
+        [for (final r in reasons) (r.kind, r.field)],
+        [
+          (ReviewReasonKind.notFound, 'documentDate'),
+          (ReviewReasonKind.readDifferently, 'facts.f2'),
+          (ReviewReasonKind.moreValues, null),
+          (ReviewReasonKind.noSecondReading, null),
+          (ReviewReasonKind.olderCheck, null),
+          (ReviewReasonKind.nothingRecognized, null),
+          (ReviewReasonKind.notChecked, null),
+        ],
+      );
+      expect(read(<dynamic>[]).reviewReasons, isEmpty);
+
+      // A reason a newer backend adds, also without the key `field`.
+      final unknown = read([
+        {'reason': 'blurry_photo'},
+      ]).reviewReasons!.single;
+      expect(unknown.kind, ReviewReasonKind.unknown);
+      expect(unknown.field, isNull);
+    });
+
+    test('reviewReasons missing (older backend): null, not empty', () {
+      expect(Entry.fromJson(sample()).reviewReasons, isNull);
+    });
+
     test('missing status (older backend): ready, statusKnown false', () {
       final entry = Entry.fromJson(sample());
       expect(entry.statusKnown, isFalse);
@@ -187,6 +228,22 @@ void main() {
         () => Entry.fromJson(sample()..['reviewedAt'] = 'gestern'),
         throwsFormatException,
       );
+      for (final wrong in <Object>[
+        'not_checked',
+        ['not_checked'],
+        [
+          {'field': 'issuer'},
+        ],
+        [
+          {'reason': 'not_found', 'field': 1},
+        ],
+      ]) {
+        expect(
+          () => Entry.fromJson(sample()..['reviewReasons'] = wrong),
+          throwsFormatException,
+          reason: '$wrong',
+        );
+      }
     });
   });
 }
