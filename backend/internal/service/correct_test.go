@@ -14,8 +14,9 @@ import (
 )
 
 // fakeCorrectionStore holds one entry in memory and remembers what was
-// written. Like store.Store, SaveCorrection stores only if the entry still
-// has the revision of the correction, and then raises it.
+// written. Like store.Store, SaveCorrection stores only the correctable
+// fields and the verification, only if the entry still has the revision of
+// the correction, then raises it and returns the stored entry.
 type fakeCorrectionStore struct {
 	entry    *core.Entry // nil: the entry does not exist
 	readErr  error
@@ -57,33 +58,35 @@ func (s *fakeCorrectionStore) GetEntry(_ context.Context, userID, id string) (co
 	return *s.entry, true, nil
 }
 
-func (s *fakeCorrectionStore) SaveCorrection(_ context.Context, userID string, e core.Entry) (bool, error) {
+func (s *fakeCorrectionStore) SaveCorrection(_ context.Context, userID string, e core.Entry) (core.Entry, bool, error) {
 	s.saves++
 	s.users = append(s.users, userID)
 	if f := s.beforeSave; f != nil {
 		f()
 	}
 	if s.saveErr != nil {
-		return false, s.saveErr
+		return core.Entry{}, false, s.saveErr
 	}
 	if s.gone {
 		s.entry = nil
 	}
 	if s.entry == nil || s.entry.ID != e.ID || userID != testUser || s.entry.Revision != e.Revision {
-		return false, nil
+		return core.Entry{}, false, nil
 	}
-	stored := e
+	stored := *s.entry
+	stored.Type, stored.DocumentDate, stored.DocumentDateSource, stored.Issuer = e.Type, e.DocumentDate, e.DocumentDateSource, e.Issuer
+	stored.Facts, stored.Corrections, stored.Verification = e.Facts, e.Corrections, e.Verification
 	stored.Revision++
 	s.entry = &stored
 	s.saved = append(s.saved, e)
-	return true, nil
+	return stored, true, nil
 }
 
 // MarkReviewed is not used by the correction tests (Review has its tests in
 // review_test.go, against queueStore).
-func (s *fakeCorrectionStore) MarkReviewed(_ context.Context, userID, _ string, _ time.Time) (bool, error) {
+func (s *fakeCorrectionStore) MarkReviewed(_ context.Context, userID, _ string, _ time.Time) (core.Entry, bool, error) {
 	s.users = append(s.users, userID)
-	return false, nil
+	return core.Entry{}, false, nil
 }
 
 func correctionData() *fakeCorrectionStore {

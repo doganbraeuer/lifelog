@@ -570,18 +570,21 @@ var raiseRevision = bson.E{Key: "$inc", Value: bson.D{{Key: "revision", Value: 1
 // (API.md 4, concurrent corrections). found is false if the entry does not
 // exist (anymore), is not the user's, or changed since e was read; the
 // caller reads it again to tell these apart.
-func (s *Store) SaveCorrection(ctx context.Context, userID string, e core.Entry) (found bool, err error) {
+//
+// stored is the entry after the write, read in the same step: what was
+// written without raising the revision since e was read (a review) is in it.
+func (s *Store) SaveCorrection(ctx context.Context, userID string, e core.Entry) (stored core.Entry, found bool, err error) {
 	uid, err := ownerID(userID)
 	if err != nil {
-		return false, err
+		return core.Entry{}, false, err
 	}
 	// The same conversion as when saving, so times (UTC), missing units
 	// (omitempty) and empty lists look the same.
 	doc, err := toEntryDoc(e)
 	if err != nil {
-		return false, err
+		return core.Entry{}, false, err
 	}
-	res, err := s.entries.UpdateOne(ctx,
+	stored, found, err = s.updateEntry(ctx,
 		bson.D{{Key: "_id", Value: doc.ID}, {Key: "userId", Value: uid}, revisionIs(e.Revision)},
 		bson.D{
 			{Key: "$set", Value: bson.D{
@@ -597,31 +600,48 @@ func (s *Store) SaveCorrection(ctx context.Context, userID string, e core.Entry)
 		},
 	)
 	if err != nil {
-		return false, fmt.Errorf("save correction: %w", err)
+		return core.Entry{}, false, fmt.Errorf("save correction: %w", err)
 	}
-	return res.MatchedCount > 0, nil
+	return stored, found, nil
+}
+
+// updateEntry applies update to the entry that matches filter and returns
+// it as stored after the update, in one step: no other write can come
+// between the two. found is false if no entry matches.
+func (s *Store) updateEntry(ctx context.Context, filter, update bson.D) (stored core.Entry, found bool, err error) {
+	var doc entryDoc
+	err = s.entries.FindOneAndUpdate(ctx, filter, update,
+		options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&doc)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return core.Entry{}, false, nil
+	}
+	if err != nil {
+		return core.Entry{}, false, err
+	}
+	return doc.toCore(), true, nil
 }
 
 // MarkReviewed sets reviewedAt of the user's ready entry (API.md 3.31),
 // only if it is not set yet: the first time stays. found is false if the
 // entry does not exist, is not ready, or was already reviewed; the caller
-// reads it again to tell these apart.
-func (s *Store) MarkReviewed(ctx context.Context, userID, id string, at time.Time) (found bool, err error) {
+// reads it again to tell these apart. stored is the entry after the write,
+// read in the same step.
+func (s *Store) MarkReviewed(ctx context.Context, userID, id string, at time.Time) (stored core.Entry, found bool, err error) {
 	uid, err := ownerID(userID)
 	if err != nil {
-		return false, err
+		return core.Entry{}, false, err
 	}
 	oid, err := bson.ObjectIDFromHex(id)
 	if err != nil {
-		return false, fmt.Errorf("invalid entry ID: %w", err)
+		return core.Entry{}, false, fmt.Errorf("invalid entry ID: %w", err)
 	}
-	res, err := s.entries.UpdateOne(ctx,
+	stored, found, err = s.updateEntry(ctx,
 		bson.D{{Key: "_id", Value: oid}, {Key: "userId", Value: uid}, readyOnly, {Key: "reviewedAt", Value: nil}},
 		bson.D{{Key: "$set", Value: bson.D{{Key: "reviewedAt", Value: at.UTC()}}}})
 	if err != nil {
-		return false, fmt.Errorf("mark reviewed: %w", err)
+		return core.Entry{}, false, fmt.Errorf("mark reviewed: %w", err)
 	}
-	return res.MatchedCount > 0, nil
+	return stored, found, nil
 }
 
 // DeleteEntry deletes only the user's entry document. found is false if

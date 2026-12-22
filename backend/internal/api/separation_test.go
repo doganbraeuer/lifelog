@@ -232,31 +232,34 @@ func (m *memData) RetryEntry(_ context.Context, userID, id string, now time.Time
 
 // MarkReviewed sets reviewedAt of the user's ready entry once, like the
 // store.
-func (m *memData) MarkReviewed(_ context.Context, userID, id string, at time.Time) (bool, error) {
+func (m *memData) MarkReviewed(_ context.Context, userID, id string, at time.Time) (core.Entry, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.record("MarkReviewed", userID)
 	e, ok := m.entries[id]
 	if !ok || e.UserID != userID || core.StatusOrReady(e.Status) != core.EntryReady || e.ReviewedAt != nil {
-		return false, nil
+		return core.Entry{}, false, nil
 	}
 	e.ReviewedAt = &at
 	m.entries[id] = e
-	return true, nil
+	return e, true, nil
 }
 
-func (m *memData) SaveCorrection(_ context.Context, userID string, e core.Entry) (bool, error) {
+// SaveCorrection stores the correctable fields and the verification, like
+// the store.
+func (m *memData) SaveCorrection(_ context.Context, userID string, e core.Entry) (core.Entry, bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.record("SaveCorrection", userID)
-	old, ok := m.entries[e.ID]
-	if !ok || old.UserID != userID || old.Revision != e.Revision { // as store.Store
-		return false, nil
+	stored, ok := m.entries[e.ID]
+	if !ok || stored.UserID != userID || stored.Revision != e.Revision {
+		return core.Entry{}, false, nil
 	}
-	e.UserID = userID
-	e.Revision++
-	m.entries[e.ID] = e
-	return true, nil
+	stored.Type, stored.DocumentDate, stored.DocumentDateSource, stored.Issuer = e.Type, e.DocumentDate, e.DocumentDateSource, e.Issuer
+	stored.Facts, stored.Corrections, stored.Verification = e.Facts, e.Corrections, e.Verification
+	stored.Revision++
+	m.entries[e.ID] = stored
+	return stored, true, nil
 }
 
 func (m *memData) DeleteEntry(_ context.Context, userID, id string) (bool, error) {

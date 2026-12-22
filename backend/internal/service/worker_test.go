@@ -334,20 +334,20 @@ func (s *queueStore) DeleteEntry(_ context.Context, userID, id string) (bool, er
 	return true, nil
 }
 
-func (s *queueStore) SaveCorrection(_ context.Context, userID string, e core.Entry) (bool, error) {
+func (s *queueStore) SaveCorrection(_ context.Context, userID string, e core.Entry) (core.Entry, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.begin("SaveCorrection", userID); err != nil {
-		return false, err
+		return core.Entry{}, false, err
 	}
 	q := s.own(userID, e.ID)
 	if q == nil || q.e.Revision != e.Revision { // as store.Store: only the revision read
-		return false, nil
+		return core.Entry{}, false, nil
 	}
 	q.e.Type, q.e.DocumentDate, q.e.DocumentDateSource, q.e.Issuer = e.Type, e.DocumentDate, e.DocumentDateSource, e.Issuer
 	q.e.Facts, q.e.Corrections, q.e.Verification = slices.Clone(e.Facts), slices.Clone(e.Corrections), e.Verification
 	q.e.Revision++
-	return true, nil
+	return q.e, true, nil
 }
 
 // ClaimNextEntry as store.Store: the oldest processing entry of anyone
@@ -1378,19 +1378,19 @@ func TestRetry_Errors(t *testing.T) {
 	}
 }
 
-func (s *queueStore) MarkReviewed(_ context.Context, userID, id string, at time.Time) (bool, error) {
+func (s *queueStore) MarkReviewed(_ context.Context, userID, id string, at time.Time) (core.Entry, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.begin("MarkReviewed", userID); err != nil {
-		return false, err
+		return core.Entry{}, false, err
 	}
 	q := s.own(userID, id)
 	if q == nil || q.e.Status != core.EntryReady || q.e.ReviewedAt != nil {
-		return false, nil
+		return core.Entry{}, false, nil
 	}
 	t := at
 	q.e.ReviewedAt = &t
-	return true, nil
+	return q.e, true, nil
 }
 
 // An unavailable model does not fail the entry at once: the worker puts

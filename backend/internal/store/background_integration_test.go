@@ -359,16 +359,16 @@ func TestIntegrationBackground_MarkReviewed(t *testing.T) {
 	processing := saveWithStatus(t, s, ctx, userA, "h-processing", core.EntryProcessing, 2)
 	first := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
 
-	if found, err := s.MarkReviewed(ctx, userB, ready.ID, first); err != nil || found {
+	if _, found, err := s.MarkReviewed(ctx, userB, ready.ID, first); err != nil || found {
 		t.Errorf("as another user: found %v, %v", found, err)
 	}
-	if found, err := s.MarkReviewed(ctx, userA, processing.ID, first); err != nil || found {
+	if _, found, err := s.MarkReviewed(ctx, userA, processing.ID, first); err != nil || found {
 		t.Errorf("processing: found %v, %v", found, err)
 	}
-	if found, err := s.MarkReviewed(ctx, userA, ready.ID, first); err != nil || !found {
+	if _, found, err := s.MarkReviewed(ctx, userA, ready.ID, first); err != nil || !found {
 		t.Fatalf("MarkReviewed: found %v, %v", found, err)
 	}
-	if found, err := s.MarkReviewed(ctx, userA, ready.ID, first.Add(time.Hour)); err != nil || found {
+	if _, found, err := s.MarkReviewed(ctx, userA, ready.ID, first.Add(time.Hour)); err != nil || found {
 		t.Errorf("second time: found %v, %v", found, err)
 	}
 	got, _, err := s.GetEntry(ctx, userA, ready.ID)
@@ -389,7 +389,7 @@ func TestIntegrationBackground_MarkReviewed(t *testing.T) {
 	if _, err := s.entries.UpdateByID(ctx, oid, bson.D{{Key: "$unset", Value: bson.D{{Key: "status", Value: ""}}}}); err != nil {
 		t.Fatal(err)
 	}
-	if found, err := s.MarkReviewed(ctx, userA, old.ID, first); err != nil || !found {
+	if _, found, err := s.MarkReviewed(ctx, userA, old.ID, first); err != nil || !found {
 		t.Errorf("old entry: found %v, %v", found, err)
 	}
 }

@@ -8,7 +8,9 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,7 +66,7 @@ func TestIntegration_RevisionOfCorrections(t *testing.T) {
 	}
 	save := func(c core.Entry, user string) bool {
 		t.Helper()
-		found, err := s.SaveCorrection(ctx, user, c)
+		_, found, err := s.SaveCorrection(ctx, user, c)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -127,7 +129,7 @@ func TestIntegration_RevisionOfVerifications(t *testing.T) {
 		t.Fatal(err)
 	}
 	corrected.Verification.Fields = []core.FieldCheck{{Field: "facts.f1", Status: core.FieldCorrectedUnconfirmed, Locations: []core.Location{}}}
-	if found, err := s.SaveCorrection(ctx, testOwner, corrected); err != nil || !found {
+	if _, found, err := s.SaveCorrection(ctx, testOwner, corrected); err != nil || !found {
 		t.Fatalf("correction: found %v, %v", found, err)
 	}
 
@@ -185,10 +187,10 @@ func TestIntegration_SaveCorrectionAfterAnotherWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if found, err := s.SaveCorrection(ctx, testOwner, first); err != nil || !found {
+	if _, found, err := s.SaveCorrection(ctx, testOwner, first); err != nil || !found {
 		t.Fatalf("first correction: found %v, %v", found, err)
 	}
-	found, err := s.SaveCorrection(ctx, testOwner, second)
+	_, found, err := s.SaveCorrection(ctx, testOwner, second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,6 +203,57 @@ func TestIntegration_SaveCorrectionAfterAnotherWrite(t *testing.T) {
 	}
 	if got.Facts[0].Value != "14,0" || len(got.Corrections) != 1 {
 		t.Errorf("stored f1 %q with %d corrections, want the first correction (14,0, 1 correction)", got.Facts[0].Value, len(got.Corrections))
+	}
+}
+
+// Both writes return the entry as it is stored after them, also what
+// another request stored since the entry was read: a review stored before
+// the correction (it does not raise the revision), and corrected values
+// stored before the review.
+func TestIntegration_WritesReturnTheStoredEntry(t *testing.T) {
+	now := time.Date(2026, 12, 17, 11, 0, 0, 0, time.UTC)
+	for _, reviewFirst := range []bool{true, false} {
+		t.Run(fmt.Sprintf("reviewFirst=%v", reviewFirst), func(t *testing.T) {
+			s, ctx := testStore(t)
+			e := testEntry(NewID(), NewID(), strings.Repeat("a7", 32))
+			if err := s.SaveEntry(ctx, testOwner, e); err != nil {
+				t.Fatal(err)
+			}
+			read, _, err := s.GetEntry(ctx, testOwner, e.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			corrected, _, err := core.Correct(read, core.Change{Facts: []core.FactChange{{ID: "f1", Value: ptr("14,0")}}}, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writes := []func() (core.Entry, bool, error){
+				func() (core.Entry, bool, error) { return s.MarkReviewed(ctx, testOwner, e.ID, now) },
+				func() (core.Entry, bool, error) { return s.SaveCorrection(ctx, testOwner, corrected) },
+			}
+			if !reviewFirst {
+				slices.Reverse(writes)
+			}
+			var answer core.Entry
+			for _, write := range writes {
+				stored, found, err := write()
+				if err != nil || !found {
+					t.Fatalf("write: found %v, %v", found, err)
+				}
+				answer = stored
+			}
+			if answer.Facts[0].Value != "14,0" || answer.ReviewedAt == nil || !answer.ReviewedAt.Equal(now) || answer.Revision != 1 {
+				t.Errorf("answer of the second write: f1 %q, reviewedAt %v, revision %d; want 14,0, %v, 1",
+					answer.Facts[0].Value, answer.ReviewedAt, answer.Revision, now)
+			}
+			got, _, err := s.GetEntry(ctx, testOwner, e.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(answer, got) {
+				t.Errorf("answer\n%+v\nstored\n%+v", answer, got)
+			}
+		})
 	}
 }
 
