@@ -750,7 +750,7 @@ func parseWeekdays(v any) ([]time.Weekday, error) {
 		return nil, invalidRoutine(msgWeekdaysEmpty, field, FieldReasonWrongType, v)
 	}
 	if len(list) == 0 {
-		return nil, invalidRoutine(msgWeekdaysEmpty, field, FieldReasonRequired, v)
+		return nil, invalidRoutine(msgWeekdaysEmpty, field, FieldReasonRequired, nil)
 	}
 	days := make([]time.Weekday, 0, len(list))
 	for _, e := range list {

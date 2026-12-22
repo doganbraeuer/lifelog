@@ -784,14 +784,11 @@ List<int> _parseTimes(Object? value) {
 
 List<int> _parseWeekdays(Object? value) {
   const field = 'schedule.weekdays';
-  if (value is! List || value.isEmpty) {
-    throw _invalid(
-      _msgWeekdaysEmpty,
-      field,
-      value == null || value is List ? 'required' : 'wrong_type',
-      value: value,
-    );
+  if (value == null) throw _invalid(_msgWeekdaysEmpty, field, 'required');
+  if (value is! List) {
+    throw _invalid(_msgWeekdaysEmpty, field, 'wrong_type', value: value);
   }
+  if (value.isEmpty) throw _invalid(_msgWeekdaysEmpty, field, 'required');
   final days = <int>[];
   for (final element in value) {
     final index = Weekday.values.indexWhere((w) => w.name == element);

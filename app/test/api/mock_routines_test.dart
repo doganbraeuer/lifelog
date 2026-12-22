@@ -401,7 +401,7 @@ void main() {
             ),
             'schedule.weekdays',
             'Bitte mindestens einen Wochentag wählen.',
-            <String>[],
+            null,
             {'reason': 'required'},
           ),
           (
