@@ -255,6 +255,8 @@ Future<void> showVerificationExplanation(BuildContext context, Entry entry) {
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
+    // A long explanation is as high as the screen: below the status bar.
+    useSafeArea: true,
     builder: (sheet) {
       final theme = Theme.of(sheet);
       final l = sheet.l10n;
