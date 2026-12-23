@@ -39,7 +39,7 @@ func foldWord(w string) string {
 	w = strings.ToLower(w)
 	return strings.Map(func(r rune) rune {
 		switch r {
-		case '‐', '‑', '‒', '–', '—', '−':
+		case '‐', '‑', '‒', '–', '—', '―', '−', '─':
 			return '-'
 		case '„', '“', '”', '«', '»':
 			return '"'

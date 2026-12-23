@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"google.golang.org/genai"
@@ -134,21 +135,25 @@ func TestAnswer_RetriesAndFallback(t *testing.T) {
 	}
 }
 
+// If the main model hangs, the reserve remains for the fallback, as when
+// reading. In a synctest bubble the clock moves only while every goroutine
+// waits, so both durations are exact, however busy the machine is.
 func TestAnswer_ReserveAppliesToo(t *testing.T) {
-	// If the main model hangs, the reserve remains for the fallback, as when reading.
-	ct := &callTimes{remaining: map[string]time.Duration{}}
-	g := shortGemini(hangingMainModel(ct), "fallback", time.Second, time.Second)
-	g.answerTimeout, g.s.FallbackReserve = 300*time.Millisecond, 120*time.Millisecond
+	synctest.Test(t, func(t *testing.T) {
+		ct := &callTimes{remaining: map[string]time.Duration{}}
+		g := shortGemini(hangingMainModel(ct), "fallback", time.Second, time.Second)
+		g.answerTimeout, g.s.FallbackReserve = 300*time.Millisecond, 120*time.Millisecond
 
-	text, err := g.Answer(context.Background(), "Frage?", sources(), "de")
+		text, err := g.Answer(t.Context(), "Frage?", sources(), "de")
 
-	if err != nil || text == "" {
-		t.Fatalf("want an answer via the fallback model, got %q, %v", text, err)
-	}
-	if r := ct.remaining["main"]; r > 190*time.Millisecond {
-		t.Errorf("main model had %v, want ~180ms (limit minus reserve)", r)
-	}
-	if r := ct.remaining["fallback"]; r < 90*time.Millisecond {
-		t.Errorf("fallback only had %v", r)
-	}
+		if err != nil || text == "" {
+			t.Fatalf("want an answer via the fallback model, got %q, %v", text, err)
+		}
+		if r := ct.remaining["main"]; r != 180*time.Millisecond {
+			t.Errorf("main model had %v, want 180ms (limit minus reserve)", r)
+		}
+		if r := ct.remaining["fallback"]; r != 120*time.Millisecond {
+			t.Errorf("fallback had %v, want 120ms (the reserve)", r)
+		}
+	})
 }

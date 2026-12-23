@@ -540,7 +540,7 @@ the place in the original.
 |---|---|---|
 | `field` | String | `documentDate`, `issuer` or `facts.<id>`. Order: date, issuer, facts in the order of `facts`. |
 | `status` | String | `confirmed`: found in the original, or (since 2026-12-12, `source: model`) not found but read the same by a second model. `unconfirmed`: not found. `corrected_confirmed`: the user corrected the field, and the corrected value was found in the original. `corrected_unconfirmed`: the user corrected the field, and the corrected value was not found. |
-| `source` | String or `null` | How the field was confirmed: `pdf_text`, `ocr` or `text` (the source of the page of the first location), or `model` (since 2026-12-12): not found in the original, but a second reading model read exactly the same value (see below; then `locations` is `[]`). `null` if the value was not found. |
+| `source` | String or `null` | How the field was confirmed: `pdf_text`, `ocr` or `text` (the source of the page of the first location), or `model` (since 2026-12-12): not found in the original, but a second reading model read exactly the same value (see below; then `locations` is `[]`; never for a number whose sign the row leaves open, rule 4). `null` if the value was not found. |
 | `confidence` | Number or `null` | Lowest OCR confidence (0–100) of the matched words. Only for `source: ocr`; `null` for `pdf_text`, `text` and if the value was not found. |
 | `locations` | List | Where the value is in the original, best match first, at most 3. `[]` if the value was not found. |
 
@@ -644,6 +644,28 @@ all three sources):
      negativ`). Otherwise (a single last word, a bound, a range, a mark,
      a reference label, the end of the row) it is the result: in
      `Eiweiß - negativ` the result is `-`.
+   - For a name whose values are often negative, nobody can tell whether
+     a lone dash is a minus or only separates (since 2026-12-23):
+     `Basenüberschuss - 2 mmol/l` confirms neither `2` nor `-2`. The same
+     holds for a dash or the word `minus` anywhere between the name and a
+     number without a sign (`- ca. 2`, `- arteriell 2`, `minus 2`), and for
+     a lone dash between the number and its unit (`2 - mmol/l`). A dash of
+     the reference range after the number is not meant (`2 -2 - 3 mmol/l`
+     confirms `2`), and a sign written together with the number is clear
+     (`-2`, `–2`, `+2`, also `- -2`).
+     These names are base excess (`Basenüberschuss`, `Basenexzess`,
+     `Basenabweichung`, `Base Excess`, `BE` and its forms like `BE(ecf)`,
+     `BEb`, `BEact`, `BEvt`, `SBE`, `ABE`, `cBase`), scores in standard
+     deviations (`T-Score`, `Z-Score`, `T-Wert`, `Z-Wert`, `SDS`,
+     `SD-Score`), refraction (`Sphäre`, `Sphere`, `Sph`, `Zylinder`,
+     `Cylinder`, `Zyl`, `Cyl`) and strain of the heart muscle (`GLS`,
+     `Strain`, `Longitudinalstrain`), in the fact's `name` or in the row
+     before the number.
+     Known limits, the number is then confirmed without its sign: The name
+     stands only in the header row above (`T-Score` over `LWS - 2,5`). A
+     year or another number stands between the name and the value
+     (`T-Score 2026 LWS - 2,5` for `LWS`). The text recognition drops the
+     dash.
    - `+`, `++`, `+++` and `--` are the result: in `Eiweiß ++ negativ` the
      result is `++`, not the reference `negativ`.
    - A token that starts a number, also signed, with a comparison sign
@@ -686,8 +708,17 @@ all three sources):
    common other spelling: `µg/l` = `ng/ml`, `G/l` = `x10^9/l` …) must be
    in that row, before or after the value, not after a reference label;
    if that part of the row holds several different units
-   (`HbA1c 5,4 % 36 mmol/mol`), right next to the value. The row of the
-   name (since 2026-12-17):
+   (`HbA1c 5,4 % 36 mmol/mol`), right next to the value.
+
+   The lab's mark must fit too: a `flag` the model read must stand in the
+   row after the name, and a letter mark (`H`, `L`, `*`, `!`, arrows) right
+   after the value or its unit must have been read; otherwise the fact is
+   not confirmed. This does not count for a fact whose `value` or `unit`
+   the user corrected (since 2026-12-23): `flag` cannot be corrected
+   ([3.5](#35-correct-recognized-values)), so it would keep the right value
+   unconfirmed. Everything else of this rule stays.
+
+   The row of the name (since 2026-12-17):
    - The words of the `name` stand in the row in order, from the first
      on; a lone dash between two of them does not count
      (`LDL-Cholesterin – direkt` for `LDL Cholesterin direkt`), no other
@@ -1048,7 +1079,11 @@ after `/` does not count, that of the numerator does (as for series,
 (`negativ` = `Negativ`) does not depend on case. A field OCR did not find
 but both models read the same becomes `confirmed` with `source: model`. A
 correction ends this for the corrected field: the models agreed on the
-value before it.
+value before it. Nor does it hold for a number whose sign the row leaves
+open (since 2026-12-23, `Basenüberschuss - 2 mmol/l` under
+[verification](#verification), rule 4): both models look at the same
+unclear dash, so the field stays `unconfirmed` and the entry needs a review
+(`not_found`), whether they read `2` or `-2`.
 
 The second model reads only for users whose consent version
 (`consentVersion`, [3.15](#315-record-the-consent)) is a valid calendar date
@@ -4506,6 +4541,32 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-23: Values that are often negative, corrected values with a mark
+
+Facts in a file ([verification](#verification), rule 4). No change for the
+app: no field, code or path is new or different. Stored verifications
+change only when an entry is corrected or checked again.
+
+1. **Lone dash:** for base excess, T- and Z-scores, refraction and strain,
+   `Basenüberschuss - 2 mmol/l` confirms neither `2` nor `-2`, nor does
+   `minus 2` or `2 - mmol/l`. Before, the dash always counted as a
+   separator, so `2` was confirmed although the document may say `-2`. A row
+   with one of these words can lose a confirmation for another value too
+   (`Zylinder - 0` of a urine sediment, `BE negativ Laktat - 1,8` for
+   `Laktat`), always to the safe side: the value is `unconfirmed` and the
+   user looks at it. A row without one of them keeps its result
+   (`LDL-Cholesterin - 104`).
+2. **Second reading model:** on a photo or scan its agreement no longer
+   confirms such a number (`source: model`): both models look at the same
+   unclear dash.
+3. **Dash characters:** `―` (U+2015) and `─` (U+2500) count as a dash like
+   `–`, for every name: `―2` is `-2`, and `70 ― 100` is a range.
+4. **Corrected value next to the lab's mark:** the mark no longer keeps a
+   fact unconfirmed whose `value` or `unit` the user corrected. Before, a
+   value corrected to what the document says stayed
+   `corrected_unconfirmed` if the model had missed the printed `H`, or had
+   read one that is not printed, and nothing the user could change helped.
 
 ### 2026-12-22: Why an entry needs a review
 

@@ -43,12 +43,32 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       # Tesseract, Poppler and ffmpeg let the OCR and audio tests run instead
-      # of skipping themselves.
+      # of skipping themselves. Normally this takes less than a minute, but
+      # a mirror that hangs once held it until the whole job was cancelled.
+      # So a connection may stand still for 20 seconds, an attempt takes at
+      # most 2 minutes, and there is one more attempt; if that fails too, the
+      # step fails. Nothing of the first attempt may live on and hold the lock
+      # of dpkg: KILL ends the whole process group and cannot be ignored, and
+      # with Use-Pty=0 dpkg stays in that group. dpkg --configure -a finishes
+      # what a killed attempt left. If another program holds the lock, it fails
+      # at once and apt-get waits up to a minute; apt-get alone decides whether
+      # the attempt worked.
       - name: Install OCR and audio tools
+        timeout-minutes: 5
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            tesseract-ocr tesseract-ocr-deu poppler-utils ffmpeg
+          install_tools() {
+            sudo timeout --signal=KILL 120 bash -euc '
+              options="-o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::Retries=2
+                -o DPkg::Lock::Timeout=60 -o Dpkg::Use-Pty=0"
+              dpkg --configure -a || true
+              apt-get $options update
+              apt-get $options install -y --no-install-recommends \
+                tesseract-ocr tesseract-ocr-deu poppler-utils ffmpeg'
+          }
+          if ! install_tools; then
+            echo "::warning::Installing the tools failed or took too long, trying once more"
+            install_tools
+          fi
       - name: Check formatting (gofmt)
         run: |
           unformatted="$(gofmt -l .)"
@@ -94,8 +114,6 @@ jobs:
       #   8.0.37: those exit at once on the runner's kernel (Ubuntu's 7.0.0).
       # - GLIBC_TUNABLES: mongod then does without the kernel feature (rseq)
       #   behind that, so it also starts on a kernel without the repair.
-      # - ttlMonitorEnabled=false: the tests store sessions with fixed dates
-      #   that have passed; MongoDB must not delete them during a test.
       - name: Start MongoDB
         env:
           MONGO_IMAGE: mongo@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c # 8.0.40
@@ -105,7 +123,7 @@ jobs:
             --publish 127.0.0.1:27017:27017 \
             --env GLIBC_TUNABLES=glibc.pthread.rseq=1 \
             "$MONGO_IMAGE" \
-            --replSet rs0 --bind_ip_all --setParameter ttlMonitorEnabled=false
+            --replSet rs0 --bind_ip_all
           SECONDS=0
           until timeout 15 docker exec mongodb mongosh --quiet --eval '
             try { rs.status() } catch (e) {

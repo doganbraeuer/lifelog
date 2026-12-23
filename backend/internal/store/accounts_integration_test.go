@@ -110,7 +110,9 @@ func TestIntegrationAccounts_UpdateAndList(t *testing.T) {
 func TestIntegrationAccounts_Sessions(t *testing.T) {
 	s, ctx := testStore(t)
 	u, other := testUser("tester01"), testUser("tester02")
-	now := time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)
+	// Relative to now: MongoDB deletes a session once it has expired, also in
+	// the middle of a test. Milliseconds, the precision it stores.
+	now := time.Now().UTC().Truncate(time.Millisecond)
 	mk := func(userID, hash string) core.Session {
 		return core.Session{ID: NewID(), TokenHash: hash, UserID: userID,
 			CreatedAt: now, ExpiresAt: now.Add(core.SessionLifetime)}

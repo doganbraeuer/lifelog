@@ -197,12 +197,14 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 		NameRowRule: d.nameRow,
 		CrossCheck:  e.Verification.CrossCheck,
 	}
-	add := func(field string, best, all []match) {
+	add := func(field string, best, all []match, signOpen bool) {
 		fc := d.fieldCheck(field, best, all)
 		// Not found in the original, but the second model read exactly
 		// this value: confirmed by the model. Not for a corrected field:
-		// the models agreed on the value before the correction.
-		if fc.Status == FieldUnconfirmed && !corrected(e, field) && v.CrossCheck.agreed(field) {
+		// the models agreed on the value before the correction. Nor for a
+		// number whose sign the row leaves open (signOpen): both models look
+		// at the same unclear dash.
+		if fc.Status == FieldUnconfirmed && !corrected(e, field) && !signOpen && v.CrossCheck.agreed(field) {
 			fc.Status = FieldConfirmed
 			fc.Source = SourceModel
 		}
@@ -229,20 +231,22 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 			all = append(all, d.findEnglishDate(*e.DocumentDate, e.ImportedAt)...)
 			all = sortedUnique(all)
 		}
-		add("documentDate", head(all), all)
+		add("documentDate", head(all), all, false)
 	}
 	if e.Issuer != nil {
 		best, all := d.findIssuer(*e.Issuer)
-		add("issuer", best, all)
+		add("issuer", best, all, false)
 	}
 	for _, f := range e.Facts {
 		var all []match
+		signOpen := false
 		if d.nameRow {
-			all = d.findFactNameRow(f)
+			all = d.findFactNameRow(f, corrected(e, "facts."+f.ID))
+			signOpen = len(all) == 0 && v.CrossCheck.agreed("facts."+f.ID) && d.missReason(f) == MissSign
 		} else {
 			all = d.findFact(f)
 		}
-		add("facts."+f.ID, head(all), all)
+		add("facts."+f.ID, head(all), all, signOpen)
 	}
 	v.count()
 	return v

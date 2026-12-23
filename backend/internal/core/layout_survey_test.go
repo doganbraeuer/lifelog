@@ -134,7 +134,7 @@ func TestLayoutSurvey(t *testing.T) {
 		reasons := map[string]int{}
 		var examples []string
 		for i, f := range facts {
-			if len(d.findFactNameRow(f)) > 0 {
+			if len(d.findFactNameRow(f, false)) > 0 {
 				strict++
 			}
 			// The old rule directly: Verify uses the strict one since #47.
@@ -171,7 +171,7 @@ func TestNameRowRule_AllLayouts(t *testing.T) {
 	for _, l := range surveyLayouts {
 		d := surveyDocument(surveyLines(l)...)
 		for i, r := range surveyRows {
-			if len(d.findFactNameRow(surveyFact(i, r, r.value))) == 0 {
+			if len(d.findFactNameRow(surveyFact(i, r, r.value), false)) == 0 {
 				t.Errorf("%s: %s %s %s not confirmed", l.name, r.name, r.value, r.unit)
 			}
 		}
@@ -188,7 +188,7 @@ func TestNameRowRule_RejectsReferenceBound(t *testing.T) {
 			if normalizeKey(wrong) == normalizeKey(r.value) {
 				continue // CRP <0,5: the bound is the result
 			}
-			if len(d.findFactNameRow(surveyFact(i, r, wrong))) > 0 {
+			if len(d.findFactNameRow(surveyFact(i, r, wrong), false)) > 0 {
 				t.Errorf("%s: %s confirmed with reference bound %s", l.name, r.name, wrong)
 			}
 		}
@@ -235,7 +235,7 @@ func TestNameRowRule_Cases(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d := surveyDocument(tt.line)
-			if got := len(d.findFactNameRow(tt.fact)) > 0; got != tt.want {
+			if got := len(d.findFactNameRow(tt.fact, false)) > 0; got != tt.want {
 				t.Errorf("findFactNameRow(%q in %q) = %v, want %v", tt.fact.Value, tt.line, got, tt.want)
 			}
 		})
@@ -307,7 +307,7 @@ func TestNameRowRule_NeighbourRows(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d := surveyDocument(tt.lines...)
-			if got := len(d.findFactNameRow(tt.fact)) > 0; got != tt.want {
+			if got := len(d.findFactNameRow(tt.fact, false)) > 0; got != tt.want {
 				t.Errorf("findFactNameRow(%q %q in %q) = %v, want %v", tt.fact.Name, tt.fact.Value, tt.lines, got, tt.want)
 			}
 		})
@@ -356,6 +356,12 @@ func TestFactMissReasons(t *testing.T) {
 		{"unit missing", []string{"Hämoglobin 14,2"}, Fact{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, MissUnitInRow},
 		{"two units", []string{"HbA1c 5,4 % 36 mmol/mol"}, Fact{Name: "HbA1c", Value: "5,4", Unit: ptr("mmol/mol")}, MissUnitNextToValue},
 		{"flag", []string{"Kalium 5,4 H mmol/l"}, Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l")}, MissFlag},
+		// A minus or a separator: both readings of the number have this reason.
+		{"lone dash, number", []string{"Basenüberschuss - 2 mmol/l"}, Fact{Name: "Basenüberschuss", Value: "2", Unit: ptr("mmol/l")}, MissSign},
+		{"lone dash, negative number", []string{"Basenüberschuss - 2 mmol/l"}, Fact{Name: "Basenüberschuss", Value: "-2", Unit: ptr("mmol/l")}, MissSign},
+		{"lone dash before a word", []string{"Basenüberschuss - ca. 2 mmol/l"}, Fact{Name: "Basenüberschuss", Value: "2", Unit: ptr("mmol/l")}, MissSign},
+		{"word minus, number with a plus", []string{"Basenüberschuss minus 2 mmol/l"}, Fact{Name: "Basenüberschuss", Value: "+2", Unit: ptr("mmol/l")}, MissSign},
+		{"lone dash, another number first", []string{"Basenüberschuss - 2 3 mmol/l"}, Fact{Name: "Basenüberschuss", Value: "3", Unit: ptr("mmol/l")}, MissOtherFirst},
 		// The value of the neighbouring row, and a name in several rows with
 		// different values.
 		{"neighbour row", []string{"Bilirubin gesamt 0,8 mg/dl", "Bilirubin direkt 0,2 mg/dl"}, Fact{Name: "Bilirubin gesamt", Value: "0,2", Unit: ptr("mg/dl")}, MissNextRow},

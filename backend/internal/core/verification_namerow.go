@@ -29,7 +29,10 @@ import (
 //       range, or further words follow it ("LDL-Cholesterin - 104",
 //       "HBs-Antigen – Serum negativ"); before a single last word, a
 //       bound, a range, a reference label or nothing it is the result
-//       ("Eiweiß - negativ" on a urine strip, "Nitrit – Ref. negativ");
+//       ("Eiweiß - negativ" on a urine strip, "Nitrit – Ref. negativ").
+//       For a name whose values are often negative (oftenNegativeNames)
+//       nobody can tell whether the dash is a minus: "Basenüberschuss - 2"
+//       confirms neither 2 nor -2 (signOpen);
 //     - "+", "++" and other marks are the result: in "Eiweiß ++ negativ"
 //       "++" counts, not the reference "negativ";
 //     - a token that starts a number, also signed, with a comparison sign
@@ -106,7 +109,11 @@ import (
 //     Labor markiert" that nobody printed). And if the model read no flag
 //     but a letter mark ("H", "L", "*", "↑") stands right after the value
 //     or its unit, the model missed it: unconfirmed too. "+" and "-" are
-//     not checked here (on a urine strip they are the values).
+//     not checked here (on a urine strip they are the values). Skipped for a
+//     fact whose value or unit the user corrected: the user cannot correct
+//     the mark, so a mark the model read wrong would keep the fact
+//     unconfirmed for good. That includes a correction of only the unit,
+//     although the value is then still the one the model read.
 //
 // Name words compare normalized (normalizeWord: case, Unicode forms), and
 // a hyphenated word in the document matches them ("LDL-Cholesterin" for
@@ -183,8 +190,9 @@ func knownUnitGroups() [][]string {
 }
 
 // findFactNameRow returns the matches of the fact by the strict rule,
-// in reading order; nil if it is not confirmed.
-func (d *document) findFactNameRow(f Fact) []match {
+// in reading order; nil if it is not confirmed. corrected: the user
+// corrected its value or unit (rule 4 is skipped).
+func (d *document) findFactNameRow(f Fact, corrected bool) []match {
 	value := normalizeKey(f.Value)
 	if value == "" {
 		return nil
@@ -203,7 +211,7 @@ func (d *document) findFactNameRow(f Fact) []match {
 		case !ok:
 		case together || len(units) == 0:
 			// Written together ("14,2g/dl"), or no unit to look for.
-			if d.flagFits(p.end, m, m, f.Flag) {
+			if corrected || d.flagFits(p.end, m, m, f.Flag) {
 				out = append(out, m)
 			}
 		case d.unitFits(m, units, r.stop):
@@ -213,7 +221,7 @@ func (d *document) findFactNameRow(f Fact) []match {
 			if u, ok := d.unitAfter(m, units, r.stop); ok {
 				full.last = u.last
 			}
-			if d.flagFits(p.end, m, full, f.Flag) {
+			if corrected || d.flagFits(p.end, m, full, f.Flag) {
 				out = append(out, full)
 			}
 		}
@@ -228,7 +236,7 @@ func (d *document) findFactNameRow(f Fact) []match {
 // ("Blutbild" / "klein"); a value with a digit must stay in the row.
 func (d *document) resultSpells(r rowResult, value string, units []string) (m match, together, ok bool) {
 	switch r.kind {
-	case resultNone:
+	case resultNone, resultSign:
 		return match{}, false, false
 	case resultWord:
 		m, ok := d.matchAt(r.first, value)
@@ -306,6 +314,7 @@ const (
 	resultNumber // "94", "<115", "< 0,5", "-2mmol/l", "133/85"
 	resultWord   // "negativ", "Blutbild klein"
 	resultMark   // "+", "++" or "-" of a urine strip
+	resultSign   // a number whose sign is open: "2" in "Basenüberschuss - 2" (signOpen)
 )
 
 // rowResult is the first result in the row after a name (resultAfter).
@@ -324,6 +333,9 @@ type rowResult struct {
 // places are returned, and none of them has a result. Without any place
 // with a result, every place is returned (for missReason). ambiguous: the
 // places that count show different results, so nothing is confirmed.
+//
+// A place whose number has an open sign (signOpen) counts like any other, so
+// a second row cannot settle it, but it confirms nothing (resultSpells).
 func (d *document) namePlaces(name string, units []string) (places []namePlace, ambiguous bool) {
 	var words []string
 	for _, w := range strings.Fields(name) {
@@ -339,6 +351,9 @@ func (d *document) namePlaces(name string, units []string) (places []namePlace, 
 		p, ok := d.nameAt(i, words, units)
 		if !ok {
 			continue
+		}
+		if p.result.kind == resultNumber && d.signOpen(i, p, words, units) {
+			p.result.kind = resultSign
 		}
 		all = append(all, p)
 		switch {
@@ -526,6 +541,157 @@ func (d *document) resultAfter(end int, units []string) (r rowResult, further bo
 		}
 	}
 	return rowResult{}, further
+}
+
+// oftenNegativeNames: names whose values are regularly negative on findings.
+// A lone dash next to their number can be a minus ("Basenüberschuss - 2
+// mmol/l"), for every other name it only separates ("LDL-Cholesterin - 104
+// mg/dl"). Compared by oftenNegative, used by signOpen.
+//
+// Known limits, the number is then confirmed without its sign: the name
+// stands only in the header row above ("T-Score" over "LWS - 2,5"). A year or
+// another number stands between the name and the value ("T-Score 2026 LWS -
+// 2,5" for "LWS"). The text recognition drops the dash.
+var oftenNegativeNames = []string{
+	// Base excess of a blood gas analysis, reference about -2 to +3: negative
+	// in every metabolic acidosis. The short forms as analyzers print them
+	// (standard, actual, in blood, in vitro, in the extracellular fluid, a
+	// trailing c for calculated).
+	"Basenüberschuss", "Basenexzess", "Basenexcess", "Basenabweichung", "Base Excess",
+	"BE", "BEecf", "BEb", "BEact", "BEvt", "SBE", "SBEc", "ABE", "ABEc", "cBase", "cBaseEcf",
+	// Deviation from a mean in standard deviations: about half of all values
+	// are negative, and a low bone density always is.
+	"T-Score", "Z-Score", "T-Wert", "Z-Wert", "SDS", "SD-Score",
+	// Refraction of the eye in dioptres: the sphere is negative for every
+	// short-sighted eye, the cylinder in the usual minus notation.
+	"Sphäre", "Sphere", "Sph", "Zylinder", "Zyl", "Cylinder", "Cyl",
+	// Strain of the heart muscle in an ultrasound report: it shortens, so the
+	// value is negative.
+	"GLS", "Strain", "Longitudinalstrain",
+}
+
+// oftenNegativeKeys: oftenNegativeNames as oftenNegative compares them.
+var oftenNegativeKeys = func() []string {
+	keys := make([]string, 0, len(oftenNegativeNames))
+	for _, name := range oftenNegativeNames {
+		keys = append(keys, strings.Join(nameParts(strings.Fields(name)), ""))
+	}
+	return keys
+}()
+
+// umlauts: other spellings of the same letters ("Basenüberschuß",
+// "Basenueberschuss").
+var umlauts = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss")
+
+// nameParts: the parts of words, normalized and split at everything that is
+// no letter and no digit: "BE(ecf)" gives "be" and "ecf".
+func nameParts(words []string) []string {
+	var parts []string
+	for _, w := range words {
+		parts = append(parts, strings.FieldsFunc(umlauts.Replace(normalizeWord(w)), func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+		})...)
+	}
+	return parts
+}
+
+// oftenNegative: do the words hold one of oftenNegativeNames? Spaces and
+// hyphens do not count ("Basen-Überschuss", "T Score"). As in the name of a
+// fact, a name of at most shortNameChars characters must match a whole part:
+// "be" is in "BE(ecf)", not in "HBe-Antigen" nor in "Hepatitis B e".
+func oftenNegative(words []string) bool {
+	parts := nameParts(words)
+	for i := range parts {
+		for _, name := range oftenNegativeKeys {
+			if len(name) <= shortNameChars {
+				if parts[i] == name {
+					return true
+				}
+				continue
+			}
+			rest, ok := name, true
+			for j := i; ok && rest != "" && j < len(parts); j++ {
+				rest, ok = strings.CutPrefix(rest, parts[j])
+			}
+			if ok && rest == "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// signOpen: can nobody tell from the row whether the number of place p is
+// negative? So if it is printed without a sign, belongs to a name whose values
+// are often negative (oftenNegativeNames), and the row holds
+//   - a dash that is no sign of a number (openDash) or the word "minus"
+//     anywhere between that name and the number ("- 2", "- ca. 2", "minus 2",
+//     also "Basenüberschuss- 2"), or
+//   - a lone dash between the number and its unit ("2 - mmol/l"). A dash of a
+//     range after the number is not meant ("2 -2 - 3 mmol/l").
+//
+// The name is one in the row before the number: from start on, where the
+// fact's name starts, and in the words before it up to another number
+// ("T-Score" for "LWS" in "T-Score LWS - 2,5", not "BE" for "Kalium" in "BE
+// -2,0 Kalium - 4,1"). If only the fact names it (words), its place counts.
+func (d *document) signOpen(start int, p namePlace, words, units []string) bool {
+	number := p.result.first
+	if r, _ := utf8.DecodeRuneInString(d.tokens[number].key); !unicode.IsDigit(r) {
+		return false
+	}
+	for start > 0 && d.tokensOnSameLine(start-1, number) && !numberStart(d.tokens[start-1].key) {
+		start--
+	}
+	// The last dash decides: if none stands after the name, there is none.
+	dash := -1
+	row := make([]string, 0, number-start)
+	for t := start; t < number; t++ {
+		key := d.tokens[t].key
+		if openDash(key) || key == "minus" {
+			dash = t
+		}
+		row = append(row, key)
+	}
+	after := d.dashBeforeUnit(p.result.last, units)
+	switch {
+	case dash < 0 && !after:
+		return false
+	case oftenNegative(row):
+		if after {
+			return true
+		}
+		// The name must end before the dash, or with it ("Basenüberschuss-").
+		end := dash - start
+		if strings.HasSuffix(row[end], "-") {
+			end++
+		}
+		return oftenNegative(row[:end])
+	}
+	return oftenNegative(words) && (after || dash >= p.end)
+}
+
+// openDash: a dash alone, with other marks ("-*", "+/-"), or at the edge of a
+// word ("-ca", "arteriell-").
+func openDash(key string) bool {
+	key = strings.TrimFunc(key, func(r rune) bool { return r != '-' && !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	return strings.HasPrefix(key, "-") || strings.HasSuffix(key, "-")
+}
+
+// dashBeforeUnit: does a lone dash stand between the number that ends at token
+// last and its unit, the fact's or a known one? Letter marks are skipped.
+func (d *document) dashBeforeUnit(last int, units []string) bool {
+	dash := false
+	for t := last + 1; t < len(d.tokens) && d.tokensOnSameLine(last, t); t++ {
+		switch key := d.tokens[t].key; {
+		case key == "-":
+			dash = true
+		case isLetterFlag(key):
+		default:
+			_, unit := d.matchAnyAt(t, units)
+			return dash && (unit || d.knownUnitAt(t))
+		}
+	}
+	return false
 }
 
 // dashSeparates: does the lone dash at token k only separate the name from
@@ -856,8 +1022,9 @@ func numberStart(key string) bool {
 }
 
 // timeWords follow a number that belongs to a name ("Glukose 60 min").
-// Not "h": after a number it is mostly the lab's mark (high), and rule 4
-// already keeps "Glukose 2 h" from confirming 2.
+// Not "h": after a number it is mostly the lab's mark (high). In "Glukose
+// 2 h 155" rule 4 keeps a 2 that was read without a mark unconfirmed, but not
+// a fact whose value or unit the user corrected: then 2 is confirmed.
 var timeWords = map[string]bool{"min": true, "std": true, "stunden": true}
 
 // timeQualified: token k is a number without a letter in it (no unit
@@ -929,6 +1096,7 @@ const (
 	MissUnitInRow       = "unit not in the row"
 	MissUnitNextToValue = "unit not next to the value (several units in the row)"
 	MissFlag            = "lab mark does not match"
+	MissSign            = "sign open: a lone dash or \"minus\" next to the value"
 	MissAmbiguousName   = "several rows of the name with different values"
 )
 
@@ -943,7 +1111,7 @@ func FactMissReasons(e Entry, r OCRResult) map[string]int {
 		return out
 	}
 	for _, f := range e.Facts {
-		if normalizeKey(f.Value) == "" || len(d.findFactNameRow(f)) > 0 {
+		if normalizeKey(f.Value) == "" || len(d.findFactNameRow(f, corrected(e, "facts."+f.ID))) > 0 {
 			continue
 		}
 		out[d.missReason(f)]++
@@ -965,7 +1133,7 @@ func (d *document) missReason(f Fact) string {
 		}
 		return MissNameAndValue
 	}
-	rank := map[string]int{MissNotInRow: 0, MissNextRow: 1, MissOtherFirst: 2, MissUnitInRow: 3, MissUnitNextToValue: 3, MissFlag: 4}
+	rank := map[string]int{MissNotInRow: 0, MissNextRow: 1, MissOtherFirst: 2, MissUnitInRow: 3, MissUnitNextToValue: 3, MissFlag: 4, MissSign: 5}
 	best := MissNotInRow
 	consider := func(r string) {
 		if rank[r] > rank[best] {
@@ -974,6 +1142,13 @@ func (d *document) missReason(f Fact) string {
 	}
 	for _, p := range places {
 		r := p.result
+		if r.kind == resultSign {
+			r.kind = resultNumber // the number, whatever sign the fact gives it
+			if _, _, ok := d.resultSpells(r, strings.TrimLeft(value, "+-"), units); ok {
+				consider(MissSign)
+				continue
+			}
+		}
 		if m, together, ok := d.resultSpells(r, value, units); ok {
 			switch {
 			case together || len(units) == 0:

@@ -14,6 +14,8 @@ func TestNormalizeWord(t *testing.T) {
 		"Hämoglobin":      "hämoglobin", // decomposed umlaut (NFKC composes it)
 		"ﬁbrinogen":        "fibrinogen", // ligature "ﬁ"
 		"–":                "-",
+		"―":                "-", // U+2015
+		"─":                "-", // U+2500, a line of a table
 		"13,5–17,5":        "13.5-17.5",
 		"„Test“":           "test",
 		".":                "",
