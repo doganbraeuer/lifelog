@@ -189,6 +189,9 @@ class _QuestionScreenState extends State<QuestionScreen> {
       onSubmitted: (_) => _ask(),
       decoration: InputDecoration(
         labelText: l.questionLabel,
+        // While the keyboard composes a word, nothing is cut yet.
+        errorText: length > maxQuestionLength ? l.errorQuestionTooLong : null,
+        errorMaxLines: 6,
         counterText: '$length/$maxQuestionLength',
         semanticCounterText: MaterialLocalizations.of(context)
             .remainingTextFieldCharacterCount(
