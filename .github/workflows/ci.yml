@@ -94,8 +94,6 @@ jobs:
       #   8.0.37: those exit at once on the runner's kernel (Ubuntu's 7.0.0).
       # - GLIBC_TUNABLES: mongod then does without the kernel feature (rseq)
       #   behind that, so it also starts on a kernel without the repair.
-      # - ttlMonitorEnabled=false: the tests store sessions with fixed dates
-      #   that have passed; MongoDB must not delete them during a test.
       - name: Start MongoDB
         env:
           MONGO_IMAGE: mongo@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c # 8.0.40
@@ -105,7 +103,7 @@ jobs:
             --publish 127.0.0.1:27017:27017 \
             --env GLIBC_TUNABLES=glibc.pthread.rseq=1 \
             "$MONGO_IMAGE" \
-            --replSet rs0 --bind_ip_all --setParameter ttlMonitorEnabled=false
+            --replSet rs0 --bind_ip_all
           SECONDS=0
           until timeout 15 docker exec mongodb mongosh --quiet --eval '
             try { rs.status() } catch (e) {
