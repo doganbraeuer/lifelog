@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -77,7 +78,11 @@ func TestReview_Simultaneous(t *testing.T) {
 	b.store.mu.Unlock()
 	// GetEntry sees no review, then another request stores one before ours.
 	ctx := context.Background()
-	c := NewCorrector(&racingReviewStore{queueStore: b.store, at: earlier})
+	c := NewCorrector(&writeBetweenStore{queueStore: b.store, before: func() {
+		if _, _, err := b.store.MarkReviewed(ctx, testUser, e.ID, earlier); err != nil {
+			t.Fatal(err)
+		}
+	}})
 	c.now = b.clock.Now
 	got, err := c.Review(ctx, testUser, e.ID)
 	if err != nil {
@@ -88,17 +93,79 @@ func TestReview_Simultaneous(t *testing.T) {
 	}
 }
 
-// racingReviewStore stores another review just before MarkReviewed.
-type racingReviewStore struct {
+// writeBetweenStore runs another request (before) between the read of a
+// request and its write.
+type writeBetweenStore struct {
 	*queueStore
-	at time.Time
+	before func()
 }
 
-func (s *racingReviewStore) MarkReviewed(ctx context.Context, userID, id string, at time.Time) (bool, error) {
-	if _, err := s.queueStore.MarkReviewed(ctx, userID, id, s.at); err != nil {
-		return false, err
-	}
+func (s *writeBetweenStore) MarkReviewed(ctx context.Context, userID, id string, at time.Time) (core.Entry, bool, error) {
+	s.before()
 	return s.queueStore.MarkReviewed(ctx, userID, id, at)
+}
+
+func (s *writeBetweenStore) SaveCorrection(ctx context.Context, userID string, e core.Entry) (core.Entry, bool, error) {
+	s.before()
+	return s.queueStore.SaveCorrection(ctx, userID, e)
+}
+
+// A review is stored while a correction is being computed. It does not
+// raise the revision, so the correction is stored as well, and its answer
+// is the stored entry: corrected and reviewed.
+func TestCorrect_AnswerWithReviewInBetween(t *testing.T) {
+	b := newBG()
+	e := b.readyEntry(t, pdf)
+	ctx := context.Background()
+	reviewed := b.clock.Now().UTC().Truncate(time.Millisecond)
+	c := NewCorrector(&writeBetweenStore{queueStore: b.store, before: func() {
+		if _, err := b.corrector.Review(ctx, testUser, e.ID); err != nil {
+			t.Fatal(err)
+		}
+	}})
+	c.now = b.clock.Now
+
+	got, err := c.Correct(ctx, testUser, e.ID, core.Change{Issuer: core.Nullable{Set: true, Value: ptr("Labor Neu")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Issuer == nil || *got.Issuer != "Labor Neu" {
+		t.Errorf("issuer = %v, want the corrected one", got.Issuer)
+	}
+	if got.ReviewedAt == nil || !got.ReviewedAt.Equal(reviewed) || core.NeedsReview(got) {
+		t.Errorf("reviewedAt = %v, needsReview %v; want the stored review %v, false", got.ReviewedAt, core.NeedsReview(got), reviewed)
+	}
+	if stored := b.entry(t, e.ID).e; !reflect.DeepEqual(got, stored) {
+		t.Errorf("answer\n%+v\nstored\n%+v", got, stored)
+	}
+}
+
+// A correction is stored while a review is on its way: the review is
+// stored, and its answer has the corrected values.
+func TestReview_AnswerWithCorrectionInBetween(t *testing.T) {
+	b := newBG()
+	e := b.readyEntry(t, pdf)
+	ctx := context.Background()
+	c := NewCorrector(&writeBetweenStore{queueStore: b.store, before: func() {
+		if _, err := b.corrector.Correct(ctx, testUser, e.ID, core.Change{Issuer: core.Nullable{Set: true, Value: ptr("Labor Neu")}}); err != nil {
+			t.Fatal(err)
+		}
+	}})
+	c.now = b.clock.Now
+
+	got, err := c.Review(ctx, testUser, e.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Issuer == nil || *got.Issuer != "Labor Neu" || len(got.Corrections) != 1 {
+		t.Errorf("issuer %v, %d corrections; want the values after the correction", got.Issuer, len(got.Corrections))
+	}
+	if got.ReviewedAt == nil {
+		t.Error("reviewedAt = nil after the review")
+	}
+	if stored := b.entry(t, e.ID).e; !reflect.DeepEqual(got, stored) {
+		t.Errorf("answer\n%+v\nstored\n%+v", got, stored)
+	}
 }
 
 // Review and correction need a ready entry: processing or failed is

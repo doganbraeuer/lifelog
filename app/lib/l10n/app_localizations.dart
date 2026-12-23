@@ -2240,10 +2240,10 @@ abstract class AppLocalizations {
   /// **'No values over time yet'**
   String get seriesEmptyTitle;
 
-  /// Page 'Charts' without any series: why it is empty. Checked: found in the original or marked as checked by the user.
+  /// Page 'Charts' without any series: why it is empty. Comparison: the automatic one with the original; it also confirms a value that two AI models read the same. Checked by you: the entry was marked with 'Checked'. Prescriptions: the document type, never recipes; their values are doses.
   ///
   /// In en, this message translates to:
-  /// **'A value appears here as soon as it is in at least two checked documents with a date.'**
+  /// **'Values appear here once they are in at least two documents with a date and are confirmed by the comparison or checked by you. Prescriptions do not count.'**
   String get seriesEmptyText;
 
   /// Page 'Charts': how many values a series has, in its row.
@@ -2630,7 +2630,7 @@ abstract class AppLocalizations {
   /// **'{hint} · found in original'**
   String entryCorrectedFound(String hint);
 
-  /// Entry view: entryCorrected or entryCorrectedNothing when the changed value could not be found in the original file. Like statusNotFoundInOriginal, careful: not found does not mean wrong.
+  /// Entry view: entryCorrected or entryCorrectedNothing when the changed value could not be found in the original file, once the user has marked the entry as checked. Before that the note stands alone, with statusNotFoundInOriginal on a line below it. Careful: not found does not mean wrong.
   ///
   /// In en, this message translates to:
   /// **'{hint} · not found in original'**
@@ -2696,37 +2696,37 @@ abstract class AppLocalizations {
   /// **'Open original'**
   String get entryOpenOriginal;
 
-  /// Entry view, summary of the check at the top: Lifelog has not compared the values with the original (the reason is in the line below). Neutral, not an error.
+  /// Entry view, summary of the automatic comparison at the top: Lifelog has not compared the values with the original (the reason is in the line below). Neutral, not an error. Never use the word for the user's own check (entryMarkReviewed) for the automatic comparison: an entry can be checked by the user and not compared.
   ///
   /// In en, this message translates to:
-  /// **'Not checked'**
+  /// **'Not compared with the original'**
   String get verificationNotChecked;
 
-  /// Entry view, summary of the check: the entry has no date, issuer or details found that could be looked for in the original.
+  /// Entry view, summary of the comparison: the entry has no date, issuer or details found that could be looked for in the original.
   ///
   /// In en, this message translates to:
-  /// **'No values to check'**
+  /// **'No values to compare'**
   String get verificationNoValues;
 
-  /// Entry view, summary of the check: every value (document date, issuer, details found) was found in the original file.
+  /// Entry view, summary of the comparison: every value (document date, issuer, details found) was found in the original file.
   ///
   /// In en, this message translates to:
   /// **'{total, plural, =1{The value was found in the original} other{All {total} values found in the original}}'**
   String verificationAllFound(int total);
 
-  /// Entry view, summary of the check: some values were not found in the original file. Careful wording: not found does not mean wrong.
+  /// Entry view, summary of the comparison: some values were not found in the original file. Careful wording: not found does not mean wrong.
   ///
   /// In en, this message translates to:
   /// **'{total, plural, =1{{found} of {total} value found in the original} other{{found} of {total} values found in the original}}'**
   String verificationSomeFound(int found, int total);
 
-  /// Entry view, summary of the check: verificationSomeFound with the share the backend computed.
+  /// Entry view, summary of the comparison: verificationSomeFound with the share the backend computed.
   ///
   /// In en, this message translates to:
   /// **'{sentence} ({percent})'**
   String verificationWithPercent(String sentence, String percent);
 
-  /// Entry view, summary of the check: line below the title (verificationSomeFound). These values were not found in the original, but two different AI models read exactly the same; they come on top of the values found. Never say that they were found, confirmed or correct.
+  /// Entry view, summary of the comparison: line below the title (verificationSomeFound). These values were not found in the original, but two different AI models read exactly the same; they come on top of the values found. Never say that they were found, confirmed or correct.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 more value read the same by two AI models} other{{count} more values read the same by two AI models}}'**
@@ -2738,82 +2738,136 @@ abstract class AppLocalizations {
   /// **'Read the same by two AI models'**
   String get verificationModelLabel;
 
-  /// Entry view, second line of the summary of the check: what Lifelog compared against, and how many values the user changed.
+  /// Entry view, line below the headline of the summary, with a check icon: the user marked the entry as checked (entryMarkReviewed) on this day. Only what the user did, not the automatic comparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked by you on {date}'**
+  String verificationReviewedAt(String date);
+
+  /// Entry view: neutral grey line below a value that was not found in the original, once the user has marked the entry as checked. Before that it is statusNotFoundInOriginal, which asks for a check. Not a warning.
+  ///
+  /// In en, this message translates to:
+  /// **'Not found in original'**
+  String get verificationNotFoundReviewed;
+
+  /// Entry view: red line below a value that was found in the original, but that a second AI model read differently or not at all; shown until the user marks the entry as checked. Also the title of its paragraph in the explanation of the comparison. Same form as statusNotFoundInOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check: not read the same by two AI models'**
+  String get verificationReadDifferentlyLabel;
+
+  /// Entry view, sentence in the summary while the entry waits for the user's check: the second AI model found values the first one did not.
+  ///
+  /// In en, this message translates to:
+  /// **'A second AI model read more values. Please compare with the original to see if something is missing.'**
+  String get reviewReasonMoreValues;
+
+  /// Entry view, sentence in the summary while the entry waits for the user's check: a photo or scan that no second AI model has read.
+  ///
+  /// In en, this message translates to:
+  /// **'For photos and scans, please compare the values with the original yourself.'**
+  String get reviewReasonNoSecondReading;
+
+  /// Entry view, sentence in the summary while the entry waits for the user's check: the automatic comparison ran before it became stricter.
+  ///
+  /// In en, this message translates to:
+  /// **'This entry was compared using older rules. Please compare the values with the original.'**
+  String get reviewReasonOlderCheck;
+
+  /// Entry view, sentence in the summary while the entry waits for the user's check: nothing was recognized in the file.
+  ///
+  /// In en, this message translates to:
+  /// **'No details were found. Please compare with the original.'**
+  String get reviewReasonNothingRecognized;
+
+  /// Entry view, last sentence in the summary while the entry waits for the user's check; it follows the reason why the values were not compared automatically (verificationReason texts).
+  ///
+  /// In en, this message translates to:
+  /// **'Please compare the values with the original yourself.'**
+  String get reviewReasonNotChecked;
+
+  /// Entry view, sentence in the summary while the entry waits for the user's check and the app does not know why (an older or a newer server).
+  ///
+  /// In en, this message translates to:
+  /// **'Please compare the values with the original.'**
+  String get reviewReasonGeneral;
+
+  /// Entry view, second line of the summary of the comparison: what Lifelog compared against, and how many values the user changed.
   ///
   /// In en, this message translates to:
   /// **'{source} · {count, plural, =1{1 value changed} other{{count} values changed}}'**
   String verificationSourceCorrected(String source, int count);
 
-  /// Entry view, second line of the summary of the check: the values were looked for in the text stored inside the PDF.
+  /// Entry view, second line of the summary of the comparison: the values were looked for in the text stored inside the PDF.
   ///
   /// In en, this message translates to:
-  /// **'Check against the PDF\'s text layer'**
+  /// **'Compared with the PDF\'s text layer'**
   String get verificationSourcePdfText;
 
-  /// Entry view, second line of the summary of the check: the PDF is a scan; its text was read with text recognition (OCR).
+  /// Entry view, second line of the summary of the comparison: the PDF is a scan; its text was read with text recognition (OCR).
   ///
   /// In en, this message translates to:
-  /// **'Check by text recognition in the scanned PDF'**
+  /// **'Compared using text recognition in the scanned PDF'**
   String get verificationSourceOcrPdf;
 
-  /// Entry view, second line of the summary of the check: the text of the photo was read with text recognition (OCR).
+  /// Entry view, second line of the summary of the comparison: the text of the photo was read with text recognition (OCR).
   ///
   /// In en, this message translates to:
-  /// **'Check by text recognition in the photo'**
+  /// **'Compared using text recognition in the photo'**
   String get verificationSourceOcrPhoto;
 
-  /// Entry view, second line of the summary of the check: text recognition (OCR) for a file that is neither PDF nor photo.
+  /// Entry view, second line of the summary of the comparison: text recognition (OCR) for a file that is neither PDF nor photo.
   ///
   /// In en, this message translates to:
-  /// **'Check by text recognition'**
+  /// **'Compared using text recognition'**
   String get verificationSourceOcr;
 
-  /// Entry view, second line of the summary of the check: the entry is a typed or spoken text, and the values were looked for in it.
+  /// Entry view, second line of the summary of the comparison: the entry is a typed or spoken text, and the values were looked for in it.
   ///
   /// In en, this message translates to:
-  /// **'Check against the typed text'**
+  /// **'Compared with the typed text'**
   String get verificationSourceText;
 
-  /// Entry view, second line of the summary of the check: some pages of the PDF had a text layer, others were read with text recognition.
+  /// Entry view, second line of the summary of the comparison: some pages of the PDF had a text layer, others were read with text recognition.
   ///
   /// In en, this message translates to:
-  /// **'Check against text layer and text recognition in the PDF'**
+  /// **'Compared with text layer and text recognition in the PDF'**
   String get verificationSourceMixed;
 
-  /// Entry view, second line of the summary of the check: the backend did not say how it read the original.
+  /// Entry view, second line of the summary of the comparison: the backend did not say how it read the original.
   ///
   /// In en, this message translates to:
-  /// **'Check against original'**
+  /// **'Compared with the original'**
   String get verificationSourceUnknown;
 
   /// Entry view, second line of verificationNotChecked: the server has no text recognition. Neutral, not an error.
   ///
   /// In en, this message translates to:
-  /// **'Checking isn\'t set up on this server.'**
+  /// **'The automatic comparison isn\'t set up on this server.'**
   String get verificationReasonOcrUnavailable;
 
-  /// Entry view, second line of verificationNotChecked: reading the original for the check failed.
+  /// Entry view, second line of verificationNotChecked: reading the original for the comparison failed.
   ///
   /// In en, this message translates to:
-  /// **'The original couldn\'t be read for the check.'**
+  /// **'The original couldn\'t be read for the comparison.'**
   String get verificationReasonOcrFailed;
 
-  /// Entry view, second line of verificationNotChecked: the check cannot read this kind of file.
+  /// Entry view, second line of verificationNotChecked: the comparison cannot read this kind of file.
   ///
   /// In en, this message translates to:
-  /// **'This file type can\'t be checked.'**
+  /// **'This file type can\'t be compared automatically.'**
   String get verificationReasonUnsupportedFileType;
 
-  /// Entry view, second line of verificationNotChecked: long PDFs are not checked.
+  /// Entry view, second line of verificationNotChecked: long PDFs are not compared.
   ///
   /// In en, this message translates to:
-  /// **'The PDF has more than 10 pages, so it isn\'t checked.'**
+  /// **'The PDF has more than 10 pages, so it isn\'t compared automatically.'**
   String get verificationReasonTooManyPages;
 
   /// Entry view, second line of verificationNotChecked: the photo is too large for text recognition.
   ///
   /// In en, this message translates to:
-  /// **'The image is too large to check.'**
+  /// **'The image is too large for the automatic comparison.'**
   String get verificationReasonImageTooLarge;
 
   /// Entry view, second line of verificationNotChecked: the original has no text that could be read, e.g. a photo of a vaccination card.
@@ -2822,70 +2876,76 @@ abstract class AppLocalizations {
   /// **'No readable text was found in the original.'**
   String get verificationReasonNoText;
 
-  /// Entry view, second line of verificationNotChecked: the check has not run, or the backend gave a reason the app does not know.
+  /// Entry view, second line of verificationNotChecked: the comparison has not run, or the backend gave a reason the app does not know.
   ///
   /// In en, this message translates to:
-  /// **'This entry hasn\'t been checked yet.'**
+  /// **'This entry hasn\'t been compared automatically yet.'**
   String get verificationReasonNotRun;
 
-  /// Entry view: tooltip and screen reader label of the info button next to the summary of the check; it opens the explanation.
+  /// Entry view: tooltip and screen reader label of the info button next to the summary of the comparison; it opens the explanation.
   ///
   /// In en, this message translates to:
-  /// **'What does the check mean?'**
+  /// **'What does the comparison mean?'**
   String get verificationExplanationTooltip;
 
-  /// Explanation of the check (bottom sheet): title.
+  /// Explanation of the comparison (bottom sheet): title.
   ///
   /// In en, this message translates to:
-  /// **'How Lifelog checks the values'**
+  /// **'How Lifelog compares the values'**
   String get verificationExplanationTitle;
 
-  /// Explanation of the check: how the second reading works.
+  /// Explanation of the comparison: how the second reading works.
   ///
   /// In en, this message translates to:
   /// **'Lifelog reads the original a second time, separately from the analysis: the text layer of a PDF, text recognition for photos and scans, and typed text as it is. Then it looks for the document date, the issuer and each detail found in it.'**
   String get verificationExplanationIntro;
 
-  /// Explanation of the check: what a value without a mark means. Title of a short paragraph.
+  /// Explanation of the comparison: what a value without a mark means. Title of a short paragraph.
   ///
   /// In en, this message translates to:
   /// **'No mark: found in original'**
   String get verificationFoundLabel;
 
-  /// Explanation of the check: text below verificationFoundLabel.
+  /// Explanation of the comparison: text below verificationFoundLabel.
   ///
   /// In en, this message translates to:
   /// **'The value is in the original just like this.'**
   String get verificationFoundText;
 
-  /// Explanation of the check: text below statusNotFoundInOriginal. Careful wording: not found does not mean wrong.
+  /// Explanation of the comparison: text below statusNotFoundInOriginal. Careful wording: not found does not mean wrong.
   ///
   /// In en, this message translates to:
   /// **'The value couldn\'t be found in the original. That doesn\'t mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.'**
   String get verificationNotFoundText;
 
-  /// Explanation of the check: what the grey line verificationModelLabel means. Title of a short paragraph; only shown if the entry has such values.
+  /// Explanation of the comparison: text below verificationReadDifferentlyLabel; only shown if the entry has such a value. Careful wording: it does not say which reading is right, nor how the value was found (text recognition, or the text layer of a page in a PDF).
+  ///
+  /// In en, this message translates to:
+  /// **'The value was found in the original, but a second AI model read it differently or didn\'t read it. Compare it with the original and change it if needed.'**
+  String get verificationReadDifferentlyText;
+
+  /// Explanation of the comparison: what the grey line verificationModelLabel means. Title of a short paragraph; only shown if the entry has such values.
   ///
   /// In en, this message translates to:
   /// **'Grey: read the same by two AI models'**
   String get verificationModelTitle;
 
-  /// Explanation of the check: text below verificationModelTitle. Careful wording: it supports the value but does not prove it.
+  /// Explanation of the comparison: text below verificationModelTitle. Careful wording: it supports the value but does not prove it.
   ///
   /// In en, this message translates to:
   /// **'Text recognition didn\'t find the value in the original, but two different AI models read exactly this value. That supports the value, but it isn\'t a match in the original.'**
   String get verificationModelText;
 
-  /// Explanation of the check: what happens after the user changes a value.
+  /// Explanation of the comparison: what happens after the user changes a value.
   ///
   /// In en, this message translates to:
-  /// **'After a change, Lifelog looks for the new value in the original. Type and date added are not checked.'**
+  /// **'After a change, Lifelog looks for the new value in the original. Type and date added are not compared.'**
   String get verificationAfterCorrection;
 
-  /// Explanation of the check: the app gives no medical assessment.
+  /// Explanation of the comparison: the app gives no medical assessment.
   ///
   /// In en, this message translates to:
-  /// **'The check says nothing about whether a value is medically fine.'**
+  /// **'The comparison says nothing about whether a value is medically fine.'**
   String get verificationNotMedical;
 
   /// Entry view: screen reader hint of a value with a known place in the original file; a double tap shows that place.
@@ -2894,22 +2954,22 @@ abstract class AppLocalizations {
   /// **'Show in original'**
   String get verificationShowInOriginal;
 
-  /// Explanation of the check, small line at the end: the program that read the original.
+  /// Explanation of the comparison, small line at the end: the program that read the original.
   ///
   /// In en, this message translates to:
   /// **'Program: {engine}'**
   String verificationEngine(String engine);
 
-  /// Explanation of the check, small line at the end: when the check ran.
+  /// Explanation of the comparison, small line at the end: when the comparison ran.
   ///
   /// In en, this message translates to:
-  /// **'Checked: {dateTime}'**
+  /// **'Compared: {dateTime}'**
   String verificationCheckedAt(String dateTime);
 
-  /// Explanation of the check, small line at the end: verificationEngine and verificationCheckedAt together.
+  /// Explanation of the comparison, small line at the end: verificationEngine and verificationCheckedAt together.
   ///
   /// In en, this message translates to:
-  /// **'Program: {engine} · Checked: {dateTime}'**
+  /// **'Program: {engine} · Compared: {dateTime}'**
   String verificationEngineCheckedAt(String engine, String dateTime);
 
   /// Dialog correctionType: the type in the list that Lifelog detected at first, if the user changed the type before.

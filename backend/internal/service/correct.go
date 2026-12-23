@@ -28,8 +28,12 @@ type CorrectionStore interface {
 	GetOCR(ctx context.Context, userID, entryID string) (r core.OCRResult, found bool, err error)
 	// SaveCorrection stores only if the entry still has e.Revision; found
 	// is false if it changed or no longer exists.
-	SaveCorrection(ctx context.Context, userID string, e core.Entry) (found bool, err error)
-	MarkReviewed(ctx context.Context, userID, id string, at time.Time) (found bool, err error)
+	//
+	// Both writes return the entry as it is stored after them, read in the
+	// same step: the answer of a request then has what another request
+	// stored in the meantime (a review, corrected values).
+	SaveCorrection(ctx context.Context, userID string, e core.Entry) (stored core.Entry, found bool, err error)
+	MarkReviewed(ctx context.Context, userID, id string, at time.Time) (stored core.Entry, found bool, err error)
 }
 
 // Corrector corrects recognized values of an entry (docs/API.md 3.5).
@@ -56,6 +60,8 @@ func NewCorrector(s CorrectionStore) *Corrector {
 //     the new value is in the original.
 //  5. Store the correctable fields and the verification, only if the
 //     entry still has the revision read in step 1 (store.SaveCorrection).
+//     The answer is the entry as stored, so a review stored since step 1
+//     is in it (a review does not raise the revision).
 //
 // If another write came between steps 1 and 5 (a simultaneous correction,
 // or a check by cmd/ocrcheck), nothing is stored and the request starts
@@ -120,15 +126,14 @@ func (c *Corrector) apply(ctx context.Context, userID string, e core.Entry, ch c
 		return core.Entry{}, false, err
 	}
 
-	saved, err := c.store.SaveCorrection(ctx, userID, updated)
+	stored, saved, err := c.store.SaveCorrection(ctx, userID, updated)
 	if err != nil || !saved {
 		return core.Entry{}, false, err
 	}
-	updated.Revision++
 	// Only field names and counts, never values.
 	slog.Info("correction saved", "entry", e.ID, "user", userID, "fields", changed,
-		"confirmed", updated.Verification.Confirmed, "corrected", updated.Verification.Corrected)
-	return updated, true, nil
+		"confirmed", stored.Verification.Confirmed, "corrected", stored.Verification.Corrected)
+	return stored, true, nil
 }
 
 // readyEntry checks the user and the ID and loads the user's entry; it must
@@ -157,7 +162,8 @@ func (c *Corrector) readyEntry(ctx context.Context, userID, id string) (core.Ent
 // compared the recognized values with the original. It sets reviewedAt to
 // now; if it is already set, the first time stays and nothing changes
 // (idempotent). Also allowed for an entry with needsReview false.
-// Corrections do not set it, and it is never taken back.
+// Corrections do not set it, and it is never taken back. The answer is the
+// entry as stored, with a correction that came in the meantime.
 //
 // Errors: core.ErrNoUser, core.ErrInvalidID, core.ErrEntryNotFound,
 // *core.EntryNotReadyError (processing or failed) or an internal error.
@@ -170,7 +176,7 @@ func (c *Corrector) Review(ctx context.Context, userID, id string) (core.Entry, 
 		return e, nil
 	}
 	at := c.now().UTC().Truncate(time.Millisecond)
-	found, err := c.store.MarkReviewed(ctx, userID, id, at)
+	stored, found, err := c.store.MarkReviewed(ctx, userID, id, at)
 	if err != nil {
 		return core.Entry{}, err
 	}
@@ -189,8 +195,7 @@ func (c *Corrector) Review(ctx context.Context, userID, id string) (core.Entry, 
 		return current, nil
 	}
 	slog.Info("entry reviewed", "entry", id, "user", userID)
-	e.ReviewedAt = &at
-	return e, nil
+	return stored, nil
 }
 
 // reverify checks the corrected entry against what was read at upload,

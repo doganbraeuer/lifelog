@@ -226,9 +226,9 @@ entry with `status: processing` and answers `202 Accepted` at once. Without
   `INTERNAL_ERROR` also the cause (driver or store message, never content).
 
 Entries stored before have no `status` and count as `ready`; nothing needs
-to be migrated. Each entry also gets `needsReview`, computed on every read
-(`core.NeedsReview`): until the check requires every value in the row of
-its name (plan item F), every file needs a review.
+to be migrated. Each entry also gets `needsReview` and, in the full entry,
+`reviewReasons`, computed on every read (`core.ReviewReasons`; the rules are
+in [docs/API.md](../docs/API.md), section 2, "When an entry needs a review").
 
 ### Failed attempts
 

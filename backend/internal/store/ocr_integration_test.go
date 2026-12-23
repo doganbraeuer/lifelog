@@ -77,7 +77,7 @@ func TestIntegration_SaveCorrectionWithVerification(t *testing.T) {
 		CheckedAt: &at, Confirmed: 0, Corrected: 1, Total: 1,
 		Fields: []core.FieldCheck{{Field: "facts.f1", Status: core.FieldCorrectedUnconfirmed, Locations: []core.Location{}}},
 	}
-	if found, err := s.SaveCorrection(ctx, testOwner, e); err != nil || !found {
+	if _, found, err := s.SaveCorrection(ctx, testOwner, e); err != nil || !found {
 		t.Fatalf("SaveCorrection: %v, %v", found, err)
 	}
 	read, _, err := s.GetEntry(ctx, testOwner, e.ID)

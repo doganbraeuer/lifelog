@@ -88,7 +88,7 @@ func TestUpload_Accepted(t *testing.T) {
 		`"file":{"id":"6727a1f3c2b4e5d6f7a8b9c1","fileName":"befund.pdf","mimeType":"application/pdf","size":184320,"sha256":"` + strings.Repeat("ab", 32) + `"},` +
 		`"corrections":[],"verification":{"status":"unchecked","reason":"not_run","source":null,"engine":null,"checkedAt":null,` +
 		`"confirmed":0,"corrected":0,"total":0,"matchPercent":null,"fields":[]},` +
-		`"status":"processing","error":null,"needsReview":false,"reviewedAt":null}`
+		`"status":"processing","error":null,"needsReview":false,"reviewReasons":[],"reviewedAt":null}`
 	if got := strings.TrimSpace(rec.Body.String()); got != want {
 		t.Errorf("body =\n%s\nwant\n%s", got, want)
 	}
@@ -173,7 +173,7 @@ func TestReview_Body(t *testing.T) {
 	for _, body := range []string{"", "  \n", "{}", " { } "} {
 		f := &fakeReviewer{entry: reviewed}
 		rec := serveEntry(t, Dependencies{Reviewer: f}, httptest.NewRequest(http.MethodPut, path, strings.NewReader(body)))
-		if rec.Code != http.StatusOK || !strings.HasSuffix(strings.TrimSpace(rec.Body.String()), `"needsReview":false,"reviewedAt":"2026-12-03T09:30:00Z"}`) {
+		if rec.Code != http.StatusOK || !strings.HasSuffix(strings.TrimSpace(rec.Body.String()), `"needsReview":false,"reviewReasons":[],"reviewedAt":"2026-12-03T09:30:00Z"}`) {
 			t.Errorf("body %q: %d %s", body, rec.Code, rec.Body)
 		}
 	}
@@ -284,7 +284,7 @@ func TestBackground_EndToEnd(t *testing.T) {
 	readyID := s.uploadAsA(t)
 	checkError(t, s.do(jsonRequest(http.MethodPut, "/api/v1/entries/"+readyID+"/review", "{}"), tokenB), http.StatusNotFound, CodeEntryNotFound)
 	first := s.do(jsonRequest(http.MethodPut, "/api/v1/entries/"+readyID+"/review", "{}"), testToken)
-	if first.Code != http.StatusOK || !strings.Contains(first.Body.String(), `"needsReview":false,"reviewedAt":"`) {
+	if first.Code != http.StatusOK || !strings.Contains(first.Body.String(), `"needsReview":false,"reviewReasons":[],"reviewedAt":"`) {
 		t.Errorf("review: %d %s", first.Code, first.Body)
 	}
 	second := s.do(jsonRequest(http.MethodPut, "/api/v1/entries/"+readyID+"/review", ""), testToken)

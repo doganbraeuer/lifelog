@@ -104,7 +104,7 @@ func TestIntegrationSeparation_ChangingOnlyOwnEntries(t *testing.T) {
 	// SaveCorrection as B changes nothing.
 	changed := a
 	changed.Issuer = ptr("Von B geändert")
-	if found, err := s.SaveCorrection(ctx, userB, changed); err != nil || found {
+	if _, found, err := s.SaveCorrection(ctx, userB, changed); err != nil || found {
 		t.Errorf("B corrects A's entry: found = %v, %v", found, err)
 	}
 	if found, err := s.SaveCheck(ctx, userB, a.ID, a.Revision, core.Unchecked(core.ReasonOCRFailed), &core.OCRResult{Engine: "von B"}); err != nil || found {

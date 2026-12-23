@@ -21,7 +21,7 @@ import 'package:lifelog/screens/verification_view.dart';
 
 import '../helpers.dart';
 import '../screens/background_timeline_test.dart'
-    show CountingMock, uploadInBackground;
+    show CountingMock, settleInSeries, uploadInBackground;
 import '../screens/verification_view_test.dart' as check;
 import 'frame_language_test.dart' show usePhoneInEnglish;
 
@@ -349,7 +349,8 @@ void main() {
         findsOneWidget,
       );
       // CRP: not found in the original.
-      expect(find.text('Please check: not found in original'), findsWidgets);
+      expect(find.text('Not found in original'), findsWidgets);
+      expect(find.text('Checked by you on Nov 3, 2026'), findsOneWidget);
       expect(
         find.text("The full text can't be changed in the prototype."),
         findsOneWidget,
@@ -428,10 +429,17 @@ void main() {
       final prescription = await mock.getEntry(prescriptionId);
       await openEntryInEnglish(tester, mock, prescriptionId);
 
+      expect(find.text('Value changed (detected: 2)'), findsOneWidget);
+      expect(find.text('Please check: not found in original'), findsOneWidget);
+      expectNoGerman(tester, content: contentOf(prescription));
+
+      await tester.tap(find.byKey(const Key('markReviewed')));
+      await tester.pumpAndSettle();
       expect(
         find.text('Value changed (detected: 2) · not found in original'),
         findsOneWidget,
       );
+      expect(find.textContaining('Please check'), findsNothing);
       expectNoGerman(tester, content: contentOf(prescription));
     });
 
@@ -559,7 +567,7 @@ void main() {
       await openTimelineInEnglish(tester, mock);
 
       await tester.tap(find.text('Check all (6)'));
-      await tester.pumpAndSettle();
+      await settleInSeries(tester);
       expect(find.text('1 of 6'), findsOneWidget);
       expect(find.text('Skip'), findsOneWidget);
       expect(find.text('Checked'), findsOneWidget);
@@ -569,11 +577,11 @@ void main() {
       );
 
       await tester.tap(find.text('Skip'));
-      await tester.pumpAndSettle();
+      await settleInSeries(tester);
       for (var i = 2; i <= 6; i++) {
         expect(find.text('$i of 6'), findsOneWidget);
         await tester.tap(find.text('Checked'));
-        await tester.pumpAndSettle();
+        await settleInSeries(tester);
       }
       expect(find.text('5 entries checked, 1 skipped.'), findsOneWidget);
       expectNoGerman(tester);
@@ -665,11 +673,11 @@ void main() {
     test('summary: singular, plural and the percentage', () {
       expect(
         verificationTitle(en, check.unchecked(VerificationReason.noText)),
-        'Not checked',
+        'Not compared with the original',
       );
       expect(
         verificationTitle(en, check.checked(confirmed: 0, total: 0)),
-        'No values to check',
+        'No values to compare',
       );
       expect(
         verificationTitle(en, check.checked(confirmed: 1, total: 1)),
@@ -703,44 +711,44 @@ void main() {
     test('what was compared against, and corrected values', () {
       expect(
         sourceText(en, VerificationSource.pdfText, check.pdf),
-        "Check against the PDF's text layer",
+        "Compared with the PDF's text layer",
       );
       expect(
         sourceText(en, VerificationSource.ocr, check.pdf),
-        'Check by text recognition in the scanned PDF',
+        'Compared using text recognition in the scanned PDF',
       );
       expect(
         sourceText(en, VerificationSource.ocr, check.photo),
-        'Check by text recognition in the photo',
+        'Compared using text recognition in the photo',
       );
       expect(
         sourceText(en, VerificationSource.ocr, check.text),
-        'Check by text recognition',
+        'Compared using text recognition',
       );
       expect(
         sourceText(en, VerificationSource.text, check.text),
-        'Check against the typed text',
+        'Compared with the typed text',
       );
       expect(
         sourceText(en, VerificationSource.mixed, check.pdf),
-        'Check against text layer and text recognition in the PDF',
+        'Compared with text layer and text recognition in the PDF',
       );
       expect(
         sourceText(en, VerificationSource.unknown, check.pdf),
-        'Check against original',
+        'Compared with the original',
       );
-      expect(sourceText(en, null, check.pdf), 'Check against original');
+      expect(sourceText(en, null, check.pdf), 'Compared with the original');
       expect(
         verificationDetail(en, check.checked(), check.pdf),
-        "Check against the PDF's text layer",
+        "Compared with the PDF's text layer",
       );
       expect(
         verificationDetail(en, check.checked(corrected: 1), check.pdf),
-        "Check against the PDF's text layer · 1 value changed",
+        "Compared with the PDF's text layer · 1 value changed",
       );
       expect(
         verificationDetail(en, check.checked(corrected: 2), check.pdf),
-        "Check against the PDF's text layer · 2 values changed",
+        "Compared with the PDF's text layer · 2 values changed",
       );
     });
 
@@ -751,23 +759,23 @@ void main() {
       };
       expect(
         sentences[VerificationReason.ocrUnavailable],
-        "Checking isn't set up on this server.",
+        "The automatic comparison isn't set up on this server.",
       );
       expect(
         sentences[VerificationReason.ocrFailed],
-        "The original couldn't be read for the check.",
+        "The original couldn't be read for the comparison.",
       );
       expect(
         sentences[VerificationReason.unsupportedFileType],
-        "This file type can't be checked.",
+        "This file type can't be compared automatically.",
       );
       expect(
         sentences[VerificationReason.tooManyPages],
-        "The PDF has more than 10 pages, so it isn't checked.",
+        "The PDF has more than 10 pages, so it isn't compared automatically.",
       );
       expect(
         sentences[VerificationReason.imageTooLarge],
-        'The image is too large to check.',
+        'The image is too large for the automatic comparison.',
       );
       expect(
         sentences[VerificationReason.noText],
@@ -775,7 +783,7 @@ void main() {
       );
       expect(
         sentences[VerificationReason.notRun],
-        "This entry hasn't been checked yet.",
+        "This entry hasn't been compared automatically yet.",
       );
       expect(
         sentences[VerificationReason.unknown],
@@ -788,7 +796,7 @@ void main() {
           check.unchecked(VerificationReason.tooManyPages),
           check.pdf,
         ),
-        "The PDF has more than 10 pages, so it isn't checked.",
+        "The PDF has more than 10 pages, so it isn't compared automatically.",
       );
     });
 
@@ -804,15 +812,15 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text("Check against the PDF's text layer · 1 value changed"),
+        find.text("Compared with the PDF's text layer · 1 value changed"),
         findsOneWidget,
       );
-      expect(find.byTooltip('What does the check mean?'), findsOneWidget);
+      expect(find.byTooltip('What does the comparison mean?'), findsOneWidget);
       expectNoGerman(tester, content: contentOf(lab));
 
-      await tester.tap(find.byTooltip('What does the check mean?'));
+      await tester.tap(find.byTooltip('What does the comparison mean?'));
       await tester.pumpAndSettle();
-      expect(find.text('How Lifelog checks the values'), findsOneWidget);
+      expect(find.text('How Lifelog compares the values'), findsOneWidget);
       expect(
         find.text(
           'Lifelog reads the original a second time, separately from the '
@@ -839,19 +847,19 @@ void main() {
       expect(
         find.text(
           'After a change, Lifelog looks for the new value in the original. '
-          'Type and date added are not checked.',
+          'Type and date added are not compared.',
         ),
         findsOneWidget,
       );
       expect(
         find.text(
-          'The check says nothing about whether a value is medically fine.',
+          'The comparison says nothing about whether a value is medically fine.',
         ),
         findsOneWidget,
       );
       final checkedAt = formatDateTime(lab.verification.checkedAt!, english);
       expect(
-        find.text('Program: ${lab.verification.engine} · Checked: $checkedAt'),
+        find.text('Program: ${lab.verification.engine} · Compared: $checkedAt'),
         findsOneWidget,
       );
       expectNoGerman(tester, content: contentOf(lab));
@@ -873,7 +881,7 @@ void main() {
       );
       expectNoGerman(tester, content: contentOf(photo));
 
-      await tester.tap(find.byTooltip('What does the check mean?'));
+      await tester.tap(find.byTooltip('What does the comparison mean?'));
       await tester.pumpAndSettle();
       expect(find.text('Grey: read the same by two AI models'), findsOneWidget);
       expect(
@@ -917,7 +925,7 @@ void main() {
       await openTimelineInEnglish(tester, mock);
       await open(doctorLetterId);
       expect(
-        find.text('Check by text recognition in the photo'),
+        find.text('Compared using text recognition in the photo'),
         findsOneWidget,
       );
       await tester.pageBack();
@@ -928,27 +936,71 @@ void main() {
         find.text('4 of 5 values found in the original (80%)'),
         findsOneWidget,
       );
-      expect(find.text('Check against the typed text'), findsOneWidget);
+      expect(find.text('Compared with the typed text'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
 
       await open(prescriptionId);
       expect(
         find.text(
-          'Check against text layer and text recognition in the PDF · '
+          'Compared with text layer and text recognition in the PDF · '
           '1 value changed',
         ),
         findsOneWidget,
       );
     });
 
+    testWidgets('every reason for a review', (tester) async {
+      final mock = ReasonsMock(photoLabId, const [
+        ReviewReason(ReviewReasonKind.readDifferently, field: 'facts.f1'),
+        ReviewReason(ReviewReasonKind.moreValues),
+        ReviewReason(ReviewReasonKind.noSecondReading),
+        ReviewReason(ReviewReasonKind.olderCheck),
+        ReviewReason(ReviewReasonKind.nothingRecognized),
+        ReviewReason(ReviewReasonKind.unknown),
+        ReviewReason(ReviewReasonKind.notChecked),
+      ]);
+      final photo = await mock.getEntry(photoLabId);
+      await openEntryInEnglish(tester, mock, photoLabId);
+      for (final text in [
+        'A second AI model read more values. Please compare with the '
+            'original to see if something is missing.',
+        'For photos and scans, please compare the values with the original '
+            'yourself.',
+        'This entry was compared using older rules. Please compare the '
+            'values with the original.',
+        'No details were found. Please compare with the original.',
+        'Please compare the values with the original.',
+        'Please compare the values with the original yourself.',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expectNoGerman(tester, content: contentOf(photo));
+
+      await tester.tap(find.byTooltip('What does the comparison mean?'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Please check: not read the same by two AI models'),
+        findsWidgets,
+      );
+      expect(
+        find.text(
+          'The value was found in the original, but a second AI model read '
+          "it differently or didn't read it. Compare it with the original "
+          'and change it if needed.',
+        ),
+        findsOneWidget,
+      );
+      expectNoGerman(tester, content: contentOf(photo));
+    });
+
     testWidgets('not checked: neutral, with the reason', (tester) async {
       final mock = fastMock();
       await openTimelineInEnglish(tester, mock);
       for (final (id, reason) in [
-        (xRayId, "Checking isn't set up on this server."),
+        (xRayId, "The automatic comparison isn't set up on this server."),
         (otherId, 'No readable text was found in the original.'),
-        (oldLabId, "This entry hasn't been checked yet."),
+        (oldLabId, "This entry hasn't been compared automatically yet."),
       ]) {
         unawaited(
           tester
@@ -956,7 +1008,11 @@ void main() {
               .openEntry(id),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Not checked'), findsOneWidget, reason: id);
+        expect(
+          find.text('Not compared with the original'),
+          findsOneWidget,
+          reason: id,
+        );
         expect(find.text(reason), findsOneWidget);
         expectNoGerman(tester, content: contentOf(await mock.getEntry(id)));
         await tester.pageBack();

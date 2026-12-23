@@ -3,6 +3,7 @@
 // shown as „(Importdatum)“ with the time, and is never marked red.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/l10n/formats.dart';
 import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/entry_patch.dart';
@@ -136,6 +137,71 @@ void main() {
       expect(find.text('nicht erkannt'), findsNothing);
       // It can still be corrected.
       expect(find.byTooltip('Dokumentdatum korrigieren'), findsOneWidget);
+    });
+
+    /// Opens the entry of the voice note and its date picker.
+    Future<Entry> openDatePicker(
+      WidgetTester tester,
+      MockApiClient mock,
+    ) async {
+      final entry = await mock.importText(voiceNote, module: 'health');
+      useLargeScreen(tester);
+      await tester.pumpWidget(testApp(mock));
+      await tester.pumpAndSettle();
+      await openHealth(tester);
+      await tester.tap(find.text(voiceNote));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Dokumentdatum korrigieren'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Datum wählen'));
+      await tester.pumpAndSettle();
+      return entry;
+    }
+
+    testWidgets('choosing the day of the import itself is a correction', (
+      tester,
+    ) async {
+      final mock = fastMock(clock: () => clock);
+      final entry = await openDatePicker(tester, mock);
+      // The picker starts at this day.
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Korrektur gespeichert.'), findsOneWidget);
+      expect(find.text(today.display), findsOneWidget);
+      expect(find.textContaining('(Importdatum)'), findsNothing);
+      expect(
+        find.textContaining('korrigiert, erkannt: nichts'),
+        findsOneWidget,
+      );
+      final stored = await mock.getEntry(entry.id);
+      expect(stored.documentDate, today);
+      expect(stored.documentDateSource, DocumentDateSource.document);
+      expect(stored.correctionFor('documentDate')!.recognized, isNull);
+
+      // The same day again changes nothing any more.
+      await tester.tap(find.byTooltip('Dokumentdatum korrigieren'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Datum wählen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect((await mock.getEntry(entry.id)).corrections, hasLength(1));
+    });
+
+    testWidgets('leaving the date picker without choosing changes nothing', (
+      tester,
+    ) async {
+      final mock = fastMock(clock: () => clock);
+      final entry = await openDatePicker(tester, mock);
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Korrektur gespeichert.'), findsNothing);
+      expect(find.text('${today.display} (Importdatum)'), findsOneWidget);
+      final stored = await mock.getEntry(entry.id);
+      expect(stored.documentDateSource, DocumentDateSource.importDay);
+      expect(stored.corrections, isEmpty);
     });
 
     testWidgets('timeline: date and time of the import, nothing overflows', (

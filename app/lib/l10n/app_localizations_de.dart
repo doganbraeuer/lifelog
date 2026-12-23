@@ -1372,7 +1372,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get seriesEmptyText =>
-      'Ein Wert erscheint hier, sobald er in mindestens zwei geprüften Dokumenten mit Datum vorkommt.';
+      'Hier erscheinen Werte, die in mindestens zwei Dokumenten mit Datum stehen und durch den Abgleich bestätigt oder von dir geprüft sind. Rezepte zählen nicht mit.';
 
   @override
   String seriesCount(int count) {
@@ -1692,10 +1692,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get entryOpenOriginal => 'Originaldatei öffnen';
 
   @override
-  String get verificationNotChecked => 'Nicht geprüft';
+  String get verificationNotChecked => 'Nicht mit dem Original abgeglichen';
 
   @override
-  String get verificationNoValues => 'Keine Werte zum Prüfen';
+  String get verificationNoValues => 'Keine Werte zum Abgleichen';
 
   @override
   String verificationAllFound(int total) {
@@ -1739,6 +1739,42 @@ class AppLocalizationsDe extends AppLocalizations {
   String get verificationModelLabel => 'Von zwei KI-Modellen gleich gelesen';
 
   @override
+  String verificationReviewedAt(String date) {
+    return 'Von dir geprüft am $date';
+  }
+
+  @override
+  String get verificationNotFoundReviewed => 'Nicht im Original gefunden';
+
+  @override
+  String get verificationReadDifferentlyLabel =>
+      'Bitte prüfen: von zwei KI-Modellen nicht gleich gelesen';
+
+  @override
+  String get reviewReasonMoreValues =>
+      'Ein zweites KI-Modell hat noch weitere Werte gelesen. Bitte vergleiche mit dem Original, ob etwas fehlt.';
+
+  @override
+  String get reviewReasonNoSecondReading =>
+      'Bei Fotos und Scans bitte die Werte selbst mit dem Original vergleichen.';
+
+  @override
+  String get reviewReasonOlderCheck =>
+      'Dieser Eintrag wurde nach älteren Regeln abgeglichen. Bitte vergleiche die Werte mit dem Original.';
+
+  @override
+  String get reviewReasonNothingRecognized =>
+      'Es wurden keine Angaben erkannt. Bitte vergleiche mit dem Original.';
+
+  @override
+  String get reviewReasonNotChecked =>
+      'Bitte vergleiche die Werte selbst mit dem Original.';
+
+  @override
+  String get reviewReasonGeneral =>
+      'Bitte vergleiche die Werte mit dem Original.';
+
+  @override
   String verificationSourceCorrected(String source, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1774,23 +1810,23 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get verificationReasonOcrUnavailable =>
-      'Die Prüfung ist auf diesem Server nicht eingerichtet.';
+      'Der automatische Abgleich ist auf diesem Server nicht eingerichtet.';
 
   @override
   String get verificationReasonOcrFailed =>
-      'Das Original konnte beim Prüfen nicht gelesen werden.';
+      'Das Original konnte beim Abgleich nicht gelesen werden.';
 
   @override
   String get verificationReasonUnsupportedFileType =>
-      'Dieser Dateityp kann nicht geprüft werden.';
+      'Dieser Dateityp kann nicht automatisch abgeglichen werden.';
 
   @override
   String get verificationReasonTooManyPages =>
-      'Das PDF hat mehr als 10 Seiten und wird deshalb nicht geprüft.';
+      'Das PDF hat mehr als 10 Seiten und wird deshalb nicht automatisch abgeglichen.';
 
   @override
   String get verificationReasonImageTooLarge =>
-      'Das Bild ist zu groß, um es zu prüfen.';
+      'Das Bild ist zu groß für den automatischen Abgleich.';
 
   @override
   String get verificationReasonNoText =>
@@ -1798,13 +1834,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get verificationReasonNotRun =>
-      'Dieser Eintrag wurde noch nicht geprüft.';
+      'Dieser Eintrag wurde noch nicht automatisch abgeglichen.';
 
   @override
-  String get verificationExplanationTooltip => 'Was bedeutet die Prüfung?';
+  String get verificationExplanationTooltip => 'Was bedeutet der Abgleich?';
 
   @override
-  String get verificationExplanationTitle => 'So prüft Lifelog die Werte';
+  String get verificationExplanationTitle => 'So gleicht Lifelog die Werte ab';
 
   @override
   String get verificationExplanationIntro =>
@@ -1821,6 +1857,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Wert ließ sich im Original nicht wiederfinden. Das heißt nicht, dass er falsch ist, zum Beispiel bei einem unscharfen Foto oder einer anders gelesenen Einheit. Vergleiche ihn mit dem Original und korrigiere ihn bei Bedarf.';
 
   @override
+  String get verificationReadDifferentlyText =>
+      'Der Wert wurde im Original gefunden, aber ein zweites KI-Modell hat ihn anders oder gar nicht gelesen. Vergleiche ihn mit dem Original und korrigiere ihn bei Bedarf.';
+
+  @override
   String get verificationModelTitle =>
       'Grau: von zwei KI-Modellen gleich gelesen';
 
@@ -1830,11 +1870,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get verificationAfterCorrection =>
-      'Nach einer Korrektur wird der neue Wert im Original gesucht. Typ und Importdatum werden nicht geprüft.';
+      'Nach einer Korrektur wird der neue Wert im Original gesucht. Typ und Importdatum werden nicht abgeglichen.';
 
   @override
   String get verificationNotMedical =>
-      'Die Prüfung sagt nichts darüber aus, ob ein Wert medizinisch in Ordnung ist.';
+      'Der Abgleich sagt nichts darüber aus, ob ein Wert medizinisch in Ordnung ist.';
 
   @override
   String get verificationShowInOriginal => 'Im Original zeigen';
@@ -1846,12 +1886,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String verificationCheckedAt(String dateTime) {
-    return 'Geprüft: $dateTime';
+    return 'Abgeglichen: $dateTime';
   }
 
   @override
   String verificationEngineCheckedAt(String engine, String dateTime) {
-    return 'Programm: $engine · Geprüft: $dateTime';
+    return 'Programm: $engine · Abgeglichen: $dateTime';
   }
 
   @override

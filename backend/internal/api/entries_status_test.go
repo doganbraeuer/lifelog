@@ -135,7 +135,8 @@ func TestEntry_StatusFields(t *testing.T) {
 	s.entries[testID] = e
 	rec := get(t, s, "/api/v1/entries/"+testID)
 	// fullEntry has no verification: unchecked/not_run, so it needs a review.
-	if !strings.HasSuffix(strings.TrimSpace(rec.Body.String()), `"status":"ready","error":null,"needsReview":true,"reviewedAt":null}`) {
+	if !strings.HasSuffix(strings.TrimSpace(rec.Body.String()), `"status":"ready","error":null,"needsReview":true,`+
+		`"reviewReasons":[{"reason":"not_checked","field":null}],"reviewedAt":null}`) {
 		t.Errorf("ready entry: %s", rec.Body)
 	}
 
@@ -150,10 +151,37 @@ func TestEntry_StatusFields(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{`"type":null`, `"fullText":""`, `"facts":[]`, `"fileName":"befund.pdf"`,
-		`"status":"unchecked","reason":"not_run"`, `"status":"processing","error":null,"needsReview":false,"reviewedAt":null}`} {
+		`"status":"unchecked","reason":"not_run"`, `"status":"processing","error":null,"needsReview":false,"reviewReasons":[],"reviewedAt":null}`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("processing entry misses %s: %s", want, body)
 		}
+	}
+}
+
+// reviewReasons names what to check: a value OCR found but the second model
+// read differently was only needsReview true before. The key field is null
+// for a reason that is about the whole entry; the short form has no reasons.
+func TestEntry_ReviewReasons(t *testing.T) {
+	s := storeWithEntry()
+	e := s.entries[testID]
+	e.Status, e.File.MimeType = core.EntryReady, core.MimeJPEG
+	e.Verification = core.Verification{Status: core.VerificationChecked, Source: core.SourceOCR, Confirmed: 2, Total: 2,
+		CrossCheck: &core.CrossCheck{Agreed: []string{"issuer"}, Extra: 1},
+		Fields: []core.FieldCheck{
+			{Field: "issuer", Status: core.FieldConfirmed, Source: core.SourceOCR},
+			{Field: "facts.f1", Status: core.FieldConfirmed, Source: core.SourceOCR},
+		}}
+	s.entries[testID] = e
+	body := get(t, s, "/api/v1/entries/"+testID).Body.String()
+	want := `"needsReview":true,"reviewReasons":[{"reason":"read_differently","field":"facts.f1"},` +
+		`{"reason":"more_values","field":null}],"reviewedAt":null}`
+	if !strings.Contains(body, want) {
+		t.Errorf("response misses\n%s\nin\n%s", want, body)
+	}
+
+	short := list(t, &fakeStore{list: timelineSet()}, "?status=all").Body.String()
+	if strings.Contains(short, "reviewReasons") {
+		t.Errorf("reviewReasons in the short form: %s", short)
 	}
 }
 

@@ -37,7 +37,7 @@ func TestIntegration_SaveCorrection(t *testing.T) {
 		t.Fatalf("Correct: %v, changed %v", err, changed)
 	}
 
-	found, err := s.SaveCorrection(ctx, testOwner, updated)
+	stored, found, err := s.SaveCorrection(ctx, testOwner, updated)
 	if err != nil || !found {
 		t.Fatalf("SaveCorrection: found %v, %v", found, err)
 	}
@@ -52,6 +52,9 @@ func TestIntegration_SaveCorrection(t *testing.T) {
 	if !reflect.DeepEqual(read, updated) {
 		t.Errorf("read\n%+v\nwant\n%+v", read, updated)
 	}
+	if !reflect.DeepEqual(stored, read) {
+		t.Errorf("answer\n%+v\nstored\n%+v", stored, read)
+	}
 	// Fields that are not correctable are unchanged.
 	if read.FullText != e.FullText || read.File != e.File || !read.ImportedAt.Equal(e.ImportedAt) || read.Module != e.Module {
 		t.Errorf("non-correctable fields changed: %+v", read)
@@ -62,7 +65,7 @@ func TestIntegration_SaveCorrection(t *testing.T) {
 	other := updated
 	other.ID = NewID()
 	other.Revision = 0
-	found, err = s.SaveCorrection(ctx, testOwner, other)
+	_, found, err = s.SaveCorrection(ctx, testOwner, other)
 	if err != nil || found {
 		t.Errorf("unknown entry: found %v, %v", found, err)
 	}

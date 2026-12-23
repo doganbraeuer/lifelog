@@ -24,6 +24,10 @@ import 'original_file_screen.dart';
 import 'original_location_screen.dart';
 import 'verification_view.dart';
 
+/// In a review series, what has just appeared takes no taps for this long: a
+/// second quick tap was meant for what was there before.
+const justAppeared = Duration(milliseconds: 500);
+
 /// Shows an entry and allows correcting wrongly recognized values.
 ///
 /// Every correction is its own PATCH. Afterwards the screen always shows
@@ -45,7 +49,10 @@ import 'verification_view.dart';
 ///   bar at the bottom offers „Geprüft“.
 ///
 /// In a series ([series], „Alle prüfen“) the bar has „Überspringen“ and
-/// „Geprüft“ instead, and the title says which entry of how many it is.
+/// „Geprüft“ instead, and the title says which entry of how many it is. The
+/// bar is also there while the entry is loading or cannot be loaded, so
+/// that one entry never holds up the others. Its buttons react only once the
+/// entry could be seen ([_EntryScreenState._holdSeriesBar]).
 class EntryScreen extends StatefulWidget {
   const EntryScreen({
     super.key,
@@ -100,6 +107,31 @@ class _EntryScreenState extends State<EntryScreen> {
 
   Timer? _pollTimer;
 
+  /// In a series: whether the buttons of the bar react to a tap.
+  var _seriesBarReacts = false;
+  Timer? _seriesBarTimer;
+
+  /// Without anything on screen, „Überspringen“ works after this time.
+  static const _longLoading = Duration(seconds: 1);
+
+  /// In a series, ignores taps on the bar for [time]: the bar stays in its
+  /// place while the entries change above it, so a second quick tap would
+  /// skip or mark an entry nobody has seen. The buttons look the same.
+  void _holdSeriesBar(Duration time) {
+    if (widget.series == null) return;
+    _seriesBarTimer?.cancel();
+    _seriesBarReacts = false;
+    _seriesBarTimer = Timer(time, () => _seriesBarReacts = true);
+  }
+
+  /// „Überspringen“ or „Geprüft“ is done: the next entry follows, and this
+  /// one takes no more taps.
+  void _leaveSeriesEntry(VoidCallback next) {
+    _seriesBarTimer?.cancel();
+    _seriesBarReacts = false;
+    next();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -118,6 +150,7 @@ class _EntryScreenState extends State<EntryScreen> {
   void dispose() {
     _lifecycle.dispose();
     _pollTimer?.cancel();
+    _seriesBarTimer?.cancel();
     super.dispose();
   }
 
@@ -128,18 +161,23 @@ class _EntryScreenState extends State<EntryScreen> {
   }
 
   Future<void> _load() async {
+    if (_entry == null) _holdSeriesBar(_longLoading);
     setState(() => _error = null);
     try {
       final entry = await widget.api.getEntry(widget.entryId);
       if (!mounted) return;
       _show(entry);
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (!mounted) return;
+      _holdSeriesBar(justAppeared);
+      setState(() => _error = error);
     }
   }
 
   /// Shows [entry] and polls again if it is still being read.
   void _show(Entry entry) {
+    // New on screen, or its values are (read meanwhile).
+    if (_entry?.status != entry.status) _holdSeriesBar(justAppeared);
     setState(() {
       _entry = entry;
       if (entry.file.isImage) _image ??= widget.api.getFile(entry.id);
@@ -226,7 +264,10 @@ class _EntryScreenState extends State<EntryScreen> {
       current: entry.documentDate,
       correction: entry.correctionFor('documentDate'),
     );
-    if (date != null && date.value != entry.documentDate) {
+    // The day of the import is no recognized date: choosing the same day
+    // confirms it and is a correction (docs/API.md 3.5).
+    if (date != null &&
+        (date.value != entry.documentDate || entry.hasImportDate)) {
       await _save(EntryPatch(documentDate: date));
     }
   }
@@ -433,6 +474,7 @@ class _EntryScreenState extends State<EntryScreen> {
   /// „Geprüft“: the user has checked the recognized values. In a series
   /// the next entry follows.
   Future<void> _markReviewed() async {
+    if (_saving) return; // a second tap before the button is off
     final message = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     setState(() => _saving = true);
@@ -442,7 +484,7 @@ class _EntryScreenState extends State<EntryScreen> {
       widget.onChanged?.call();
       final onReviewed = widget.onReviewed;
       if (onReviewed != null) {
-        onReviewed();
+        _leaveSeriesEntry(onReviewed);
         return;
       }
       _show(entry);
@@ -518,9 +560,9 @@ class _EntryScreenState extends State<EntryScreen> {
       ),
       body: _content(context),
       bottomNavigationBar: switch (entry) {
+        _ when series != null => _seriesBar(context),
         null => null,
         _ when widget.review => _reviewBar(context),
-        _ when series != null => _seriesBar(context),
         final e when e.needsOpenReview => _checkedBar(context),
         _ => null,
       },
@@ -558,7 +600,14 @@ class _EntryScreenState extends State<EntryScreen> {
     Expanded(
       child: OutlinedButton.icon(
         key: const Key('seriesSkip'),
-        onPressed: _saving ? null : widget.onSkip,
+        onPressed: _saving
+            ? null
+            : () {
+                final onSkip = widget.onSkip;
+                if (_seriesBarReacts && onSkip != null) {
+                  _leaveSeriesEntry(onSkip);
+                }
+              },
         icon: const Icon(Icons.skip_next),
         label: Text(
           context.l10n.entrySkip,
@@ -571,13 +620,16 @@ class _EntryScreenState extends State<EntryScreen> {
     Expanded(
       child: FilledButton.icon(
         key: const Key('markReviewed'),
-        // Only a read entry can be marked; otherwise skip it.
+        // Only a read entry on screen can be marked; otherwise skip it.
         onPressed:
             _saving ||
+                _error != null ||
                 (_entry?.isProcessing ?? true) ||
                 (_entry?.isFailed ?? true)
             ? null
-            : _markReviewed,
+            : () {
+                if (_seriesBarReacts) _markReviewed();
+              },
         icon: const Icon(Icons.check),
         label: Text(
           context.l10n.entryMarkReviewed,
@@ -679,6 +731,7 @@ class _EntryScreenState extends State<EntryScreen> {
     final catalog = ModuleCatalog.of(context);
     final l = context.l10n;
     String typeName(String type) => catalog.typeName(l, entry.module, type);
+    final reviewed = entry.reviewedAt != null;
 
     // Dates in the app's language.
     final locale = context.appLocale;
@@ -692,7 +745,7 @@ class _EntryScreenState extends State<EntryScreen> {
       children: [
         if (widget.review) const _ReviewNotice(),
         original,
-        VerificationSummary(verification: entry.verification, file: entry.file),
+        VerificationSummary(entry: entry),
         _Section(l.entrySectionDocument),
         _FieldRow(
           label: l.entryFieldType,
@@ -725,6 +778,8 @@ class _EntryScreenState extends State<EntryScreen> {
             },
           ),
           check: entry.verification.checkFor('documentDate'),
+          reviewed: reviewed,
+          readDifferently: entry.isReadDifferently('documentDate'),
           edit: edit(() => _correctDate(entry)),
           correctTooltip: l.correctionDocumentDate,
           showInOriginal: _jump(
@@ -739,6 +794,8 @@ class _EntryScreenState extends State<EntryScreen> {
           value: entry.issuer ?? l.entryNotDetected,
           correction: _correctionHint(l, entry.correctionFor('issuer')),
           check: entry.verification.checkFor('issuer'),
+          reviewed: reviewed,
+          readDifferently: entry.isReadDifferently('issuer'),
           edit: edit(() => _correctIssuer(entry)),
           correctTooltip: l.correctionIssuer,
           showInOriginal: _jump(
@@ -772,6 +829,8 @@ class _EntryScreenState extends State<EntryScreen> {
               ),
             ].join('\n').nullIfEmpty,
             check: entry.verification.checkFor('facts.${fact.id}'),
+            reviewed: reviewed,
+            readDifferently: entry.isReadDifferently('facts.${fact.id}'),
             edit: edit(() => _correctFact(entry, fact)),
             correctTooltip: l.correctionFact(fact.name),
             showInOriginal: _jump(
@@ -1004,10 +1063,15 @@ class _Section extends StatelessWidget {
 /// Marks of the verification (since 16.11., wish of Prof. Pree):
 /// - found: no mark; the summary at the top says how many were found;
 /// - not found: a red line „Bitte prüfen: nicht im Original gefunden“
-///   (careful wording: not found ≠ wrong);
+///   (careful wording: not found ≠ wrong); once the user has checked the
+///   entry ([reviewed]) a neutral grey „Nicht im Original gefunden“;
 /// - not found, but read the same by two models: a neutral grey line „Von
 ///   zwei KI-Modellen gleich gelesen“ (since 2026-12-13);
-/// - corrected: the result is added to the correction hint instead.
+/// - corrected: the result is added to the correction hint instead; but not
+///   found and not [reviewed], the row has the red line below the hint;
+/// - not read the same by two models while the entry waits for a review
+///   ([readDifferently]): a red line „Bitte prüfen: von zwei KI-Modellen
+///   nicht gleich gelesen“, also below another line (since 2026-12-22).
 ///
 /// A value with a location in the original can be tapped (the whole row
 /// except the pencil) and carries a small grey icon as a hint.
@@ -1022,6 +1086,8 @@ class _FieldRow extends StatelessWidget {
     this.correctTooltip,
     this.showInOriginal,
     this.note,
+    this.reviewed = false,
+    this.readDifferently = false,
   });
 
   final String label;
@@ -1050,6 +1116,13 @@ class _FieldRow extends StatelessWidget {
   /// Opens the original at the value; `null` if it has no location.
   final VoidCallback? showInOriginal;
 
+  /// The user has checked the entry: nothing asks for a check any more.
+  final bool reviewed;
+
+  /// The backend names this field as one to check, because the second reading
+  /// model did not read it the same.
+  final bool readDifferently;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1058,10 +1131,12 @@ class _FieldRow extends StatelessWidget {
     final found = check?.isFoundInOriginal ?? false;
     final notFound = check?.status.isNotFound ?? false;
     // A corrected field shows its result in the correction note, not twice.
+    // Not found, it asks for a check in the red line like every other value,
+    // until the user has checked the entry.
     final correction = switch (this.correction) {
       null => null,
       final hint when found => l.entryCorrectedFound(hint),
-      final hint when notFound => l.entryCorrectedNotFound(hint),
+      final hint when notFound && reviewed => l.entryCorrectedNotFound(hint),
       final hint => hint,
     };
     final tile = ListTile(
@@ -1104,24 +1179,30 @@ class _FieldRow extends StatelessWidget {
               icon: Icons.edit_note,
               text: correction,
               color: colors.tertiary,
-            )
-          else if (notFound)
+            ),
+          if (notFound && (correction == null || !reviewed))
             _Hint(
-              icon: Icons.error_outline,
-              text: notFoundLabel(l),
-              color: colors.error,
+              icon: reviewed ? Icons.info_outline : Icons.error_outline,
+              text: notFoundLabel(l, reviewed: reviewed),
+              color: reviewed ? colors.onSurfaceVariant : colors.error,
             )
-          else if (check?.isModelConfirmed ?? false)
+          else if (correction == null && (check?.isModelConfirmed ?? false))
             _Hint(
               icon: Icons.info_outline,
               text: l.verificationModelLabel,
               color: colors.onSurfaceVariant,
             )
-          else if (note != null)
+          else if (correction == null && note != null)
             _Hint(
               icon: Icons.info_outline,
               text: note!,
               color: colors.onSurfaceVariant,
+            ),
+          if (readDifferently)
+            _Hint(
+              icon: Icons.error_outline,
+              text: l.verificationReadDifferentlyLabel,
+              color: colors.error,
             ),
         ],
       ),
@@ -1170,7 +1251,9 @@ class _Hint extends StatelessWidget {
 }
 
 /// Original file: images as a preview, for PDFs name and size. Below it the
-/// button to open it; a tap on the preview image opens it as well.
+/// button to open it; a tap on the preview image opens it as well. Screen
+/// readers get only the button: the image would be a second element that
+/// does the same.
 class _OriginalFileCard extends StatelessWidget {
   const _OriginalFileCard({
     required this.file,
@@ -1211,17 +1294,19 @@ class _OriginalFileCard extends StatelessWidget {
                     child: CircularProgressIndicator(),
                   );
                 }
-                return InkWell(
-                  onTap: () => onOpen(content),
-                  child: Image.memory(
-                    content.bytes,
-                    // Full width: the whole area can be tapped, even
-                    // before the image is decoded.
-                    width: double.infinity,
-                    height: 220,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const _ImageFallback(
-                      child: Icon(Icons.broken_image_outlined, size: 48),
+                return ExcludeSemantics(
+                  child: InkWell(
+                    onTap: () => onOpen(content),
+                    child: Image.memory(
+                      content.bytes,
+                      // Full width: the whole area can be tapped, even
+                      // before the image is decoded.
+                      width: double.infinity,
+                      height: 220,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const _ImageFallback(
+                        child: Icon(Icons.broken_image_outlined, size: 48),
+                      ),
                     ),
                   ),
                 );

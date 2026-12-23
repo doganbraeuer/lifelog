@@ -11,7 +11,9 @@ import 'dart:convert';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/l10n/app_language.dart';
 import 'package:lifelog/l10n/app_localizations.dart';
@@ -22,10 +24,12 @@ import 'package:lifelog/model/series.dart';
 import 'package:lifelog/model/verification.dart';
 import 'package:lifelog/screens/entry_screen.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
+import 'package:lifelog/screens/verification_view.dart';
 
 import '../helpers.dart';
 import '../l10n/timeline_language_test.dart' show LimitAfterOneRetryMock;
-import 'background_timeline_test.dart' show CountingMock, uploadInBackground;
+import 'background_timeline_test.dart'
+    show CountingMock, FirstEntryMock, uploadInBackground;
 import 'frame_overflow_test.dart' show scrollToEnd, useSmallPhone;
 import 'routine_overflow_test.dart' show loadRoboto, tap;
 import 'series_screen_test.dart' show SeriesMock, point;
@@ -286,6 +290,20 @@ Future<void> showValues(WidgetTester tester, AppLocalizations l) async {
 
 final cases = [
   TimelineCase('Values: list', showValues),
+  TimelineCase('Values: none yet', (tester, l) async {
+    await showTimeline(tester, l, mock: SeriesMock(const []));
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text(l.navSeries),
+      ),
+    );
+    final text = tester.renderObject<RenderParagraph>(
+      find.text(l.seriesEmptyText),
+    );
+    expect(text.didExceedMaxLines, isFalse);
+  }),
   TimelineCase('Values: detail with wide axis labels', (tester, l) async {
     await showValues(tester, l);
     await tap(tester, find.text('Thrombozyten (/µl)'));
@@ -402,6 +420,23 @@ final cases = [
     await tester.pumpAndSettle();
     expect(find.text(l.entrySkip), findsOneWidget);
   }),
+  TimelineCase('the series of checks: an entry that cannot be loaded', (
+    tester,
+    l,
+  ) async {
+    final mock = FirstEntryMock();
+    mock.blocked = (await mock.waitingIds()).first;
+    mock.error = const ApiException(
+      httpStatus: 404,
+      code: ErrorCode.entryNotFound,
+      message: '',
+    );
+    await showTimeline(tester, l, mock: mock);
+    await tester.tap(find.byKey(const Key('reviewAll')));
+    await tester.pumpAndSettle();
+    expect(find.text(l.commonTryAgain), findsOneWidget);
+    expect(find.text(l.entrySkip), findsOneWidget);
+  }),
   TimelineCase('entry: processing', (tester, l) async {
     final mock = fastMock(backgroundDelay: const Duration(hours: 1));
     final entry = await mock.upload(
@@ -435,6 +470,69 @@ final cases = [
   TimelineCase('entry: a photo, not checked', (tester, l) async {
     await showEntry(tester, l, otherId);
     expect(find.text(l.verificationNotChecked), findsOneWidget);
+  }),
+  TimelineCase('entry: checked by the user, a value not found', (
+    tester,
+    l,
+  ) async {
+    await showEntry(tester, l, labReportId);
+    final entry = await fastMock().getEntry(labReportId);
+    await scrollTo(tester, find.text(reviewedText(l, entry.reviewedAt)!));
+    await scrollTo(tester, find.text(l.verificationNotFoundReviewed));
+    expect(find.text(notFoundLabel(l)), findsNothing);
+  }),
+  TimelineCase('entry: every reason for a review', (tester, l) async {
+    await showEntry(
+      tester,
+      l,
+      photoLabId,
+      mock: ReasonsMock(photoLabId, const [
+        ReviewReason(ReviewReasonKind.readDifferently, field: 'documentDate'),
+        ReviewReason(ReviewReasonKind.readDifferently, field: 'facts.f1'),
+        ReviewReason(ReviewReasonKind.moreValues),
+        ReviewReason(ReviewReasonKind.noSecondReading),
+        ReviewReason(ReviewReasonKind.olderCheck),
+        ReviewReason(ReviewReasonKind.nothingRecognized),
+        ReviewReason(ReviewReasonKind.unknown),
+        ReviewReason(ReviewReasonKind.notChecked),
+      ]),
+    );
+    for (final text in [
+      l.reviewReasonMoreValues,
+      l.reviewReasonNoSecondReading,
+      l.reviewReasonOlderCheck,
+      l.reviewReasonNothingRecognized,
+      l.reviewReasonGeneral,
+      l.reviewReasonNotChecked,
+    ]) {
+      await scrollTo(tester, find.text(text));
+    }
+    await scrollTo(tester, find.text('4,3 mmol/l'));
+    expect(find.text(l.verificationReadDifferentlyLabel), findsWidgets);
+  }),
+  TimelineCase('verification: the explanation of a value read differently', (
+    tester,
+    l,
+  ) async {
+    await showEntry(
+      tester,
+      l,
+      photoLabId,
+      mock: ReasonsMock(photoLabId, const [
+        ReviewReason(ReviewReasonKind.readDifferently, field: 'facts.f1'),
+      ]),
+    );
+    await tap(tester, find.byTooltip(l.verificationExplanationTooltip));
+    expect(find.text(l.verificationReadDifferentlyText), findsOneWidget);
+  }),
+  TimelineCase('verification: the explanation, not compared', (
+    tester,
+    l,
+  ) async {
+    await showEntry(tester, l, xRayId);
+    await tap(tester, find.byTooltip(l.verificationExplanationTooltip));
+    expect(find.text(l.verificationExplanationTitle), findsOneWidget);
+    expect(find.text(notFoundLabel(l)), findsOneWidget);
   }),
   TimelineCase('entry: the delete question', (tester, l) async {
     await showEntry(tester, l, labReportId);

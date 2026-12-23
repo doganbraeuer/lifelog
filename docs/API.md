@@ -446,6 +446,7 @@ return an entry:
 | `status` | String | (proposal, background uploads) `processing`, `ready` or `failed`, see [processing status and review](#processing-status-and-review-proposal-background-uploads). Not the `status` of `verification`. |
 | `error` | Object or `null` | (proposal, background uploads) Why reading failed; only for `failed`. |
 | `needsReview` | Boolean | (proposal, background uploads) `true` if the user should check the recognized values against the original. Computed by the backend. |
+| `reviewReasons` | List | Since 2026-12-22. Why the entry needs a review: items `{ "reason", "field" }`, see [processing status and review](#processing-status-and-review-proposal-background-uploads). Always present, `[]` if `needsReview` is `false`. Not in the short form. |
 | `reviewedAt` | String or `null` | (proposal, background uploads) When the user marked the entry as checked (RFC 3339, UTC). |
 
 **`facts`**
@@ -945,7 +946,7 @@ Every entry gets four fields, in the full entry and in the short form:
 |---|---|---|
 | `status` | String | `processing`: accepted, being read in the background ([3.1](#in-the-background-proposal-background-uploads)). `ready`: read and stored, like every entry so far. `failed`: reading failed, see `error`; the original file is kept. Entries stored before, and every synchronous upload, have `ready`. |
 | `error` | Object or `null` | Only for `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload (the app shows its own text per `code`, see [error format](#error-format)). `null` otherwise. |
-| `needsReview` | Boolean | `true` if the user should check the recognized values against the original, see below. Always `false` for `processing` and `failed`. |
+| `needsReview` | Boolean | `true` if the user should check the recognized values against the original, see below. Always `false` for `processing` and `failed`. The full entry also says why: `reviewReasons`, see below. |
 | `reviewedAt` | String or `null` | When the user marked the entry as checked ([3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)), RFC 3339, UTC. `null` until then. |
 
 While an entry is `processing` or `failed`, nothing has been read yet:
@@ -981,6 +982,45 @@ row of its name. `false` means "no check needed",
 not "certainly correct". The rules are deterministic and covered by tests.
 Plan item F changes what the check finds, not these rules; the field stays
 the same.
+
+**Why an entry needs a review** (`reviewReasons`, since 2026-12-22)
+
+The full entry names the reasons, so that the app can say where to look.
+`reviewReasons` is always a list; it has an item exactly if `needsReview` is
+`true`. The short form does not have it.
+
+```json
+{
+  "needsReview": true,
+  "reviewReasons": [
+    { "reason": "not_found", "field": "facts.f3" },
+    { "reason": "read_differently", "field": "facts.f1" },
+    { "reason": "more_values", "field": null }
+  ]
+}
+```
+
+| `reason` | Rule | `field` | Meaning |
+|---|---|---|---|
+| `not_checked` | 1 | `null` | The values were not compared with the original; `verification.reason` says why. |
+| `not_found` | 2 | the field | The field is `unconfirmed` or `corrected_unconfirmed`. |
+| `read_differently` | 3 | the field | The field is `confirmed`, but the second model did not read the same. |
+| `more_values` | 3 | `null` | The second model read a value the first one did not. |
+| `no_second_reading` | 3 | `null` | A photo or a scanned page that no second model has read. |
+| `older_check` | 3 | `null` | A digital PDF checked before the row rule (`nameRowRule`). |
+| `nothing_recognized` | 4 | `null` | A file in which nothing was recognized. |
+
+- `field` is named as in `verification.fields` (`documentDate`, `issuer`,
+  `facts.<id>`); it is `null`, not missing, for a reason about the whole
+  entry.
+- All reasons that apply are listed, in the order of the rules (the order
+  of the table), then of the fields.
+- `not_checked` always stands alone: without a check there is no result the
+  other rules could judge.
+- With `no_second_reading` there is no `read_differently`: nothing says
+  which field to look at.
+- Reasons can be added. A client that does not know one, or gets no
+  `reviewReasons` from an older backend, asks for a check in general.
 
 **Second reading model** (since 2026-12-12, optional in the backend)
 
@@ -1029,7 +1069,7 @@ Corrections ([3.5](#35-correct-recognized-values)) change `verification`
 and with it `needsReview`, but they do not set `reviewedAt`. A review stays
 when the user corrects a value afterwards.
 
-**What the app shows** (Dylan, 2026-11-30)
+**What the app shows** (2026-11-30; the reasons since 2026-12-22)
 
 | State | Symbol in the timeline |
 |---|---|
@@ -1042,7 +1082,10 @@ Never by color alone: each state has its own shape and a text for screen
 readers. The symbol sits in the place below the date; its size is the
 setting „Symbolgröße“ (24, 32 or 40 dp, since 2026-12-03). „Alle prüfen
 (n)“ opens the entries with
-`needsReview: true` one after another; each is marked with 3.31.
+`needsReview: true` one after another; each is marked with 3.31. In the
+entry the app shows the reasons until it is marked: `not_found` and
+`read_differently` at the field, the others as a sentence in the card of the
+verification.
 
 ### Short form for the timeline
 
@@ -1482,6 +1525,7 @@ The body is the full entry in its `processing` form:
   "status": "processing",
   "error": null,
   "needsReview": false,
+  "reviewReasons": [],
   "reviewedAt": null
 }
 ```
@@ -1506,6 +1550,7 @@ A failed entry:
     "message": "Darauf ist kein lesbares Dokument zu erkennen. Versuche es mit einem schärferen Foto."
   },
   "needsReview": false,
+  "reviewReasons": [],
   "reviewedAt": null
 }
 ```
@@ -1753,7 +1798,9 @@ stays `unchecked`.
 
 **Response `200 OK`**
 
-The updated full entry. Excerpt for the example above:
+The updated full entry as it is stored, with what another request stored in
+the meantime, e.g. a review ([3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads);
+"Concurrent corrections" in section 4). Excerpt for the example above:
 
 ```json
 {
@@ -3957,8 +4004,9 @@ the entry and in „Alle prüfen (n)“.
 - Also allowed for an entry with `needsReview: false`.
 - Taking a review back is not planned.
 
-**Response `200 OK`:** the full entry, with `reviewedAt` set and
-`needsReview: false`.
+**Response `200 OK`:** the full entry as it is stored, with `reviewedAt`
+set, `needsReview: false` and `reviewReasons: []`. A correction stored in
+the meantime is in it.
 
 **Errors**
 
@@ -4231,9 +4279,11 @@ Planned behaviour:
   request to it, up to three times, with the same `correctedAt`: both
   changes are kept, and a field changed by both requests ends with the
   value of the later one. The response is the entry as stored, including
-  the other change. Entry deleted in between: `404 ENTRY_NOT_FOUND`; the
-  values already apply: `200` without a write; changed before every
-  attempt: `500 INTERNAL_ERROR`, and nothing of the request is stored.
+  the other change, also a review stored in between, which does not raise
+  the revision (since 2026-12-22). Entry deleted in between:
+  `404 ENTRY_NOT_FOUND`; the values already apply: `200` without a write;
+  changed before every attempt: `500 INTERNAL_ERROR`, and nothing of the
+  request is stored.
   `ocrcheck -write` stores the words and the verification of a check
   together, in one transaction, and only if the entry still has the
   revision it read right before the check; otherwise it stores neither and
@@ -4456,6 +4506,24 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-22: Why an entry needs a review
+
+1. **New field `reviewReasons`** in the full entry
+   ([section 2](#processing-status-and-review-proposal-background-uploads),
+   "Why an entry needs a review"): a list of `{ "reason", "field" }`, `[]`
+   if `needsReview` is `false`. Before, a photo whose values were all found,
+   but of which the second reading model read one differently, asked for a
+   review without saying where. An app that does not know the field ignores
+   it.
+2. **Answers after two requests at the same time** (3.5, 3.31): `PATCH`
+   could answer `reviewedAt: null` although a review had been stored during
+   the correction, and `PUT …/review` with the values from before a
+   correction stored during the review. Both now answer with the entry as it
+   is stored.
+
+Unchanged: the rules for `needsReview` and its value for every entry, the
+short form, the status codes. Nothing has to be migrated.
 
 ### 2026-12-22: Unknown paths, wrong methods and password changes
 

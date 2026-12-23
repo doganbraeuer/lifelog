@@ -1,6 +1,8 @@
 // The timeline with background uploads (plan item E, part 3): polling while
 // something is read, „Alle prüfen (n)“ as a series, „Alle erneut versuchen
 // (n)“ and the greyed row of an entry being read.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_exception.dart';
@@ -62,6 +64,13 @@ Future<void> startOnTimeline(WidgetTester tester, MockApiClient mock) async {
   await tester.pumpWidget(testApp(mock));
   await tester.pumpAndSettle();
   await openHealth(tester);
+}
+
+/// The next entry of „Alle prüfen“ is there and was looked at: right after it
+/// appeared, its buttons ignore a tap (review_series_taps_test.dart).
+Future<void> settleInSeries(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(milliseconds: 500));
 }
 
 /// Moves the app through the lifecycle states one by one, as the platform
@@ -279,30 +288,130 @@ void main() {
       await startOnTimeline(tester, mock);
 
       await tester.tap(find.byKey(const Key('reviewAll')));
-      await tester.pumpAndSettle();
+      await settleInSeries(tester);
       expect(find.byType(EntryScreen), findsOneWidget);
       expect(find.text('1 von $n'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('markReviewed')));
-      await tester.pumpAndSettle();
+      await settleInSeries(tester);
       expect(find.text('2 von $n'), findsOneWidget);
       expect((await mock.getEntry(ids[0])).reviewedAt, isNotNull);
 
       await tester.tap(find.byKey(const Key('seriesSkip')));
-      await tester.pumpAndSettle();
+      await settleInSeries(tester);
       expect((await mock.getEntry(ids[1])).reviewedAt, isNull);
 
       // The rest: check all.
       for (var i = 3; i <= n; i++) {
         expect(find.text('$i von $n'), findsOneWidget);
         await tester.tap(find.byKey(const Key('markReviewed')));
-        await tester.pumpAndSettle();
+        await settleInSeries(tester);
       }
 
       expect(find.byType(EntryScreen), findsNothing);
       expect(find.text('${n - 1} geprüft, 1 übersprungen.'), findsOneWidget);
       // Reloaded: only the skipped one is left.
       expect(find.text('Alle prüfen (1)'), findsOneWidget);
+    });
+
+    // An entry that does not open must not hold up the others.
+    for (final (name, error) in [
+      (
+        'no connection',
+        const ApiException(code: ErrorCode.networkError, message: ''),
+      ),
+      (
+        'deleted meanwhile (404)',
+        const ApiException(
+          httpStatus: 404,
+          code: ErrorCode.entryNotFound,
+          message: '',
+        ),
+      ),
+      (
+        'an error of the server',
+        const ApiException(
+          httpStatus: 500,
+          code: ErrorCode.internalError,
+          message: '',
+        ),
+      ),
+    ]) {
+      testWidgets('an entry that cannot be loaded, $name: „Überspringen“ goes '
+          'on, „Geprüft“ is off', (tester) async {
+        final mock = FirstEntryMock();
+        final ids = await mock.waitingIds();
+        await startOnTimeline(tester, mock);
+        mock.blocked = ids.first;
+        mock.error = error;
+
+        await tester.tap(find.byKey(const Key('reviewAll')));
+        await settleInSeries(tester);
+        expect(find.text('1 von ${ids.length}'), findsOneWidget);
+        expect(find.text('Erneut versuchen'), findsOneWidget);
+        expect(buttonOf(tester, 'markReviewed').onPressed, isNull);
+
+        await tester.tap(find.byKey(const Key('seriesSkip')));
+        await settleInSeries(tester);
+        expect(find.text('2 von ${ids.length}'), findsOneWidget);
+        expect(buttonOf(tester, 'markReviewed').onPressed, isNotNull);
+
+        for (var i = 2; i <= ids.length; i++) {
+          await tester.tap(find.byKey(const Key('markReviewed')));
+          await settleInSeries(tester);
+        }
+        expect(
+          find.text('${ids.length - 1} geprüft, 1 übersprungen.'),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('an entry that is still loading can be skipped; its answer '
+        'comes too late and changes nothing', (tester) async {
+      turnOffAnimations(tester);
+      final mock = FirstEntryMock();
+      final ids = await mock.waitingIds();
+      final late = await mock.getEntry(ids.first);
+      await startOnTimeline(tester, mock);
+      mock.blocked = ids.first;
+
+      await tester.tap(find.byKey(const Key('reviewAll')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('1 von ${ids.length}'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(buttonOf(tester, 'markReviewed').onPressed, isNull);
+
+      await tester.tap(find.byKey(const Key('seriesSkip')));
+      await tester.pumpAndSettle();
+      expect(find.text('2 von ${ids.length}'), findsOneWidget);
+      mock.answer.complete(late);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('2 von ${ids.length}'), findsOneWidget);
+      expect(buttonOf(tester, 'markReviewed').onPressed, isNotNull);
+      expect((await mock.getEntry(ids[1])).reviewedAt, isNull);
+    });
+
+    testWidgets('„Erneut versuchen“ in the series: „Geprüft“ is on again', (
+      tester,
+    ) async {
+      final mock = FirstEntryMock();
+      final ids = await mock.waitingIds();
+      await startOnTimeline(tester, mock);
+      mock.blocked = ids.first;
+      mock.error = const ApiException(
+        code: ErrorCode.networkError,
+        message: '',
+      );
+      await tester.tap(find.byKey(const Key('reviewAll')));
+      await tester.pumpAndSettle();
+
+      mock.blocked = null;
+      await tester.tap(find.text('Erneut versuchen'));
+      await tester.pumpAndSettle();
+      expect(buttonOf(tester, 'markReviewed').onPressed, isNotNull);
     });
 
     testWidgets('„Zurück“ ends the series early', (tester) async {
@@ -351,3 +460,37 @@ void main() {
 
 /// The title of the group at the top.
 const notReadyTitleText = 'Noch nicht fertig';
+
+/// The button with this key.
+ButtonStyleButton buttonOf(WidgetTester tester, String key) =>
+    tester.widget<ButtonStyleButton>(find.byKey(Key(key)));
+
+/// The sample data, but the entry [blocked] fails with [error], or without
+/// one answers only once [answer] is complete.
+class FirstEntryMock extends MockApiClient {
+  FirstEntryMock()
+    : super(
+        delay: Duration.zero,
+        uploadDelay: Duration.zero,
+        clock: () => mockNow,
+      ) {
+    useToken(signInForTest('admin'));
+  }
+
+  String? blocked;
+  ApiException? error;
+  final answer = Completer<Entry>();
+
+  /// The entries of „Alle prüfen“, in their order.
+  Future<List<String>> waitingIds() async => [
+    for (final e in await listEntries(module: 'health'))
+      if (e.needsOpenReview) e.id,
+  ];
+
+  @override
+  Future<Entry> getEntry(String id) async {
+    if (id != blocked) return super.getEntry(id);
+    if (error case final error?) throw error;
+    return answer.future;
+  }
+}

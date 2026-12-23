@@ -43,7 +43,7 @@ func TestOwnerRequiredEverywhere(t *testing.T) {
 		"SaveChunks":    func(u string) error { return s.SaveChunks(ctx, u, nil) },
 		"DeleteChunks":  func(u string) error { return s.DeleteChunks(ctx, u, id) },
 		"SaveCorrection": func(u string) error {
-			_, err := s.SaveCorrection(ctx, u, entry)
+			_, _, err := s.SaveCorrection(ctx, u, entry)
 			return err
 		},
 		"DeleteEntry": func(u string) error { _, err := s.DeleteEntry(ctx, u, id); return err },
@@ -63,7 +63,7 @@ func TestOwnerRequiredEverywhere(t *testing.T) {
 		},
 		"RetryEntry": func(u string) error { _, err := s.RetryEntry(ctx, u, id, time.Now()); return err },
 		"MarkReviewed": func(u string) error {
-			_, err := s.MarkReviewed(ctx, u, id, time.Now())
+			_, _, err := s.MarkReviewed(ctx, u, id, time.Now())
 			return err
 		},
 		"SaveOCR":   func(u string) error { return s.SaveOCR(ctx, u, id, core.OCRResult{}) },

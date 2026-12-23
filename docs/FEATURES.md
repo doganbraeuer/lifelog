@@ -638,6 +638,10 @@ Angaben“ carry a mark. The timeline shows nothing, because the short form
 has no verification (see [Timeline](#10-timeline-with-sorting), Limits).
 „Typ“ and „Importiert“ are never checked and have no mark.
 
+Two things have two words (since 2026-12-22): „Abgleich“ is this automatic
+comparison, „geprüft“ is only what the user did with „Geprüft“. Before, both
+were called „geprüft“.
+
 Since 2026-11-22 (wish of Prof. Pree, 16.11.) only what does not match is
 marked:
 
@@ -649,6 +653,12 @@ marked:
   wording stays careful: the value could not be found in the original,
   which does not mean it is wrong. (Until 2026-11-22: a check mark per
   found value and a grey line without warning color.)
+- **Read differently** (`read_differently` in `reviewReasons`, since
+  2026-12-22; only photos and scans): the value was found, but the second
+  AI model did not read the same. A red line „Bitte prüfen: von zwei
+  KI-Modellen nicht gleich gelesen“ under the value. The app would also show
+  it below the hint of a corrected value; the backend's rules leave
+  corrected values out.
 - **Read the same by two AI models** (`confirmed` with `source: model`,
   since 2026-12-13; only photos and scans): text recognition did not find
   the value, but Gemini and Claude read exactly the same
@@ -659,27 +669,55 @@ marked:
   these values a line of their own: „4 von 6 Werten im Original
   gefunden“, then „2 weitere Werte von zwei KI-Modellen gleich gelesen“
   („1 weiterer Wert …“ for one). It leaves out the percentage, because
-  `matchPercent` includes them. The card's icon turns red only if a value
-  is unconfirmed.
-- **Corrected** (`corrected_confirmed`, `corrected_unconfirmed`): no
-  second mark; the result is added to the existing correction hint, e.g.
-  „Wert korrigiert, erkannt: 6,3 · im Original gefunden“ or „Wert
-  korrigiert, erkannt: 2 · nicht im Original gefunden“.
-- **Unchecked entry** (`unchecked`): the card says „Nicht geprüft“ with one
-  neutral sentence for the `reason`, and no value has a mark. An entry
-  without `verification` (older backend) counts as `not_run`.
+  `matchPercent` includes them. Such a value alone does not turn the card's
+  icon red.
+- **Corrected and found** (`corrected_confirmed`): no second mark; the
+  result is added to the existing correction hint, e.g. „Wert korrigiert,
+  erkannt: 6,3 · im Original gefunden“.
+- **Corrected and not found** (`corrected_unconfirmed`): the entry waits
+  for a review because of it, so the row says it like every other one (since
+  2026-12-22): the hint „Wert korrigiert, erkannt: 2“ and below it the red
+  line „Bitte prüfen: nicht im Original gefunden“. After „Geprüft“ it is
+  one hint: „Wert korrigiert, erkannt: 2 · nicht im Original gefunden“.
+- **Unchecked entry** (`unchecked`): the card says „Nicht mit dem Original
+  abgeglichen“ with one neutral sentence for the `reason`, and no value has
+  a mark. An entry without `verification` (older backend) counts as
+  `not_run`.
 
 | `reason` | Sentence in the card |
 |---|---|
-| `ocr_unavailable` | „Die Prüfung ist auf diesem Server nicht eingerichtet.“ |
-| `ocr_failed` | „Das Original konnte beim Prüfen nicht gelesen werden.“ |
-| `unsupported_file_type` | „Dieser Dateityp kann nicht geprüft werden.“ |
-| `too_many_pages` | „Das PDF hat mehr als 10 Seiten und wird deshalb nicht geprüft.“ |
-| `image_too_large` | „Das Bild ist zu groß, um es zu prüfen.“ |
+| `ocr_unavailable` | „Der automatische Abgleich ist auf diesem Server nicht eingerichtet.“ |
+| `ocr_failed` | „Das Original konnte beim Abgleich nicht gelesen werden.“ |
+| `unsupported_file_type` | „Dieser Dateityp kann nicht automatisch abgeglichen werden.“ |
+| `too_many_pages` | „Das PDF hat mehr als 10 Seiten und wird deshalb nicht automatisch abgeglichen.“ |
+| `image_too_large` | „Das Bild ist zu groß für den automatischen Abgleich.“ |
 | `no_text` | „Im Original wurde kein lesbarer Text gefunden.“ |
-| `not_run` or unknown | „Dieser Eintrag wurde noch nicht geprüft.“ |
+| `not_run` or unknown | „Dieser Eintrag wurde noch nicht automatisch abgeglichen.“ |
+
+**While the entry waits for a review** (`needsReview`, until „Geprüft“) the
+card's icon is red, and the app says why, from `reviewReasons`
+([API.md, section 2](API.md#processing-status-and-review-proposal-background-uploads)).
+`not_found` and `read_differently` are the red lines at their values; the
+others are sentences in the card:
+
+| `reason` | Sentence in the card |
+|---|---|
+| `more_values` | „Ein zweites KI-Modell hat noch weitere Werte gelesen. Bitte vergleiche mit dem Original, ob etwas fehlt.“ |
+| `no_second_reading` | „Bei Fotos und Scans bitte die Werte selbst mit dem Original vergleichen.“ |
+| `older_check` | „Dieser Eintrag wurde nach älteren Regeln abgeglichen. Bitte vergleiche die Werte mit dem Original.“ |
+| `nothing_recognized` | „Es wurden keine Angaben erkannt. Bitte vergleiche mit dem Original.“ |
+| `not_checked` | after the sentence of the table above: „Bitte vergleiche die Werte selbst mit dem Original.“ |
+| unknown, or an older backend without the field | „Bitte vergleiche die Werte mit dem Original.“ |
+
+**After „Geprüft“** (`reviewedAt`) nothing asks for a check any more: the
+card says „Von dir geprüft am 03.11.2026“ with a check and loses the red
+icon and these sentences, and a value that was not found keeps a neutral
+grey line „Nicht im Original gefunden“, a corrected one „… · nicht im
+Original gefunden“ in its hint. The count in the card stays.
 
 <img src="features/verification-summary.png" width="260" alt="Entry „Laborbefund“: card „5 von 6 Werten im Original gefunden (83 %)“, „Abgleich mit der Textebene des PDF · 1 Wert korrigiert“, info button; check marks at date and issuer"> <img src="features/verification-marks.png" width="260" alt="Facts of the lab report: check marks, a correction hint „· im Original gefunden“ and the grey line „Nicht im Original gefunden“ at CRP"> <img src="features/verification-unchecked.png" width="260" alt="Entry of a photo with the card „Nicht geprüft“ and „Die Prüfung ist auf diesem Server nicht eingerichtet.“">
+
+The pictures are from November and show the wording of that time.
 
 ### How to use
 
@@ -690,17 +728,18 @@ marked:
    eingegebenen Text“ or, for a PDF with digital and scanned pages,
    „Abgleich mit Textebene und Texterkennung im PDF“. If the user corrected
    values, „· 1 Wert korrigiert“ follows.
-2. The info button („Was bedeutet die Prüfung?“) opens a short
-   explanation, „So prüft Lifelog die Werte“: what found and not found
-   mean (and the grey line, if the entry has one: „Grau: von zwei
-   KI-Modellen gleich gelesen“), that type and import date are not
-   checked, that the check is no medical assessment, and which program
-   checked when.
+2. The info button („Was bedeutet der Abgleich?“) opens a short
+   explanation, „So gleicht Lifelog die Werte ab“: what found and not found
+   mean (and, if the entry has them, the red line of a value read
+   differently and the grey line „Grau: von zwei KI-Modellen gleich
+   gelesen“), that type and import date are not compared, that the
+   comparison is no medical assessment, and which program ran when.
 3. Look at the values marked „Bitte prüfen“ in the original („Originaldatei
    öffnen“). If one is wrong, correct it with the pencil
    ([Correction](#9-correction)). The app shows the check from the
    backend's response right away: the card and the mark of the value
-   change, e.g. to „4 von 6 Werten im Original gefunden (67 %)“.
+   change, e.g. to „4 von 6 Werten im Original gefunden (67 %)“. Then
+   „Geprüft“ at the bottom.
 4. Tap a value with the small grey icon to see its place in the original
    ([Original](#12-original), „Jump to a value in the original“).
 
@@ -714,7 +753,9 @@ marked:
   `corrected_unconfirmed`), its `source` (how it was confirmed; `model`
   for a value only a second model read the same), the OCR `confidence` and
   up to three `locations`: rectangles on a page as fractions of width and
-  height (for a text import, a range in `fullText`).
+  height (for a text import, a range in `fullText`). Next to it
+  `needsReview` and `reviewReasons`: both come from the same rules in the
+  backend (`core.ReviewReasons`).
 - **Three sources, all local, open source, no model call:**
   - `pdf_text`: PDF pages with a text layer: words and positions straight
     from the PDF (`pdftotext`, Poppler). Exact.
@@ -783,7 +824,9 @@ value is kept and stays visible.
      first says „(erkannt)“. With large text the field shows one line,
      shortened if needed, and the open list each type in full.
    - **Dokumentdatum:** „Datum wählen“ (date picker), „Datum entfernen“, or
-     „Erkanntes Datum wiederherstellen“.
+     „Erkanntes Datum wiederherstellen“. If the date is the day of the
+     import („(Importdatum)“), choosing this same day is a correction too:
+     it is then the date of the document.
    - **Quelle:** edit the text; an empty field removes the issuer.
    - **Fact:** value („Genau wie auf dem Dokument, z. B. „<0,5““; must not
      be empty) and unit (empty = no unit). „Erkannten Wert übernehmen“ puts
@@ -899,27 +942,43 @@ Tap a row in the timeline, a source of an answer, or „Vorhandenen Eintrag
 From top to bottom:
 
 - **Original:** a preview for images (tap to enlarge), name and size for
-  PDFs and texts, and „Originaldatei öffnen“ ([Original](#12-original)).
+  PDFs and texts, and „Originaldatei öffnen“ ([Original](#12-original)). A
+  screen reader gets only the button, not the preview.
 - **„Angaben“:** „Typ“, „Dokumentdatum“, „Quelle“, „Importiert“.
 - **„Erkannte Angaben“:** every fact with „Wert“ and „Einheit“, or „Keine
   Angaben erkannt.“
 - **„Volltext“:** the full text, selectable.
 - Pencil buttons to [correct](#9-correction), the trash button in the app
   bar to [delete](#13-delete).
+- „Geprüft“ at the bottom, while the entry waits for a review.
 - „Zurück“ leads to where the entry was opened from (timeline or answer).
 
+In „Alle prüfen (n)“ the entries that wait for a review follow one after
+another, with „Überspringen“ and „Geprüft“ at the bottom. An entry that is
+still loading or cannot be loaded (no connection, deleted meanwhile) can be
+skipped too; „Geprüft“ is off there. „Überspringen“ works once the entry or
+its error is on screen, or after one second of loading. For half a second
+after an entry appeared both buttons ignore a tap, and so does the timeline
+after the last entry: a second quick tap never skips, marks or opens
+anything the user has not seen.
+
 **Verification marks** ([section 8](#8-checking-values-with-ocr-verification)):
-between the original and „Angaben“ a card sums up the check („5 von 6
-Werten im Original gefunden (83 %)“, or „Nicht geprüft“ with the reason) and has
-an info button for the explanation. „Dokumentdatum“, „Quelle“ and every
+between the original and „Angaben“ a card sums up the comparison („5 von 6
+Werten im Original gefunden (83 %)“, or „Nicht mit dem Original abgeglichen“
+with the reason) and has an info button for the explanation. While the entry
+waits for a review, its icon is red and it says why; after „Geprüft“ it says
+„Von dir geprüft am 03.11.2026“. „Dokumentdatum“, „Quelle“ and every
 fact found in the original carries no mark (since 2026-11-22); one not
-found gets the red line „Bitte prüfen: nicht im Original gefunden“. A value
+found gets the red line „Bitte prüfen: nicht im Original gefunden“ (after
+„Geprüft“ a grey „Nicht im Original gefunden“), one a second AI model read
+differently „Bitte prüfen: von zwei KI-Modellen nicht gleich gelesen“. A value
 text recognition did not find but two AI models read the same (`source:
 model`, since 2026-12-13) gets the neutral grey line „Von zwei KI-Modellen
 gleich gelesen“, without a jump; the card then counts only the values in the
 original and names the others in a line of its own (section 8). A corrected value shows
-the result in its correction hint („… · im Original gefunden“). After a
-correction both come from the backend's response.
+the result in its correction hint („… · im Original gefunden“); if it was not
+found, the red line stands below the hint until „Geprüft“. After a
+correction all of this comes from the backend's response.
 
 **Jump to the original:** a value with a location carries a small grey
 icon after it; tapping the row (not the pencil) shows the value in the
@@ -928,9 +987,9 @@ original ([Original](#12-original)).
 ### Behind the scenes
 
 - `GET /api/v1/entries/{id}` returns the full entry (API.md section 2),
-  including `corrections` and `verification`. The app shows the current
-  values as they come and marks corrected fields from `corrections`; it
-  computes nothing itself.
+  including `corrections`, `verification` and `reviewReasons`. The app
+  shows the current values as they come and marks corrected fields from
+  `corrections`; it computes nothing itself.
 - For images the original is loaded once for the preview and reused when
   it is opened.
 

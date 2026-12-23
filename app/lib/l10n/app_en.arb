@@ -2115,9 +2115,9 @@
   "@seriesEmptyTitle": {
     "description": "Page 'Charts' without any series: title of the notice. At most about 30 characters."
   },
-  "seriesEmptyText": "A value appears here as soon as it is in at least two checked documents with a date.",
+  "seriesEmptyText": "Values appear here once they are in at least two documents with a date and are confirmed by the comparison or checked by you. Prescriptions do not count.",
   "@seriesEmptyText": {
-    "description": "Page 'Charts' without any series: why it is empty. Checked: found in the original or marked as checked by the user."
+    "description": "Page 'Charts' without any series: why it is empty. Comparison: the automatic one with the original; it also confirms a value that two AI models read the same. Checked by you: the entry was marked with 'Checked'. Prescriptions: the document type, never recipes; their values are doses."
   },
   "seriesCount": "{count, plural, =1{1 value} other{{count} values}}",
   "@seriesCount": {
@@ -2494,7 +2494,7 @@
   },
   "entryCorrectedNotFound": "{hint} · not found in original",
   "@entryCorrectedNotFound": {
-    "description": "Entry view: entryCorrected or entryCorrectedNothing when the changed value could not be found in the original file. Like statusNotFoundInOriginal, careful: not found does not mean wrong.",
+    "description": "Entry view: entryCorrected or entryCorrectedNothing when the changed value could not be found in the original file, once the user has marked the entry as checked. Before that the note stands alone, with statusNotFoundInOriginal on a line below it. Careful: not found does not mean wrong.",
     "placeholders": {
       "hint": {
         "type": "String",
@@ -2562,17 +2562,17 @@
   "@entryOpenOriginal": {
     "description": "Entry view, card of the original file: button that shows the original file (photo, PDF or text) on its own page. Button, at most about 25 characters."
   },
-  "verificationNotChecked": "Not checked",
+  "verificationNotChecked": "Not compared with the original",
   "@verificationNotChecked": {
-    "description": "Entry view, summary of the check at the top: Lifelog has not compared the values with the original (the reason is in the line below). Neutral, not an error."
+    "description": "Entry view, summary of the automatic comparison at the top: Lifelog has not compared the values with the original (the reason is in the line below). Neutral, not an error. Never use the word for the user's own check (entryMarkReviewed) for the automatic comparison: an entry can be checked by the user and not compared."
   },
-  "verificationNoValues": "No values to check",
+  "verificationNoValues": "No values to compare",
   "@verificationNoValues": {
-    "description": "Entry view, summary of the check: the entry has no date, issuer or details found that could be looked for in the original."
+    "description": "Entry view, summary of the comparison: the entry has no date, issuer or details found that could be looked for in the original."
   },
   "verificationAllFound": "{total, plural, =1{The value was found in the original} other{All {total} values found in the original}}",
   "@verificationAllFound": {
-    "description": "Entry view, summary of the check: every value (document date, issuer, details found) was found in the original file.",
+    "description": "Entry view, summary of the comparison: every value (document date, issuer, details found) was found in the original file.",
     "placeholders": {
       "total": {
         "type": "int",
@@ -2583,7 +2583,7 @@
   },
   "verificationSomeFound": "{total, plural, =1{{found} of {total} value found in the original} other{{found} of {total} values found in the original}}",
   "@verificationSomeFound": {
-    "description": "Entry view, summary of the check: some values were not found in the original file. Careful wording: not found does not mean wrong.",
+    "description": "Entry view, summary of the comparison: some values were not found in the original file. Careful wording: not found does not mean wrong.",
     "placeholders": {
       "found": {
         "type": "int",
@@ -2599,7 +2599,7 @@
   },
   "verificationWithPercent": "{sentence} ({percent})",
   "@verificationWithPercent": {
-    "description": "Entry view, summary of the check: verificationSomeFound with the share the backend computed.",
+    "description": "Entry view, summary of the comparison: verificationSomeFound with the share the backend computed.",
     "placeholders": {
       "sentence": {
         "type": "String",
@@ -2615,7 +2615,7 @@
   },
   "verificationModelCount": "{count, plural, =1{1 more value read the same by two AI models} other{{count} more values read the same by two AI models}}",
   "@verificationModelCount": {
-    "description": "Entry view, summary of the check: line below the title (verificationSomeFound). These values were not found in the original, but two different AI models read exactly the same; they come on top of the values found. Never say that they were found, confirmed or correct.",
+    "description": "Entry view, summary of the comparison: line below the title (verificationSomeFound). These values were not found in the original, but two different AI models read exactly the same; they come on top of the values found. Never say that they were found, confirmed or correct.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -2628,14 +2628,57 @@
   "@verificationModelLabel": {
     "description": "Entry view: neutral grey line below a value that was not found in the original but read the same by two different AI models. Not a warning, and it must not mention the original. At most about 45 characters."
   },
+  "verificationReviewedAt": "Checked by you on {date}",
+  "@verificationReviewedAt": {
+    "description": "Entry view, line below the headline of the summary, with a check icon: the user marked the entry as checked (entryMarkReviewed) on this day. Only what the user did, not the automatic comparison.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "Date in the app's language.",
+        "example": "Nov 3, 2026"
+      }
+    }
+  },
+  "verificationNotFoundReviewed": "Not found in original",
+  "@verificationNotFoundReviewed": {
+    "description": "Entry view: neutral grey line below a value that was not found in the original, once the user has marked the entry as checked. Before that it is statusNotFoundInOriginal, which asks for a check. Not a warning."
+  },
+  "verificationReadDifferentlyLabel": "Please check: not read the same by two AI models",
+  "@verificationReadDifferentlyLabel": {
+    "description": "Entry view: red line below a value that was found in the original, but that a second AI model read differently or not at all; shown until the user marks the entry as checked. Also the title of its paragraph in the explanation of the comparison. Same form as statusNotFoundInOriginal."
+  },
+  "reviewReasonMoreValues": "A second AI model read more values. Please compare with the original to see if something is missing.",
+  "@reviewReasonMoreValues": {
+    "description": "Entry view, sentence in the summary while the entry waits for the user's check: the second AI model found values the first one did not."
+  },
+  "reviewReasonNoSecondReading": "For photos and scans, please compare the values with the original yourself.",
+  "@reviewReasonNoSecondReading": {
+    "description": "Entry view, sentence in the summary while the entry waits for the user's check: a photo or scan that no second AI model has read."
+  },
+  "reviewReasonOlderCheck": "This entry was compared using older rules. Please compare the values with the original.",
+  "@reviewReasonOlderCheck": {
+    "description": "Entry view, sentence in the summary while the entry waits for the user's check: the automatic comparison ran before it became stricter."
+  },
+  "reviewReasonNothingRecognized": "No details were found. Please compare with the original.",
+  "@reviewReasonNothingRecognized": {
+    "description": "Entry view, sentence in the summary while the entry waits for the user's check: nothing was recognized in the file."
+  },
+  "reviewReasonNotChecked": "Please compare the values with the original yourself.",
+  "@reviewReasonNotChecked": {
+    "description": "Entry view, last sentence in the summary while the entry waits for the user's check; it follows the reason why the values were not compared automatically (verificationReason texts)."
+  },
+  "reviewReasonGeneral": "Please compare the values with the original.",
+  "@reviewReasonGeneral": {
+    "description": "Entry view, sentence in the summary while the entry waits for the user's check and the app does not know why (an older or a newer server)."
+  },
   "verificationSourceCorrected": "{source} · {count, plural, =1{1 value changed} other{{count} values changed}}",
   "@verificationSourceCorrected": {
-    "description": "Entry view, second line of the summary of the check: what Lifelog compared against, and how many values the user changed.",
+    "description": "Entry view, second line of the summary of the comparison: what Lifelog compared against, and how many values the user changed.",
     "placeholders": {
       "source": {
         "type": "String",
         "description": "One of the verificationSource texts.",
-        "example": "Check against the PDF's text layer"
+        "example": "Compared with the PDF's text layer"
       },
       "count": {
         "type": "int",
@@ -2644,51 +2687,51 @@
       }
     }
   },
-  "verificationSourcePdfText": "Check against the PDF's text layer",
+  "verificationSourcePdfText": "Compared with the PDF's text layer",
   "@verificationSourcePdfText": {
-    "description": "Entry view, second line of the summary of the check: the values were looked for in the text stored inside the PDF."
+    "description": "Entry view, second line of the summary of the comparison: the values were looked for in the text stored inside the PDF."
   },
-  "verificationSourceOcrPdf": "Check by text recognition in the scanned PDF",
+  "verificationSourceOcrPdf": "Compared using text recognition in the scanned PDF",
   "@verificationSourceOcrPdf": {
-    "description": "Entry view, second line of the summary of the check: the PDF is a scan; its text was read with text recognition (OCR)."
+    "description": "Entry view, second line of the summary of the comparison: the PDF is a scan; its text was read with text recognition (OCR)."
   },
-  "verificationSourceOcrPhoto": "Check by text recognition in the photo",
+  "verificationSourceOcrPhoto": "Compared using text recognition in the photo",
   "@verificationSourceOcrPhoto": {
-    "description": "Entry view, second line of the summary of the check: the text of the photo was read with text recognition (OCR)."
+    "description": "Entry view, second line of the summary of the comparison: the text of the photo was read with text recognition (OCR)."
   },
-  "verificationSourceOcr": "Check by text recognition",
+  "verificationSourceOcr": "Compared using text recognition",
   "@verificationSourceOcr": {
-    "description": "Entry view, second line of the summary of the check: text recognition (OCR) for a file that is neither PDF nor photo."
+    "description": "Entry view, second line of the summary of the comparison: text recognition (OCR) for a file that is neither PDF nor photo."
   },
-  "verificationSourceText": "Check against the typed text",
+  "verificationSourceText": "Compared with the typed text",
   "@verificationSourceText": {
-    "description": "Entry view, second line of the summary of the check: the entry is a typed or spoken text, and the values were looked for in it."
+    "description": "Entry view, second line of the summary of the comparison: the entry is a typed or spoken text, and the values were looked for in it."
   },
-  "verificationSourceMixed": "Check against text layer and text recognition in the PDF",
+  "verificationSourceMixed": "Compared with text layer and text recognition in the PDF",
   "@verificationSourceMixed": {
-    "description": "Entry view, second line of the summary of the check: some pages of the PDF had a text layer, others were read with text recognition."
+    "description": "Entry view, second line of the summary of the comparison: some pages of the PDF had a text layer, others were read with text recognition."
   },
-  "verificationSourceUnknown": "Check against original",
+  "verificationSourceUnknown": "Compared with the original",
   "@verificationSourceUnknown": {
-    "description": "Entry view, second line of the summary of the check: the backend did not say how it read the original."
+    "description": "Entry view, second line of the summary of the comparison: the backend did not say how it read the original."
   },
-  "verificationReasonOcrUnavailable": "Checking isn't set up on this server.",
+  "verificationReasonOcrUnavailable": "The automatic comparison isn't set up on this server.",
   "@verificationReasonOcrUnavailable": {
     "description": "Entry view, second line of verificationNotChecked: the server has no text recognition. Neutral, not an error."
   },
-  "verificationReasonOcrFailed": "The original couldn't be read for the check.",
+  "verificationReasonOcrFailed": "The original couldn't be read for the comparison.",
   "@verificationReasonOcrFailed": {
-    "description": "Entry view, second line of verificationNotChecked: reading the original for the check failed."
+    "description": "Entry view, second line of verificationNotChecked: reading the original for the comparison failed."
   },
-  "verificationReasonUnsupportedFileType": "This file type can't be checked.",
+  "verificationReasonUnsupportedFileType": "This file type can't be compared automatically.",
   "@verificationReasonUnsupportedFileType": {
-    "description": "Entry view, second line of verificationNotChecked: the check cannot read this kind of file."
+    "description": "Entry view, second line of verificationNotChecked: the comparison cannot read this kind of file."
   },
-  "verificationReasonTooManyPages": "The PDF has more than 10 pages, so it isn't checked.",
+  "verificationReasonTooManyPages": "The PDF has more than 10 pages, so it isn't compared automatically.",
   "@verificationReasonTooManyPages": {
-    "description": "Entry view, second line of verificationNotChecked: long PDFs are not checked."
+    "description": "Entry view, second line of verificationNotChecked: long PDFs are not compared."
   },
-  "verificationReasonImageTooLarge": "The image is too large to check.",
+  "verificationReasonImageTooLarge": "The image is too large for the automatic comparison.",
   "@verificationReasonImageTooLarge": {
     "description": "Entry view, second line of verificationNotChecked: the photo is too large for text recognition."
   },
@@ -2696,49 +2739,53 @@
   "@verificationReasonNoText": {
     "description": "Entry view, second line of verificationNotChecked: the original has no text that could be read, e.g. a photo of a vaccination card."
   },
-  "verificationReasonNotRun": "This entry hasn't been checked yet.",
+  "verificationReasonNotRun": "This entry hasn't been compared automatically yet.",
   "@verificationReasonNotRun": {
-    "description": "Entry view, second line of verificationNotChecked: the check has not run, or the backend gave a reason the app does not know."
+    "description": "Entry view, second line of verificationNotChecked: the comparison has not run, or the backend gave a reason the app does not know."
   },
-  "verificationExplanationTooltip": "What does the check mean?",
+  "verificationExplanationTooltip": "What does the comparison mean?",
   "@verificationExplanationTooltip": {
-    "description": "Entry view: tooltip and screen reader label of the info button next to the summary of the check; it opens the explanation."
+    "description": "Entry view: tooltip and screen reader label of the info button next to the summary of the comparison; it opens the explanation."
   },
-  "verificationExplanationTitle": "How Lifelog checks the values",
+  "verificationExplanationTitle": "How Lifelog compares the values",
   "@verificationExplanationTitle": {
-    "description": "Explanation of the check (bottom sheet): title."
+    "description": "Explanation of the comparison (bottom sheet): title."
   },
   "verificationExplanationIntro": "Lifelog reads the original a second time, separately from the analysis: the text layer of a PDF, text recognition for photos and scans, and typed text as it is. Then it looks for the document date, the issuer and each detail found in it.",
   "@verificationExplanationIntro": {
-    "description": "Explanation of the check: how the second reading works."
+    "description": "Explanation of the comparison: how the second reading works."
   },
   "verificationFoundLabel": "No mark: found in original",
   "@verificationFoundLabel": {
-    "description": "Explanation of the check: what a value without a mark means. Title of a short paragraph."
+    "description": "Explanation of the comparison: what a value without a mark means. Title of a short paragraph."
   },
   "verificationFoundText": "The value is in the original just like this.",
   "@verificationFoundText": {
-    "description": "Explanation of the check: text below verificationFoundLabel."
+    "description": "Explanation of the comparison: text below verificationFoundLabel."
   },
   "verificationNotFoundText": "The value couldn't be found in the original. That doesn't mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.",
   "@verificationNotFoundText": {
-    "description": "Explanation of the check: text below statusNotFoundInOriginal. Careful wording: not found does not mean wrong."
+    "description": "Explanation of the comparison: text below statusNotFoundInOriginal. Careful wording: not found does not mean wrong."
+  },
+  "verificationReadDifferentlyText": "The value was found in the original, but a second AI model read it differently or didn't read it. Compare it with the original and change it if needed.",
+  "@verificationReadDifferentlyText": {
+    "description": "Explanation of the comparison: text below verificationReadDifferentlyLabel; only shown if the entry has such a value. Careful wording: it does not say which reading is right, nor how the value was found (text recognition, or the text layer of a page in a PDF)."
   },
   "verificationModelTitle": "Grey: read the same by two AI models",
   "@verificationModelTitle": {
-    "description": "Explanation of the check: what the grey line verificationModelLabel means. Title of a short paragraph; only shown if the entry has such values."
+    "description": "Explanation of the comparison: what the grey line verificationModelLabel means. Title of a short paragraph; only shown if the entry has such values."
   },
   "verificationModelText": "Text recognition didn't find the value in the original, but two different AI models read exactly this value. That supports the value, but it isn't a match in the original.",
   "@verificationModelText": {
-    "description": "Explanation of the check: text below verificationModelTitle. Careful wording: it supports the value but does not prove it."
+    "description": "Explanation of the comparison: text below verificationModelTitle. Careful wording: it supports the value but does not prove it."
   },
-  "verificationAfterCorrection": "After a change, Lifelog looks for the new value in the original. Type and date added are not checked.",
+  "verificationAfterCorrection": "After a change, Lifelog looks for the new value in the original. Type and date added are not compared.",
   "@verificationAfterCorrection": {
-    "description": "Explanation of the check: what happens after the user changes a value."
+    "description": "Explanation of the comparison: what happens after the user changes a value."
   },
-  "verificationNotMedical": "The check says nothing about whether a value is medically fine.",
+  "verificationNotMedical": "The comparison says nothing about whether a value is medically fine.",
   "@verificationNotMedical": {
-    "description": "Explanation of the check: the app gives no medical assessment."
+    "description": "Explanation of the comparison: the app gives no medical assessment."
   },
   "verificationShowInOriginal": "Show in original",
   "@verificationShowInOriginal": {
@@ -2746,7 +2793,7 @@
   },
   "verificationEngine": "Program: {engine}",
   "@verificationEngine": {
-    "description": "Explanation of the check, small line at the end: the program that read the original.",
+    "description": "Explanation of the comparison, small line at the end: the program that read the original.",
     "placeholders": {
       "engine": {
         "type": "String",
@@ -2755,9 +2802,9 @@
       }
     }
   },
-  "verificationCheckedAt": "Checked: {dateTime}",
+  "verificationCheckedAt": "Compared: {dateTime}",
   "@verificationCheckedAt": {
-    "description": "Explanation of the check, small line at the end: when the check ran.",
+    "description": "Explanation of the comparison, small line at the end: when the comparison ran.",
     "placeholders": {
       "dateTime": {
         "type": "String",
@@ -2766,9 +2813,9 @@
       }
     }
   },
-  "verificationEngineCheckedAt": "Program: {engine} · Checked: {dateTime}",
+  "verificationEngineCheckedAt": "Program: {engine} · Compared: {dateTime}",
   "@verificationEngineCheckedAt": {
-    "description": "Explanation of the check, small line at the end: verificationEngine and verificationCheckedAt together.",
+    "description": "Explanation of the comparison, small line at the end: verificationEngine and verificationCheckedAt together.",
     "placeholders": {
       "engine": {
         "type": "String",
