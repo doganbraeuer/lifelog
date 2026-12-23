@@ -214,6 +214,10 @@ class ProgressCounts {
   /// days, „Tag 6 von 14“.
   final int? day;
   final int? days;
+
+  /// Nothing was due in the range and nothing was done, not even an extra
+  /// amount: „0 von 0“ says nothing.
+  bool get isEmpty => due == 0 && done == 0 && (amountDone ?? 0) == 0;
 }
 
 /// `progress` of a routine, computed at the time of the request.

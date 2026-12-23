@@ -4,9 +4,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/model/routine.dart';
 import 'package:lifelog/screens/routine_detail_screen.dart';
 
 import '../helpers.dart';
+import 'routine_pause_test.dart' show OneRoutineMock, Pause, routineWith;
 import 'routines_screen_test.dart' show card, idOf, inCard, openRoutines;
 
 Future<void> openDetail(
@@ -221,6 +223,131 @@ void main() {
       find.text('Bis 10.11.2026 gibt es keinen weiteren Termin.'),
       findsOneWidget,
     );
+  });
+
+  group('progress: a line without an occurrence and without anything done is '
+      'left out', () {
+    const none = ProgressCounts(done: 0, skipped: 0, due: 0);
+    const noAmount = ProgressCounts(
+      done: 0,
+      skipped: 0,
+      due: 0,
+      amountDone: 0,
+      amountTarget: 0,
+    );
+
+    /// The texts of the card below „Fortschritt“; `null` without the section.
+    Future<List<String>?> progressTexts(
+      WidgetTester tester,
+      RoutineProgress progress, {
+      RoutineStatus status = RoutineStatus.active,
+      String? unit,
+    }) async {
+      final plain = routineWith(status, Pause.none);
+      final routine = Routine(
+        id: plain.id,
+        module: plain.module,
+        name: plain.name,
+        amount: unit == null ? null : 250,
+        unit: unit,
+        schedule: plain.schedule,
+        startDate: plain.startDate,
+        endDate: plain.endDate,
+        status: status,
+        pauses: const [],
+        createdAt: plain.createdAt,
+        progress: progress,
+      );
+      await openDetail(tester, OneRoutineMock(routine), routine.name);
+      if (find.text('Fortschritt').evaluate().isEmpty) return null;
+      // The first card is the plan, the second one the progress.
+      final texts = find.descendant(
+        of: find.byType(Card).at(1),
+        matching: find.byType(Text),
+      );
+      return [for (final t in tester.widgetList<Text>(texts)) t.data!];
+    }
+
+    for (final status in [RoutineStatus.upcoming, RoutineStatus.ended]) {
+      testWidgets('${status.name}: nothing left, no section', (tester) async {
+        expect(
+          await progressTexts(
+            tester,
+            const RoutineProgress(today: none, week: none, period: none),
+            status: status,
+          ),
+          isNull,
+        );
+        expect(find.textContaining('0 von 0'), findsNothing);
+      });
+    }
+
+    testWidgets('not due today, but this week', (tester) async {
+      expect(
+        await progressTexts(
+          tester,
+          const RoutineProgress(
+            today: none,
+            week: ProgressCounts(done: 0, skipped: 1, due: 5),
+          ),
+        ),
+        ['Woche 0 von 5'],
+      );
+    });
+
+    testWidgets('only the period', (tester) async {
+      expect(
+        await progressTexts(
+          tester,
+          const RoutineProgress(
+            today: none,
+            week: none,
+            period: ProgressCounts(
+              done: 0,
+              skipped: 0,
+              due: 28,
+              day: 0,
+              days: 14,
+            ),
+          ),
+          status: RoutineStatus.upcoming,
+        ),
+        ['Tag 0 von 14', '0 von 28 Terminen erledigt'],
+      );
+    });
+
+    testWidgets('an extra amount without an occurrence is something done', (
+      tester,
+    ) async {
+      expect(
+        await progressTexts(
+          tester,
+          const RoutineProgress(
+            today: noAmount,
+            week: ProgressCounts(
+              done: 0,
+              skipped: 0,
+              due: 0,
+              amountDone: 250,
+              amountTarget: 0,
+            ),
+          ),
+          unit: 'ml',
+        ),
+        ['Woche 250 von 0 ml', '0 von 0 Terminen erledigt'],
+      );
+    });
+
+    testWidgets('with an amount, nothing done: no section', (tester) async {
+      expect(
+        await progressTexts(
+          tester,
+          const RoutineProgress(today: noAmount, week: noAmount),
+          unit: 'ml',
+        ),
+        isNull,
+      );
+    });
   });
 
   testWidgets('delete only after confirming', (tester) async {

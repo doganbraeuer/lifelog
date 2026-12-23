@@ -330,7 +330,26 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         .toList();
     final logs = _logs ?? const <RoutineLog>[];
     final progress = routine.progress;
-    final period = progress.period;
+    // A range without an occurrence is left out: before the start and after
+    // the end, or a day that is not due.
+    final ranges = [
+      if (!progress.today.isEmpty)
+        (
+          amountToday(l10n, progress.today, routine.unit) ??
+              progressToday(l10n, progress.today),
+          progress.today,
+        ),
+      if (!progress.week.isEmpty)
+        (
+          amountWeek(l10n, progress.week, routine.unit) ??
+              progressWeek(l10n, progress.week),
+          progress.week,
+        ),
+    ];
+    final period = switch (progress.period) {
+      final p? when !p.isEmpty => p,
+      _ => null,
+    };
     final pause = routine.shownPause(today);
     final statusLabel = switch (pause) {
       null => routine.status.label(l10n),
@@ -409,53 +428,47 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
               ),
             ),
           ),
-          heading(l10n.routineProgressTitle),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (text, counts) in [
-                    (
-                      amountToday(l10n, progress.today, routine.unit) ??
-                          progressToday(l10n, progress.today),
-                      progress.today,
-                    ),
-                    (
-                      amountWeek(l10n, progress.week, routine.unit) ??
-                          progressWeek(l10n, progress.week),
-                      progress.week,
-                    ),
-                  ]) ...[
-                    Text(text, style: theme.textTheme.titleMedium),
-                    if (counts.amountDone != null)
+          if (ranges.isNotEmpty || period != null) ...[
+            heading(l10n.routineProgressTitle),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (text, counts) in ranges) ...[
+                      Text(text, style: theme.textTheme.titleMedium),
+                      if (counts.amountDone != null)
+                        Text(
+                          l10n.routineProgressCount(counts.done, counts.due),
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (period != null) ...[
                       Text(
-                        l10n.routineProgressCount(counts.done, counts.due),
+                        periodDayText(l10n, period),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        period.skipped > 0
+                            ? l10n.routineProgressCountSkipped(
+                                period.done,
+                                period.due,
+                                period.skipped,
+                              )
+                            : l10n.routineProgressCount(
+                                period.done,
+                                period.due,
+                              ),
                         style: theme.textTheme.bodyLarge,
                       ),
-                    const SizedBox(height: 8),
+                    ],
                   ],
-                  if (period != null) ...[
-                    Text(
-                      periodDayText(l10n, period),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    Text(
-                      period.skipped > 0
-                          ? l10n.routineProgressCountSkipped(
-                              period.done,
-                              period.due,
-                              period.skipped,
-                            )
-                          : l10n.routineProgressCount(period.done, period.due),
-                      style: theme.textTheme.bodyLarge,
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
-          ),
+          ],
           // Today's occurrences, then at most three after today: an hourly
           // routine has 91 in seven days, too many to read.
           heading(l10n.routineDueToday),
