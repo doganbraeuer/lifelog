@@ -244,6 +244,8 @@ docs/API.md, section 1 "Language of a request".
 | 404 | – | `ROUTINE_NOT_FOUND` (since 2026-11-23) |
 | 404 | – | `ROUTINE_LOG_NOT_FOUND` (since 2026-11-23) |
 | 404 | – | `ROUTINE_SUGGESTION_NOT_FOUND` (proposed, stage 2) |
+| 404 | – | `NOT_FOUND` (since 2026-12-22; no endpoint has this path) |
+| 405 | – | `METHOD_NOT_ALLOWED` (since 2026-12-22) |
 | 409 | – | `ROUTINE_LOG_EXISTS` (since 2026-11-23) |
 | 409 | – | `ROUTINE_NAME_TAKEN` (since 2026-11-23) |
 | 409 | – | `ROUTINE_LIMIT_REACHED` (since 2026-11-23) |
@@ -805,6 +807,8 @@ through the API.
 | Passwort ändern: bisheriges, neues Passwort | change the password: current password, new password | `POST /me/password`; `currentPassword`, `newPassword` |
 | Fehlversuch | failed attempt | |
 | Sperre nach Fehlversuchen, Wartezeit | lockout, retry after | `auth.Limiter`; header `Retry-After`, `details.retryAfterSeconds` |
+| Passwort-Version (zählt jedes neue Passwort) | password version | `passwordVersion` on `users` and `sessions` (missing = 0); `core.User.AcceptsSession` |
+| Sitzung, die das Passwort zuletzt geändert hat | password session | `passwordSessionId` on `users`; stays logged in after the change |
 | vertrauenswürdiger Proxy (z. B. Caddy) | trusted proxy | env `TRUSTED_PROXIES` |
 | IP-Adresse des Clients | client IP | `auth.ClientIP` |
 | Daten pro Nutzer, Eigentümer eines Eintrags | per-user data, owner | `userId` (ObjectId) on `entries`, `chunks`, `ocr`, `metadata.userId` on `originals.files`; Go `core.Entry.UserID` |
@@ -828,8 +832,8 @@ through the API.
 | headers | `Authorization: Bearer <token>`, `WWW-Authenticate: Bearer`, `Retry-After`, `Cache-Control: no-store` (login); `Accept-Language` on every request (proposed, i18n, 2026-12-04, see "Language of a request") |
 | error codes | `WRONG_PASSWORD`, `WEAK_PASSWORD`, `INVALID_CREDENTIALS`, `UNAUTHORIZED`, `PASSWORD_CHANGE_REQUIRED`, `TOO_MANY_ATTEMPTS`, `LIMIT_REACHED` |
 | `details.limit` values | `uploads`, `questions`, `transcriptions` |
-| `users` fields | `_id`, `username`, `displayName`, `passwordHash`, `role`, `mustChangePassword`, `disabled`, `createdAt`, `consentVersion`, `consentAt` |
-| `sessions` fields | `_id`, `tokenHash`, `userId`, `createdAt`, `expiresAt` (the token itself is never stored) |
+| `users` fields | `_id`, `username`, `displayName`, `passwordHash`, `role`, `mustChangePassword`, `disabled`, `createdAt`, `consentVersion`, `consentAt`; since 2026-12-22 `passwordVersion` and `passwordSessionId`, both missing until the first new password |
+| `sessions` fields | `_id`, `tokenHash`, `userId`, `createdAt`, `expiresAt` (the token itself is never stored); since 2026-12-22 `passwordVersion`, missing = 0 |
 | `auditLog` fields | `_id`, `time`, `action`, `targetUsername`, `operator` (never passwords or tokens) |
 | `auditLog.action` values | `add`, `reset_password`, `disable`, `enable`, `revoke_sessions`, `revoke_all_sessions`, `list`, `delete`, `assign_orphans` |
 | `usage` fields | `_id`, `userId`, `day`, `kind`, `count`, `expiresAt` |
@@ -841,11 +845,11 @@ through the API.
 |---|---|---|
 | `add` | `--username`, `--display-name`, `--role` (`user` default, `admin`), `--password-stdin` | `user`: generated start password (12 characters), `mustChangePassword: true`; `admin`: generated password (24 characters), `mustChangePassword: false` |
 | `add-batch` | `--prefix`, `--count` | e.g. `--prefix tester --count 10` creates `tester01` … `tester10` |
-| `reset-password` | `--username`, `--password-stdin` | new password like `add`; also ends all sessions of the account |
+| `reset-password` | `--username`, `--password-stdin` | new password like `add`; also ends all sessions of older passwords |
 | `disable`, `enable` | `--username` | `disable` also ends all sessions |
 | `revoke-sessions` | `--username` or `--all` | |
 | `list` | – | never shows hashes; column `entries` with the number of entries |
-| `delete` | `--username` | the account, its sessions and all its data (entries, chunks, OCR words, originals, usage) |
+| `delete` | `--username` | disables the account first, then deletes its sessions, all its data (routines and their logs, entries, chunks, OCR words, originals, usage) and the account; stop the backend before it |
 | `assign-orphans` | `--username` | gives every entry, chunk, OCR document and original without an owner to this account; can be run again |
 
 `--password-stdin` reads the password from standard input. A password is

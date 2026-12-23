@@ -17,8 +17,12 @@ type AccountStore interface {
 	CreateSession(ctx context.Context, s core.Session) error
 	SessionByTokenHash(ctx context.Context, tokenHash string) (s core.Session, found bool, err error)
 	DeleteSession(ctx context.Context, id string) error
-	DeleteOtherSessions(ctx context.Context, userID, keepID string) (int64, error)
-	SetPassword(ctx context.Context, id, passwordHash string, mustChange bool) (found bool, err error)
+	// ChangePassword stores the new hash only if the user still has the
+	// password version that was read with the current one.
+	ChangePassword(ctx context.Context, id string, version int, passwordHash, sessionID string) (changed bool, err error)
+	// DeleteOtherSessions deletes the sessions of a password older than
+	// version, except keepID.
+	DeleteOtherSessions(ctx context.Context, userID, keepID string, version int) (int64, error)
 	SetProfile(ctx context.Context, id string, displayName, timeZone *string) (found bool, err error)
 	SetConsent(ctx context.Context, id, version string, at time.Time) (found bool, err error)
 }
@@ -74,7 +78,8 @@ func NewAccounts(s AccountStore, l *auth.Limiter, newID func() string) *Accounts
 //     comparison first and then the same error, so neither the answer nor
 //     its timing tells it apart from a wrong password.
 //  5. Create a token and a session valid for 30 days. Only the token's hash
-//     is stored.
+//     is stored, with the password version read in step 2: if the password
+//     is replaced while this login runs, its token is not accepted.
 //
 // Errors: core.ErrInvalidCredentials, *core.TooManyAttemptsError or an
 // internal error.
@@ -114,11 +119,12 @@ func (a *Accounts) Login(ctx context.Context, username, password, clientIP strin
 	token := auth.NewToken()
 	now := a.now().UTC()
 	s := core.Session{
-		ID:        a.newID(),
-		TokenHash: auth.HashToken(token),
-		UserID:    u.ID,
-		CreatedAt: now,
-		ExpiresAt: now.Add(core.SessionLifetime),
+		ID:              a.newID(),
+		TokenHash:       auth.HashToken(token),
+		UserID:          u.ID,
+		CreatedAt:       now,
+		ExpiresAt:       now.Add(core.SessionLifetime),
+		PasswordVersion: u.PasswordVersion,
 	}
 	if err := a.store.CreateSession(ctx, s); err != nil {
 		attempt.Abort()
@@ -131,7 +137,8 @@ func (a *Accounts) Login(ctx context.Context, username, password, clientIP strin
 
 // Authenticate checks a token on every request (auth middleware): the
 // session must exist and not be expired, the user must exist and not be
-// disabled. Returns the user and the session ID.
+// disabled, and the session must belong to the current password
+// (core.User.AcceptsSession). Returns the user and the session ID.
 //
 // The expiry is checked here even though the TTL index deletes expired
 // sessions: MongoDB's TTL job only runs about once a minute.
@@ -153,7 +160,7 @@ func (a *Accounts) Authenticate(ctx context.Context, token string) (core.User, s
 	if err != nil {
 		return core.User{}, "", err
 	}
-	if !found || u.Disabled {
+	if !found || u.Disabled || !u.AcceptsSession(s) {
 		return core.User{}, "", core.ErrUnauthorized
 	}
 	return u, s.ID, nil
@@ -165,18 +172,23 @@ func (a *Accounts) Logout(ctx context.Context, sessionID string) error {
 }
 
 // ChangePassword replaces the password (API.md 3.14). user and sessionID
-// come from the auth middleware; user.PasswordHash was read at the start of
-// this request.
+// come from the auth middleware; user.PasswordHash and user.PasswordVersion
+// were read at the start of this request.
 //
 //  1. Ask the limiter (same counters as the login).
 //  2. Check the current password; a wrong one counts as a failed attempt.
 //  3. Check the new password (core.CheckNewPassword).
-//  4. Store the hash, mustChangePassword false.
-//  5. End all other sessions of the account; this one stays.
+//  4. Store the hash with the next password version, mustChangePassword
+//     false. This one write ends all other sessions of the account
+//     (Authenticate); this one stays. It only happens if the password is
+//     still the one checked in step 2. After another change or a reset it is
+//     not: ErrWrongPassword, nothing is written. That is no failed attempt,
+//     the password was right when it was read.
+//  5. Delete the sessions of the older passwords. This only cleans up: if it
+//     fails, they are refused all the same, so the change has succeeded.
 //
 // Steps 4 and 5 run to completion even if the app drops the connection
-// (context.WithoutCancel). Otherwise the password could be changed while
-// stolen sessions survive.
+// (context.WithoutCancel).
 //
 // Errors: *core.TooManyAttemptsError, core.ErrWrongPassword,
 // *core.WeakPasswordError, core.ErrUnauthorized (account deleted meanwhile)
@@ -204,18 +216,27 @@ func (a *Accounts) ChangePassword(ctx context.Context, user core.User, sessionID
 
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), accountWriteTimeout)
 	defer cancel()
-	found, err := a.store.SetPassword(ctx, user.ID, hash, false)
+	changed, err := a.store.ChangePassword(ctx, user.ID, user.PasswordVersion, hash, sessionID)
 	if err != nil {
 		return err
 	}
-	if !found {
-		return core.ErrUnauthorized
+	if !changed {
+		_, found, err := a.store.UserByID(ctx, user.ID)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return core.ErrUnauthorized
+		}
+		slog.Info("password change refused: the password was replaced meanwhile", "user", user.ID)
+		return core.ErrWrongPassword
 	}
-	ended, err := a.store.DeleteOtherSessions(ctx, user.ID, sessionID)
+	deleted, err := a.store.DeleteOtherSessions(ctx, user.ID, sessionID, user.PasswordVersion+1)
 	if err != nil {
-		return err
+		slog.Error("password changed, but the old sessions were not deleted; they are refused", "user", user.ID, "error", err)
+		return nil
 	}
-	slog.Info("password changed", "user", user.ID, "other_sessions_ended", ended)
+	slog.Info("password changed", "user", user.ID, "old_sessions_deleted", deleted)
 	return nil
 }
 

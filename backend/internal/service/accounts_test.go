@@ -1,8 +1,10 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +23,11 @@ type fakeAccountStore struct {
 	sessions map[string]core.Session // by ID
 	err      error
 	lookups  int // UserByUsername calls
+
+	// cleanupErr is returned only by DeleteOtherSessions; beforeCleanup runs
+	// just before it.
+	cleanupErr    error
+	beforeCleanup func()
 
 	setProfileCalls int
 }
@@ -78,13 +85,16 @@ func (f *fakeAccountStore) DeleteSession(_ context.Context, id string) error {
 	return nil
 }
 
-func (f *fakeAccountStore) DeleteOtherSessions(_ context.Context, userID, keepID string) (int64, error) {
-	if f.err != nil {
-		return 0, f.err
+func (f *fakeAccountStore) DeleteOtherSessions(_ context.Context, userID, keepID string, version int) (int64, error) {
+	if f.beforeCleanup != nil {
+		f.beforeCleanup()
+	}
+	if err := cmp.Or(f.err, f.cleanupErr); err != nil {
+		return 0, err
 	}
 	var n int64
 	for id, s := range f.sessions {
-		if s.UserID == userID && id != keepID {
+		if s.UserID == userID && id != keepID && s.PasswordVersion < version {
 			delete(f.sessions, id)
 			n++
 		}
@@ -92,17 +102,28 @@ func (f *fakeAccountStore) DeleteOtherSessions(_ context.Context, userID, keepID
 	return n, nil
 }
 
-func (f *fakeAccountStore) SetPassword(_ context.Context, id, hash string, mustChange bool) (bool, error) {
+func (f *fakeAccountStore) ChangePassword(_ context.Context, id string, version int, hash, sessionID string) (bool, error) {
 	if f.err != nil {
 		return false, f.err
 	}
 	u, ok := f.users[id]
-	if !ok {
+	if !ok || u.PasswordVersion != version {
 		return false, nil
 	}
-	u.PasswordHash, u.MustChangePassword = hash, mustChange
+	u.PasswordHash, u.MustChangePassword = hash, false
+	u.PasswordVersion, u.PasswordSessionID = version+1, sessionID
 	f.users[id] = u
 	return true, nil
+}
+
+// resetPassword does what cmd/users reset-password does to the documents
+// (store.ResetPassword, then all sessions are deleted).
+func (f *fakeAccountStore) resetPassword(id, hash string) {
+	u := f.users[id]
+	u.PasswordHash, u.MustChangePassword = hash, true
+	u.PasswordVersion, u.PasswordSessionID = u.PasswordVersion+1, ""
+	f.users[id] = u
+	maps.DeleteFunc(f.sessions, func(_ string, s core.Session) bool { return s.UserID == id })
 }
 
 func (f *fakeAccountStore) SetProfile(_ context.Context, id string, name, zone *string) (bool, error) {

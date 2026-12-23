@@ -343,7 +343,10 @@ func changePasswordHandler(deps Dependencies) http.HandlerFunc {
 		case errors.As(err, &tooMany):
 			writeTooManyAttempts(w, tooMany)
 		case errors.Is(err, core.ErrWrongPassword):
-			// 400, not 401: the token is still valid, the app must not log out.
+			// 400, not 401: after a wrong current password the token is still
+			// valid, the app must not log out. If the change was lost to another
+			// one, the token can have ended; from then on every request that
+			// needs a login answers 401, one already let in still finishes.
 			writeError(w, http.StatusBadRequest, CodeWrongPassword, "Das bisherige Passwort stimmt nicht.", nil)
 		case errors.As(err, &weak):
 			writeError(w, http.StatusBadRequest, CodeWeakPassword, weakPasswordMessage(weak.Problem), weakPasswordDetails(weak.Problem))

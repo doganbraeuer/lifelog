@@ -127,7 +127,17 @@ sudo lifelog-users list
 sudo lifelog-users add-batch --prefix tester --count 5
 sudo lifelog-users reset-password --username tester01
 sudo lifelog-users disable --username tester01
-sudo lifelog-users delete --username tester05      # with all its data
+```
+
+Delete an account with all its data. Stop lifelog first and start it again
+afterwards: an upload that is still running can store its entry minutes
+later, and without the account nobody finds it again. The app does not work
+in the meantime.
+
+```sh
+sudo systemctl stop lifelog
+sudo lifelog-users delete --username tester05
+sudo systemctl start lifelog
 ```
 
 Change the configuration without showing secrets:
@@ -170,12 +180,28 @@ curl -s http://127.0.0.1:8080/api/v1/status; echo
 sudo journalctl -u lifelog -n 30 --no-pager
 ```
 
-Rollback, if the new backend misbehaves:
+Rollback, if the new backend misbehaves, to a backend from 2026-12-22 or
+later:
 
 ```sh
 sudo install -o root -g root -m 755 /opt/lifelog/bin/lifelog-server.prev /opt/lifelog/bin/lifelog-server
 sudo systemctl restart lifelog
 ```
+
+To an older one (everybody logs in again):
+
+```sh
+sudo systemctl stop lifelog
+sudo install -o root -g root -m 755 /opt/lifelog/bin/lifelog-server.prev /opt/lifelog/bin/lifelog-server
+sudo lifelog-users revoke-sessions --all && sudo systemctl start lifelog
+```
+
+If ending the sessions fails, lifelog stays stopped; run the last line
+again. The older backend does not know the password version
+(`passwordVersion`, docs/GLOSSARY.md) and would accept a session that a
+new password has ended but that is still stored. When the newer backend
+comes back, do the same: stop, install, revoke, start, because the older
+one stores sessions without a password version.
 
 **Uploads in the background** (since the backend of plan item E,
 docs/API.md 3.1): one worker in `lifelog-server` reads the uploads one

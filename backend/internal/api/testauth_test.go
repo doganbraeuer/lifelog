@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"time"
@@ -105,11 +106,13 @@ func (ta *testAccounts) router(deps Dependencies) http.Handler {
 }
 
 // memAccountStore implements service.AccountStore in memory. err, if set,
-// is returned by every call (database down).
+// is returned by every call (database down); cleanupErr only by
+// DeleteOtherSessions.
 type memAccountStore struct {
-	users    map[string]core.User
-	sessions map[string]core.Session
-	err      error
+	users      map[string]core.User
+	sessions   map[string]core.Session
+	err        error
+	cleanupErr error
 }
 
 func (m *memAccountStore) UserByUsername(_ context.Context, username string) (core.User, bool, error) {
@@ -160,13 +163,13 @@ func (m *memAccountStore) DeleteSession(_ context.Context, id string) error {
 	return nil
 }
 
-func (m *memAccountStore) DeleteOtherSessions(_ context.Context, userID, keepID string) (int64, error) {
-	if m.err != nil {
-		return 0, m.err
+func (m *memAccountStore) DeleteOtherSessions(_ context.Context, userID, keepID string, version int) (int64, error) {
+	if err := cmp.Or(m.err, m.cleanupErr); err != nil {
+		return 0, err
 	}
 	var n int64
 	for id, s := range m.sessions {
-		if s.UserID == userID && id != keepID {
+		if s.UserID == userID && id != keepID && s.PasswordVersion < version {
 			delete(m.sessions, id)
 			n++
 		}
@@ -174,15 +177,16 @@ func (m *memAccountStore) DeleteOtherSessions(_ context.Context, userID, keepID 
 	return n, nil
 }
 
-func (m *memAccountStore) SetPassword(_ context.Context, id, hash string, mustChange bool) (bool, error) {
+func (m *memAccountStore) ChangePassword(_ context.Context, id string, version int, hash, sessionID string) (bool, error) {
 	if m.err != nil {
 		return false, m.err
 	}
 	u, ok := m.users[id]
-	if !ok {
+	if !ok || u.PasswordVersion != version {
 		return false, nil
 	}
-	u.PasswordHash, u.MustChangePassword = hash, mustChange
+	u.PasswordHash, u.MustChangePassword = hash, false
+	u.PasswordVersion, u.PasswordSessionID = version+1, sessionID
 	m.users[id] = u
 	return true, nil
 }

@@ -32,15 +32,16 @@ func TestOwnerRequiredEverywhere(t *testing.T) {
 			_, err := s.ListSummaries(ctx, u, "health", core.ListReady)
 			return err
 		},
-		"CountEntries": func(u string) error { _, err := s.CountEntries(ctx, u); return err },
-		"SaveEntry":    func(u string) error { return s.SaveEntry(ctx, u, entry) },
-		"GetEntry":     func(u string) error { _, _, err := s.GetEntry(ctx, u, id); return err },
-		"OpenFile":     func(u string) error { _, _, err := s.OpenFile(ctx, u, id); return err },
-		"EntryByHash":  func(u string) error { _, _, _, err := s.EntryByHash(ctx, u, "abc"); return err },
-		"SaveFile":     func(u string) error { return s.SaveFile(ctx, u, id, "a.pdf", core.MimePDF, []byte("x")) },
-		"DeleteFile":   func(u string) error { return s.DeleteFile(ctx, u, id) },
-		"SaveChunks":   func(u string) error { return s.SaveChunks(ctx, u, nil) },
-		"DeleteChunks": func(u string) error { return s.DeleteChunks(ctx, u, id) },
+		"SeriesEntries": func(u string) error { _, err := s.SeriesEntries(ctx, u, "health"); return err },
+		"CountEntries":  func(u string) error { _, err := s.CountEntries(ctx, u); return err },
+		"SaveEntry":     func(u string) error { return s.SaveEntry(ctx, u, entry) },
+		"GetEntry":      func(u string) error { _, _, err := s.GetEntry(ctx, u, id); return err },
+		"OpenFile":      func(u string) error { _, _, err := s.OpenFile(ctx, u, id); return err },
+		"EntryByHash":   func(u string) error { _, _, _, err := s.EntryByHash(ctx, u, "abc"); return err },
+		"SaveFile":      func(u string) error { return s.SaveFile(ctx, u, id, "a.pdf", core.MimePDF, []byte("x")) },
+		"DeleteFile":    func(u string) error { return s.DeleteFile(ctx, u, id) },
+		"SaveChunks":    func(u string) error { return s.SaveChunks(ctx, u, nil) },
+		"DeleteChunks":  func(u string) error { return s.DeleteChunks(ctx, u, id) },
 		"SaveCorrection": func(u string) error {
 			_, err := s.SaveCorrection(ctx, u, entry)
 			return err
@@ -54,6 +55,10 @@ func TestOwnerRequiredEverywhere(t *testing.T) {
 		"CompleteEntry": func(u string) error { _, err := s.CompleteEntry(ctx, u, entry); return err },
 		"FailEntry": func(u string) error {
 			_, err := s.FailEntry(ctx, u, id, core.EntryErrorInternal)
+			return err
+		},
+		"PostponeEntry": func(u string) error {
+			_, err := s.PostponeEntry(ctx, u, id, time.Now())
 			return err
 		},
 		"RetryEntry": func(u string) error { _, err := s.RetryEntry(ctx, u, id, time.Now()); return err },

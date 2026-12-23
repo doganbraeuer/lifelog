@@ -60,10 +60,10 @@ account has a start password and `mustChangePassword: true`.
 - All endpoints except `GET /status` and `POST /auth/login` need the header
   `Authorization: Bearer <token>`. The scheme `Bearer` is case-insensitive.
 - Without a valid token the backend answers `401 UNAUTHORIZED`: the token
-  is missing, unknown or expired, or the account is disabled. The response
-  has the header `WWW-Authenticate: Bearer`. This also applies to unknown
-  paths: without a token, everything except the two public endpoints is
-  closed.
+  is missing, unknown or expired, the account is disabled, or a new
+  password has ended the token. The response has the header
+  `WWW-Authenticate: Bearer`. This also applies to unknown paths: without a
+  token, everything except the two public endpoints is closed.
 - While `mustChangePassword` is `true`, only `GET /me`, `POST /me/password`
   and `POST /auth/logout` work. Every other endpoint answers
   `403 PASSWORD_CHANGE_REQUIRED`.
@@ -266,16 +266,18 @@ language:
 | 400 | `FIELD_NOT_CORRECTABLE` | Correction of a field that is not (yet) correctable, e.g. `fullText` |
 | 400 | `QUESTION_MISSING` | Question missing or only whitespace |
 | 400 | `QUESTION_TOO_LONG` | Question longer than 500 characters |
-| 400 | `WRONG_PASSWORD` | Password change: `currentPassword` is wrong (since 2026-11-18). `message`: „Das bisherige Passwort stimmt nicht.“ |
+| 400 | `WRONG_PASSWORD` | Password change: `currentPassword` is wrong (since 2026-11-18), or the password was replaced while the change was running (since 2026-12-22, see [3.14](#314-change-the-password)). `message`: „Das bisherige Passwort stimmt nicht.“ |
 | 400 | `WEAK_PASSWORD` | Password change: the new password has fewer than 10 characters, more than 72 bytes, or equals the current one (since 2026-11-18). `message` e.g.: „Das neue Passwort muss mindestens 10 Zeichen lang sein.“ (Proposal, i18n, 2026-12-04) `details.field`: `newPassword`, `details.reason`: `too_short` (`details.min`: `10`), `too_long` (`details.max`: `72`) or `no_change` (see [3.14](#314-change-the-password)) |
 | 401 | `INVALID_CREDENTIALS` | Login: unknown username, wrong password or disabled account, always with the same message (since 2026-11-18). `message`: „Benutzername oder Passwort stimmt nicht.“ |
-| 401 | `UNAUTHORIZED` | Token missing, unknown or expired, or account disabled (since 2026-11-18). `message`: „Bitte melde dich an.“ |
+| 401 | `UNAUTHORIZED` | Token missing, unknown, expired or ended by a new password, or account disabled (since 2026-11-18). `message`: „Bitte melde dich an.“ |
 | 403 | `PASSWORD_CHANGE_REQUIRED` | `mustChangePassword` is `true` and the endpoint is not `GET /me`, `POST /me/password` or `POST /auth/logout` (since 2026-11-18). `message`: „Bitte ändere zuerst dein Startpasswort.“ |
+| 404 | `NOT_FOUND` | (since 2026-12-22) No endpoint has this path. `message`: „Diese Adresse gibt es nicht.“ |
 | 404 | `ENTRY_NOT_FOUND` | No entry with this ID, or it belongs to another user (see [per-user data](#per-user-data)) |
 | 404 | `FACT_NOT_FOUND` | Correction refers to an unknown fact ID |
 | 404 | `ROUTINE_NOT_FOUND` | (since 2026-11-23) No routine with this ID, or it belongs to another user. `message`: „Diese Routine gibt es nicht.“ |
 | 404 | `ROUTINE_LOG_NOT_FOUND` | (since 2026-11-23) No log with this ID in this routine, or it belongs to another user. `message`: „Diesen Verlaufseintrag gibt es nicht.“ |
 | 404 | `ROUTINE_SUGGESTION_NOT_FOUND` | (proposal, stage 2) No suggestion with this ID on the entry, e.g. already confirmed or rejected; `details.suggestionId`. `message`: „Diesen Vorschlag gibt es nicht mehr.“ |
+| 405 | `METHOD_NOT_ALLOWED` | (since 2026-12-22) The path exists, but not with this method; the header `Allow` names the possible ones. `message`: „Diese Methode ist hier nicht möglich.“ |
 | 409 | `DUPLICATE` | Exactly this file (or exactly this text) was already uploaded by the same user |
 | 409 | `ROUTINE_LOG_EXISTS` | (since 2026-11-23) The occurrence already has a log; `details.logId`. `message`: „Dieser Termin ist schon eingetragen.“ |
 | 409 | `ROUTINE_NAME_TAKEN` | (since 2026-11-23) The user already has a routine with this name in the module; `details.routineId`. `message`: „Eine Routine mit diesem Namen gibt es schon.“ |
@@ -2539,9 +2541,18 @@ Content-Type: application/json
 2. Check `currentPassword`. A wrong one is `400 WRONG_PASSWORD` and counts
    as a failed attempt, with the same counters as the login.
 3. Check `newPassword` (`400 WEAK_PASSWORD`).
-4. Store the new password and set `mustChangePassword` to `false`.
-5. End all other tokens of the account. The token of this request stays
-   valid, so the app stays logged in.
+4. Store the new password and set `mustChangePassword` to `false`. (Since
+   2026-12-22) Only if the password is still the one checked in step 2. If
+   it was replaced in the meantime, by another password change or by an
+   administrator, nothing is stored and the answer is
+   `400 WRONG_PASSWORD`; this does not count as a failed attempt.
+5. The new password ends all other tokens of the account. The token of
+   this request stays valid, so the app stays logged in. (Since
+   2026-12-22) This also ends the token of a login that checked the old
+   password while the change was running. That login still answers `200`,
+   and its token works until the new password is stored; from then on
+   every request with it that needs a login answers `401 UNAUTHORIZED`. A
+   request that was already let in still finishes.
 
 If a request has several errors, the first in this order is reported.
 
@@ -2554,7 +2565,7 @@ No body.
 | HTTP | Code | Note | `message` |
 |---|---|---|---|
 | 400 | `INVALID_REQUEST` | Body is not a JSON object, or has an unknown field; a field missing or not a string | Bitte das bisherige und das neue Passwort schicken. |
-| 400 | `WRONG_PASSWORD` | `currentPassword` is wrong; counts as a failed attempt. Deliberately `400` and not `401`: the token is still valid, and the app must not log out. | Das bisherige Passwort stimmt nicht. |
+| 400 | `WRONG_PASSWORD` | `currentPassword` is wrong; counts as a failed attempt. Deliberately `400` and not `401`: the token is still valid, and the app must not log out. (Since 2026-12-22) Also if the password was replaced in the meantime (step 4): this does not count, but the token can have ended; then the next request that needs a login answers `401`. It stays valid if it also made the change that won (the app sent it twice). | Das bisherige Passwort stimmt nicht. |
 | 400 | `WEAK_PASSWORD` | `newPassword` has fewer than 10 characters (proposal, i18n: `details.reason`: `too_short`, `details.min`: `10`) | Das neue Passwort muss mindestens 10 Zeichen lang sein. |
 | 400 | `WEAK_PASSWORD` | `newPassword` has more than 72 bytes (proposal, i18n: `details.reason`: `too_long`, `details.max`: `72`) | Das neue Passwort ist zu lang. Erlaubt sind höchstens 72 Byte, Umlaute zählen doppelt. |
 | 400 | `WEAK_PASSWORD` | `newPassword` equals `currentPassword` (proposal, i18n: `details.reason`: `no_change`) | Das neue Passwort muss sich vom bisherigen unterscheiden. |
@@ -4445,6 +4456,25 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-22: Unknown paths, wrong methods and password changes
+
+1. **New codes `404 NOT_FOUND` and `405 METHOD_NOT_ALLOWED`:** an unknown
+   path and a wrong method answered plain text, now they use the
+   [error format](#error-format). Status codes, the header `Allow` and the
+   order (first `401` and `403`) are unchanged. The app shows them like
+   every code it does not know.
+2. **A new password ends all other tokens** (3.14): also that of a login
+   that was running during the change, and also if deleting the old
+   sessions fails. That failure answered `500` although the password was
+   changed; now the answer is `204`.
+3. **Two password changes at the same time** (3.14): only one succeeds.
+   The other gets `400 WRONG_PASSWORD`, which does not count as a failed
+   attempt, and stores nothing; before, it overwrote the first. If one
+   device sent both, it stays logged in. A change also no longer
+   overwrites a password an administrator has reset in the meantime.
+
+Nobody has to log in again when the server is updated.
 
 ### 2026-12-22: English dates in a text import
 

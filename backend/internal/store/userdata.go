@@ -86,9 +86,18 @@ func (s *Store) assignOrphanFiles(ctx context.Context, uid bson.ObjectID) (int64
 // DeleteUserData deletes everything the user owns: routine logs, routines,
 // chunks, OCR words, original files (with their GridFS pieces), entries
 // and usage counters. Logs before their routines and everything before the
-// entries, like deleting one routine or entry (API.md 3.7, 3.23): an
-// interrupted run leaves data the user can still see, and a second run
-// cleans up the rest. Account and sessions are not touched here.
+// entries, like deleting one routine or entry (API.md 3.7, 3.23).
+//
+// Chunks, words and originals are deleted once more after the entries: an
+// upload or the worker may have stored some in between, and they would be
+// left without their entry.
+//
+// An interrupted run can leave routines without their logs, entries without
+// their chunks, words or originals, and some of these without their entry. A
+// second run cleans up everything that still names its owner. The pieces of
+// an original do not: GridFS deletes the file document, which names the
+// owner, before the pieces, so pieces left by an interruption between the
+// two are not found again. Account and sessions are not touched here.
 func (s *Store) DeleteUserData(ctx context.Context, userID string) (DataCounts, error) {
 	uid, err := ownerID(userID)
 	if err != nil {
@@ -109,41 +118,8 @@ func (s *Store) DeleteUserData(ctx context.Context, userID string) (DataCounts, 
 	}
 	c.Routines = res.DeletedCount
 
-	res, err = s.chunks.DeleteMany(ctx, owner)
-	if err != nil {
-		return c, fmt.Errorf("delete chunks: %w", err)
-	}
-	c.Chunks = res.DeletedCount
-
-	res, err = s.ocr.DeleteMany(ctx, owner)
-	if err != nil {
-		return c, fmt.Errorf("delete ocr words: %w", err)
-	}
-	c.OCR = res.DeletedCount
-
-	cur, err := s.fileDocs.Find(ctx, bson.D{{Key: "metadata.userId", Value: uid}})
-	if err != nil {
-		return c, fmt.Errorf("list files: %w", err)
-	}
-	var files []struct {
-		ID bson.ObjectID `bson:"_id"`
-	}
-	if err := cur.All(ctx, &files); err != nil {
-		return c, fmt.Errorf("list files: %w", err)
-	}
-	for _, f := range files {
-		// Delete removes the file document and its pieces.
-		if err := s.files.Delete(ctx, f.ID); err != nil {
-			return c, fmt.Errorf("delete file: %w", err)
-		}
-		c.Files++
-	}
-	if s.disk != nil {
-		n, err := s.disk.removeUser(uid)
-		if err != nil {
-			return c, err
-		}
-		c.Files += n
+	if err := s.deleteEntryParts(ctx, uid, &c); err != nil {
+		return c, err
 	}
 
 	res, err = s.entries.DeleteMany(ctx, owner)
@@ -152,12 +128,61 @@ func (s *Store) DeleteUserData(ctx context.Context, userID string) (DataCounts, 
 	}
 	c.Entries = res.DeletedCount
 
+	if err := s.deleteEntryParts(ctx, uid, &c); err != nil {
+		return c, err
+	}
+
 	res, err = s.usage.DeleteMany(ctx, owner)
 	if err != nil {
 		return c, fmt.Errorf("delete usage: %w", err)
 	}
 	c.Usage = res.DeletedCount
 	return c, nil
+}
+
+// deleteEntryParts deletes what belongs to the user's entries but is stored
+// outside of them: chunks, OCR words and original files (GridFS and disk).
+// The numbers are added to c.
+func (s *Store) deleteEntryParts(ctx context.Context, uid bson.ObjectID, c *DataCounts) error {
+	owner := bson.D{{Key: "userId", Value: uid}}
+
+	res, err := s.chunks.DeleteMany(ctx, owner)
+	if err != nil {
+		return fmt.Errorf("delete chunks: %w", err)
+	}
+	c.Chunks += res.DeletedCount
+
+	res, err = s.ocr.DeleteMany(ctx, owner)
+	if err != nil {
+		return fmt.Errorf("delete ocr words: %w", err)
+	}
+	c.OCR += res.DeletedCount
+
+	cur, err := s.fileDocs.Find(ctx, bson.D{{Key: "metadata.userId", Value: uid}})
+	if err != nil {
+		return fmt.Errorf("list files: %w", err)
+	}
+	var files []struct {
+		ID bson.ObjectID `bson:"_id"`
+	}
+	if err := cur.All(ctx, &files); err != nil {
+		return fmt.Errorf("list files: %w", err)
+	}
+	for _, f := range files {
+		// Delete removes the file document and its pieces.
+		if err := s.files.Delete(ctx, f.ID); err != nil {
+			return fmt.Errorf("delete file: %w", err)
+		}
+		c.Files++
+	}
+	if s.disk != nil {
+		n, err := s.disk.removeUser(uid)
+		if err != nil {
+			return err
+		}
+		c.Files += n
+	}
+	return nil
 }
 
 // CountUserData counts what the user still owns, e.g. to prove after

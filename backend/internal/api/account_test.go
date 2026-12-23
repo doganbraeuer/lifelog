@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -393,6 +394,25 @@ func TestChangePassword_Success(t *testing.T) {
 	if rec := login(router, "tester02", "Sonnenblume am Mönchsberg"); rec.Code != http.StatusOK {
 		t.Errorf("login with the new password: %d", rec.Code)
 	}
+}
+
+// The password is stored, only deleting the old sessions fails: the change
+// has succeeded, and the other device is logged out all the same.
+func TestChangePassword_CleanupFails(t *testing.T) {
+	ta := newTestAccounts()
+	ta.addSession(ta.user.ID, "tablet-token", time.Now().Add(time.Hour))
+	ta.store.cleanupErr = errors.New("connection reset")
+	router := ta.router(Dependencies{})
+
+	rec := request(router, http.MethodPost, "/api/v1/me/password", "Bearer "+testToken,
+		`{"currentPassword": "`+testPassword+`", "newPassword": "Sonnenblume am Mönchsberg"}`)
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Errorf("status %d %s, want 204", rec.Code, rec.Body)
+	}
+	if rec := request(router, http.MethodGet, "/api/v1/me", "Bearer "+testToken, ""); rec.Code != http.StatusOK {
+		t.Errorf("this device: %d, want 200", rec.Code)
+	}
+	checkUnauthorized(t, request(router, http.MethodGet, "/api/v1/me", "Bearer tablet-token", ""))
 }
 
 func TestChangePassword_Errors(t *testing.T) {
