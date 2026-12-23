@@ -1114,6 +1114,33 @@
       }
     }
   },
+  "routinesStartsOnPaused": "Starts on {date}, paused",
+  "@routinesStartsOnPaused": {
+    "description": "Routines list, below the name of a routine that has not started yet and is paused until the user resumes it: there will be no reminders from the start on.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The first day of the routine.",
+        "example": "Dec 30, 2026"
+      }
+    }
+  },
+  "routinesStartsOnPausedUntil": "Starts on {date}, paused until {until}",
+  "@routinesStartsOnPausedUntil": {
+    "description": "Routines list, below the name of a routine that has not started yet and is paused up to and including a day.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The first day of the routine.",
+        "example": "Dec 30, 2026"
+      },
+      "until": {
+        "type": "String",
+        "description": "The last day of the pause.",
+        "example": "Jan 5, 2027"
+      }
+    }
+  },
   "routinesEndedOn": "Ended on {date}",
   "@routinesEndedOn": {
     "description": "Routines list, below the name of a routine that is over.",

@@ -331,9 +331,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     final logs = _logs ?? const <RoutineLog>[];
     final progress = routine.progress;
     final period = progress.period;
-    final pause = routine.status == RoutineStatus.ended
-        ? null
-        : routine.pauseOn(today);
+    final pause = routine.shownPause(today);
     final statusLabel = switch (pause) {
       null => routine.status.label(l10n),
       RoutinePause(until: final until?) => l10n.statusRoutinePausedUntil(

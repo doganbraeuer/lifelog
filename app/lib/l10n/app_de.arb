@@ -167,6 +167,8 @@
   "routinesPaused": "pausiert",
   "routinesPausedUntil": "pausiert bis {date}",
   "routinesStartsOn": "beginnt am {date}",
+  "routinesStartsOnPaused": "beginnt am {date}, pausiert",
+  "routinesStartsOnPausedUntil": "beginnt am {date}, pausiert bis {until}",
   "routinesEndedOn": "beendet am {date}",
   "routinesNothingSoon": "kein Termin in den nächsten 7 Tagen",
   "reminderText": "{time} – erledigt?",

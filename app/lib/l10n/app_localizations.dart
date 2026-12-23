@@ -1046,6 +1046,18 @@ abstract class AppLocalizations {
   /// **'Starts on {date}'**
   String routinesStartsOn(String date);
 
+  /// Routines list, below the name of a routine that has not started yet and is paused until the user resumes it: there will be no reminders from the start on.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts on {date}, paused'**
+  String routinesStartsOnPaused(String date);
+
+  /// Routines list, below the name of a routine that has not started yet and is paused up to and including a day.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts on {date}, paused until {until}'**
+  String routinesStartsOnPausedUntil(String date, String until);
+
   /// Routines list, below the name of a routine that is over.
   ///
   /// In en, this message translates to:

@@ -641,6 +641,16 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String routinesStartsOnPaused(String date) {
+    return 'beginnt am $date, pausiert';
+  }
+
+  @override
+  String routinesStartsOnPausedUntil(String date, String until) {
+    return 'beginnt am $date, pausiert bis $until';
+  }
+
+  @override
   String routinesEndedOn(String date) {
     return 'beendet am $date';
   }

@@ -311,6 +311,12 @@ class Routine {
     return found;
   }
 
+  /// The pause that the list and the detail name on [today], or `null`: a
+  /// routine that has not started yet can be paused too, an ended one is only
+  /// ended.
+  RoutinePause? shownPause(PlainDate today) =>
+      status == RoutineStatus.ended ? null : pauseOn(today);
+
   @override
   String toString() => 'Routine($id)';
 }

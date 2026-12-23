@@ -272,6 +272,32 @@ final cases = {
       await showList(tester, l, mock: mock);
       expect(find.text(l.routinesOther), findsOneWidget);
     }),
+    RoutineCase('paused before the start, with and without an end', (
+      tester,
+      l,
+    ) async {
+      final mock = fastMock(withSampleData: false);
+      const later = {'startDate': '2026-12-30'};
+      await mock.pauseRoutine((await createRoutine(mock, 'A', later)).id);
+      await mock.pauseRoutine(
+        (await createRoutine(mock, 'B', later)).id,
+        until: PlainDate(2027, 1, 5),
+      );
+      await showList(tester, l, mock: mock);
+      final start = formatDate(PlainDate(2026, 12, 30), l.locale);
+      final until = formatDate(PlainDate(2027, 1, 5), l.locale);
+      for (final text in [
+        l.routinesStartsOnPaused(start),
+        l.routinesStartsOnPausedUntil(start, until),
+      ]) {
+        final line = find.textContaining('$text\n');
+        expect(line, findsOneWidget);
+        expect(
+          tester.renderObject<RenderParagraph>(line).didExceedMaxLines,
+          isFalse,
+        );
+      }
+    }),
     RoutineCase('no routines', (tester, l) async {
       await showList(tester, l, mock: fastMock(withSampleData: false));
       expect(find.text(l.routinesEmptyTitle), findsOneWidget);
