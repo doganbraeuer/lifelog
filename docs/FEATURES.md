@@ -954,7 +954,8 @@ From top to bottom:
 - „Zurück“ leads to where the entry was opened from (timeline or answer).
 
 In „Alle prüfen (n)“ the entries that wait for a review follow one after
-another, with „Überspringen“ and „Geprüft“ at the bottom. An entry that is
+another, with „Überspringen“ and „Geprüft“ at the bottom (below each other
+if large text does not fit side by side). An entry that is
 still loading or cannot be loaded (no connection, deleted meanwhile) can be
 skipped too; „Geprüft“ is off there. „Überspringen“ works once the entry or
 its error is on screen, or after one second of loading. For half a second
@@ -1169,6 +1170,7 @@ Tab „Fragen“.
 ### How to use
 
 1. Type the question in „Deine Frage“ (at most 500 characters) and send it.
+   If it is longer, the field says so and it cannot be sent.
    The hint below says that the answer is based only on the uploaded
    documents.
 2. While searching: „Suche in deinen Dokumenten …“.
@@ -1587,7 +1589,8 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
 **Create a routine**
 
 1. „Neue Routine“ opens the form.
-2. „Name“, e.g. „Vitamin D“ (1 to 60 characters, unique in the module).
+2. „Name“, e.g. „Vitamin D“ (1 to 60 characters, unique in the module; the
+   field counts Unicode code points, like the backend).
 3. Optional „Mit Menge“: „Menge“ per occurrence (e.g. 2 or 0,5) and
    „Einheit“ (suggestions „Stück“, „ml“, „g“, „mg“, „Tropfen“; any unit
    up to 20 characters). The number is read in the app's language: „1.500“
@@ -1632,10 +1635,15 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
 
 **Detail page** (tap on a routine)
 
-- The plan, „Menge“, „Beginn“, „Ende“; „Fortschritt“ for „heute“, „Woche“
-  and, with an end date, the day of the period („Tag 6 von 14“).
-- „Termine heute“ with „Eintragen“ or „Zurücknehmen“; „Nächste Termine“
-  (up to 3 within 7 days).
+- The status, the plan, „Menge“, „Beginn“, „Ende“. A pause is named here and
+  in the list, also before the start („beginnt am 30.12.2026, pausiert bis
+  05.01.2027“).
+- „Fortschritt“ for „heute“, „Woche“ and, with an end date, the day of the
+  period („Tag 6 von 14“). A line without an occurrence and without anything
+  done is left out, and the whole section if no line is left.
+- „Termine heute“ with „Eintragen“ or „Zurücknehmen“; „Nächste Termine“ (up
+  to 3 on the six days after today; if there are none: „Bis 10.11.2026
+  gibt es keinen weiteren Termin.“).
 - „Zusätzlich eintragen“ (routines with an amount): an extra amount
   without an occurrence, e.g. an extra glass; it counts for the amount,
   not as an occurrence.
