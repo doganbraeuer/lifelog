@@ -473,6 +473,7 @@ MockApiClient fastMock({
   ModuleCatalog? catalog,
   bool signedIn = true,
   Duration backgroundDelay = Duration.zero,
+  String Function()? language,
 }) {
   final mock = MockApiClient(
     withSampleData: withSampleData,
@@ -482,6 +483,7 @@ MockApiClient fastMock({
     backgroundDelay: backgroundDelay,
     clock: clock ?? () => mockNow,
     catalog: catalog,
+    language: language,
   );
   if (signedIn) mock.useToken(mock.signInForTest('admin'));
   return mock;

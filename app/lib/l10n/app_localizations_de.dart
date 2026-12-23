@@ -822,12 +822,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Zu viele Fehlversuche. Bitte versuche es in einigen Minuten erneut.';
 
   @override
-  String errorWaitMinutes(int minutes) {
+  String errorTooManyAttemptsWait(int minutes) {
     String _temp0 = intl.Intl.pluralLogic(
       minutes,
       locale: localeName,
-      other: 'Bitte warte etwa $minutes Minuten.',
-      one: 'Bitte warte etwa 1 Minute.',
+      other:
+          'Zu viele Fehlversuche. Bitte versuche es in einigen Minuten erneut. Bitte warte etwa $minutes Minuten.',
+      one: 'Zu viele Fehlversuche. Bitte versuche es in einigen Minuten erneut. Bitte warte etwa 1 Minute.',
     );
     return '$_temp0';
   }

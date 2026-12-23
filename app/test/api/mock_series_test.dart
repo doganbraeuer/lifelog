@@ -1,6 +1,7 @@
 // Values over time in the mock (mock_series.dart) and the JSON of
 // GET /series (model/series.dart), as in docs/API.md 3.32.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock/mock_data.dart' show sampleData;
 import 'package:lifelog/api/mock/mock_series.dart';
 import 'package:lifelog/model/series.dart';
@@ -216,6 +217,19 @@ void main() {
       [for (final p in series.single.points) p.entryId],
       [photoLabId, 'b'],
     );
+  });
+
+  test('unknown module: 400 INVALID_PARAMETER, as in the backend', () async {
+    try {
+      await fastMock().listSeries(module: 'garden');
+      fail('Fehler erwartet');
+    } on ApiException catch (f) {
+      expect(f.httpStatus, 400);
+      expect(f.code, ErrorCode.invalidParameter);
+      expect(f.details, {'parameter': 'module', 'value': 'garden'});
+    }
+    // No module: health.
+    expect(await fastMock().listSeries(module: ''), isNotEmpty);
   });
 
   test('the sample data of the mock gives series without errors', () async {

@@ -24,9 +24,20 @@ const edgePunctuation = `.,:;!?()[]{}"'`
 // The result can be empty, e.g. for a lone "." or ":". Empty words are
 // skipped when comparing.
 func normalizeWord(w string) string {
+	r := []rune(strings.Trim(foldWord(w), edgePunctuation))
+	for i := 1; i+1 < len(r); i++ {
+		if r[i] == ',' && unicode.IsDigit(r[i-1]) && unicode.IsDigit(r[i+1]) {
+			r[i] = '.'
+		}
+	}
+	return string(r)
+}
+
+// foldWord does steps 1 to 3 of normalizeWord.
+func foldWord(w string) string {
 	w = norm.NFKC.String(w)
 	w = strings.ToLower(w)
-	w = strings.Map(func(r rune) rune {
+	return strings.Map(func(r rune) rune {
 		switch r {
 		case '‐', '‑', '‒', '–', '—', '−':
 			return '-'
@@ -37,15 +48,14 @@ func normalizeWord(w string) string {
 		}
 		return r
 	}, w)
-	w = strings.Trim(w, edgePunctuation)
+}
 
-	r := []rune(w)
-	for i := 1; i+1 < len(r); i++ {
-		if r[i] == ',' && unicode.IsDigit(r[i-1]) && unicode.IsDigit(r[i+1]) {
-			r[i] = '.'
-		}
-	}
-	return string(r)
+// edgeMarks returns the punctuation normalizeWord removes at the start and
+// at the end of a word that is more than punctuation: "(Oct.," gives "("
+// and ".,".
+func edgeMarks(w string) (before, after string) {
+	w = foldWord(w)
+	return w[:len(w)-len(strings.TrimLeft(w, edgePunctuation))], w[len(strings.TrimRight(w, edgePunctuation)):]
 }
 
 // normalizeKey turns a value (date form, issuer, fact value or unit) into a

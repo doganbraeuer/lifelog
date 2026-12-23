@@ -94,8 +94,10 @@ upload and the last answer are kept when switching.
 
 **Mock mode:** without `--dart-define=API_BASE_URL=…` the app uses built-in
 sample data (`MockApiClient`) and shows a „Mock“ badge, so nobody mistakes
-sample data for real results. With `API_BASE_URL` it talks to the backend
-(e.g. `http://10.0.2.2:8080` from the Android emulator).
+sample data for real results. Its answers to questions come in the
+app's language (since 2026-12-22); the sample documents and the sample
+recording stay German. With `API_BASE_URL` it talks to the backend (e.g.
+`http://10.0.2.2:8080` from the Android emulator).
 
 ---
 
@@ -327,7 +329,8 @@ Tab „Hochladen“ → „Text eingeben“.
   stand kein Datum. Importiert um 10:46 Uhr.“, and the timeline shows the
   date with the time („23.11.2026, 10:46“) instead of „ohne Datum“. Such a
   date is not in the text and is therefore not checked, so it is never
-  marked red; „gestern“ in the text confirms the date resolved from it.
+  marked red; „gestern“ in the text confirms the date resolved from it, and
+  so do English dates (since 2026-12-22: “yesterday”, “October 14, 2026”).
 
 ### Limits
 
@@ -406,7 +409,10 @@ opens:
    check catches. Function words such as „nach“, „bis“ or „und“ are not
    taken as units („12.11.2026 nach …“ marks only the date), and neither is
    the word after a year that follows a month name („im Juni 2029 fällig“
-   marks only „2029“).
+   marks only „2029“). English text is read by the same rules (since
+   2026-12-22): “2.5 milliunits per liter” is marked as a whole,
+   “October 14, 2026 fasting” only at the numbers. With a unit after it the
+   last number is an amount (“October 14, 2000 ml”).
    The marks follow the editing: a number typed in is marked at once. Once
    something is dictated, the marks cover the whole field, typed text too.
    Text typed without dictating is not marked.

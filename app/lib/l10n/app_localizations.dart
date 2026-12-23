@@ -1328,17 +1328,17 @@ abstract class AppLocalizations {
   /// **'Your current password is wrong.'**
   String get errorWrongPassword;
 
-  /// Error message after too many wrong passwords. 'errorWaitMinutes' may follow in the same line.
+  /// Error message after too many wrong passwords, if the server does not say how long to wait.
   ///
   /// In en, this message translates to:
   /// **'Too many failed tries. Please try again in a few minutes.'**
   String get errorTooManyAttempts;
 
-  /// Added after 'errorTooManyAttempts' when the server says how long to wait, in whole minutes rounded up.
+  /// Error message after too many wrong passwords, with the wait the server names, in whole minutes rounded up.
   ///
   /// In en, this message translates to:
-  /// **'{minutes, plural, =1{Please wait about 1 minute.} other{Please wait about {minutes} minutes.}}'**
-  String errorWaitMinutes(int minutes);
+  /// **'{minutes, plural, =1{Too many failed tries. Please try again in a few minutes. Please wait about 1 minute.} other{Too many failed tries. Please try again in a few minutes. Please wait about {minutes} minutes.}}'**
+  String errorTooManyAttemptsWait(int minutes);
 
   /// Error message when a daily limit (uploads, questions, voice notes) is used up.
   ///

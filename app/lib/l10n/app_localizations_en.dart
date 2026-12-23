@@ -816,12 +816,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Too many failed tries. Please try again in a few minutes.';
 
   @override
-  String errorWaitMinutes(int minutes) {
+  String errorTooManyAttemptsWait(int minutes) {
     String _temp0 = intl.Intl.pluralLogic(
       minutes,
       locale: localeName,
-      other: 'Please wait about $minutes minutes.',
-      one: 'Please wait about 1 minute.',
+      other:
+          'Too many failed tries. Please try again in a few minutes. Please wait about $minutes minutes.',
+      one: 'Too many failed tries. Please try again in a few minutes. Please wait about 1 minute.',
     );
     return '$_temp0';
   }

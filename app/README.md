@@ -134,6 +134,11 @@ for French:
 5. Optional: a table for the language in `_unitPlurals` in
    `lib/l10n/language_rules.dart`, for units whose plural differs. Without
    one, units typed in this language stay as typed.
+   Also optional, for documents and answers in this language: one entry in
+   `_languages` of `lib/model/source_marks.dart` (month names, date forms,
+   filler words), and the month names and function words of the language in
+   `lib/widgets/quantity_highlight.dart`, and its units in
+   `lib/model/known_units.dart`. All count whatever language the app has.
 6. Some tests use `fr` as an example of a language the app does not ship
    (`app_language_test`, `app_locale_test`, `reminder_language_test` in
    `test/l10n`, `http_language_test` in `test/api`), and
@@ -196,7 +201,7 @@ It reads the syntax tree, so comments never count, and has two rules:
 Skipped by design: the generated `lib/l10n/app_localizations*.dart`, the
 mock (`lib/api/mock/`, `lib/api/mock_api_client.dart`, which imitates the
 backend's German `message`) and `lib/widgets/quantity_highlight.dart`,
-which reads German documents.
+which reads German and English text.
 
 A finding is a text for the ARB files. If it really is none (the app's
 name, a German `message` that is never shown, document text), add the line
