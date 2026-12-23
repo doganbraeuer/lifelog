@@ -62,6 +62,29 @@ void main() {
     expect(inCard('Wasser', find.text('Andere Menge')), findsOne);
   });
 
+  testWidgets('due in exactly 7 days: the last day that was looked at', (
+    tester,
+  ) async {
+    final mock = fastMock(withSampleData: false);
+    // Every 2 weeks on Wednesday: October 28, then November 11.
+    await mock.createRoutineFromJson({
+      'name': 'Spritze',
+      'schedule': {
+        'frequency': 'weekly',
+        'interval': 2,
+        'weekdays': ['wed'],
+        'times': ['08:00'],
+      },
+      'startDate': '2026-10-28',
+    });
+    await openRoutines(tester, mock);
+    expect(
+      find.textContaining('Bis 10.11.2026 gibt es keinen weiteren Termin.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('7 Tagen'), findsNothing);
+  });
+
   testWidgets('screen reader: a card starts with the name, the bar adds no '
       'number', (tester) async {
     final semantics = tester.ensureSemantics();

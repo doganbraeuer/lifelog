@@ -888,7 +888,8 @@ Tab „Zeitleiste“ (first tab of a module).
   the date in larger type („ohne Datum“ if none; a date from the import
   day with the time of the import). Tap a row to open the
   [entry](#11-entry).
-- The title bars of the module's pages have the light module color.
+- The title bars of the module's pages have the light module color. A fixed
+  title gets smaller instead of being cut off, here and on every other page.
 - Sort menu: „Nach Dokumentdatum“ or „Nach Importdatum“. With the import
   date, the row also shows „Importiert: …“.
 - The order button switches between „Neueste zuerst“ and „Älteste zuerst“.
@@ -1649,10 +1650,12 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
   05.01.2027“).
 - „Fortschritt“ for „heute“, „Woche“ and, with an end date, the day of the
   period („Tag 6 von 14“). A line without an occurrence and without anything
-  done is left out, and the whole section if no line is left.
+  done is left out, and the whole section if no line is left. From the
+  start on, the day of the period stays, also when the whole period is
+  paused.
 - „Termine heute“ with „Eintragen“ or „Zurücknehmen“; „Nächste Termine“ (up
   to 3 on the six days after today; if there are none: „Bis 10.11.2026
-  gibt es keinen weiteren Termin.“).
+  gibt es keinen weiteren Termin.“, also in the list).
 - „Zusätzlich eintragen“ (routines with an amount): an extra amount
   without an occurrence, e.g. an extra glass; it counts for the amount,
   not as an occurrence.

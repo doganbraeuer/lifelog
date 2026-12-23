@@ -5,6 +5,7 @@ import '../l10n/error_texts.dart';
 import '../l10n/l10n.dart';
 import '../session/password_rules.dart';
 import '../session/session_controller.dart';
+import '../widgets/navigation.dart';
 import '../widgets/password_field.dart';
 
 /// „Eigenes Passwort festlegen“ after the first login with a start password
@@ -81,7 +82,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     final colors = theme.colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text(
+        title: FixedTitle(
           widget.mandatory
               ? l10n.passwordChooseTitle
               : l10n.passwordChangeTitle,

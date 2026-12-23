@@ -97,7 +97,7 @@ const german = {
     'pausiert bis 05.01.2027',
   ),
   (RoutineStatus.active, Pause.none): (
-    'kein Termin in den nächsten 7 Tagen',
+    'Bis 10.11.2026 gibt es keinen weiteren Termin.',
     'aktiv',
   ),
   (RoutineStatus.active, Pause.open): ('pausiert', 'pausiert'),
@@ -127,7 +127,7 @@ const english = {
     'paused until Jan 5, 2027',
   ),
   (RoutineStatus.active, Pause.none): (
-    'Nothing due in the next 7 days',
+    'Nothing else is due up to Nov 10, 2026.',
     'active',
   ),
   (RoutineStatus.active, Pause.open): ('Paused', 'paused'),

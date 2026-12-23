@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock/mock_data.dart' show sampleCount;
@@ -340,6 +341,21 @@ void main() {
       await tester.tap(uploadSelectionButton(3));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('0 von 3 gesendet'), findsOneWidget);
+      // A screen reader reads the line, not the bare number of the bar.
+      final semantics = tester.ensureSemantics();
+      final values = <String>[];
+      void collect(SemanticsNode node) {
+        values.add(node.value);
+        node.visitChildren((child) {
+          collect(child);
+          return true;
+        });
+      }
+
+      collect(tester.getSemantics(queueCard()));
+      expect(values, everyElement(isEmpty));
+      expect(find.bySemanticsLabel('0 von 3 gesendet'), findsOneWidget);
+      semantics.dispose();
 
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('1 von 3 gesendet'), findsOneWidget);

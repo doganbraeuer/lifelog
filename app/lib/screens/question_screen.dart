@@ -194,7 +194,9 @@ class _QuestionScreenState extends State<QuestionScreen> {
           labelText: l.questionLabel,
           // While the keyboard composes a word, nothing is cut yet.
           errorText: length > maxQuestionLength ? l.errorQuestionTooLong : null,
-          errorMaxLines: 6,
+          // In full: next to the counter it has up to 12 lines at font
+          // size 3.0.
+          errorMaxLines: 20,
           counterText: '$length/$maxQuestionLength',
           semanticCounterText: MaterialLocalizations.of(context)
               .remainingTextFieldCharacterCount(

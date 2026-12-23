@@ -277,7 +277,9 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_old == null ? l10n.routineNew : l10n.routineFormEditTitle),
+        title: FixedTitle(
+          _old == null ? l10n.routineNew : l10n.routineFormEditTitle,
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

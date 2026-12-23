@@ -975,7 +975,7 @@ app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 | German | English | Dart type / file |
 |---|---|---|
 | Reiter einer Modul-Shell | module page | `ModulePage` (`timeline`, `routines`, `upload`, `questions`); `screens/module_shell.dart` |
-| Knopf „Übersicht“ (zurück zu den Bereichen) und Titelleiste der Modul-Seiten | modules button, module app bar | `ModulesButton`, `moduleAppBar`; „Übersicht“; `largeButtonIconSize` (36, also „Einstellungen“), `largeButtonHeight` (52), `largeButtonToolbarHeight` (72); `widgets/navigation.dart` |
+| Knopf „Übersicht“ (zurück zu den Bereichen) und Titelleiste der Modul-Seiten | modules button, module app bar | `ModulesButton`, `moduleAppBar`; „Übersicht“; `largeButtonIconSize` (36, also „Einstellungen“), `largeButtonHeight` (52), `largeButtonToolbarHeight` (72); `FixedTitle` (title with a fixed text, also on other pages); `widgets/navigation.dart` |
 | Platz für das Status-Symbol einer Zeile der Zeitleiste | status icon | as large as the „Symbolgröße“ (24, 32 or 40; until 2026-12-03 the constant `statusIconSize` = 24), key `status-<entryId>`; empty until the multi-upload; `screens/timeline_screen.dart` |
 | Reiter „Routinen“ | routines screen | `RoutinesScreen`; „Routinen“, „Heute“, „Weitere Routinen“, „Neue Routine“, „Noch keine Routinen“ |
 | Formular einer Routine | routine form screen | `RoutineFormScreen`; „Neue Routine“, „Routine bearbeiten“, „Speichern“ |

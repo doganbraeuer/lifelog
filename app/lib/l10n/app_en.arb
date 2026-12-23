@@ -728,7 +728,7 @@
   },
   "routineComingUpNone": "Nothing else is due up to {date}.",
   "@routineComingUpNone": {
-    "description": "Text below routineComingUp if there are none.",
+    "description": "Text below routineComingUp if there are none. Also in the routines list, below the name of a routine that is active but not due soon.",
     "placeholders": {
       "date": {
         "type": "String",
@@ -1158,10 +1158,6 @@
         "example": "Nov 10, 2026"
       }
     }
-  },
-  "routinesNothingSoon": "Nothing due in the next 7 days",
-  "@routinesNothingSoon": {
-    "description": "Routines list, below the name of a routine that is active but not due soon."
   },
   "reminderText": "{time} – done?",
   "@reminderText": {

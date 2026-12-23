@@ -86,6 +86,19 @@ void closePage<T>(BuildContext context, [T? result]) {
   }
 }
 
+/// The title of an app bar with a fixed text: smaller instead of cut off
+/// with „…“ if it does not fit next to the buttons. A title with a name in it
+/// (entry, series, routine) can be too long for that and is a plain [Text].
+class FixedTitle extends StatelessWidget {
+  const FixedTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(text));
+}
+
 /// Icon size of the large buttons in the app bars: „Einstellungen“ on the
 /// „Bereiche“ screen and „Übersicht“ in a module (normal icons: 24). Large
 /// and clearly visible on purpose (wish of Prof. Pree).
@@ -116,7 +129,7 @@ AppBar moduleAppBar(
   // and the actions (on the emulator with the mock badge too).
   titleSpacing: 6,
   toolbarHeight: largeButtonToolbarHeight,
-  title: Text(title),
+  title: FixedTitle(title),
   actions: actions,
   bottom: bottom,
 );

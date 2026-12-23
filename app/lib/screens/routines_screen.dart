@@ -509,6 +509,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
                     .of(routine.id)
                     .where((o) => o.isOpen && o.date != today)
                     .firstOrNull,
+                until: occurrences.to,
                 onOpen: () => _openDetail(routine),
               ),
           ],
@@ -637,9 +638,11 @@ class _TodayCard extends StatelessWidget {
                   children: [
                     Icon(Icons.check_circle, color: theme.colorScheme.primary),
                     const SizedBox(width: 8),
-                    Text(
-                      l10n.routinesDoneToday,
-                      style: theme.textTheme.titleMedium,
+                    Expanded(
+                      child: Text(
+                        l10n.routinesDoneToday,
+                        style: theme.textTheme.titleMedium,
+                      ),
                     ),
                   ],
                 )
@@ -696,6 +699,7 @@ class _OtherRoutineTile extends StatelessWidget {
     required this.routine,
     required this.today,
     required this.next,
+    required this.until,
     required this.onOpen,
   });
 
@@ -704,6 +708,9 @@ class _OtherRoutineTile extends StatelessWidget {
 
   /// The next open occurrence within the loaded days, if any.
   final Occurrence? next;
+
+  /// The last of the loaded days.
+  final PlainDate until;
 
   /// Tap: the routine's detail.
   final VoidCallback onOpen;
@@ -736,7 +743,7 @@ class _OtherRoutineTile extends StatelessWidget {
         if (pause != null) return paused();
         final next = this.next;
         return next == null
-            ? l10n.routinesNothingSoon
+            ? l10n.routineComingUpNone(formatDate(this.until, locale))
             : l10n.routinesNext(occurrenceWhen(l10n, next, today));
     }
   }

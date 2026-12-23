@@ -17,9 +17,9 @@ import 'package:lifelog/screens/settings_screen.dart';
 
 import '../helpers.dart';
 
-/// 360 × 800 dp like the OnePlus 8T, font size [scale].
-void useSmallPhone(WidgetTester tester, double scale) {
-  tester.view.physicalSize = const Size(1080, 2400);
+/// 360 × 800 dp like the OnePlus 8T, or another [width], font size [scale].
+void useSmallPhone(WidgetTester tester, double scale, {double width = 360}) {
+  tester.view.physicalSize = Size(width * 3, 2400);
   tester.view.devicePixelRatio = 3.0;
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = scale;

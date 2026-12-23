@@ -268,17 +268,49 @@ void main() {
       return [for (final t in tester.widgetList<Text>(texts)) t.data!];
     }
 
-    for (final status in [RoutineStatus.upcoming, RoutineStatus.ended]) {
-      testWidgets('${status.name}: nothing left, no section', (tester) async {
+    /// The whole period is paused: nothing is due in it. The backend sends
+    /// the day all the same, 0 before the start and 14 after the end.
+    ProgressCounts pausedPeriod(int day) =>
+        ProgressCounts(done: 0, skipped: 0, due: 0, day: day, days: 14);
+
+    testWidgets('not begun, without an end: no section', (tester) async {
+      expect(
+        await progressTexts(
+          tester,
+          const RoutineProgress(today: none, week: none),
+          status: RoutineStatus.upcoming,
+        ),
+        isNull,
+      );
+    });
+
+    testWidgets('not begun and the whole period paused: no section with only '
+        '„Tag 0 von 14“', (tester) async {
+      expect(
+        await progressTexts(
+          tester,
+          RoutineProgress(today: none, week: none, period: pausedPeriod(0)),
+          status: RoutineStatus.upcoming,
+        ),
+        isNull,
+      );
+      expect(find.textContaining('0 von'), findsNothing);
+    });
+
+    for (final (status, day) in [
+      (RoutineStatus.paused, 1),
+      (RoutineStatus.ended, 14),
+    ]) {
+      testWidgets('${status.name}, the whole period paused: its day stays, '
+          'without „0 von 0“', (tester) async {
         expect(
           await progressTexts(
             tester,
-            const RoutineProgress(today: none, week: none, period: none),
+            RoutineProgress(today: none, week: none, period: pausedPeriod(day)),
             status: status,
           ),
-          isNull,
+          ['Tag $day von 14'],
         );
-        expect(find.textContaining('0 von 0'), findsNothing);
       });
     }
 
@@ -295,7 +327,7 @@ void main() {
       );
     });
 
-    testWidgets('only the period', (tester) async {
+    testWidgets('not begun, not paused: only the period', (tester) async {
       expect(
         await progressTexts(
           tester,

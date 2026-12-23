@@ -602,7 +602,7 @@ abstract class AppLocalizations {
   /// **'Coming up'**
   String get routineComingUp;
 
-  /// Text below routineComingUp if there are none.
+  /// Text below routineComingUp if there are none. Also in the routines list, below the name of a routine that is active but not due soon.
   ///
   /// In en, this message translates to:
   /// **'Nothing else is due up to {date}.'**
@@ -1063,12 +1063,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ended on {date}'**
   String routinesEndedOn(String date);
-
-  /// Routines list, below the name of a routine that is active but not due soon.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing due in the next 7 days'**
-  String get routinesNothingSoon;
 
   /// Notification that reminds of a routine: the text below the routine's name. The buttons routineYes and routineNo answer the question. Short, one line.
   ///

@@ -82,7 +82,6 @@ void main() {
     expect(de.routinesPausedUntil('10.11.2026'), 'pausiert bis 10.11.2026');
     expect(de.routinesStartsOn('20.11.2026'), 'beginnt am 20.11.2026');
     expect(de.routinesEndedOn('10.10.2026'), 'beendet am 10.10.2026');
-    expect(de.routinesNothingSoon, 'kein Termin in den nächsten 7 Tagen');
   });
 
   test('amounts', () {

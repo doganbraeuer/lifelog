@@ -657,9 +657,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get routinesNothingSoon => 'kein Termin in den nächsten 7 Tagen';
-
-  @override
   String reminderText(String time) {
     return '$time – erledigt?';
   }

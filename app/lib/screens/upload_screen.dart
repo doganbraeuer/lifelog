@@ -930,7 +930,13 @@ class _QueueCard extends StatelessWidget {
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              LinearProgressIndicator(value: total == 0 ? 0 : finished / total),
+              // The line above says the same in words; a screen reader would
+              // add the bare number of the bar.
+              ExcludeSemantics(
+                child: LinearProgressIndicator(
+                  value: total == 0 ? 0 : finished / total,
+                ),
+              ),
             ] else ...[
               Text(
                 l10n.uploadDone(queue.sent),
