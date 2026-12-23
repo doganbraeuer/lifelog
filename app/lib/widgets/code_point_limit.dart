@@ -3,6 +3,11 @@ import 'package:flutter/widgets.dart' show CharacterRange;
 
 /// The API counts Unicode code points. A cut still has to fall between
 /// whole grapheme clusters, even if this leaves a little room unused.
+///
+/// Not together with `maxLength` of the field: that brings a limiter of its
+/// own, which counts visible characters. What it also does, telling a screen
+/// reader the maximum length, `Semantics(maxValueLength: …)` around the field
+/// does instead; it becomes part of the field's own node.
 class CodePointLimit extends TextInputFormatter {
   CodePointLimit(this.limit, {this.trim = false});
 

@@ -244,6 +244,8 @@ class _ModuleTileState extends State<_ModuleTile> {
       button: true,
       enabled: active,
       label: active ? name : context.l10n.modulesComingSoonLabel(name),
+      // The InkWell below is excluded together with its tap action.
+      onTap: widget.onOpen,
       excludeSemantics: true,
       child: AnimatedScale(
         key: ValueKey('press-${module.id}'),

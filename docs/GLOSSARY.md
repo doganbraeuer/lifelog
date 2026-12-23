@@ -471,6 +471,9 @@ Tight places: tab labels about 10 characters, the large button
 | Erinnerungen sind ausgeschaltet / Einschalten | Reminders are off / Turn on | routines list without the permission |
 | offen / erledigt / ausgelassen / pausiert | to do / done / skipped / paused | occurrence status |
 | geplant / aktiv / beendet | planned / active / ended | routine status („pausiert“ as above) |
+| beginnt am 30.12.2026, pausiert bis 05.01.2027 | Starts on Dec 30, 2026, paused until Jan 5, 2027 | routines list, a routine paused before its start; without an end of the pause „…, pausiert“ → „…, paused“ |
+| „Vitamin D“ ist nicht mehr pausiert. | “Vitamin D” is no longer paused. | message after „Fortsetzen“; also before the start, so never „läuft wieder“ / “resumed” |
+| Bis 10.11.2026 gibt es keinen weiteren Termin. | Nothing else is due up to Nov 10, 2026. | routine detail; the last day that was looked at, inclusive |
 | Ja, erledigt / Nein, ausgelassen | Yes, done / No, skipped | occurrence sheet |
 | Ja / Nein / Andere Menge | Yes / No / Other amount | card of a routine and reminder buttons; very short |
 | Aktionen | Actions | routine detail |

@@ -372,6 +372,19 @@ final cases = [
     await tap(tester, find.byTooltip(l.questionShowPassage).first);
     expect(find.byTooltip(l.questionHidePassage), findsOneWidget);
   }),
+  UploadCase('questions: too long', (tester, l) async {
+    await showTab(tester, l, l.navAsk);
+    // As dictation does it: past the limiter of the field.
+    tester.widget<TextField>(find.byType(TextField)).controller!.text =
+        'Frage ' * 90;
+    await tester.pumpAndSettle();
+    final error = find.text(l.errorQuestionTooLong);
+    expect(error, findsOneWidget);
+    expect(
+      tester.renderObject<RenderParagraph>(error).didExceedMaxLines,
+      isFalse,
+    );
+  }),
   UploadCase('questions: nothing found', (tester, l) async {
     await showTab(tester, l, l.navAsk);
     await ask(tester, l, 'Wie war das Wetter in Paris?');

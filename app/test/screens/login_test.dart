@@ -133,10 +133,7 @@ void main() {
       await logIn(tester, 'admin', admin);
 
       expect(
-        find.text(
-          'Zu viele Fehlversuche. Bitte versuche es in einigen Minuten '
-          'erneut. Bitte warte etwa 1 Minute.',
-        ),
+        find.text('Zu viele Fehlversuche. Bitte warte etwa 1 Minute.'),
         findsOneWidget,
       );
     });

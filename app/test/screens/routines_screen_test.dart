@@ -3,6 +3,7 @@
 // 2026-11-04 09:30 UTC (10:30 in Vienna, a Wednesday); its sample routines
 // are „Vitamin D“ (done today), „Blutdruck messen“ and „Wasser“.
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/model/plain_date.dart';
@@ -59,6 +60,29 @@ void main() {
     expect(inCard('Wasser', find.text('heute 0 von 3.250 ml')), findsOne);
     expect(inCard('Wasser', find.text('0 von 13 Terminen erledigt')), findsOne);
     expect(inCard('Wasser', find.text('Andere Menge')), findsOne);
+  });
+
+  testWidgets('screen reader: a card starts with the name, the bar adds no '
+      'number', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openRoutines(tester, fastMock());
+
+    for (final name in ['Vitamin D', 'Blutdruck messen', 'Wasser']) {
+      final nodes = <SemanticsNode>[];
+      void collect(SemanticsNode node) {
+        nodes.add(node);
+        node.visitChildren((child) {
+          collect(child);
+          return true;
+        });
+      }
+
+      collect(tester.getSemantics(find.text(name)));
+      expect(nodes.first.label, startsWith(name));
+      expect(nodes.first.label, contains('heute'));
+      expect([for (final node in nodes) node.value], everyElement(isEmpty));
+    }
+    semantics.dispose();
   });
 
   testWidgets('„Ja“ logs the occurrence; „Rückgängig“ takes it back', (

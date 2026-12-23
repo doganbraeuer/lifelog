@@ -180,26 +180,33 @@ class _QuestionScreenState extends State<QuestionScreen> {
     final l = context.l10n;
     final length = _limit.count(_field.text);
     final canSend = !_searching && length > 0 && length <= maxQuestionLength;
-    return TextField(
-      controller: _field,
-      minLines: 1,
-      maxLines: 4,
-      inputFormatters: [_limit],
-      textInputAction: TextInputAction.send,
-      onSubmitted: (_) => _ask(),
-      decoration: InputDecoration(
-        labelText: l.questionLabel,
-        counterText: '$length/$maxQuestionLength',
-        semanticCounterText: MaterialLocalizations.of(context)
-            .remainingTextFieldCharacterCount(
-              (maxQuestionLength - length).clamp(0, maxQuestionLength),
-            ),
-        hintText: l.questionHint,
-        border: const OutlineInputBorder(),
-        suffixIcon: IconButton(
-          icon: const Icon(Icons.send),
-          tooltip: l.questionSend,
-          onPressed: canSend ? _ask : null,
+    return Semantics(
+      // See CodePointLimit.
+      maxValueLength: maxQuestionLength,
+      child: TextField(
+        controller: _field,
+        minLines: 1,
+        maxLines: 4,
+        inputFormatters: [_limit],
+        textInputAction: TextInputAction.send,
+        onSubmitted: (_) => _ask(),
+        decoration: InputDecoration(
+          labelText: l.questionLabel,
+          // While the keyboard composes a word, nothing is cut yet.
+          errorText: length > maxQuestionLength ? l.errorQuestionTooLong : null,
+          errorMaxLines: 6,
+          counterText: '$length/$maxQuestionLength',
+          semanticCounterText: MaterialLocalizations.of(context)
+              .remainingTextFieldCharacterCount(
+                (maxQuestionLength - length).clamp(0, maxQuestionLength),
+              ),
+          hintText: l.questionHint,
+          border: const OutlineInputBorder(),
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.send),
+            tooltip: l.questionSend,
+            onPressed: canSend ? _ask : null,
+          ),
         ),
       ),
     );

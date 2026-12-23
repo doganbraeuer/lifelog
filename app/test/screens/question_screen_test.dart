@@ -91,6 +91,41 @@ void main() {
     });
   }
 
+  testWidgets('a question over the limit after composing says why it cannot '
+      'be sent', (tester) async {
+    final mock = fastMock();
+    await goToQuestions(tester, mock);
+    final field = find.byType(TextField);
+    await tester.enterText(field, 'a' * maxQuestionLength);
+    await tester.pump();
+    expect(find.text(de.errorQuestionTooLong), findsNothing);
+
+    // The keyboard is still composing the last word: nothing is cut yet.
+    const text = maxQuestionLength + 3;
+    tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: 'a' * text,
+        selection: const TextSelection.collapsed(offset: text),
+        composing: const TextRange(start: maxQuestionLength, end: text),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('$text/$maxQuestionLength'), findsOneWidget);
+    expect(sendButton(tester).onPressed, isNull);
+    expect(find.text(de.errorQuestionTooLong), findsOneWidget);
+
+    // „Senden“ on the keyboard: still not sent, and the reason stays.
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(find.text(de.questionIntro), findsOneWidget, reason: 'not asked');
+    expect(find.text(de.errorQuestionTooLong), findsOneWidget);
+
+    await tester.enterText(field, 'Hämoglobin');
+    await tester.pump();
+    expect(find.text(de.errorQuestionTooLong), findsNothing);
+    expect(sendButton(tester).onPressed, isNotNull);
+  });
+
   testWidgets('the question counter ignores surrounding whitespace', (
     tester,
   ) async {

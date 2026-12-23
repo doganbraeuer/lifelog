@@ -626,32 +626,36 @@ class _UploadScreenState extends State<UploadScreen> {
       children: [
         Stack(
           children: [
-            TextField(
-              controller: _text,
-              enabled: !_uploading,
-              // Grows with the text (no maxLines), so the page scrolls and
-              // the whole of a long spoken note can be read and reached.
-              // With a fixed maximum the field scrolled inside the page,
-              // which on a phone could not be scrolled down (16.11.).
-              minLines: 6,
-              maxLines: null,
-              inputFormatters: [_limit],
-              keyboardType: TextInputType.multiline,
-              decoration: InputDecoration(
-                labelText: l10n.uploadTextLabel,
-                counterText: _textCounter(length),
-                errorText: length > maxTextLength
-                    ? l10n.errorTextTooLong
-                    : null,
-                errorMaxLines: 3,
-                hintText: canRecord
-                    ? l10n.uploadTextHintDictation
-                    : l10n.uploadTextHint,
-                alignLabelWithHint: true,
-                border: const OutlineInputBorder(),
-                // Empty room for the microphone on top of it. Not a wider
-                // contentPadding: that would also move the counter below.
-                suffixIcon: microphone ? const SizedBox(width: 40) : null,
+            Semantics(
+              // See CodePointLimit.
+              maxValueLength: maxTextLength,
+              child: TextField(
+                controller: _text,
+                enabled: !_uploading,
+                // Grows with the text (no maxLines), so the page scrolls and
+                // the whole of a long spoken note can be read and reached.
+                // With a fixed maximum the field scrolled inside the page,
+                // which on a phone could not be scrolled down (16.11.).
+                minLines: 6,
+                maxLines: null,
+                inputFormatters: [_limit],
+                keyboardType: TextInputType.multiline,
+                decoration: InputDecoration(
+                  labelText: l10n.uploadTextLabel,
+                  counterText: _textCounter(length),
+                  errorText: length > maxTextLength
+                      ? l10n.errorTextTooLong
+                      : null,
+                  errorMaxLines: 3,
+                  hintText: canRecord
+                      ? l10n.uploadTextHintDictation
+                      : l10n.uploadTextHint,
+                  alignLabelWithHint: true,
+                  border: const OutlineInputBorder(),
+                  // Empty room for the microphone on top of it. Not a wider
+                  // contentPadding: that would also move the counter below.
+                  suffixIcon: microphone ? const SizedBox(width: 40) : null,
+                ),
               ),
             ),
             if (microphone)

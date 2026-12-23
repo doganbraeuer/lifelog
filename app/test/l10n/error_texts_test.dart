@@ -229,13 +229,11 @@ void main() {
       );
       expect(
         errorText(de, locked),
-        'Zu viele Fehlversuche. Bitte versuche es in einigen Minuten erneut. '
-        'Bitte warte etwa 3 Minuten.',
+        'Zu viele Fehlversuche. Bitte warte etwa 3 Minuten.',
       );
       expect(
         errorText(en, locked),
-        'Too many failed tries. Please try again in a few minutes. '
-        'Please wait about 3 minutes.',
+        'Too many failed tries. Please wait about 3 minutes.',
       );
     });
 
@@ -1363,12 +1361,14 @@ void main() {
       ),
     );
 
-    // Character for character the texts from when the code joined two
-    // messages.
+    // With the wait, „in einigen Minuten“ would say it twice, and wrongly for
+    // one minute.
     test('German', () {
-      const start =
-          'Zu viele Fehlversuche. Bitte versuche es in einigen Minuten erneut.';
-      expect(textFor(de, null), start);
+      const start = 'Zu viele Fehlversuche.';
+      expect(
+        textFor(de, null),
+        '$start Bitte versuche es in einigen Minuten erneut.',
+      );
       expect(textFor(de, 0), '$start Bitte warte etwa 1 Minute.');
       expect(textFor(de, 1), '$start Bitte warte etwa 1 Minute.');
       expect(textFor(de, 59), '$start Bitte warte etwa 1 Minute.');
@@ -1378,8 +1378,8 @@ void main() {
     });
 
     test('English', () {
-      const start = 'Too many failed tries. Please try again in a few minutes.';
-      expect(textFor(en, null), start);
+      const start = 'Too many failed tries.';
+      expect(textFor(en, null), '$start Please try again in a few minutes.');
       expect(textFor(en, 0), '$start Please wait about 1 minute.');
       expect(textFor(en, 1), '$start Please wait about 1 minute.');
       expect(textFor(en, 59), '$start Please wait about 1 minute.');

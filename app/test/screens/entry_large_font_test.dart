@@ -151,17 +151,13 @@ class LongestMock extends ReasonsMock {
 
 /// The texts of the entry that are cut off: shortened with „…“, less high
 /// than their lines, or beyond the edge of the screen. A long word that wraps
-/// in the middle is all there. Two have one line on purpose and are left out:
-/// the title at the top, and „Überspringen“, which is too long for its half of
-/// the bar.
+/// in the middle is all there. The title at the top has one line on purpose
+/// and is left out.
 Set<String> cutOff(WidgetTester tester) {
-  final oneLine = {
-    for (final bar in [
-      find.byType(AppBar),
-      find.byKey(const Key('seriesSkip')),
-    ])
-      ...find.descendant(of: bar, matching: find.byType(RichText)).evaluate(),
-  };
+  final title = find
+      .descendant(of: find.byType(AppBar), matching: find.byType(RichText))
+      .evaluate()
+      .toSet();
   final cut = <String>{};
   for (final element
       in find
@@ -170,7 +166,7 @@ Set<String> cutOff(WidgetTester tester) {
             matching: find.byType(RichText),
           )
           .evaluate()) {
-    if (oneLine.contains(element)) continue;
+    if (title.contains(element)) continue;
     final box = element.renderObject! as RenderParagraph;
     final rect = box.localToGlobal(Offset.zero) & box.size;
     final height = box.getMaxIntrinsicHeight(box.size.width);
@@ -265,5 +261,43 @@ void main() {
         await expectAllReadable(tester);
       });
     });
+
+    for (final scale in [1.0, 1.3, 2.0, 3.0]) {
+      testWidgets('${l.localeName}, font size $scale: both buttons of „Alle '
+          'prüfen“ in full, as wide as each other', (tester) async {
+        useSmallPhone(tester, scale);
+        await showTimeline(tester, l);
+        await tester.tap(find.byKey(const Key('reviewAll')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final skip = tester.getRect(find.byKey(const Key('seriesSkip')));
+        final checked = tester.getRect(find.byKey(const Key('markReviewed')));
+        expect(checked.width, skip.width);
+        for (final label in [l.entrySkip, l.entryMarkReviewed]) {
+          final text = tester.renderObject<RenderParagraph>(find.text(label));
+          expect(text.didExceedMaxLines, isFalse, reason: label);
+          expect(
+            text.size.height,
+            text.getMaxIntrinsicHeight(double.infinity),
+            reason: '$label on one line',
+          );
+        }
+        if (scale == 1.0) {
+          expect(checked.top, skip.top, reason: 'side by side');
+          expect(checked.left, greaterThan(skip.right));
+        }
+        if (scale == 2.0) {
+          // „Überspringen“ needs more than its half of the bar, „Skip“ and
+          // „Checked“ do not.
+          if (l.localeName == 'de') {
+            expect(checked.top, greaterThan(skip.bottom), reason: 'below');
+            expect(checked.left, skip.left);
+          } else {
+            expect(checked.top, skip.top);
+          }
+        }
+      });
+    }
   }
 }

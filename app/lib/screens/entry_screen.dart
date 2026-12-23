@@ -14,6 +14,7 @@ import '../model/entry_patch.dart';
 import '../model/verification.dart';
 import '../module/module_catalog.dart';
 import '../platform/pdf_viewer.dart';
+import '../widgets/equal_buttons.dart';
 import '../widgets/error_view.dart';
 import '../widgets/file_name_text.dart';
 import '../widgets/mock_banner.dart';
@@ -569,23 +570,25 @@ class _EntryScreenState extends State<EntryScreen> {
     );
   }
 
-  /// A fixed bar at the bottom with [children] side by side.
-  Widget _bottomBar(BuildContext context, List<Widget> children) {
+  /// A fixed bar at the bottom with [child].
+  Widget _bottomBar(BuildContext context, Widget child) {
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainer,
       child: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Row(children: children),
+          child: child,
         ),
       ),
     );
   }
 
   /// A read entry that asks for a review: „Geprüft“.
-  Widget _checkedBar(BuildContext context) => _bottomBar(context, [
-    Expanded(
+  Widget _checkedBar(BuildContext context) => _bottomBar(
+    context,
+    SizedBox(
+      width: double.infinity,
       child: FilledButton.icon(
         key: const Key('markReviewed'),
         onPressed: _saving ? null : _markReviewed,
@@ -593,52 +596,45 @@ class _EntryScreenState extends State<EntryScreen> {
         label: Text(context.l10n.entryMarkReviewed),
       ),
     ),
-  ]);
+  );
 
-  /// „Alle prüfen“: „Überspringen“ and „Geprüft“, same width.
-  Widget _seriesBar(BuildContext context) => _bottomBar(context, [
-    Expanded(
-      child: OutlinedButton.icon(
-        key: const Key('seriesSkip'),
-        onPressed: _saving
-            ? null
-            : () {
-                final onSkip = widget.onSkip;
-                if (_seriesBarReacts && onSkip != null) {
-                  _leaveSeriesEntry(onSkip);
-                }
-              },
-        icon: const Icon(Icons.skip_next),
-        label: Text(
-          context.l10n.entrySkip,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+  /// „Alle prüfen“: „Überspringen“ and „Geprüft“, same width; below each
+  /// other if one of them is too long for its half.
+  Widget _seriesBar(BuildContext context) => _bottomBar(
+    context,
+    EqualButtons(
+      children: [
+        OutlinedButton.icon(
+          key: const Key('seriesSkip'),
+          onPressed: _saving
+              ? null
+              : () {
+                  final onSkip = widget.onSkip;
+                  if (_seriesBarReacts && onSkip != null) {
+                    _leaveSeriesEntry(onSkip);
+                  }
+                },
+          icon: const Icon(Icons.skip_next),
+          label: Text(context.l10n.entrySkip),
         ),
-      ),
-    ),
-    const SizedBox(width: 8),
-    Expanded(
-      child: FilledButton.icon(
-        key: const Key('markReviewed'),
-        // Only a read entry on screen can be marked; otherwise skip it.
-        onPressed:
-            _saving ||
-                _error != null ||
-                (_entry?.isProcessing ?? true) ||
-                (_entry?.isFailed ?? true)
-            ? null
-            : () {
-                if (_seriesBarReacts) _markReviewed();
-              },
-        icon: const Icon(Icons.check),
-        label: Text(
-          context.l10n.entryMarkReviewed,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        FilledButton.icon(
+          key: const Key('markReviewed'),
+          // Only a read entry on screen can be marked; otherwise skip it.
+          onPressed:
+              _saving ||
+                  _error != null ||
+                  (_entry?.isProcessing ?? true) ||
+                  (_entry?.isFailed ?? true)
+              ? null
+              : () {
+                  if (_seriesBarReacts) _markReviewed();
+                },
+          icon: const Icon(Icons.check),
+          label: Text(context.l10n.entryMarkReviewed),
         ),
-      ),
+      ],
     ),
-  ]);
+  );
 
   /// Fixed bar of the review: „Verwerfen“ and „Speichern“.
   Widget _reviewBar(BuildContext context) {

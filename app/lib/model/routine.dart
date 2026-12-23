@@ -214,6 +214,10 @@ class ProgressCounts {
   /// days, „Tag 6 von 14“.
   final int? day;
   final int? days;
+
+  /// Nothing was due in the range and nothing was done, not even an extra
+  /// amount: „0 von 0“ says nothing.
+  bool get isEmpty => due == 0 && done == 0 && (amountDone ?? 0) == 0;
 }
 
 /// `progress` of a routine, computed at the time of the request.
@@ -310,6 +314,12 @@ class Routine {
     }
     return found;
   }
+
+  /// The pause that the list and the detail name on [today], or `null`: a
+  /// routine that has not started yet can be paused too, an ended one is only
+  /// ended.
+  RoutinePause? shownPause(PlainDate today) =>
+      status == RoutineStatus.ended ? null : pauseOn(today);
 
   @override
   String toString() => 'Routine($id)';

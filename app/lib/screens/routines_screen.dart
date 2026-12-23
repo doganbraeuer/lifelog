@@ -619,11 +619,15 @@ class _TodayCard extends StatelessWidget {
                   style: theme.textTheme.bodyMedium,
                 ),
               const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: fraction.clamp(0.0, 1.0),
-                  minHeight: 8,
+              // A screen reader would put the bare number of the bar in
+              // front of the name; the line above says the same in words.
+              ExcludeSemantics(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: fraction.clamp(0.0, 1.0),
+                    minHeight: 8,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -706,19 +710,29 @@ class _OtherRoutineTile extends StatelessWidget {
   String _state(BuildContext context) {
     final l10n = context.l10n;
     final locale = context.appLocale;
+    // The same rule as in the detail: a pause it names is named here too.
+    final pause = routine.shownPause(today);
+    final until = switch (pause?.until) {
+      null => null,
+      final day => formatDate(day, locale),
+    };
+    String paused() =>
+        until == null ? l10n.routinesPaused : l10n.routinesPausedUntil(until);
     switch (routine.status) {
       case RoutineStatus.paused:
-        final until = routine.pauseOn(today)?.until;
-        return until == null
-            ? l10n.routinesPaused
-            : l10n.routinesPausedUntil(formatDate(until, locale));
+        return paused();
       case RoutineStatus.upcoming:
-        return l10n.routinesStartsOn(formatDate(routine.startDate, locale));
+        final start = formatDate(routine.startDate, locale);
+        if (pause == null) return l10n.routinesStartsOn(start);
+        return until == null
+            ? l10n.routinesStartsOnPaused(start)
+            : l10n.routinesStartsOnPausedUntil(start, until);
       case RoutineStatus.ended:
         final end = routine.endDate;
         // An ended routine always has an end.
         return l10n.routinesEndedOn(end == null ? '' : formatDate(end, locale));
       case RoutineStatus.active:
+        if (pause != null) return paused();
         final next = this.next;
         return next == null
             ? l10n.routinesNothingSoon
