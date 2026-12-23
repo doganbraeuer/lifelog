@@ -111,12 +111,24 @@ void main() {
 
       expect(
         tester.getSemantics(find.bySemanticsLabel('Sport, bald verfügbar')),
-        isSemantics(isButton: true, isEnabled: false),
+        isSemantics(isButton: true, isEnabled: false, hasTapAction: false),
       );
       expect(
         tester.getSemantics(find.bySemanticsLabel('Gesundheit')),
-        isSemantics(isButton: true, isEnabled: true),
+        isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
       );
+      semantics.dispose();
+    });
+
+    testWidgets('screen reader: the tap action opens the module', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await startApp(tester);
+
+      tester.semantics.tap(find.semantics.byLabel('Gesundheit'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TimelineScreen), findsOneWidget);
       semantics.dispose();
     });
   });
