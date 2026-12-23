@@ -282,8 +282,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Semantics(
-            // `maxLength` of the field would bring a second limiter, which
-            // counts visible characters.
+            // See CodePointLimit.
             maxValueLength: maxRoutineNameLength,
             child: TextField(
               key: const ValueKey('routine-name'),
