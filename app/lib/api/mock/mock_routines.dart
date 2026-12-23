@@ -79,6 +79,7 @@ const _msgNoOccurrence =
     'Zu diesem Zeitpunkt ist kein Termin der Routine geplant.';
 const _msgFutureOccurrence =
     'Termine in der Zukunft können noch nicht eingetragen werden.';
+const _msgEarlyTakenAt = 'Der Zeitpunkt darf nicht vor dem Jahr 2000 liegen.';
 const _msgFutureTakenAt = 'Der Zeitpunkt darf nicht in der Zukunft liegen.';
 const _msgSkippedAmount = 'Ausgelassene Termine haben keine Menge.';
 const _msgRangeReversed =
@@ -783,14 +784,11 @@ List<int> _parseTimes(Object? value) {
 
 List<int> _parseWeekdays(Object? value) {
   const field = 'schedule.weekdays';
-  if (value is! List || value.isEmpty) {
-    throw _invalid(
-      _msgWeekdaysEmpty,
-      field,
-      value == null || value is List ? 'required' : 'wrong_type',
-      value: value,
-    );
+  if (value == null) throw _invalid(_msgWeekdaysEmpty, field, 'required');
+  if (value is! List) {
+    throw _invalid(_msgWeekdaysEmpty, field, 'wrong_type', value: value);
   }
+  if (value.isEmpty) throw _invalid(_msgWeekdaysEmpty, field, 'required');
   final days = <int>[];
   for (final element in value) {
     final index = Weekday.values.indexWhere((w) => w.name == element);
@@ -1405,6 +1403,16 @@ class MockRoutines {
         );
       }
     }
+    final takenDay = localDay(takenAt.millisecondsSinceEpoch, loc);
+    if (takenDay < _minDay) {
+      throw _invalid(
+        _msgEarlyTakenAt,
+        'takenAt',
+        'out_of_range',
+        value: body['takenAt'],
+        min: _minYear,
+      );
+    }
     if (takenAt.isAfter(now.add(_logFutureTolerance))) {
       throw _invalid(
         _msgFutureTakenAt,
@@ -1436,7 +1444,6 @@ class MockRoutines {
         }
       }
     }
-    final takenDay = localDay(takenAt.millisecondsSinceEpoch, loc);
     final sameDay = _logsOf(
       id,
     ).where((l) => localDay(l.takenAt.millisecondsSinceEpoch, loc) == takenDay);

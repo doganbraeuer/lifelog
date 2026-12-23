@@ -130,7 +130,7 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
     final l10n = context.l10n;
     final routine = widget.routine;
     final occurrence = widget.occurrence;
-    final open = occurrence.isOpen;
+    final paused = occurrence.status == OccurrenceStatus.paused;
     final overdue = occurrence.isOverdue(DateTime.now().toUtc());
     final when = occurrenceWhen(l10n, occurrence, widget.today);
     // The keyboard's padding is outside of the scroll view, which therefore
@@ -146,9 +146,7 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
             Text(routine.name, style: theme.textTheme.headlineSmall),
             const SizedBox(height: 4),
             Text(
-              open && overdue
-                  ? l10n.occurrenceDueOpen(when)
-                  : l10n.occurrenceDue(when),
+              overdue ? l10n.occurrenceDueOpen(when) : l10n.occurrenceDue(when),
               style: theme.textTheme.titleMedium,
             ),
             if (routine.amount != null)
@@ -159,7 +157,7 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
                 style: theme.textTheme.bodyLarge,
               ),
             const SizedBox(height: 20),
-            if (!open) ...[
+            if (!occurrence.isOpen && !paused) ...[
               Text(
                 l10n.occurrenceAlreadyRecorded(occurrence.status.label(l10n)),
                 style: theme.textTheme.titleMedium,
@@ -171,6 +169,10 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
                 child: Text(l10n.commonClose),
               ),
             ] else ...[
+              if (paused) ...[
+                Text(l10n.occurrencePaused, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 16),
+              ],
               if (routine.amount != null) ...[
                 AmountField(
                   fieldKey: const ValueKey('occurrence-amount'),

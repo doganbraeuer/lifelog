@@ -179,6 +179,30 @@ func TestRoutineReasons_Pause(t *testing.T) {
 	checkReason(t, err, wantReason{"until", FieldReasonBeforeStart, 0, 0})
 }
 
+func TestCheckNewLog_TakenAtMinimum(t *testing.T) {
+	for _, tc := range []struct{ zone, before, midnight string }{
+		{"UTC", "1999-12-31T23:59:59.999Z", "2000-01-01T00:00:00Z"},
+		{"Europe/Vienna", "1999-12-31T22:59:59.999Z", "1999-12-31T23:00:00Z"},
+		{"America/New_York", "2000-01-01T04:59:59.999Z", "2000-01-01T05:00:00Z"},
+	} {
+		t.Run(tc.zone, func(t *testing.T) {
+			loc, err := CheckTimeZone(tc.zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
+			body := map[string]any{"status": "done", "source": "manual", "takenAt": tc.midnight}
+			l, err := CheckNewLog(Routine{}, body, tc.zone, loc, now)
+			if err != nil || l.TakenAt.Format(time.RFC3339) != tc.midnight {
+				t.Fatalf("local midnight: got %v, %v", l.TakenAt, err)
+			}
+			body["takenAt"] = tc.before
+			_, err = CheckNewLog(Routine{}, body, tc.zone, loc, now)
+			checkReason(t, err, wantReason{"takenAt", FieldReasonOutOfRange, 2000, 0})
+		})
+	}
+}
+
 func TestRoutineReasons_Log(t *testing.T) {
 	r, err := ParseNewRoutine(reasonBody(t, map[string]string{"amount": `1`}))
 	if err != nil {
@@ -215,6 +239,8 @@ func TestRoutineReasons_Log(t *testing.T) {
 		{"dueAt format", ok(map[string]any{"dueAt": "morgen"}), wantReason{"dueAt", FieldReasonInvalidFormat, 0, 0}},
 		{"dueAt no occurrence", ok(map[string]any{"dueAt": "2026-11-23T09:30:00Z"}), wantReason{"dueAt", FieldReasonUnknownValue, 0, 0}},
 		{"dueAt future", ok(map[string]any{"dueAt": "2026-11-24T08:00:00Z"}), wantReason{"dueAt", FieldReasonInFuture, 0, 0}},
+		{"dueAt before takenAt range", ok(map[string]any{"dueAt": "2026-11-24T08:00:00Z", "takenAt": "1999-12-31T00:00:00Z"}), wantReason{"dueAt", FieldReasonInFuture, 0, 0}},
+		{"takenAt before skipped amount", ok(map[string]any{"takenAt": "1999-12-31T00:00:00Z", "status": "skipped", "amount": 1.0}), wantReason{"takenAt", FieldReasonOutOfRange, 2000, 0}},
 		{"takenAt future", ok(map[string]any{"takenAt": "2026-11-23T13:00:00Z"}), wantReason{"takenAt", FieldReasonInFuture, 0, 0}},
 		{"amount type", ok(map[string]any{"amount": "2"}), wantReason{"amount", FieldReasonWrongType, 0, 0}},
 		{"amount range", ok(map[string]any{"amount": -1.0}), wantReason{"amount", FieldReasonOutOfRange, 0, 100000}},

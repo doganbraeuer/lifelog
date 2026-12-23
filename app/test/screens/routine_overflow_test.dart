@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
@@ -338,6 +339,28 @@ final cases = {
       await showDetail(tester, l, mock, 'Wasser');
       expect(find.text(l.routineProgressTitle), findsOneWidget);
     }),
+    RoutineCase('full pause date before the start', (tester, l) async {
+      final mock = fastMock(withSampleData: false);
+      final routine = await createRoutine(mock, 'Yoga', {
+        'startDate': '2026-11-06',
+      });
+      final until = PlainDate(2026, 11, 10);
+      await mock.pauseRoutine(routine.id, until: until);
+      await showDetail(tester, l, mock, 'Yoga');
+      final label = l.statusRoutinePausedUntil(formatDate(until, l.locale));
+      final text = tester.renderObject<RenderParagraph>(find.text(label));
+      // A single-line chip can fade out the year without an overflow error.
+      final end = text
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: label.length - 1,
+              extentOffset: label.length,
+            ),
+          )
+          .single;
+      expect(end.right, lessThanOrEqualTo(text.size.width + 0.5));
+      expect(end.bottom, lessThanOrEqualTo(text.size.height + 0.5));
+    }),
     RoutineCase('paused until a date', (tester, l) async {
       final mock = fastMock();
       await mock.pauseRoutine(
@@ -494,6 +517,17 @@ final cases = {
       openKeyboard(tester);
       await tester.pumpAndSettle();
       expect(find.text(l.errorFieldAmount), findsOneWidget);
+    }),
+    RoutineCase('paused without a log', (tester, l) async {
+      await showSheet(tester, l, 'Wasser', status: OccurrenceStatus.paused);
+      final message = l.localeName == 'de'
+          ? 'An diesem Tag ist die Routine pausiert.'
+          : 'The routine is paused on this day.';
+      expect(find.text(message), findsOneWidget);
+      expect(find.text(l.occurrenceSaveAmount), findsOneWidget);
+      expect(find.text(l.occurrenceYesDone), findsOneWidget);
+      expect(find.text(l.occurrenceNoSkipped), findsOneWidget);
+      expect(find.text(l.commonClose), findsNothing);
     }),
     RoutineCase('recorded already', (tester, l) async {
       await showSheet(tester, l, 'Wasser', status: OccurrenceStatus.skipped);

@@ -282,13 +282,13 @@ func TestParseNewRoutine_Errors(t *testing.T) {
 		{"window reversed", hourly(`, "windowStart": "20:00", "windowEnd": "08:00"`), "schedule.windowEnd", msgWindowOrder, "08:00"},
 
 		{"weekdays missing", weekly(``), "schedule.weekdays", msgWeekdaysEmpty, nil},
-		{"weekdays empty", weekly(`, "weekdays": []`), "schedule.weekdays", msgWeekdaysEmpty, []any{}},
+		{"weekdays empty", weekly(`, "weekdays": []`), "schedule.weekdays", msgWeekdaysEmpty, nil},
 		{"weekdays string", weekly(`, "weekdays": "tue"`), "schedule.weekdays", msgWeekdaysEmpty, "tue"},
 		{"weekday unknown", weekly(`, "weekdays": ["mon", "mo"]`), "schedule.weekdays", msgWeekdayUnknown, "mo"},
 		{"weekday case", weekly(`, "weekdays": ["Tue"]`), "schedule.weekdays", msgWeekdayUnknown, "Tue"},
 		{"weekday number", weekly(`, "weekdays": [1]`), "schedule.weekdays", msgWeekdayUnknown, float64(1)},
 		{"weekday twice", weekly(`, "weekdays": ["tue", "fri", "tue"]`), "schedule.weekdays", msgWeekdayDuplicate, "tue"},
-		{"weekdays before times", base + `, "schedule": {"frequency": "weekly", "interval": 1, "weekdays": [], "times": []}}`, "schedule.weekdays", msgWeekdaysEmpty, []any{}},
+		{"weekdays before times", base + `, "schedule": {"frequency": "weekly", "interval": 1, "weekdays": [], "times": []}}`, "schedule.weekdays", msgWeekdaysEmpty, nil},
 
 		{"startDate missing", `{"name": "x", "schedule": {"frequency": "daily", "interval": 1, "times": ["08:00"]}}`, "startDate", msgDateFormat, nil},
 		{"startDate null", base + `, "startDate": null}`, "startDate", msgDateFormat, nil},

@@ -157,13 +157,17 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         .where(sameOccurrence)
         .firstOrNull;
     if (occurrence == null) {
-      // An older day than the loaded ones (the reminder waited).
-      final day = PlainDate.fromDateTime(tap.dueAt.toLocal());
+      // The account's day can be either side of the UTC date. The
+      // phone's local day can be even farther away across the date line.
+      final due = tap.dueAt.toUtc();
+      PlainDate day(int offset) => PlainDate.fromDateTime(
+        DateTime.utc(due.year, due.month, due.day + offset),
+      );
       try {
         final list = await widget.api.listOccurrences(
           module: widget.moduleId,
-          from: day,
-          to: day,
+          from: day(-1),
+          to: day(1),
         );
         occurrence = list.occurrences.where(sameOccurrence).firstOrNull;
       } on ApiException catch (e) {

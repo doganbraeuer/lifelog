@@ -1100,13 +1100,19 @@ abstract class AppLocalizations {
   /// **'Due: {when}'**
   String occurrenceDue(String when);
 
-  /// Occurrence sheet, instead of occurrenceDue if the time has passed and is neither done nor skipped.
+  /// Occurrence sheet, instead of occurrenceDue if the time has passed and is still open.
   ///
   /// In en, this message translates to:
   /// **'Due: {when} (still to do)'**
   String occurrenceDueOpen(String when);
 
-  /// Occurrence sheet, instead of the buttons if the scheduled time is no longer open.
+  /// Occurrence sheet, above the recording buttons on a paused day.
+  ///
+  /// In en, this message translates to:
+  /// **'The routine is paused on this day.'**
+  String get occurrencePaused;
+
+  /// Occurrence sheet, instead of the buttons if the scheduled time already has a log.
   ///
   /// In en, this message translates to:
   /// **'Already recorded: {status}.'**
@@ -1795,6 +1801,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Future times can\'t be recorded yet.'**
   String get errorFieldFutureOccurrence;
+
+  /// Error when the local date of a routine log is before 2000.
+  ///
+  /// In en, this message translates to:
+  /// **'The time can\'t be before the year 2000.'**
+  String get errorFieldEarlyTakenAt;
 
   /// Error message when recording with a point in time in the future.
   ///

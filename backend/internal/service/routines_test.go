@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -415,6 +417,86 @@ func TestRoutines_Delete(t *testing.T) {
 			t.Error("A's log deleted by B")
 		}
 	})
+}
+
+// Interleave a second request with AddLog without relying on timing.
+type logInsertStore struct {
+	RoutineStore
+	before, after func()
+	logID         string
+}
+
+func (s *logInsertStore) CreateRoutineLog(ctx context.Context, userID string, l core.RoutineLog) error {
+	if s.before != nil {
+		s.before()
+	}
+	if err := s.RoutineStore.CreateRoutineLog(ctx, userID, l); err != nil {
+		return err
+	}
+	s.logID = l.ID
+	s.after()
+	return nil
+}
+
+func (s *logInsertStore) DeleteRoutineLog(ctx context.Context, userID, routineID, logID string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	return s.RoutineStore.DeleteRoutineLog(ctx, userID, routineID, logID)
+}
+
+func TestRoutines_AddLogDuringDelete(t *testing.T) {
+	for _, order := range []string{"delete before insert", "delete after insert"} {
+		t.Run(order, func(t *testing.T) {
+			f := newRoutinesFixture(t)
+			v := f.create(t, f.a, vitaminD)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			remove := func() {
+				if err := f.routines.Delete(context.Background(), f.a, v.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			store := &logInsertStore{RoutineStore: f.store, after: cancel}
+			if order == "delete before insert" {
+				store.before = remove
+			} else {
+				store.after = func() { remove(); cancel() }
+			}
+			f.routines.store = store
+			mark := f.store.Mark()
+			_, err := f.routines.AddLog(ctx, f.a, v.ID, body(t, `{"status":"done","source":"manual"}`))
+			if !errors.Is(err, core.ErrRoutineNotFound) {
+				t.Errorf("AddLog: got %v, want routine not found", err)
+			}
+			if _, ok := f.store.Log(store.logID); ok || store.logID == "" {
+				t.Error("expected a log to be inserted and removed")
+			}
+			f.checkUser(t, mark, f.a)
+		})
+	}
+}
+
+func TestRoutines_AddLogReadFailure(t *testing.T) {
+	f := newRoutinesFixture(t)
+	v := f.create(t, f.a, vitaminD)
+	f.routines.store = &logInsertStore{RoutineStore: f.store, after: func() {
+		f.store.Fail["GetRoutine"] = errors.New("unavailable")
+	}}
+	var output strings.Builder
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&output, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	l, err := f.routines.AddLog(context.Background(), f.a, v.ID, body(t, `{"status":"done","source":"manual"}`))
+	if _, ok := f.store.Log(l.ID); err != nil || !ok {
+		t.Fatalf("expected the stored log, got %v", err)
+	}
+	for _, id := range []string{v.ID, l.ID, f.a.ID} {
+		if !strings.Contains(output.String(), id) {
+			t.Error("missing ID in warning")
+		}
+	}
 }
 
 func TestRoutines_AddLog(t *testing.T) {

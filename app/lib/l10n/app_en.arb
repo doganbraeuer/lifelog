@@ -1192,7 +1192,7 @@
   },
   "occurrenceDueOpen": "Due: {when} (still to do)",
   "@occurrenceDueOpen": {
-    "description": "Occurrence sheet, instead of occurrenceDue if the time has passed and is neither done nor skipped.",
+    "description": "Occurrence sheet, instead of occurrenceDue if the time has passed and is still open.",
     "placeholders": {
       "when": {
         "type": "String",
@@ -1201,13 +1201,17 @@
       }
     }
   },
+  "occurrencePaused": "The routine is paused on this day.",
+  "@occurrencePaused": {
+    "description": "Occurrence sheet, above the recording buttons on a paused day."
+  },
   "occurrenceAlreadyRecorded": "Already recorded: {status}.",
   "@occurrenceAlreadyRecorded": {
-    "description": "Occurrence sheet, instead of the buttons if the scheduled time is no longer open.",
+    "description": "Occurrence sheet, instead of the buttons if the scheduled time already has a log.",
     "placeholders": {
       "status": {
         "type": "String",
-        "description": "statusOccurrenceDone, statusOccurrenceSkipped or statusOccurrencePaused.",
+        "description": "statusOccurrenceDone or statusOccurrenceSkipped.",
         "example": "done"
       }
     }
@@ -1754,6 +1758,10 @@
   "errorFieldFutureOccurrence": "Future times can't be recorded yet.",
   "@errorFieldFutureOccurrence": {
     "description": "Error message when recording a scheduled time that is still in the future."
+  },
+  "errorFieldEarlyTakenAt": "The time can't be before the year 2000.",
+  "@errorFieldEarlyTakenAt": {
+    "description": "Error when the local date of a routine log is before 2000."
   },
   "errorFieldFutureTakenAt": "The time can't be in the future.",
   "@errorFieldFutureTakenAt": {

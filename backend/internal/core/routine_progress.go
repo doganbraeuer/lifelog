@@ -82,6 +82,7 @@ const (
 	msgInstant          = "Bitte einen gültigen Zeitpunkt angeben."
 	msgNoOccurrence     = "Zu diesem Zeitpunkt ist kein Termin der Routine geplant."
 	msgFutureOccurrence = "Termine in der Zukunft können noch nicht eingetragen werden."
+	msgEarlyTakenAt     = "Der Zeitpunkt darf nicht vor dem Jahr 2000 liegen."
 	msgFutureTakenAt    = "Der Zeitpunkt darf nicht in der Zukunft liegen."
 	msgSkippedAmount    = "Ausgelassene Termine haben keine Menge."
 )
@@ -218,10 +219,10 @@ func copyDate(d *Date) *Date {
 //
 // Order of the errors: body not an object, unknown field (alphabetical),
 // the values of status, source, dueAt, takenAt and the type of amount,
-// then: dueAt is an occurrence of r, its day is not after today, takenAt
-// is not later than now + 5 minutes, no amount for skipped, the amount's
-// range. Whether the occurrence already has a log (409) and the 100 logs
-// per day need the database; the service checks them afterwards.
+// then: dueAt is an occurrence of r, its day is not after today, the
+// local day of takenAt is at least 2000-01-01, takenAt is no later than
+// now + 5 minutes, no amount for skipped, the amount's range. The service
+// checks for a duplicate (409) and the daily limit afterwards.
 //
 // Defaults: takenAt missing or null is now; a done log without amount gets
 // the routine's amount (which may be null); a skipped log never has one.
@@ -285,6 +286,9 @@ func CheckNewLog(r Routine, body map[string]any, zone string, loc *time.Location
 		}
 		due := occ.DueAt
 		log.DueAt, log.DueLocal = &due, occ.DueLocal()
+	}
+	if DateOf(takenAt, loc) < MinRoutineDate {
+		return RoutineLog{}, invalidRoutine(msgEarlyTakenAt, "takenAt", FieldReasonOutOfRange, body["takenAt"]).withMin(minRoutineYear)
 	}
 	if takenAt.After(now.Add(LogFutureTolerance)) {
 		return RoutineLog{}, invalidRoutine(msgFutureTakenAt, "takenAt", FieldReasonInFuture, body["takenAt"])

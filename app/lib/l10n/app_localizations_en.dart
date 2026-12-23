@@ -682,6 +682,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get occurrencePaused => 'The routine is paused on this day.';
+
+  @override
   String occurrenceAlreadyRecorded(String status) {
     return 'Already recorded: $status.';
   }
@@ -1100,6 +1103,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorFieldFutureOccurrence =>
       'Future times can\'t be recorded yet.';
+
+  @override
+  String get errorFieldEarlyTakenAt =>
+      'The time can\'t be before the year 2000.';
 
   @override
   String get errorFieldFutureTakenAt => 'The time can\'t be in the future.';

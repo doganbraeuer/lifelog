@@ -7,7 +7,7 @@ import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/screens/routine_detail_screen.dart';
 
 import '../helpers.dart';
-import 'routines_screen_test.dart' show card, inCard, openRoutines;
+import 'routines_screen_test.dart' show card, idOf, inCard, openRoutines;
 
 Future<void> openDetail(
   WidgetTester tester,
@@ -93,6 +93,82 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Zurücknehmen'));
     await tester.pumpAndSettle();
     expect(find.text('heute 0 von 2 Stück'), findsOneWidget);
+    expect(find.text('Eintragen'), findsOneWidget);
+  });
+
+  testWidgets('ended routine hides an open pause covering today', (
+    tester,
+  ) async {
+    final mock = fastMock(withSampleData: false);
+    final routine = await mock.createRoutineFromJson({
+      'name': 'Kurs',
+      'schedule': {
+        'frequency': 'daily',
+        'interval': 1,
+        'times': ['08:00'],
+      },
+      'startDate': '2026-10-01',
+      'endDate': '2026-11-03',
+    });
+    await mock.pauseRoutine(routine.id);
+    await openDetail(tester, mock, routine.name);
+    expect(find.text('beendet'), findsOneWidget);
+    expect(find.text('pausiert'), findsNothing);
+    expect(find.text('Fortsetzen'), findsNothing);
+    expect(find.text('Pausieren'), findsNothing);
+  });
+
+  for (final (choice, label) in [
+    ('Bis ich fortsetze', 'pausiert'),
+    ('Für eine Woche', 'pausiert bis 10.11.2026'),
+  ]) {
+    testWidgets('upcoming routine: $choice, then resume', (tester) async {
+      final mock = fastMock(withSampleData: false);
+      final routine = await mock.createRoutineFromJson({
+        'name': 'Später',
+        'schedule': {
+          'frequency': 'daily',
+          'interval': 1,
+          'times': ['08:00'],
+        },
+        'startDate': '2026-11-20',
+      });
+      await openDetail(tester, mock, routine.name);
+      expect(find.text('geplant'), findsOneWidget);
+      await tapVisible(tester, find.text('Pausieren'));
+      await tester.tap(find.text(choice));
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+      expect(find.text('Pausieren'), findsNothing);
+
+      await tapVisible(tester, find.text('Fortsetzen'));
+      expect((await mock.getRoutine(routine.id)).pauses, isEmpty);
+      expect(find.text('geplant'), findsOneWidget);
+      expect(find.text('Pausieren'), findsOneWidget);
+    });
+  }
+
+  testWidgets('record a paused time today but not tomorrow', (tester) async {
+    final mock = fastMock();
+    final id = await idOf(mock, 'Blutdruck messen');
+    await mock.pauseRoutine(id);
+    await openDetail(tester, mock, 'Blutdruck messen');
+    expect(find.text('morgen, 08:00'), findsOneWidget);
+    expect(find.text('Eintragen'), findsNWidgets(2));
+    await tapVisible(tester, find.text('Eintragen').first);
+    expect(
+      find.text('An diesem Tag ist die Routine pausiert.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Schon eingetragen'), findsNothing);
+    expect(find.text('Ja, erledigt'), findsOneWidget);
+    await tester.tap(find.text('Nein, ausgelassen'));
+    await tester.pumpAndSettle();
+    expect(
+      (await mock.listRoutineLogs(id)).single.dueAt,
+      DateTime.utc(2026, 11, 4, 7),
+    );
+    expect(find.text('Zurücknehmen'), findsOneWidget);
     expect(find.text('Eintragen'), findsOneWidget);
   });
 

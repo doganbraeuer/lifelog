@@ -684,6 +684,9 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get occurrencePaused => 'An diesem Tag ist die Routine pausiert.';
+
+  @override
   String occurrenceAlreadyRecorded(String status) {
     return 'Schon eingetragen: $status.';
   }
@@ -1117,6 +1120,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get errorFieldFutureOccurrence =>
       'Termine in der Zukunft können noch nicht eingetragen werden.';
+
+  @override
+  String get errorFieldEarlyTakenAt =>
+      'Der Zeitpunkt darf nicht vor dem Jahr 2000 liegen.';
 
   @override
   String get errorFieldFutureTakenAt =>

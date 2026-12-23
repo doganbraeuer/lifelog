@@ -106,6 +106,24 @@ func TestRoutineAPI_GetListUpdate(t *testing.T) {
 	}
 }
 
+func TestRoutineAPI_ResumeUpcoming(t *testing.T) {
+	a := newRoutineAPI(t)
+	body := strings.Replace(waterBody, "2026-11-23", "2026-11-25", 1)
+	rec := a.call(http.MethodPost, "/api/v1/routines", body)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	path := "/api/v1/routines/" + id(1)
+	rec = a.call(http.MethodPost, path+"/pause", "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"upcoming","pauses":[{"from":"2026-11-23","until":null}]`) {
+		t.Fatalf("pause: %d %s", rec.Code, rec.Body)
+	}
+	rec = a.call(http.MethodPost, path+"/resume", "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"upcoming","pauses":[]`) {
+		t.Errorf("resume: %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestRoutineAPI_PauseResumeDelete(t *testing.T) {
 	a := newRoutineAPI(t)
 	a.call(http.MethodPost, "/api/v1/routines", vitaminDBody)
@@ -184,6 +202,10 @@ func TestRoutineAPI_Errors(t *testing.T) {
 	a := newRoutineAPI(t)
 	a.call(http.MethodPost, "/api/v1/routines", vitaminDBody)
 	valid, unknown := id(1), "6742c0a1b2c3d4e5f6a7b8ff"
+
+	checkBody(t, a.call(http.MethodPost, "/api/v1/routines/"+valid+"/logs",
+		`{"status":"done","source":"manual","takenAt":"1999-12-31T22:59:59.999Z"}`),
+		http.StatusBadRequest, `{"error":{"code":"INVALID_REQUEST","message":"Der Zeitpunkt darf nicht vor dem Jahr 2000 liegen.","details":{"field":"takenAt","min":2000,"reason":"out_of_range","value":"1999-12-31T22:59:59.999Z"}}}`)
 
 	// The example of API.md 3.18.
 	checkBody(t, a.call(http.MethodPost, "/api/v1/routines", `{"name": "Wasser", "schedule": {"frequency": "daily", "interval": 1, "times": ["8 Uhr"]}, "startDate": "2026-11-23"}`),
