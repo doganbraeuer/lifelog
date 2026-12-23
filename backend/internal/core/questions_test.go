@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 )
 
 func TestCheckQuestion(t *testing.T) {
@@ -90,6 +92,32 @@ func TestParseCitations(t *testing.T) {
 	}
 }
 
+// The app finds references with Dart's \s, so the backend must accept the
+// same spaces next to the comma. Otherwise the app shows a reference whose
+// source is missing.
+func TestParseCitations_SpacesAsInTheApp(t *testing.T) {
+	// Dart's \s: these 25 code points and no other.
+	spaces := []rune{
+		0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680,
+		0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A,
+		0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF,
+	}
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if !utf8.ValidRune(r) || strings.ContainsRune("0123456789[]", r) {
+			continue // a digit belongs to the number, a bracket makes "[2]" or "[1]"
+		}
+		want := []int{}
+		if slices.Contains(spaces, r) {
+			want = []int{1, 2}
+		}
+		for _, text := range []string{"[1," + string(r) + "2]", "[1" + string(r) + ",2]"} {
+			if got := ParseCitations(text, 3); !slices.Equal(got, want) {
+				t.Errorf("ParseCitations(%+q, 3) = %v, want %v", text, got, want)
+			}
+		}
+	}
+}
+
 func TestBuildAnswer(t *testing.T) {
 	sources := []Source{
 		{Number: 1, EntryID: "a", Excerpt: "Hämoglobin 14,2 g/dl"},
@@ -119,7 +147,12 @@ func TestBuildAnswer(t *testing.T) {
 			}
 		}
 	}
-	// An answer with references stays as the model wrote it, in any language.
+	// A non-breaking space in the only reference: an answer, not "nothing found".
+	if a := BuildAnswer("Hb 14,2 g/dl [1,\u00A02].", sources, "de"); !a.Found || len(a.Sources) != 2 {
+		t.Errorf("non-breaking space in the reference: %+v", a)
+	}
+	// An answer whose references all have a source stays as the model wrote
+	// it, in any language.
 	if a := BuildAnswer("Your haemoglobin was 14.2 g/dl [1].", sources, "en"); !a.Found || len(a.Sources) != 1 {
 		t.Errorf("en answer = %+v", a)
 	}

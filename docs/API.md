@@ -1877,7 +1877,13 @@ Content-Type: application/json
    request.
 8. Second layer: if the answer contains no valid reference, it counts as
    "nothing found" (fixed sentence, `found: false`). An answer without
-   sources never reaches the app.
+   sources never reaches the app. Otherwise references to a number that no
+   source has leave the text: a list keeps its valid numbers (`[1, 4]`
+   with 3 sources becomes `[1]`), and a reference without a valid number is
+   removed where the text around it cannot read differently afterwards
+   (`14,2 [4].` becomes `14,2.`). Everywhere else it stays as the model
+   wrote it, e.g. in `12 [4]34`, so a reference without a source can still
+   be in the text. The app shows it as plain text, not as a link.
 
 **While the search index is being rebuilt**, questions do not work. The
 backend answers `503 MODEL_UNAVAILABLE` with the message „Die Suche wird
@@ -1890,7 +1896,7 @@ meanwhile.
 
 `sources` only contains the chunks the answer actually refers to. The
 numbers `number` are not necessarily without gaps (e.g. only `1` and `3`);
-they always match the references in the text.
+every one of them is referenced in the text.
 
 The answer is based on `fullText`. Corrections to `facts` do not change it.
 
@@ -4413,6 +4419,27 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-22: References without a source in answers
+
+[3.6](#36-ask-a-question), step 8. No change for the app: no field, code or
+path is new or different.
+
+1. **Removed from `answer`:** a number that no source has. A list keeps its
+   valid numbers; a reference without any goes with the spaces before it if
+   it is followed by the end or a line break, by closing punctuation and
+   then the end, a line break or a space and a visible character that is no
+   digit, by a space and a letter, or by the next `[`.
+2. **Can stay:** everywhere else, because a value could read differently
+   without it (`12 [4]34`), and in the whole answer if removing would form
+   a reference the model did not write. The app shows such a reference as
+   plain text, as before.
+3. **Spaces in a list:** `[1, 2]` counts with every space the app accepts
+   there, also a non-breaking one. Before, a list with such a space counted
+   for the app but not for the backend: its sources were missing, or the
+   answer became "nothing found".
+
+What counts as "nothing found" is otherwise unchanged.
 
 ### 2026-12-17: Upload robustness
 
