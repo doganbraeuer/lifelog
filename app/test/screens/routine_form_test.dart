@@ -190,6 +190,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('the name counts code points, like the check and the backend', () {
+    final name = find.byKey(const ValueKey('routine-name'));
+    // One visible character, five code points.
+    const family = '👨‍👩‍👧';
+
+    testWidgets('the counter', (tester) async {
+      await openForm(tester, fastMock());
+      expect(find.text('0/60'), findsOneWidget);
+      await tester.enterText(name, family);
+      await tester.pump();
+      expect(find.text('5/60'), findsOneWidget);
+      // The backend trims the name first.
+      await tester.enterText(name, '  Vitamin D ');
+      await tester.pump();
+      expect(find.text('9/60'), findsOneWidget);
+    });
+
+    testWidgets('a name that fits into the field can be saved', (tester) async {
+      final mock = fastMock(withSampleData: false);
+      await openForm(tester, mock);
+      await tester.enterText(name, family * 13);
+      await tester.pump();
+      expect(find.text('60/60'), findsOneWidget);
+      await save(tester);
+      final routines = await mock.listRoutines(module: 'health');
+      expect(routines.single.name, family * 12);
+    });
+  });
+
   testWidgets('checks before sending: name and amount', (tester) async {
     final mock = fastMock(withSampleData: false);
     await openForm(tester, mock);

@@ -10,6 +10,7 @@ import '../l10n/routine_texts.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../widgets/amount_field.dart';
+import '../widgets/code_point_limit.dart';
 import '../widgets/time_input_dialog.dart';
 import 'routine_actions.dart';
 
@@ -29,6 +30,10 @@ const maxIntervals = {
   Frequency.daily: 365,
   Frequency.weekly: 52,
 };
+
+/// Longest name of a routine (docs/API.md 3.16 "Limits and validation"), in
+/// code points and without spaces around it.
+const maxRoutineNameLength = 60;
 
 /// „Neue Routine“ or „Routine bearbeiten“: name, optional amount and unit,
 /// schedule (hourly in a window, daily, weekly on weekdays, each every N),
@@ -64,6 +69,7 @@ enum _Part { name, amount, unit, schedule, start, end, general }
 
 class _RoutineFormScreenState extends State<RoutineFormScreen> {
   late final Routine? _old = widget.routine;
+  final _nameLimit = CodePointLimit(maxRoutineNameLength, trim: true);
   late final _name = TextEditingController(text: _old?.name ?? '');
   late var _withAmount = _old?.amount != null;
   late final _amount = AmountController(_old?.amount);
@@ -122,7 +128,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
     _errors.clear();
     final name = _name.text.trim();
     if (name.isEmpty ||
-        name.runes.length > 60 ||
+        _nameLimit.count(name) > maxRoutineNameLength ||
         RegExp(r'\p{Cc}', unicode: true).hasMatch(name)) {
       _errors[_Part.name] = (l) => l.errorFieldName;
     }
@@ -254,6 +260,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
       child: Text(text, style: theme.textTheme.titleLarge),
     );
     String? errorOf(_Part part) => _errors[part]?.call(l10n);
+    final nameLength = _nameLimit.count(_name.text);
     Widget? error(_Part part) => switch (errorOf(part)) {
       null => null,
       final text => Padding(
@@ -274,21 +281,34 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          TextField(
-            key: const ValueKey('routine-name'),
-            controller: _name,
-            enabled: !_busy,
-            style: theme.textTheme.titleLarge,
-            maxLength: 60,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: l10n.routineFormName,
-              hintText: l10n.routineFormNameHint,
-              border: const OutlineInputBorder(),
-              errorText: errorOf(_Part.name),
-              errorMaxLines: 2,
+          Semantics(
+            // `maxLength` of the field would bring a second limiter, which
+            // counts visible characters.
+            maxValueLength: maxRoutineNameLength,
+            child: TextField(
+              key: const ValueKey('routine-name'),
+              controller: _name,
+              enabled: !_busy,
+              style: theme.textTheme.titleLarge,
+              inputFormatters: [_nameLimit],
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: l10n.routineFormName,
+                counterText: '$nameLength/$maxRoutineNameLength',
+                semanticCounterText: MaterialLocalizations.of(context)
+                    .remainingTextFieldCharacterCount(
+                      (maxRoutineNameLength - nameLength).clamp(
+                        0,
+                        maxRoutineNameLength,
+                      ),
+                    ),
+                hintText: l10n.routineFormNameHint,
+                border: const OutlineInputBorder(),
+                errorText: errorOf(_Part.name),
+                errorMaxLines: 2,
+              ),
+              onChanged: (_) => setState(() => _errors.remove(_Part.name)),
             ),
-            onChanged: (_) => setState(() => _errors.remove(_Part.name)),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
