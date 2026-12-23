@@ -17,7 +17,10 @@ import '../model/transcript.dart';
 import '../model/user.dart';
 import 'api_client.dart';
 import 'api_exception.dart';
+import 'form_request.dart';
 import 'mime_type.dart';
+
+export 'form_request.dart' show FormTimeouts;
 
 /// Talks to the Go backend over HTTP (docs/API.md).
 class HttpApiClient implements ApiClient {
@@ -28,9 +31,16 @@ class HttpApiClient implements ApiClient {
   /// it is sent as `Accept-Language` with every request and read anew for
   /// each one, so a change in „Sprache“ applies from the next request on.
   /// Without it no header is sent (the backend then answers in German).
-  HttpApiClient({required String baseUrl, http.Client? client, this._language})
-    : _base = '${_withoutTrailingSlash(baseUrl.trim())}/api/v1',
-      _client = client ?? http.Client();
+  ///
+  /// [formTimeouts]: the times of an upload and a transcription; shorter
+  /// ones only in tests.
+  HttpApiClient({
+    required String baseUrl,
+    http.Client? client,
+    this._language,
+    this._formTimeouts = const FormTimeouts(),
+  }) : _base = '${_withoutTrailingSlash(baseUrl.trim())}/api/v1',
+       _client = client ?? http.Client();
 
   /// For quick calls (list, entry, correction).
   static const defaultTimeout = Duration(seconds: 20);
@@ -38,14 +48,12 @@ class HttpApiClient implements ApiClient {
   /// For questions (language model) and files (can be large).
   static const longTimeout = Duration(seconds: 60);
 
-  /// Upload: the backend needs up to about 60 s, the API asks for at least
-  /// 90 s.
-  static const uploadTimeout = Duration(seconds: 90);
+  /// Text import, sending included: the backend needs up to about 85 s, the
+  /// API asks for at least 90 s (3.1). A text is small; the upload of a file
+  /// and a transcription have [FormTimeouts].
+  static const textImportTimeout = Duration(seconds: 90);
 
-  /// Transcription: the backend has a time limit of about 120 s, the API
-  /// asks for at least 130 s (3.9).
-  static const transcriptionTimeout = Duration(seconds: 130);
-
+  final FormTimeouts _formTimeouts;
   final String _base;
   final http.Client _client;
   final String Function()? _language;
@@ -144,12 +152,12 @@ class HttpApiClient implements ApiClient {
     required String module,
     bool background = false,
   }) async {
-    final request = http.MultipartRequest('POST', _uri('/entries'))
+    final request = FormRequest('POST', _uri('/entries'))
       ..headers['Accept'] = 'application/json'
       ..headers.addAll(_authHeaders)
       ..fields['module'] = module;
     // A backend without background uploads ignores the field and answers
-    // synchronously, so the timeout stays the one of a normal upload.
+    // synchronously, so the answer may take as long as a normal upload.
     if (background) request.fields['mode'] = 'background';
     request.files.add(
       http.MultipartFile.fromBytes(
@@ -161,11 +169,12 @@ class HttpApiClient implements ApiClient {
         ),
       ),
     );
-    return _sendForm(request);
+    final response = await _sendForm(request, _formTimeouts.uploadAnswer);
+    return _read(response, Entry.fromJson);
   }
 
   @override
-  Future<Entry> importText(String text, {required String module}) {
+  Future<Entry> importText(String text, {required String module}) async {
     // Same endpoint as the upload, only the field `text` instead of `file`.
     // MultipartRequest sends form fields as UTF-8.
     final request = http.MultipartRequest('POST', _uri('/entries'))
@@ -173,17 +182,20 @@ class HttpApiClient implements ApiClient {
       ..headers.addAll(_authHeaders)
       ..fields['text'] = text
       ..fields['module'] = module;
-    return _sendForm(request);
-  }
-
-  /// Sends an upload or a text import. The backend needs up to about 60 s.
-  Future<Entry> _sendForm(http.MultipartRequest request) async {
     final response = await _send(
       () async => http.Response.fromStream(await _client.send(request)),
-      uploadTimeout,
+      textImportTimeout,
     );
     return _read(response, Entry.fromJson);
   }
+
+  /// Sends a file or a recording. The request watches its times itself:
+  /// they depend on how sending goes on.
+  Future<http.Response> _sendForm(FormRequest request, Duration answer) =>
+      _send(
+        () => request.sendWith(_client, _formTimeouts, answer: answer),
+        null,
+      );
 
   @override
   Future<Entry> correct(String id, EntryPatch patch) async {
@@ -258,7 +270,7 @@ class HttpApiClient implements ApiClient {
 
   @override
   Future<Transcript> transcribe(Uint8List bytes, String fileName) async {
-    final request = http.MultipartRequest('POST', _uri('/transcriptions'))
+    final request = FormRequest('POST', _uri('/transcriptions'))
       ..headers['Accept'] = 'application/json'
       ..headers.addAll(_authHeaders)
       ..files.add(
@@ -271,9 +283,9 @@ class HttpApiClient implements ApiClient {
           ),
         ),
       );
-    final response = await _send(
-      () async => http.Response.fromStream(await _client.send(request)),
-      transcriptionTimeout,
+    final response = await _sendForm(
+      request,
+      _formTimeouts.transcriptionAnswer,
     );
     return _read(response, Transcript.fromJson);
   }
@@ -557,10 +569,11 @@ class HttpApiClient implements ApiClient {
 
   /// Runs the request and turns network and HTTP errors into an
   /// [ApiException]. Only returns responses with status 2xx, or with a
-  /// status from [alsoAccept].
+  /// status from [alsoAccept]. Without [timeout] the request throws the
+  /// [TimeoutException] itself.
   Future<http.Response> _send(
     Future<http.Response> Function() request,
-    Duration timeout, {
+    Duration? timeout, {
     Set<int> alsoAccept = const {},
   }) async {
     const offline = ApiException(
@@ -572,7 +585,8 @@ class HttpApiClient implements ApiClient {
     );
     final http.Response response;
     try {
-      response = await request().timeout(timeout);
+      final pending = request();
+      response = await (timeout == null ? pending : pending.timeout(timeout));
     } on TimeoutException {
       throw const ApiException(
         code: ErrorCode.networkError,

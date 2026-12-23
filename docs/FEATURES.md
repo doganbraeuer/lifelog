@@ -247,8 +247,10 @@ verwenden.“; the consent allows real documents.)
   and `file_picker` (only `.pdf`). Files over 10 MB are rejected before
   uploading. Like the backend, the app recognizes the type from the first
   bytes (`api/mime_type.dart`): JPEG, PNG, HEIC, WebP (`RIFF` … `WEBP`) and
-  PDF. `POST /api/v1/entries` as multipart with `file` and `module`, HTTP
-  timeout 90 s.
+  PDF. `POST /api/v1/entries` as multipart with `file` and `module`. On a
+  slow connection the app goes on as long as something goes out; when it
+  gives up, it ends the request before it sends the file again
+  ([time limits](#time-limits)).
 - **Backend** ([API.md 3.1](API.md#31-upload-and-extract-a-file-or-text)):
   1. Check size (10 MB) and type from the content, not the file name: JPEG,
      PNG, HEIC, WebP, PDF.
@@ -459,8 +461,9 @@ after about 3 seconds; what was said is not evaluated.
   The answer is only the text (`text`, `durationSeconds`, `language` `de`,
   `engine`). **Nothing is stored**: no entry, no recording, no duplicate
   check. The app then sends the (edited) text with `POST /entries` and
-  `text`, and deletes the local recording. The app needs an HTTP timeout of
-  at least 130 s for this call.
+  `text`, and deletes the local recording. The app waits at least 130 s for
+  the answer, counted from the end of sending
+  ([time limits](#time-limits)).
 - **Formats:** M4A/MP4 (AAC, what iOS and the Flutter package `record`
   produce), 3GP, AMR, WAV, OGG, WebM, MP3, FLAC, recognized from the
   content. Recommended for the app: `record` with AAC-LC, mono, 16 kHz,
@@ -1994,13 +1997,21 @@ reports `speech` separately, without any model call.
 | Where | Limit |
 |---|---|
 | Server: reading a request / writing a response | 60 s / 150 s |
+| Server: receiving the form of an upload, a text import or a transcription | 5 min |
 | Reading with Gemini (incl. fallback reserve) | 50 s |
 | Answering a question | 45 s |
 | OCR of the original | 30 s |
 | Transcription | 120 s |
 | Delete | 30 s |
-| App: list, entry, correction / question, file / upload | 20 s / 60 s / 90 s |
-| App: transcription (required by API.md) | at least 130 s |
+| App: list, entry, correction / question, file | 20 s / 60 s |
+| App: text import, sending and answer together | 90 s |
+| App: sending an upload or a recording | 90 s without progress |
+| App: answer to an upload / a transcription, after sending | 150 s / 190 s |
+| App: upload / transcription in all | 5 min for sending plus the time for the answer |
+
+The API asks the app to wait at least 90 s for an upload and 130 s for a
+transcription. The app adds 60 s, because the phone takes the last part of
+a file before it has sent it.
 
 ### In the app
 

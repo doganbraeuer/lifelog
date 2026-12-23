@@ -565,7 +565,7 @@ void main() {
 
     test('timeout of at least 130 s (API 3.9)', () {
       expect(
-        HttpApiClient.transcriptionTimeout,
+        const FormTimeouts().transcriptionAnswer,
         greaterThanOrEqualTo(const Duration(seconds: 130)),
       );
     });
