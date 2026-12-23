@@ -1,8 +1,10 @@
 # Continuous integration: checks every pull request and every push to main.
-# Backend: formatting, go vet, unit tests. App: generated localizations,
-# no UI texts in the code, flutter analyze, flutter test.
+# Backend: formatting, go vet, unit tests, and the store's integration tests
+# against a MongoDB in a container. App: generated localizations, no UI
+# texts in the code, flutter analyze, flutter test.
 # CI uses no secrets: live tests (Gemini, Atlas, whisper) skip themselves
-# without their environment variables, exactly as on a developer machine.
+# without their environment variables, exactly as on a developer machine; the
+# MongoDB of the integration tests exists only during its job.
 name: CI
 
 on:
@@ -15,9 +17,11 @@ on:
 permissions:
   contents: read
 
-# A new push to the same branch cancels the run for the older commit.
+# A new push to a pull request cancels the run for its older commit. Every
+# run on main has a group of its own (its run ID): each merge is checked to
+# the end, also when the next one follows at once.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -58,10 +62,89 @@ jobs:
       - name: go test
         run: go test ./...
       # The upload worker runs in a goroutine of its own, and its tests run
-      # it next to requests. The race detector needs cgo (gcc), which the
-      # runner has and Dylan's Windows PC does not.
-      - name: go test -race (services)
-        run: go test -race ./internal/service/...
+      # it next to requests; all requests share the counters of failed logins.
+      # The race detector needs cgo (gcc), which the runner has and Dylan's
+      # Windows PC does not.
+      - name: go test -race (services, login, API)
+        run: go test -race ./internal/service/... ./internal/auth/... ./internal/api/...
+
+  # The store's integration tests against a MongoDB of their own, which only
+  # lives as long as this job. TestIntegration_VectorSearch needs a search
+  # index of Atlas and stays a test for the developer machine.
+  backend-mongodb:
+    name: Backend (MongoDB)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      # A replica set with one member, because the store uses transactions
+      # (SaveCheck) and a single server has none. A service container cannot
+      # get the argument --replSet, hence docker run. The port is only open
+      # on the runner itself, so the server needs no password.
+      # - 8.0 is the version Atlas runs on free clusters. Not older than
+      #   8.0.37: those exit at once on the runner's kernel (Ubuntu's 7.0.0).
+      # - GLIBC_TUNABLES: mongod then does without the kernel feature (rseq)
+      #   behind that, so it also starts on a kernel without the repair.
+      # - ttlMonitorEnabled=false: the tests store sessions with fixed dates
+      #   that have passed; MongoDB must not delete them during a test.
+      - name: Start MongoDB
+        env:
+          MONGO_IMAGE: mongo@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c # 8.0.40
+        run: |
+          uname -r
+          docker run --detach --name mongodb \
+            --publish 127.0.0.1:27017:27017 \
+            --env GLIBC_TUNABLES=glibc.pthread.rseq=1 \
+            "$MONGO_IMAGE" \
+            --replSet rs0 --bind_ip_all --setParameter ttlMonitorEnabled=false
+          SECONDS=0
+          until timeout 15 docker exec mongodb mongosh --quiet --eval '
+            try { rs.status() } catch (e) {
+              rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] })
+            }
+            quit(db.hello().isWritablePrimary ? 0 : 1)'
+          do
+            if [ "$SECONDS" -ge 90 ]; then
+              echo "::error::MongoDB is not primary after $SECONDS seconds, its log follows"
+              docker logs --tail 200 mongodb
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "MongoDB is primary after $SECONDS seconds"
+      # Without LIFELOG_MONGO_TEST every test skips itself and go test still
+      # succeeds. Therefore the step counts: a skipped test, or none that
+      # passed, fails the job.
+      - name: Store integration tests
+        env:
+          LIFELOG_MONGO_TEST: "1"
+          MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+          MONGODB_DB: lifelog_ci
+          # The configuration asks for a value; the store calls no model.
+          GEMINI_API_KEY: not-a-key
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/store-integration.txt"
+          go test ./internal/store/ -run Integration -skip TestIntegration_VectorSearch -v -count=1 | tee "$log"
+          passed="$(grep -c '^--- PASS: ' "$log" || true)"
+          skipped="$(grep -c '^ *--- SKIP: ' "$log" || true)"
+          echo "store integration tests: $passed passed, $skipped skipped"
+          if [ "$passed" -eq 0 ] || [ "$skipped" -ne 0 ]; then
+            echo "::error::store integration tests: $passed passed, $skipped skipped; expected some passed and none skipped"
+            exit 1
+          fi
+      - name: Log of MongoDB
+        if: failure()
+        run: docker logs --tail 200 mongodb
 
   app:
     name: App (Flutter)

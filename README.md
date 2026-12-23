@@ -21,7 +21,8 @@ the template is `.env.example`. All test and demo data is synthetic.
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) checks every pull
 request and every push to `main`: `gofmt`, `go vet` and `go test` for the
-backend, `flutter analyze` and `flutter test` for the app. CI uses no
+backend, its store integration tests against a MongoDB in a container,
+`flutter analyze` and `flutter test` for the app. CI uses no
 secrets; live tests against Gemini, Atlas or whisper skip themselves there,
 as they do locally without their environment variables. A pull request is
 merged only when CI is green.
