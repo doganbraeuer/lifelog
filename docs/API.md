@@ -708,8 +708,17 @@ all three sources):
    common other spelling: `µg/l` = `ng/ml`, `G/l` = `x10^9/l` …) must be
    in that row, before or after the value, not after a reference label;
    if that part of the row holds several different units
-   (`HbA1c 5,4 % 36 mmol/mol`), right next to the value. The row of the
-   name (since 2026-12-17):
+   (`HbA1c 5,4 % 36 mmol/mol`), right next to the value.
+
+   The lab's mark must fit too: a `flag` the model read must stand in the
+   row after the name, and a letter mark (`H`, `L`, `*`, `!`, arrows) right
+   after the value or its unit must have been read; otherwise the fact is
+   not confirmed. This does not count for a fact whose `value` or `unit`
+   the user corrected (since 2026-12-23): `flag` cannot be corrected
+   ([3.5](#35-correct-recognized-values)), so it would keep the right value
+   unconfirmed. Everything else of this rule stays.
+
+   The row of the name (since 2026-12-17):
    - The words of the `name` stand in the row in order, from the first
      on; a lone dash between two of them does not count
      (`LDL-Cholesterin – direkt` for `LDL Cholesterin direkt`), no other
@@ -4533,7 +4542,7 @@ Collected with the proposal
 
 ## 5. Changes
 
-### 2026-12-23: Lone dash before a value that is often negative
+### 2026-12-23: Values that are often negative, corrected values with a mark
 
 Facts in a file ([verification](#verification), rule 4). No change for the
 app: no field, code or path is new or different. Stored verifications
@@ -4553,6 +4562,11 @@ change only when an entry is corrected or checked again.
    unclear dash.
 3. **Dash characters:** `―` (U+2015) and `─` (U+2500) count as a dash like
    `–`, for every name: `―2` is `-2`, and `70 ― 100` is a range.
+4. **Corrected value next to the lab's mark:** the mark no longer keeps a
+   fact unconfirmed whose `value` or `unit` the user corrected. Before, a
+   value corrected to what the document says stayed
+   `corrected_unconfirmed` if the model had missed the printed `H`, or had
+   read one that is not printed, and nothing the user could change helped.
 
 ### 2026-12-22: Why an entry needs a review
 

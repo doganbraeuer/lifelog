@@ -241,7 +241,7 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 		var all []match
 		signOpen := false
 		if d.nameRow {
-			all = d.findFactNameRow(f)
+			all = d.findFactNameRow(f, corrected(e, "facts."+f.ID))
 			signOpen = len(all) == 0 && v.CrossCheck.agreed("facts."+f.ID) && d.missReason(f) == MissSign
 		} else {
 			all = d.findFact(f)

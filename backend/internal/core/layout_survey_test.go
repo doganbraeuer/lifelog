@@ -134,7 +134,7 @@ func TestLayoutSurvey(t *testing.T) {
 		reasons := map[string]int{}
 		var examples []string
 		for i, f := range facts {
-			if len(d.findFactNameRow(f)) > 0 {
+			if len(d.findFactNameRow(f, false)) > 0 {
 				strict++
 			}
 			// The old rule directly: Verify uses the strict one since #47.
@@ -171,7 +171,7 @@ func TestNameRowRule_AllLayouts(t *testing.T) {
 	for _, l := range surveyLayouts {
 		d := surveyDocument(surveyLines(l)...)
 		for i, r := range surveyRows {
-			if len(d.findFactNameRow(surveyFact(i, r, r.value))) == 0 {
+			if len(d.findFactNameRow(surveyFact(i, r, r.value), false)) == 0 {
 				t.Errorf("%s: %s %s %s not confirmed", l.name, r.name, r.value, r.unit)
 			}
 		}
@@ -188,7 +188,7 @@ func TestNameRowRule_RejectsReferenceBound(t *testing.T) {
 			if normalizeKey(wrong) == normalizeKey(r.value) {
 				continue // CRP <0,5: the bound is the result
 			}
-			if len(d.findFactNameRow(surveyFact(i, r, wrong))) > 0 {
+			if len(d.findFactNameRow(surveyFact(i, r, wrong), false)) > 0 {
 				t.Errorf("%s: %s confirmed with reference bound %s", l.name, r.name, wrong)
 			}
 		}
@@ -235,7 +235,7 @@ func TestNameRowRule_Cases(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d := surveyDocument(tt.line)
-			if got := len(d.findFactNameRow(tt.fact)) > 0; got != tt.want {
+			if got := len(d.findFactNameRow(tt.fact, false)) > 0; got != tt.want {
 				t.Errorf("findFactNameRow(%q in %q) = %v, want %v", tt.fact.Value, tt.line, got, tt.want)
 			}
 		})
@@ -307,7 +307,7 @@ func TestNameRowRule_NeighbourRows(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d := surveyDocument(tt.lines...)
-			if got := len(d.findFactNameRow(tt.fact)) > 0; got != tt.want {
+			if got := len(d.findFactNameRow(tt.fact, false)) > 0; got != tt.want {
 				t.Errorf("findFactNameRow(%q %q in %q) = %v, want %v", tt.fact.Name, tt.fact.Value, tt.lines, got, tt.want)
 			}
 		})

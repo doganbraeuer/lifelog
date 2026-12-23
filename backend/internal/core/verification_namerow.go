@@ -109,7 +109,11 @@ import (
 //     Labor markiert" that nobody printed). And if the model read no flag
 //     but a letter mark ("H", "L", "*", "↑") stands right after the value
 //     or its unit, the model missed it: unconfirmed too. "+" and "-" are
-//     not checked here (on a urine strip they are the values).
+//     not checked here (on a urine strip they are the values). Skipped for a
+//     fact whose value or unit the user corrected: the user cannot correct
+//     the mark, so a mark the model read wrong would keep the fact
+//     unconfirmed for good. That includes a correction of only the unit,
+//     although the value is then still the one the model read.
 //
 // Name words compare normalized (normalizeWord: case, Unicode forms), and
 // a hyphenated word in the document matches them ("LDL-Cholesterin" for
@@ -186,8 +190,9 @@ func knownUnitGroups() [][]string {
 }
 
 // findFactNameRow returns the matches of the fact by the strict rule,
-// in reading order; nil if it is not confirmed.
-func (d *document) findFactNameRow(f Fact) []match {
+// in reading order; nil if it is not confirmed. corrected: the user
+// corrected its value or unit (rule 4 is skipped).
+func (d *document) findFactNameRow(f Fact, corrected bool) []match {
 	value := normalizeKey(f.Value)
 	if value == "" {
 		return nil
@@ -206,7 +211,7 @@ func (d *document) findFactNameRow(f Fact) []match {
 		case !ok:
 		case together || len(units) == 0:
 			// Written together ("14,2g/dl"), or no unit to look for.
-			if d.flagFits(p.end, m, m, f.Flag) {
+			if corrected || d.flagFits(p.end, m, m, f.Flag) {
 				out = append(out, m)
 			}
 		case d.unitFits(m, units, r.stop):
@@ -216,7 +221,7 @@ func (d *document) findFactNameRow(f Fact) []match {
 			if u, ok := d.unitAfter(m, units, r.stop); ok {
 				full.last = u.last
 			}
-			if d.flagFits(p.end, m, full, f.Flag) {
+			if corrected || d.flagFits(p.end, m, full, f.Flag) {
 				out = append(out, full)
 			}
 		}
@@ -1017,8 +1022,9 @@ func numberStart(key string) bool {
 }
 
 // timeWords follow a number that belongs to a name ("Glukose 60 min").
-// Not "h": after a number it is mostly the lab's mark (high), and rule 4
-// already keeps "Glukose 2 h" from confirming 2.
+// Not "h": after a number it is mostly the lab's mark (high). In "Glukose
+// 2 h 155" rule 4 keeps a 2 that was read without a mark unconfirmed, but not
+// a fact whose value or unit the user corrected: then 2 is confirmed.
 var timeWords = map[string]bool{"min": true, "std": true, "stunden": true}
 
 // timeQualified: token k is a number without a letter in it (no unit
@@ -1105,7 +1111,7 @@ func FactMissReasons(e Entry, r OCRResult) map[string]int {
 		return out
 	}
 	for _, f := range e.Facts {
-		if normalizeKey(f.Value) == "" || len(d.findFactNameRow(f)) > 0 {
+		if normalizeKey(f.Value) == "" || len(d.findFactNameRow(f, corrected(e, "facts."+f.ID))) > 0 {
 			continue
 		}
 		out[d.missReason(f)]++

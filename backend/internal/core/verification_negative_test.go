@@ -214,7 +214,7 @@ func TestNegativeNames_SurveyRowsKeepTheDash(t *testing.T) {
 			}
 			dashed := r
 			dashed.value = "- " + r.value
-			if d := surveyDocument(l.line(dashed)); len(d.findFactNameRow(surveyFact(i, r, r.value))) == 0 {
+			if d := surveyDocument(l.line(dashed)); len(d.findFactNameRow(surveyFact(i, r, r.value), false)) == 0 {
 				t.Errorf("%s: %q does not confirm %s", l.name, l.line(dashed), r.value)
 			}
 		}
