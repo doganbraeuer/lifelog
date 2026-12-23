@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"lifelog/backend/internal/core"
@@ -70,6 +71,35 @@ func TestSecond_PhotoBothAgreeNoReview(t *testing.T) {
 	}
 	if got := s.store.entries[0].Verification.CrossCheck; got == nil {
 		t.Error("stored entry lost the cross-check")
+	}
+}
+
+// Both models read the same number after a lone dash of a value that is often
+// negative. Nobody can tell whether the dash is a minus, so the photo needs a
+// review for this field, whichever sign they read.
+func TestSecond_PhotoUnclearSignNeedsReview(t *testing.T) {
+	for _, value := range []string{"2", "-2"} {
+		x := correctExtraction()
+		x.Facts = append(x.Facts, core.ExtractedFact{Name: "Basenüberschuss", Value: value, Unit: ptr("mmol/l")})
+		s := newSetup()
+		s.reader.Extraction = x
+		s.ocr.Result = ocrResult("Labor Muster GmbH\nBefund vom 14.10.2026\nHämoglobin 14,2 g/dl\nCRP <0,5 mg/l\nBasenüberschuss - 2 mmol/l")
+		s = withSecond(s, &fake.Reader{Extraction: x})
+		e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v := e.Verification
+		if v.CrossCheck == nil || len(v.CrossCheck.Agreed) != 5 {
+			t.Fatalf("%s: crossCheck = %+v, want all 5 fields agreed", value, v.CrossCheck)
+		}
+		if got := fieldStatus(t, v, "facts.f3"); got != core.FieldUnconfirmed || fieldSource(t, v, "facts.f3") != "" {
+			t.Errorf("%s: %s from %q, want unconfirmed", value, got, fieldSource(t, v, "facts.f3"))
+		}
+		want := []core.ReviewReason{{Reason: core.ReviewNotFound, Field: "facts.f3"}}
+		if got := core.ReviewReasons(e); !slices.Equal(got, want) {
+			t.Errorf("%s: review reasons %v, want %v", value, got, want)
+		}
 	}
 }
 

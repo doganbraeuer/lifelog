@@ -356,6 +356,12 @@ func TestFactMissReasons(t *testing.T) {
 		{"unit missing", []string{"Hämoglobin 14,2"}, Fact{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, MissUnitInRow},
 		{"two units", []string{"HbA1c 5,4 % 36 mmol/mol"}, Fact{Name: "HbA1c", Value: "5,4", Unit: ptr("mmol/mol")}, MissUnitNextToValue},
 		{"flag", []string{"Kalium 5,4 H mmol/l"}, Fact{Name: "Kalium", Value: "5,4", Unit: ptr("mmol/l")}, MissFlag},
+		// A minus or a separator: both readings of the number have this reason.
+		{"lone dash, number", []string{"Basenüberschuss - 2 mmol/l"}, Fact{Name: "Basenüberschuss", Value: "2", Unit: ptr("mmol/l")}, MissSign},
+		{"lone dash, negative number", []string{"Basenüberschuss - 2 mmol/l"}, Fact{Name: "Basenüberschuss", Value: "-2", Unit: ptr("mmol/l")}, MissSign},
+		{"lone dash before a word", []string{"Basenüberschuss - ca. 2 mmol/l"}, Fact{Name: "Basenüberschuss", Value: "2", Unit: ptr("mmol/l")}, MissSign},
+		{"word minus, number with a plus", []string{"Basenüberschuss minus 2 mmol/l"}, Fact{Name: "Basenüberschuss", Value: "+2", Unit: ptr("mmol/l")}, MissSign},
+		{"lone dash, another number first", []string{"Basenüberschuss - 2 3 mmol/l"}, Fact{Name: "Basenüberschuss", Value: "3", Unit: ptr("mmol/l")}, MissOtherFirst},
 		// The value of the neighbouring row, and a name in several rows with
 		// different values.
 		{"neighbour row", []string{"Bilirubin gesamt 0,8 mg/dl", "Bilirubin direkt 0,2 mg/dl"}, Fact{Name: "Bilirubin gesamt", Value: "0,2", Unit: ptr("mg/dl")}, MissNextRow},
