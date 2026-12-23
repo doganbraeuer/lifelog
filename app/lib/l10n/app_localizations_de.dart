@@ -788,6 +788,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Dienst ist gerade nicht erreichbar. Bitte versuche es später noch einmal.';
 
   @override
+  String get errorUploadTimeout =>
+      'Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen.';
+
+  @override
   String get errorEntryUnreadable =>
       'Darauf ist kein lesbares Dokument zu erkennen. Versuche es mit einem schärferen Foto.';
 

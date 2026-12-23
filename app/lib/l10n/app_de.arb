@@ -205,6 +205,7 @@
   "errorInternal": "Da ist im Backend etwas schiefgegangen. Bitte versuche es später noch einmal.",
   "errorExtractionFailed": "Das Dokument konnte nicht ausgelesen werden. Bitte versuche es noch einmal.",
   "errorModelUnavailable": "Der Dienst ist gerade nicht erreichbar. Bitte versuche es später noch einmal.",
+  "errorUploadTimeout": "Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen.",
   "errorEntryUnreadable": "Darauf ist kein lesbares Dokument zu erkennen. Versuche es mit einem schärferen Foto.",
   "errorEntryModelUnavailable": "Die Texterkennung ist gerade nicht erreichbar. Bitte versuche es später noch einmal.",
   "errorEntryNotReadyProcessing": "Dieser Eintrag wird noch verarbeitet.",

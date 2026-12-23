@@ -132,6 +132,7 @@ class _UploadScreenState extends State<UploadScreen> {
     ErrorCode.internalError,
     ErrorCode.extractionFailed,
     ErrorCode.modelUnavailable,
+    ErrorCode.uploadTimeout,
     ErrorCode.unexpectedResponse,
   };
 

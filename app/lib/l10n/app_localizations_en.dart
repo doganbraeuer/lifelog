@@ -785,6 +785,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This service isn\'t available right now. Please try again later.';
 
   @override
+  String get errorUploadTimeout => 'Sending took too long. Please try again.';
+
+  @override
   String get errorEntryUnreadable =>
       'No readable document found. Try a sharper photo.';
 

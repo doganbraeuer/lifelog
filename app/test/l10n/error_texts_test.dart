@@ -134,6 +134,12 @@ void main() {
         'No speech can be heard in the recording.',
       ),
       (
+        ErrorCode.uploadTimeout,
+        <String, dynamic>{},
+        'Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen.',
+        'Sending took too long. Please try again.',
+      ),
+      (
         ErrorCode.unauthorized,
         <String, dynamic>{},
         'Bitte melde dich an.',

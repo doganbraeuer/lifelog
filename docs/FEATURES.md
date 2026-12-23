@@ -438,9 +438,10 @@ opens:
   länger als 5 Minuten. Bitte kürzer sprechen oder aufteilen.“ The
   recording is deleted, as a second try would fail the same way, and the
   field comes back.
-- Temporary errors (no connection, server error, speech recognition not
-  reachable, unexpected answer): the message plus „Erneut versuchen“, which
-  sends the same recording again without speaking again, and „Verwerfen“.
+- Temporary errors (no connection, sending took too long, server error,
+  speech recognition not reachable, unexpected answer): the message plus
+  „Erneut versuchen“, which sends the same recording again without speaking
+  again, and „Verwerfen“.
 - The phone cannot start or save the recording (`RECORDING_FAILED`): „Die
   Aufnahme konnte nicht gestartet werden. Bitte noch einmal versuchen.“ or
   „Die Aufnahme konnte nicht gespeichert werden. Bitte noch einmal

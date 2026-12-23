@@ -1274,6 +1274,12 @@ abstract class AppLocalizations {
   /// **'This service isn\'t available right now. Please try again later.'**
   String get errorModelUnavailable;
 
+  /// Error message when a file, a text or a recording did not reach the server in time because the connection is slow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending took too long. Please try again.'**
+  String get errorUploadTimeout;
+
   /// Reason of a failed entry in the timeline and the entry view: no readable document on the photo or in the file.
   ///
   /// In en, this message translates to:

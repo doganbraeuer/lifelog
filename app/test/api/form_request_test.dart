@@ -476,7 +476,7 @@ void main() {
     for (final (status, code) in [
       (401, ErrorCode.unauthorized),
       (413, ErrorCode.fileTooLarge),
-      (503, 'UPLOAD_TIMEOUT'),
+      (503, ErrorCode.uploadTimeout),
     ]) {
       final json = {
         'error': {'code': code, 'message': 'Test', 'details': {}},

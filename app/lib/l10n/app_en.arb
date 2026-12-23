@@ -1367,6 +1367,10 @@
   "@errorModelUnavailable": {
     "description": "Error message when text recognition, search or speech recognition of the server is not available for the moment."
   },
+  "errorUploadTimeout": "Sending took too long. Please try again.",
+  "@errorUploadTimeout": {
+    "description": "Error message when a file, a text or a recording did not reach the server in time because the connection is slow."
+  },
   "errorEntryUnreadable": "No readable document found. Try a sharper photo.",
   "@errorEntryUnreadable": {
     "description": "Reason of a failed entry in the timeline and the entry view: no readable document on the photo or in the file."

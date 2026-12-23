@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock/mock_data.dart' show sampleCount, sampleData;
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/model/server_status.dart';
+import 'package:lifelog/model/transcript.dart';
 import 'package:lifelog/screens/entry_screen.dart';
 import 'package:lifelog/screens/modules_screen.dart';
 
@@ -119,6 +122,29 @@ class _StatusFailsMock extends MockApiClient {
     code: ErrorCode.networkError,
     message: 'Keine Verbindung zum Server.',
   );
+}
+
+/// The recording does not reach the server in time while [slow].
+class _SlowConnectionMock extends MockApiClient {
+  _SlowConnectionMock()
+    : super(
+        delay: Duration.zero,
+        uploadDelay: Duration.zero,
+        transcriptionDelay: Duration.zero,
+      );
+
+  var slow = true;
+
+  @override
+  Future<Transcript> transcribe(Uint8List bytes, String fileName) async {
+    if (!slow) return super.transcribe(bytes, fileName);
+    throw const ApiException(
+      httpStatus: 503,
+      code: ErrorCode.uploadTimeout,
+      message:
+          'Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen.',
+    );
+  }
 }
 
 void main() {
@@ -480,6 +506,31 @@ void main() {
 
     expect(recorder.hasFile, isFalse);
     expect(find.textContaining('nicht erreichbar'), findsNothing);
+    expect(fieldController(tester).text, transcript);
+  });
+
+  testWidgets('sending took too long (UPLOAD_TIMEOUT): recording kept, retry '
+      'works', (tester) async {
+    final mock = _SlowConnectionMock();
+    final recorder = FakeVoiceRecorder();
+    await goToText(tester, mock, recorder);
+
+    await startRecording(tester);
+    await stopAndTranscribe(tester);
+
+    expect(
+      find.text(
+        'Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen.',
+      ),
+      findsOneWidget,
+    );
+    expect(recorder.hasFile, isTrue);
+
+    mock.slow = false;
+    await tester.tap(find.text('Erneut versuchen'));
+    await tester.pumpAndSettle();
+
+    expect(recorder.hasFile, isFalse);
     expect(fieldController(tester).text, transcript);
   });
 

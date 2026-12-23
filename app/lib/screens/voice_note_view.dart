@@ -21,6 +21,7 @@ const _retryable = {
   ErrorCode.networkError,
   ErrorCode.internalError,
   ErrorCode.modelUnavailable,
+  ErrorCode.uploadTimeout,
   ErrorCode.unexpectedResponse,
 };
 

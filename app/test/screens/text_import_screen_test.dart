@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_client.dart' show maxTextLength;
+import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock/mock_data.dart' show sampleCount;
 import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/screens/entry_screen.dart';
 import 'package:lifelog/screens/original_file_screen.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
@@ -36,6 +38,21 @@ Future<void> openTextField(WidgetTester tester, MockApiClient mock) async {
 
 FilledButton button(WidgetTester tester, Finder finder) =>
     tester.widget<FilledButton>(finder);
+
+/// The text does not reach the server in time.
+class _SlowConnectionMock extends MockApiClient {
+  _SlowConnectionMock() : super(delay: Duration.zero);
+
+  @override
+  Future<Entry> importText(String text, {required String module}) async =>
+      throw const ApiException(
+        httpStatus: 503,
+        code: ErrorCode.uploadTimeout,
+        message:
+            'Die Übertragung hat zu lange gedauert. Bitte noch einmal '
+            'versuchen.',
+      );
+}
 
 void main() {
   testWidgets('import is only possible with text', (tester) async {
@@ -263,6 +280,30 @@ void main() {
     await tester.tap(importButton());
     await tester.pumpAndSettle();
     expect(find.byType(EntryScreen), findsOneWidget);
+  });
+
+  testWidgets('sending took too long (UPLOAD_TIMEOUT): „Erneut versuchen“, '
+      'text stays', (tester) async {
+    await openTextField(tester, _SlowConnectionMock());
+    await tester.enterText(textField(), 'Notiz vom Arzt');
+    await tester.pump();
+    await tester.tap(importButton());
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(FilledButton, 'Erneut versuchen'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<TextField>(textField()).controller!.text,
+      'Notiz vom Arzt',
+    );
   });
 
   testWidgets('retryable error: „Erneut versuchen“, text stays', (
