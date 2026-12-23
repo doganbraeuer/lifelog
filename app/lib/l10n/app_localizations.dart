@@ -3332,6 +3332,12 @@ abstract class AppLocalizations {
   /// **'{fileName}: already uploaded, failed – try again in the timeline'**
   String uploadNoticeDuplicateFailed(String fileName);
 
+  /// Upload page, a line on the card of the files being sent: files were waiting on the phone to be sent, but the list that names them cannot be read any more, so they were deleted without being sent. Their names are not known.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The list of waiting files was damaged. 1 file wasn\'t sent. Please choose it again.} other{The list of waiting files was damaged. {count} files weren\'t sent. Please choose them again.}}'**
+  String uploadNoticeListLost(int count);
+
   /// Upload page, voice note: one line below the running time while the microphone records. The 5 is the fixed limit of a recording (maxRecordingSeconds in the code); a test checks it. Keep the middle dot or use the separator usual in your language.
   ///
   /// In en, this message translates to:

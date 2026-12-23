@@ -66,6 +66,9 @@ enum QueueNoticeKind {
 
   /// Rejected or unreadable; it is out of the queue.
   notPossible,
+
+  /// Files of a list that cannot be read ([QueueNotice.listLost]).
+  listLost,
 }
 
 /// Why a file got a line under the queue card instead of simply being sent.
@@ -90,7 +93,10 @@ enum QueueNoticeReason {
   duplicateProcessing,
 
   /// `409 DUPLICATE`, reading the existing entry failed.
-  duplicateFailed;
+  duplicateFailed,
+
+  /// The list of waiting files is damaged, its copies are deleted.
+  listLost;
 
   QueueNoticeKind get kind => switch (this) {
     duplicate ||
@@ -100,6 +106,7 @@ enum QueueNoticeReason {
     tooLarge ||
     notStored ||
     rejected => QueueNoticeKind.notPossible,
+    listLost => QueueNoticeKind.listLost,
   };
 }
 
@@ -113,10 +120,25 @@ class QueueNotice {
     required this.fileName,
     this.error,
     this.entryId,
-  }) : assert((reason == QueueNoticeReason.rejected) == (error != null));
+  }) : assert((reason == QueueNoticeReason.rejected) == (error != null)),
+       assert(reason != QueueNoticeReason.listLost),
+       count = 1;
+
+  /// The list was damaged and [count] files were waiting. Nobody knows
+  /// their names any more, and they do not count as files of the batch.
+  const QueueNotice.listLost(this.count)
+    : reason = QueueNoticeReason.listLost,
+      fileName = '',
+      error = null,
+      entryId = null;
 
   final QueueNoticeReason reason;
+
+  /// Empty for [QueueNoticeReason.listLost].
   final String fileName;
+
+  /// How many files the line is about.
+  final int count;
 
   /// The server's error for [QueueNoticeReason.rejected]; its text comes
   /// from error_texts.dart when the line is shown.
@@ -153,6 +175,7 @@ class QueueNotice {
     QueueNoticeReason.duplicateFailed => l.uploadNoticeDuplicateFailed(
       fileName,
     ),
+    QueueNoticeReason.listLost => l.uploadNoticeListLost(count),
   };
 }
 
@@ -239,6 +262,10 @@ class UploadQueue extends ChangeNotifier {
   Future<void> _saving = Future.value();
   Future<void>? _loading;
 
+  /// `queue.json` could not be read. It may still name every copy, so it is
+  /// not written before [add] has tried to read it again.
+  var _listUnread = false;
+
   /// Files still waiting, the next one first.
   List<QueueItem> get items => List.unmodifiable(_items);
 
@@ -276,17 +303,26 @@ class UploadQueue extends ChangeNotifier {
     _active = true;
     if (_userId != userId) {
       _userId = userId;
-      _loading = _load(userId, generation);
+      _startLoading(userId, generation);
     }
     if (_loading case final loading?) {
-      try {
-        await loading;
-      } finally {
-        if (identical(_loading, loading)) _loading = null;
-      }
+      await loading;
       if (generation != _generation || _userId != userId) return;
     }
     _send();
+  }
+
+  /// [_loading] is set until the list is loaded.
+  Future<void> _startLoading(
+    String userId,
+    int generation, {
+    bool again = false,
+  }) {
+    late final Future<void> loading;
+    loading = _load(userId, generation, again: again).whenComplete(() {
+      if (identical(_loading, loading)) _loading = null;
+    });
+    return _loading = loading;
   }
 
   /// The session is not ready (e.g. a new password is demanded): stop
@@ -313,6 +349,7 @@ class UploadQueue extends ChangeNotifier {
     suspend();
     _userId = null;
     _loading = null;
+    _listUnread = false;
     _items.clear();
     _resetBatch();
     _sending = false;
@@ -346,13 +383,15 @@ class UploadQueue extends ChangeNotifier {
   /// copied; a line says so.
   Future<void> add(List<PickedFile> files, {required String module}) async {
     final generation = _generation;
-    // A copy written during startup could look like an orphan.
-    if (_loading case final loading?) {
-      await loading;
+    // A finished batch makes room for a new one; what the list still being
+    // loaded brings along stays, nobody has seen it yet.
+    if (_loading == null && _items.isEmpty) _resetBatch();
+    // The list has to be known before it is written again, and a copy
+    // written during startup could look like an orphan.
+    while (_loading != null || _listUnread) {
+      await (_loading ?? _startLoading(_userId!, generation, again: true));
       if (generation != _generation) return;
     }
-    // A finished batch makes room for a new one.
-    if (_items.isEmpty) _resetBatch();
     for (final file in files) {
       Uint8List bytes;
       try {
@@ -561,9 +600,16 @@ class UploadQueue extends ChangeNotifier {
   @visibleForTesting
   Future<void> get saved => _saving;
 
-  Future<void> _load(String userId, int generation) async {
+  /// Reads the list and adds its files to the queue. If it cannot be read,
+  /// it stays as it is, unless this was tried [again] before a new file.
+  Future<void> _load(
+    String userId,
+    int generation, {
+    required bool again,
+  }) async {
     bool isCurrent() => generation == _generation && _userId == userId;
 
+    _listUnread = false;
     _items.clear();
     _resetBatch();
     await _saving;
@@ -572,7 +618,9 @@ class UploadQueue extends ChangeNotifier {
     try {
       text = await _storage.readIndex();
     } catch (_) {
-      // An unreadable index may still reference every copy.
+      if (!isCurrent()) return;
+      if (again) return _dropList(isCurrent);
+      _listUnread = true;
       return;
     }
     if (!isCurrent()) return;
@@ -585,7 +633,7 @@ class UploadQueue extends ChangeNotifier {
       final json = text == null
           ? {'userId': userId}
           : jsonDecode(text) as Map<String, dynamic>;
-      if (json['userId'] != userId) {
+      if (json['userId'] as String != userId) {
         await _clearStorage();
         return;
       }
@@ -598,9 +646,9 @@ class UploadQueue extends ChangeNotifier {
       legacy = json['legacy'] as bool? ?? false;
       lastEntryId = json['lastEntryId'] as String?;
     } on FormatException {
-      return _clearStorage();
+      return _dropList(isCurrent);
     } on TypeError {
-      return _clearStorage();
+      return _dropList(isCurrent);
     }
     Set<String>? copies;
     try {
@@ -639,5 +687,23 @@ class UploadQueue extends ChangeNotifier {
     _lastEntryId = lastEntryId;
     if (_items.length != items.length) _persist();
     notifyListeners();
+  }
+
+  /// The list is damaged. Without it nobody knows the name and the module of
+  /// a copy and, above all, whose it is, and a health document must not get
+  /// into another account: every copy is deleted, and a line says how many.
+  Future<void> _dropList(bool Function() isCurrent) async {
+    var count = 0;
+    try {
+      count = (await _storage.listCopies()).length;
+    } catch (_) {
+      // Then the number is unknown, and there is no line.
+    }
+    if (!isCurrent()) return;
+    if (count > 0) {
+      _notices.add(QueueNotice.listLost(count));
+      notifyListeners();
+    }
+    await _clearStorage();
   }
 }

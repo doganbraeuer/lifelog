@@ -71,6 +71,7 @@ Future<void> showTab(
   MockApiClient? mock,
   FakeFileChooser? chooser,
   FakeVoiceRecorder? recorder,
+  MemoryQueueStorage? queueStorage,
 }) async {
   turnOffAnimations(tester);
   await tester.pumpWidget(
@@ -78,6 +79,7 @@ Future<void> showTab(
       mock ?? fastMock(),
       chooser: chooser,
       recorder: recorder,
+      queueStorage: queueStorage,
       displaySettingsStore: MemoryDisplaySettingsStore(
         jsonEncode({'iconSize': 'normal', 'language': l.localeName}),
       ),
@@ -98,6 +100,7 @@ Future<void> showUpload(
   MockApiClient? mock,
   FakeFileChooser? chooser,
   FakeVoiceRecorder? recorder,
+  MemoryQueueStorage? queueStorage,
 }) => showTab(
   tester,
   l,
@@ -105,6 +108,7 @@ Future<void> showUpload(
   mock: mock,
   chooser: chooser,
   recorder: recorder,
+  queueStorage: queueStorage,
 );
 
 /// The PDFs of [chooser] chosen and sent; the pumping is left to [after]
@@ -308,6 +312,16 @@ final cases = [
     expect(find.text(l.uploadDuplicates(1)), findsOneWidget);
     expect(find.text(l.uploadNotPossible(1)), findsOneWidget);
     expect(find.text(l.uploadOpenExisting), findsOneWidget);
+  }),
+  UploadCase('upload: the list of waiting files was damaged', (
+    tester,
+    l,
+  ) async {
+    final storage = MemoryQueueStorage()..index = '{not json';
+    await storage.writeFile('1_0', testPdf('a.pdf').bytes);
+    await storage.writeFile('2_0', testPdf('b.pdf').bytes);
+    await showUpload(tester, l, queueStorage: storage);
+    expect(find.text(l.uploadNoticeListLost(2)), findsOneWidget);
   }),
   UploadCase('upload: paused by the daily limit', (tester, l) async {
     final chooser = FakeFileChooser()

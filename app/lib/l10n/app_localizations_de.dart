@@ -2132,6 +2132,18 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String uploadNoticeListLost(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Die Liste der wartenden Dateien war beschädigt. $count Dateien wurden nicht gesendet. Bitte noch einmal auswählen.',
+      one: 'Die Liste der wartenden Dateien war beschädigt. 1 Datei wurde nicht gesendet. Bitte noch einmal auswählen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get voiceRecordingLimit => 'Aufnahme läuft · höchstens 5 Minuten';
 
   @override

@@ -18,10 +18,13 @@ import '../helpers.dart';
 Future<void> goToUpload(
   WidgetTester tester,
   MockApiClient mock,
-  FakeFileChooser chooser,
-) async {
+  FakeFileChooser chooser, {
+  MemoryQueueStorage? queueStorage,
+}) async {
   useLargeScreen(tester);
-  await tester.pumpWidget(testApp(mock, chooser: chooser));
+  await tester.pumpWidget(
+    testApp(mock, chooser: chooser, queueStorage: queueStorage),
+  );
   await tester.pumpAndSettle();
   await openHealth(tester);
   await tester.tap(
@@ -428,6 +431,33 @@ void main() {
         find.textContaining('nicht möglich: kaputt.pdf – '),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a damaged list of waiting files: a line with their number, '
+        'gone with the next upload', (tester) async {
+      final storage = MemoryQueueStorage()..index = '{not json';
+      await storage.writeFile('1_0', testPdf('a.pdf').bytes);
+      await storage.writeFile('2_0', testPdf('b.pdf').bytes);
+      final chooser = FakeFileChooser()..pdfs = [testPdf('a.pdf')];
+      await goToUpload(tester, fastMock(), chooser, queueStorage: storage);
+
+      final line = find.text(
+        'Die Liste der wartenden Dateien war beschädigt. 2 Dateien wurden '
+        'nicht gesendet. Bitte noch einmal auswählen.',
+      );
+      expect(line, findsOneWidget);
+      expect(find.ancestor(of: line, matching: queueCard()), findsOneWidget);
+      expect(find.textContaining('nicht möglich'), findsNothing);
+      expect(find.textContaining('schon vorhanden'), findsNothing);
+      // The line ends the card, with the usual space below it.
+      expect(
+        tester.getBottomLeft(queueCard()).dy - tester.getBottomLeft(line).dy,
+        greaterThanOrEqualTo(16),
+      );
+
+      await uploadPdfs(tester, 1);
+      expect(line, findsNothing);
+      expect(find.textContaining('1 Datei gesendet.'), findsOneWidget);
     });
 
     group('duplicates (D)', () {

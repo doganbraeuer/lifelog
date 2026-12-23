@@ -593,6 +593,145 @@ void main() {
       expect(storage.files.keys, ['123456789_0']);
     });
 
+    group('the list cannot be read at the start', () {
+      late _ObservedStorage observed;
+
+      /// Two files wait from an earlier start; now reading the list fails.
+      Future<(UploadQueue, RecordingMock)> startUnread() async {
+        storage = observed = _ObservedStorage();
+        final first = await startedQueue(RecordingMock());
+        first.suspend();
+        await first.add([
+          testPdf('alt1.pdf'),
+          testPdf('alt2.pdf'),
+        ], module: 'health');
+        await first.saved;
+        observed.failRead = true;
+        final mock = RecordingMock();
+        final queue = await startedQueue(mock);
+        await idle(queue);
+        expect(queue.hasBatch, isFalse);
+        return (queue, mock);
+      }
+
+      test('the next start goes on: nothing was written meanwhile', () async {
+        await startUnread();
+        observed.failRead = false;
+
+        final mock = RecordingMock();
+        final queue = await startedQueue(mock);
+        await idle(queue);
+        expect(mock.sentNames, ['alt1.pdf', 'alt2.pdf']);
+        expect(queue.notices, isEmpty);
+      });
+
+      test('a new file, and the list can be read again: the old files are '
+          'sent too', () async {
+        final (queue, mock) = await startUnread();
+        observed.failRead = false;
+
+        await queue.add([testPdf('neu.pdf')], module: 'health');
+        await idle(queue);
+
+        expect(mock.sentNames, ['alt1.pdf', 'alt2.pdf', 'neu.pdf']);
+        expect((queue.total, queue.sent), (3, 3));
+        expect(queue.notices, isEmpty);
+        expect(storage.files, isEmpty);
+      });
+
+      test('a new file, and an old copy is gone: its line stays', () async {
+        final (queue, mock) = await startUnread();
+        observed.failRead = false;
+        storage.files.clear();
+
+        await queue.add([testPdf('neu.pdf')], module: 'health');
+        await idle(queue);
+
+        expect(mock.sentNames, ['neu.pdf']);
+        expect(
+          queue.notices.map((n) => n.reason),
+          everyElement(QueueNoticeReason.fileMissing),
+        );
+        expect(queue.notices, hasLength(2));
+        expect((queue.total, queue.finished, queue.sent), (3, 3, 1));
+      });
+
+      test('a new file, and the list still cannot be read: the copies are '
+          'deleted, a line says so, the new file is sent', () async {
+        final (queue, mock) = await startUnread();
+
+        await queue.add([testPdf('neu.pdf')], module: 'health');
+        await idle(queue);
+
+        expect(mock.sentNames, ['neu.pdf']);
+        expect((queue.total, queue.sent), (1, 1));
+        expect(
+          queue.notices.single.textIn(de),
+          'Die Liste der wartenden Dateien war beschädigt. 2 Dateien wurden '
+          'nicht gesendet. Bitte noch einmal auswählen.',
+        );
+        expect(storage.files, isEmpty);
+        // The list is a valid one again.
+        observed.failRead = false;
+        final next = RecordingMock();
+        await idle(await startedQueue(next));
+        expect(next.sentNames, isEmpty);
+      });
+
+      test('two choices at once: the list is read once more, nothing is '
+          'sent twice', () async {
+        final (queue, mock) = await startUnread();
+        observed
+          ..failRead = false
+          ..reads = 0;
+
+        await Future.wait([
+          queue.add([testPdf('neu1.pdf')], module: 'health'),
+          queue.add([testPdf('neu2.pdf')], module: 'health'),
+        ]);
+        await idle(queue);
+
+        expect(observed.reads, 1);
+        expect(mock.sentNames, hasLength(4));
+        expect(mock.sentNames.take(2), ['alt1.pdf', 'alt2.pdf']);
+        expect(mock.sentNames.skip(2), {'neu1.pdf', 'neu2.pdf'});
+        expect((queue.total, queue.sent), (4, 4));
+      });
+
+      for (final fails in [false, true]) {
+        test('logout while the list is read again '
+            '(${fails ? 'fails' : 'works'}): nothing comes back', () async {
+          final (queue, mock) = await startUnread();
+          final reading = Completer<void>();
+          observed
+            ..failRead = fails
+            ..beforeRead = reading.future;
+
+          final adding = queue.add([testPdf('neu.pdf')], module: 'health');
+          await Future<void>.delayed(Duration.zero);
+          await queue.clear();
+          expect(storage.files, isEmpty);
+          // The next user has a file waiting before the old answer comes.
+          observed
+            ..failRead = false
+            ..beforeRead = null;
+          await queue.start('someone-else');
+          queue.suspend();
+          await queue.add([testPdf('fremd.pdf')], module: 'health');
+          reading.complete();
+          await adding;
+          await idle(queue);
+
+          expect(mock.sentNames, isEmpty);
+          expect(queue.notices, isEmpty);
+          expect(queue.total, 1);
+          expect(queue.items.single.fileName, 'fremd.pdf');
+          expect(storage.files.keys, [queue.items.single.file]);
+          expect(jsonDecode(storage.index!)['userId'], 'someone-else');
+        });
+      }
+    });
+
     test('a failed listing keeps the saved upload and its copy', () async {
       final observed = _ObservedStorage();
       storage = observed;
@@ -716,7 +855,8 @@ void main() {
       expect(storage.index, isNull);
     });
 
-    test('a broken queue.json is deleted', () async {
+    test('a broken queue.json is deleted; without copies nothing is lost '
+        'and nothing is said', () async {
       storage.index = '{not json';
       final mock = RecordingMock();
       final queue = await startedQueue(mock);
@@ -724,6 +864,59 @@ void main() {
 
       expect(queue.hasBatch, isFalse);
       expect(storage.clears, 1);
+    });
+
+    test('a broken queue.json with copies: they are deleted, a line says how '
+        'many files were not sent', () async {
+      storage.index = '{not json';
+      await storage.writeFile('1_0', testPdf('a.pdf').bytes);
+      await storage.writeFile('2_0', testPdf('b.pdf').bytes);
+      final mock = RecordingMock();
+      final queue = await startedQueue(mock);
+      await idle(queue);
+
+      expect(storage.files, isEmpty);
+      expect(mock.sentNames, isEmpty);
+      expect(queue.hasBatch, isTrue);
+      final notice = queue.notices.single;
+      expect(
+        notice.textIn(de),
+        'Die Liste der wartenden Dateien war beschädigt. 2 Dateien wurden '
+        'nicht gesendet. Bitte noch einmal auswählen.',
+      );
+      expect(
+        notice.textIn(en),
+        "The list of waiting files was damaged. 2 files weren't sent. "
+        'Please choose them again.',
+      );
+      // Not files of a batch, neither sent nor „nicht möglich“.
+      expect((queue.total, queue.finished, queue.sent), (0, 0, 0));
+      expect(queue.duplicates, 0);
+      expect(
+        queue.notices.where((n) => n.kind == QueueNoticeKind.notPossible),
+        isEmpty,
+      );
+
+      // The files are chosen again: a new batch, the line has done its work.
+      await queue.add([testPdf('a.pdf')], module: 'health');
+      await idle(queue);
+      expect(mock.sentNames, ['a.pdf']);
+      expect(queue.notices, isEmpty);
+      expect((queue.total, queue.sent), (1, 1));
+    });
+
+    test('a list without a user counts as broken, not as the list of another '
+        'user', () async {
+      storage.index = jsonEncode({'items': []});
+      await storage.writeFile('1_0', testPdf('a.pdf').bytes);
+      final queue = await startedQueue(RecordingMock());
+      await idle(queue);
+
+      expect(storage.files, isEmpty);
+      expect(
+        queue.notices.single.textIn(de),
+        startsWith('Die Liste der wartenden Dateien war beschädigt.'),
+      );
     });
 
     for (final (problem, fields) in [
@@ -760,7 +953,16 @@ void main() {
           final queue = await startedQueue(mock);
           expect(storage.clears, 1);
           expect(storage.files, isEmpty);
-          expect(queue.hasBatch, isFalse);
+          expect(
+            queue.notices.single.textIn(de),
+            'Die Liste der wartenden Dateien war beschädigt. 1 Datei wurde '
+            'nicht gesendet. Bitte noch einmal auswählen.',
+          );
+          expect(
+            queue.notices.single.textIn(en),
+            "The list of waiting files was damaged. 1 file wasn't sent. "
+            'Please choose it again.',
+          );
 
           await queue.add([testPdf('new.pdf')], module: 'health');
           await idle(queue);
@@ -870,6 +1072,8 @@ class _ObservedStorage extends MemoryQueueStorage {
   var failRead = false;
   var failListing = false;
   Future<void>? beforeListing;
+  Future<void>? beforeRead;
+  var reads = 0;
 
   @override
   Future<Set<String>> listCopies() async {
@@ -880,7 +1084,10 @@ class _ObservedStorage extends MemoryQueueStorage {
 
   @override
   Future<String?> readIndex() async {
-    if (failRead) throw StateError('read failed');
+    reads++;
+    final fails = failRead;
+    await beforeRead;
+    if (fails) throw StateError('read failed');
     return super.readIndex();
   }
 

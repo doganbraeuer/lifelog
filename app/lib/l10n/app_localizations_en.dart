@@ -2116,6 +2116,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String uploadNoticeListLost(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The list of waiting files was damaged. $count files weren\'t sent. Please choose them again.',
+      one: 'The list of waiting files was damaged. 1 file wasn\'t sent. Please choose it again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get voiceRecordingLimit => 'Recording · at most 5 minutes';
 
   @override

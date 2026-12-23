@@ -608,11 +608,24 @@ void main() {
         notice(QueueNoticeReason.duplicateFailed).textIn(en),
         'befund.pdf: already uploaded, failed – try again in the timeline',
       );
+      expect(
+        const QueueNotice.listLost(1).textIn(en),
+        "The list of waiting files was damaged. 1 file wasn't sent. "
+        'Please choose it again.',
+      );
+      expect(
+        const QueueNotice.listLost(3).textIn(en),
+        "The list of waiting files was damaged. 3 files weren't sent. "
+        'Please choose them again.',
+      );
     });
 
     test('no German left in any reason', () {
       for (final reason in QueueNoticeReason.values) {
-        final text = notice(reason).textIn(en).replaceAll('befund.pdf', '');
+        final line = reason == QueueNoticeReason.listLost
+            ? const QueueNotice.listLost(2)
+            : notice(reason);
+        final text = line.textIn(en).replaceAll('befund.pdf', '');
         expect(text, isNot(contains(_german)), reason: reason.name);
       }
     });

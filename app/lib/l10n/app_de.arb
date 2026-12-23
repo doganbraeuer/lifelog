@@ -548,6 +548,7 @@
   "uploadNoticeDuplicate": "{fileName}: schon hochgeladen",
   "uploadNoticeDuplicateProcessing": "{fileName}: schon hochgeladen, wird noch verarbeitet",
   "uploadNoticeDuplicateFailed": "{fileName}: schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen",
+  "uploadNoticeListLost": "{count, plural, =1{Die Liste der wartenden Dateien war beschädigt. 1 Datei wurde nicht gesendet. Bitte noch einmal auswählen.} other{Die Liste der wartenden Dateien war beschädigt. {count} Dateien wurden nicht gesendet. Bitte noch einmal auswählen.}}",
   "voiceRecordingLimit": "Aufnahme läuft · höchstens 5 Minuten",
   "voiceStarting": "Aufnahme startet …",
   "voiceStop": "Stopp",
