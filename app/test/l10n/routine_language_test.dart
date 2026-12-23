@@ -364,7 +364,7 @@ void main() {
       await openDetailInEnglish(tester, mock, 'Rarely');
       expect(find.text('Nothing is due today.'), findsOneWidget);
       expect(
-        find.text('Nothing else is due in the next 7 days.'),
+        find.text('Nothing else is due up to Nov 10, 2026.'),
         findsOneWidget,
       );
       await expectNoGermanDownToTheEnd(tester);
@@ -474,7 +474,7 @@ void main() {
       expectNoGerman(tester);
 
       await tapVisible(tester, find.text('Resume'));
-      expect(find.text('“Vitamin D” resumed.'), findsOneWidget);
+      expect(find.text('“Vitamin D” is no longer paused.'), findsOneWidget);
       expect(find.text('active'), findsOneWidget);
 
       await tapVisible(tester, find.text('Pause'));

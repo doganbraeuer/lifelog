@@ -323,7 +323,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String routineMessageResumed(String name) {
-    return '“$name” resumed.';
+    return '“$name” is no longer paused.';
   }
 
   @override
@@ -389,7 +389,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routineComingUp => 'Coming up';
 
   @override
-  String get routineComingUpNone => 'Nothing else is due in the next 7 days.';
+  String routineComingUpNone(String date) {
+    return 'Nothing else is due up to $date.';
+  }
 
   @override
   String get routineStillToDo => 'still to do';
@@ -830,9 +832,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       minutes,
       locale: localeName,
-      other:
-          'Too many failed tries. Please try again in a few minutes. Please wait about $minutes minutes.',
-      one: 'Too many failed tries. Please try again in a few minutes. Please wait about 1 minute.',
+      other: 'Too many failed tries. Please wait about $minutes minutes.',
+      one: 'Too many failed tries. Please wait about 1 minute.',
     );
     return '$_temp0';
   }

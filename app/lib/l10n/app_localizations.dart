@@ -500,10 +500,10 @@ abstract class AppLocalizations {
   /// **'“{name}” paused.'**
   String routineMessagePaused(String name);
 
-  /// Message at the bottom after a paused routine was resumed.
+  /// Message at the bottom after the pause of a routine was ended. The routine may not have started yet, so never say that it is running.
   ///
   /// In en, this message translates to:
-  /// **'“{name}” resumed.'**
+  /// **'“{name}” is no longer paused.'**
   String routineMessageResumed(String name);
 
   /// Message at the bottom after a routine was changed.
@@ -605,8 +605,8 @@ abstract class AppLocalizations {
   /// Text below routineComingUp if there are none.
   ///
   /// In en, this message translates to:
-  /// **'Nothing else is due in the next 7 days.'**
-  String get routineComingUpNone;
+  /// **'Nothing else is due up to {date}.'**
+  String routineComingUpNone(String date);
 
   /// Status of a scheduled time that has passed and is neither done nor skipped (routine detail). Lower case, like statusOccurrenceOpen. At most about 15 characters.
   ///
@@ -1349,7 +1349,7 @@ abstract class AppLocalizations {
   /// Error message after too many wrong passwords, with the wait the server names, in whole minutes rounded up.
   ///
   /// In en, this message translates to:
-  /// **'{minutes, plural, =1{Too many failed tries. Please try again in a few minutes. Please wait about 1 minute.} other{Too many failed tries. Please try again in a few minutes. Please wait about {minutes} minutes.}}'**
+  /// **'{minutes, plural, =1{Too many failed tries. Please wait about 1 minute.} other{Too many failed tries. Please wait about {minutes} minutes.}}'**
   String errorTooManyAttemptsWait(int minutes);
 
   /// Error message when a daily limit (uploads, questions, voice notes) is used up.

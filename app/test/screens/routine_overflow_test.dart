@@ -387,6 +387,19 @@ final cases = {
       expect(end.right, lessThanOrEqualTo(text.size.width + 0.5));
       expect(end.bottom, lessThanOrEqualTo(text.size.height + 0.5));
     }),
+    RoutineCase('nothing coming up', (tester, l) async {
+      final mock = fastMock(withSampleData: false);
+      await createRoutine(mock, 'Magnesium', {'startDate': '2026-11-11'});
+      await showDetail(tester, l, mock, 'Magnesium');
+      final text = find.text(
+        l.routineComingUpNone(formatDate(PlainDate(2026, 11, 10), l.locale)),
+      );
+      await tester.scrollUntilVisible(text, 200);
+      expect(
+        tester.renderObject<RenderParagraph>(text).didExceedMaxLines,
+        isFalse,
+      );
+    }),
     RoutineCase('paused until a date', (tester, l) async {
       final mock = fastMock();
       await mock.pauseRoutine(

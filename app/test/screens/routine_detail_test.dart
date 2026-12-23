@@ -143,6 +143,7 @@ void main() {
 
       await tapVisible(tester, find.text('Fortsetzen'));
       expect((await mock.getRoutine(routine.id)).pauses, isEmpty);
+      expect(find.text('„Später“ ist nicht mehr pausiert.'), findsOneWidget);
       expect(find.text('geplant'), findsOneWidget);
       expect(find.text('Pausieren'), findsOneWidget);
     });
@@ -181,7 +182,7 @@ void main() {
     expect(find.text('pausiert bis 10.11.2026'), findsOneWidget);
 
     await tapVisible(tester, find.text('Fortsetzen'));
-    expect(find.text('„Vitamin D“ läuft wieder.'), findsOneWidget);
+    expect(find.text('„Vitamin D“ ist nicht mehr pausiert.'), findsOneWidget);
     expect(find.text('aktiv'), findsOneWidget);
   });
 
@@ -199,6 +200,25 @@ void main() {
     expect(find.text('Weitere Routinen'), findsOneWidget);
     expect(
       find.text('pausiert bis 20.11.2026\nTäglich um 08:00'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a start in exactly 7 days: the text names the last day that '
+      'was looked at', (tester) async {
+    final mock = fastMock(withSampleData: false);
+    final routine = await mock.createRoutineFromJson({
+      'name': 'Später',
+      'schedule': {
+        'frequency': 'daily',
+        'interval': 1,
+        'times': ['08:00'],
+      },
+      'startDate': '2026-11-11',
+    });
+    await openDetail(tester, mock, routine.name);
+    expect(
+      find.text('Bis 10.11.2026 gibt es keinen weiteren Termin.'),
       findsOneWidget,
     );
   });

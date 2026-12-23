@@ -29,7 +29,10 @@ void main() {
     expect(de.routineMessageCreated('Vitamin D'), '„Vitamin D“ angelegt.');
     expect(de.routineMessageDeleted('Vitamin D'), '„Vitamin D“ gelöscht.');
     expect(de.routineMessagePaused('Vitamin D'), '„Vitamin D“ pausiert.');
-    expect(de.routineMessageResumed('Vitamin D'), '„Vitamin D“ läuft wieder.');
+    expect(
+      de.routineMessageResumed('Vitamin D'),
+      '„Vitamin D“ ist nicht mehr pausiert.',
+    );
     expect(de.routineMessageSaved, 'Änderungen gespeichert.');
     expect(de.routineMessageExtra('300 ml'), '300 ml eingetragen.');
   });
@@ -127,8 +130,8 @@ void main() {
     expect(de.routineDueTodayNone, 'Heute gibt es keinen Termin.');
     expect(de.routineComingUp, 'Nächste Termine');
     expect(
-      de.routineComingUpNone,
-      'In den nächsten 7 Tagen gibt es keinen weiteren Termin.',
+      de.routineComingUpNone('10.11.2026'),
+      'Bis 10.11.2026 gibt es keinen weiteren Termin.',
     );
     expect(de.routineStillToDo, 'noch offen');
     expect(de.routineRecord, 'Eintragen');

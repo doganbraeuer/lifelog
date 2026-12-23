@@ -587,9 +587,9 @@
       }
     }
   },
-  "routineMessageResumed": "“{name}” resumed.",
+  "routineMessageResumed": "“{name}” is no longer paused.",
   "@routineMessageResumed": {
-    "description": "Message at the bottom after a paused routine was resumed.",
+    "description": "Message at the bottom after the pause of a routine was ended. The routine may not have started yet, so never say that it is running.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -726,9 +726,16 @@
   "@routineComingUp": {
     "description": "Heading on the routine detail screen above the next scheduled times after today."
   },
-  "routineComingUpNone": "Nothing else is due in the next 7 days.",
+  "routineComingUpNone": "Nothing else is due up to {date}.",
   "@routineComingUpNone": {
-    "description": "Text below routineComingUp if there are none."
+    "description": "Text below routineComingUp if there are none.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "description": "The last day that was looked at, inclusive.",
+        "example": "Nov 10, 2026"
+      }
+    }
   },
   "routineStillToDo": "still to do",
   "@routineStillToDo": {
@@ -1408,7 +1415,7 @@
   "@errorTooManyAttempts": {
     "description": "Error message after too many wrong passwords, if the server does not say how long to wait."
   },
-  "errorTooManyAttemptsWait": "{minutes, plural, =1{Too many failed tries. Please try again in a few minutes. Please wait about 1 minute.} other{Too many failed tries. Please try again in a few minutes. Please wait about {minutes} minutes.}}",
+  "errorTooManyAttemptsWait": "{minutes, plural, =1{Too many failed tries. Please wait about 1 minute.} other{Too many failed tries. Please wait about {minutes} minutes.}}",
   "@errorTooManyAttemptsWait": {
     "description": "Error message after too many wrong passwords, with the wait the server names, in whole minutes rounded up.",
     "placeholders": {

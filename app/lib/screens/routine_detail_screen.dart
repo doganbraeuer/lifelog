@@ -478,7 +478,10 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
             ),
           heading(l10n.routineComingUp),
           if (upcoming.isEmpty)
-            Text(l10n.routineComingUpNone, style: theme.textTheme.bodyLarge)
+            Text(
+              l10n.routineComingUpNone(formatDate(_occurrences!.to, locale)),
+              style: theme.textTheme.bodyLarge,
+            )
           else
             Card(
               child: Column(
