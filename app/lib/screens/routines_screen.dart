@@ -338,6 +338,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         moduleId: widget.moduleId,
         today: _occurrences?.from ?? PlainDate.fromDateTime(DateTime.now()),
       ),
+      holdsInput: true,
     );
     if (created == null || !mounted) return;
     _show(context.l10n.routineMessageCreated(created.name));

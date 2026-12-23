@@ -11,6 +11,7 @@ import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../widgets/amount_field.dart';
 import '../widgets/code_point_limit.dart';
+import '../widgets/navigation.dart';
 import '../widgets/time_input_dialog.dart';
 import 'routine_actions.dart';
 
@@ -187,7 +188,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
               old.id,
               RoutinePatch.between(old, request),
             );
-      if (mounted) Navigator.pop(context, saved);
+      if (mounted) closePage(context, saved);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {

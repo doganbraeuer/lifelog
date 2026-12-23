@@ -1633,7 +1633,12 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
   heute erledigt“.
 - In the reminder: „Ja“ and „Nein“ send the log without opening the app;
   the reminder disappears once it worked. „Andere Menge“, or a tap on the
-  reminder itself, opens the app at the occurrence.
+  reminder itself, opens the app at the occurrence. An entry, an original
+  or a detail that is open closes for it; a dialog, a sheet and the form of
+  a routine stay open, because something typed could be lost, and the
+  occurrence is there after closing them. An entry or a routine that is
+  just being saved stays open too, so that its message appears and the
+  lists show the change.
 - If the occurrence was logged already (e.g. on another device): „Dieser
   Termin ist schon eingetragen.“ as information, not as an error.
 

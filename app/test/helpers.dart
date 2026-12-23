@@ -546,7 +546,11 @@ class SizedFile implements PickedFile {
 /// `mode=background`, reads the file at once (201) and knows no `status`,
 /// `needsReview` or `reviewedAt` (fallback A).
 class LegacyMock extends MockApiClient {
-  LegacyMock({super.delay = Duration.zero, super.uploadDelay = Duration.zero});
+  LegacyMock({
+    super.delay = Duration.zero,
+    super.uploadDelay = Duration.zero,
+    super.clock,
+  });
 
   @override
   Future<Entry> upload(

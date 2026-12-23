@@ -47,7 +47,15 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   OccurrenceList? _occurrences;
   List<RoutineLog>? _logs;
   ApiException? _error;
-  var _busy = false;
+
+  /// A change of the routine is on its way. A tap on a reminder leaves the
+  /// page open until its answer is here.
+  bool get _busy => _busyNow;
+  var _busyNow = false;
+  set _busy(bool busy) {
+    _busyNow = busy;
+    setPageSaving(context, busy);
+  }
 
   @override
   void initState() {
@@ -187,6 +195,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         today: _today,
         routine: routine,
       ),
+      holdsInput: true,
     );
     if (saved == null || !mounted) return;
     widget.onChanged?.call();
@@ -205,7 +214,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     try {
       await widget.api.deleteRoutine(routine.id);
       widget.onChanged?.call();
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) closePage(context, true);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);

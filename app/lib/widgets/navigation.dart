@@ -13,12 +13,77 @@ ThemeData moduleTheme(ModuleDefinition module) =>
 /// Why this is needed: new pages hang on the app's top-level navigator,
 /// outside the module shell, and would otherwise get the app's base scheme.
 /// Dialogs and the date picker get this right on their own.
-Future<T?> openPage<T>(BuildContext context, Widget page) {
+///
+/// [holdsInput]: something typed on the page would be lost if it closed by
+/// itself, so [closePagesAbove] leaves it open. A page that is saving stays
+/// open too, see [setPageSaving].
+Future<T?> openPage<T>(
+  BuildContext context,
+  Widget page, {
+  bool holdsInput = false,
+}) {
   final navigator = Navigator.of(context);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   return navigator.push(
-    MaterialPageRoute<T>(builder: (_) => themes.wrap(page)),
+    _ModulePageRoute<T>(
+      builder: (_) => themes.wrap(page),
+      holdsInput: holdsInput,
+    ),
   );
+}
+
+class _ModulePageRoute<T> extends MaterialPageRoute<T> {
+  _ModulePageRoute({required super.builder, required this.holdsInput});
+
+  final bool holdsInput;
+
+  /// See [setPageSaving].
+  var saving = false;
+}
+
+/// Says whether the page of [context] is waiting for the answer to something
+/// it saves. Meanwhile [closePagesAbove] leaves it open: the page shows the
+/// answer and tells the others what has changed.
+void setPageSaving(BuildContext context, bool saving) {
+  final page = ModalRoute.of(context);
+  if (page is _ModulePageRoute) page.saving = saving;
+}
+
+/// Closes the pages on top of the page of [context], from the top down to
+/// the first one that has to stay: a dialog or a sheet, a page that holds
+/// input (something typed could be lost) or one that is saving. What lies
+/// below it stays open too; a page on top of it closes, also one on top of a
+/// dialog or a sheet. Whoever waits for a closed page gets `null`.
+///
+/// Does nothing if the page of [context] is closing itself: it is no longer
+/// one of the navigator's pages, so `popUntil` would not find it and would
+/// close all of them, also the first one of the app.
+void closePagesAbove(BuildContext context) {
+  final page = ModalRoute.of(context);
+  if (page == null || !page.isActive) return;
+  Navigator.of(context).popUntil(
+    (route) =>
+        route == page ||
+        route is! PageRoute ||
+        (route is _ModulePageRoute && (route.holdsInput || route.saving)),
+  );
+}
+
+/// Closes the page of [context], with [result], when an answer has arrived.
+///
+/// Not simply `Navigator.pop`, which closes whatever is on top: after
+/// „Zurück“ this page can already be closing (then there is nothing left to
+/// do), and after a tap on a reminder the occurrence can lie on top of it
+/// (then it stays).
+void closePage<T>(BuildContext context, [T? result]) {
+  final page = ModalRoute.of(context);
+  if (page == null || !page.isActive) return;
+  final navigator = Navigator.of(context);
+  if (page.isCurrent) {
+    navigator.pop(result);
+  } else {
+    navigator.removeRoute(page, result);
+  }
 }
 
 /// Icon size of the large buttons in the app bars: „Einstellungen“ on the

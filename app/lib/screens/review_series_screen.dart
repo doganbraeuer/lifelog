@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../l10n/l10n.dart';
 import '../platform/pdf_viewer.dart';
+import '../widgets/navigation.dart';
 import 'entry_screen.dart';
 
 /// How a review series ended: how many were marked and how many skipped.
@@ -61,8 +62,10 @@ class _ReviewSeriesScreenState extends State<ReviewSeriesScreen> {
     if (_index + 1 >= widget.entryIds.length) {
       _closed = true;
       _ignoreTapsBelow();
-      Navigator.of(context)
-          .pop(ReviewSeriesResult(reviewed: _reviewed, skipped: _skipped));
+      closePage(
+        context,
+        ReviewSeriesResult(reviewed: _reviewed, skipped: _skipped),
+      );
       return;
     }
     setState(() => _index++);
