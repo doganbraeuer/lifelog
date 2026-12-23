@@ -285,6 +285,12 @@ Integration tests against MongoDB (use a database of their own,
 LIFELOG_MONGO_TEST=1 go test ./internal/store/ -run Integration -v
 ```
 
+CI runs them for every pull request and on `main`, in the job "Backend
+(MongoDB)", against MongoDB 8.0 in a container: a replica set with one member,
+because the store uses transactions, which a single server does not have. Only
+`TestIntegration_VectorSearch` is left out there: it needs a search index of
+Atlas. The job fails if a test skips itself or none passes.
+
 Only the tests of the processing status and the worker's queue (they create
 no search index, unlike `TestIntegration_VectorSearch`):
 
@@ -292,9 +298,10 @@ no search index, unlike `TestIntegration_VectorSearch`):
 LIFELOG_MONGO_TEST=1 go test ./internal/store/ -run IntegrationBackground -v -count=1
 ```
 
-The worker runs in a goroutine of its own; CI also runs
-`go test -race ./internal/service/...`. The race detector needs cgo (gcc);
-on a Windows PC without gcc it only runs in CI.
+The worker runs in a goroutine of its own, and all requests share the counters
+of failed logins; CI also runs `go test -race` for `internal/service`,
+`internal/auth` and `internal/api`. The race detector needs cgo (gcc); on a
+Windows PC without gcc it only runs in CI.
 
 On a Windows checkout with CRLF line endings `gofmt -l .` lists every file;
 CI checks the LF files.
