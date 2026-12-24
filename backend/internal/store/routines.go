@@ -41,6 +41,7 @@ type routineDoc struct {
 	Schedule  scheduleDoc `bson:"schedule"`
 	StartDate string      `bson:"startDate"` // YYYY-MM-DD, like documentDate
 	EndDate   *string     `bson:"endDate"`
+	Alarm     bool        `bson:"alarm"`  // missing in older documents: false
 	Pauses    []pauseDoc  `bson:"pauses"` // never null, so SetPauses can compare
 	CreatedAt time.Time   `bson:"createdAt"`
 }
@@ -93,6 +94,7 @@ func toRoutineDoc(r core.Routine) (routineDoc, error) {
 		Schedule:  toScheduleDoc(r.Schedule),
 		StartDate: r.StartDate.String(),
 		EndDate:   dateString(r.EndDate),
+		Alarm:     r.Alarm,
 		Pauses:    toPauseDocs(r.Pauses),
 		CreatedAt: r.CreatedAt.UTC(),
 	}
@@ -143,6 +145,7 @@ func (d routineDoc) toCore() (core.Routine, error) {
 		Name:      d.Name,
 		Amount:    d.Amount,
 		Unit:      d.Unit,
+		Alarm:     d.Alarm,
 		CreatedAt: d.CreatedAt.UTC(),
 		Pauses:    make([]core.Pause, 0, len(d.Pauses)),
 	}
@@ -433,8 +436,8 @@ func (s *Store) RoutineIDByName(ctx context.Context, userID, module, nameKey str
 
 // UpdateRoutine stores the fields of r named in fields (API names as
 // core.ApplyRoutinePatch returns them: name, amount, unit, schedule,
-// startDate, endDate) with one $set; a new name also sets nameKey. Only
-// these fields are written, so two simultaneous changes of different
+// startDate, endDate, alarm) with one $set; a new name also sets nameKey.
+// Only these fields are written, so two simultaneous changes of different
 // fields do not undo each other. found is false if the routine does not
 // exist (anymore) or is not the user's. A taken name is
 // core.ErrRoutineNameTaken.
@@ -466,6 +469,8 @@ func (s *Store) UpdateRoutine(ctx context.Context, userID string, r core.Routine
 			set = append(set, bson.E{Key: "startDate", Value: doc.StartDate})
 		case "endDate":
 			set = append(set, bson.E{Key: "endDate", Value: doc.EndDate})
+		case "alarm":
+			set = append(set, bson.E{Key: "alarm", Value: doc.Alarm})
 		default:
 			return false, fmt.Errorf("update routine: field %q cannot be stored", f)
 		}

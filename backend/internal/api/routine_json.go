@@ -40,6 +40,7 @@ type routineJSON struct {
 	Schedule  scheduleJSON `json:"schedule"`
 	StartDate string       `json:"startDate"`
 	EndDate   *string      `json:"endDate"`
+	Alarm     bool         `json:"alarm"`
 	Status    string       `json:"status"`
 	Pauses    []pauseJSON  `json:"pauses"`
 	CreatedAt string       `json:"createdAt"`
@@ -139,6 +140,7 @@ func routineToJSON(v core.RoutineView) routineJSON {
 		Schedule:  scheduleToJSON(v.Schedule),
 		StartDate: v.StartDate.String(),
 		EndDate:   dateJSON(v.EndDate),
+		Alarm:     v.Alarm,
 		Status:    string(v.Status),
 		Pauses:    pauses,
 		CreatedAt: timeJSON(v.CreatedAt),

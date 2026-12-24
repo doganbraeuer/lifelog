@@ -4,13 +4,16 @@
 //
 // Store behaves like store.Store where the tests depend on it: every method
 // only sees the user's own documents, an empty user ID is core.ErrNoUser,
-// names are unique per user and module ignoring case, one log per
+// names are unique per user and module ignoring case, UpdateRoutine writes
+// only the named fields and refuses a field it does not know, one log per
 // occurrence, SetPauses is compare and set. Every call is recorded with its
 // user ID, so a test can prove that a route passes the user on.
 package routinetest
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -188,14 +191,13 @@ func (s *Store) UpdateRoutine(_ context.Context, userID string, r core.Routine, 
 	if err := s.begin("UpdateRoutine", userID); err != nil {
 		return false, err
 	}
-	old, ok := s.routines[r.ID]
-	if !ok || old.UserID != userID {
-		return false, nil
+	if len(fields) == 0 {
+		return false, errors.New("update routine: no field given")
 	}
-	if slices.Contains(fields, "name") && s.nameTakenLocked(userID, old.Module, r.Name, r.ID) {
-		return false, core.ErrRoutineNameTaken
-	}
-	// Only the named fields, like $set.
+	old, found := s.routines[r.ID]
+	found = found && old.UserID == userID
+	// Only the named fields, like $set. An unknown field is an error, also
+	// for a routine that does not exist, as in store.Store.
 	for _, f := range fields {
 		switch f {
 		case "name":
@@ -210,7 +212,17 @@ func (s *Store) UpdateRoutine(_ context.Context, userID string, r core.Routine, 
 			old.StartDate = r.StartDate
 		case "endDate":
 			old.EndDate = r.EndDate
+		case "alarm":
+			old.Alarm = r.Alarm
+		default:
+			return false, fmt.Errorf("update routine: field %q cannot be stored", f)
 		}
+	}
+	if !found {
+		return false, nil
+	}
+	if slices.Contains(fields, "name") && s.nameTakenLocked(userID, old.Module, r.Name, r.ID) {
+		return false, core.ErrRoutineNameTaken
 	}
 	s.routines[r.ID] = old
 	return true, nil

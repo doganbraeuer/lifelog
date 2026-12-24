@@ -1,15 +1,20 @@
 package store
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"lifelog/backend/internal/core"
+	"lifelog/backend/internal/routinetest"
+	"lifelog/backend/internal/service"
 )
 
 // parsedRoutine builds a routine as the API would, through core.
@@ -34,7 +39,7 @@ func TestRoutineDoc_RoundTrip(t *testing.T) {
 			"schedule": {"frequency": "hourly", "interval": 1, "windowStart": "00:00", "windowEnd": "20:00"}}`,
 		`{"name": "Blutdruck messen", "startDate": "2026-11-18", "endDate": "2026-12-01",
 			"schedule": {"frequency": "daily", "interval": 1, "times": ["20:00", "08:00"]}}`,
-		`{"name": "Eisbaden", "startDate": "2026-11-23",
+		`{"name": "Eisbaden", "startDate": "2026-11-23", "alarm": true,
 			"schedule": {"frequency": "weekly", "interval": 2, "weekdays": ["fri", "tue"], "times": ["07:00"]}}`,
 	} {
 		r := parsedRoutine(t, body)
@@ -56,6 +61,120 @@ func TestRoutineDoc_RoundTrip(t *testing.T) {
 			t.Errorf("round trip:\n%+v\n%+v", back, r)
 		}
 	}
+}
+
+// A new routine always stores alarm; a document from before the field
+// existed reads as false.
+func TestRoutineDoc_AlarmMissing(t *testing.T) {
+	r := parsedRoutine(t, `{"name": "x", "startDate": "2026-11-23",
+		"schedule": {"frequency": "daily", "interval": 1, "times": ["08:00"]}}`)
+	doc, err := toRoutineDoc(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := bson.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if alarm, ok := bson.Raw(raw).Lookup("alarm").BooleanOK(); !ok || alarm {
+		t.Errorf("stored alarm = %v, %v; want false", alarm, ok)
+	}
+
+	var fields bson.D
+	if err := bson.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
+	}
+	fields = slices.DeleteFunc(fields, func(e bson.E) bool { return e.Key == "alarm" })
+	raw, err = bson.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old routineDoc
+	if err := bson.Unmarshal(raw, &old); err != nil {
+		t.Fatal(err)
+	}
+	if back, err := old.toCore(); err != nil || back.Alarm || back.Name != "x" {
+		t.Errorf("old document: alarm %v, name %q, %v", back.Alarm, back.Name, err)
+	}
+}
+
+// bothReadFirst lets two calls of GetRoutine return only when both have
+// read: two requests at the same moment that know the same old routine.
+type bothReadFirst struct {
+	service.RoutineStore
+	read sync.WaitGroup
+}
+
+func (s *bothReadFirst) GetRoutine(ctx context.Context, userID, id string) (core.Routine, bool, error) {
+	r, found, err := s.RoutineStore.GetRoutine(ctx, userID, id)
+	s.read.Done()
+	s.read.Wait()
+	return r, found, err
+}
+
+// checkRoutineUpdates: what the routine endpoints expect of UpdateRoutine.
+// It runs on the in-memory store of the other tests here, and on MongoDB
+// in routines_integration_test.go, so the two cannot differ unnoticed.
+func checkRoutineUpdates(t *testing.T, ctx context.Context, s service.RoutineStore, user core.User) {
+	jsonMap := func(body string) map[string]any {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(body), &m); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	stored := func(id string) core.Routine {
+		r, found, err := s.GetRoutine(ctx, user.ID, id)
+		if err != nil || !found {
+			t.Fatalf("GetRoutine = %v, %v", found, err)
+		}
+		return r
+	}
+	created, err := service.NewRoutines(s, NewID, time.Now).Create(ctx, user, jsonMap(`{"name": "Vitamin D",
+		"schedule": {"frequency": "daily", "interval": 1, "times": ["08:00"]}, "startDate": "2026-11-18"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Two PATCH requests at the same moment, one with alarm and one with
+	// the name: both stay.
+	both := &bothReadFirst{RoutineStore: s}
+	both.read.Add(2)
+	routines := service.NewRoutines(both, NewID, time.Now)
+	var requests sync.WaitGroup
+	for _, body := range []string{`{"alarm": true}`, `{"name": "Vitamin K"}`} {
+		patch := jsonMap(body)
+		requests.Go(func() {
+			if _, err := routines.Update(ctx, user, created.ID, patch); err != nil {
+				t.Errorf("%s: %v", body, err)
+			}
+		})
+	}
+	requests.Wait()
+	if r := stored(created.ID); !r.Alarm || r.Name != "Vitamin K" {
+		t.Errorf("after both: alarm %v, name %q", r.Alarm, r.Name)
+	}
+
+	// Only the named field is written.
+	changed := stored(created.ID)
+	changed.Alarm, changed.Name = false, "Anderer Name"
+	if found, err := s.UpdateRoutine(ctx, user.ID, changed, []string{"alarm"}); err != nil || !found {
+		t.Errorf("UpdateRoutine(alarm) = %v, %v", found, err)
+	}
+	if r := stored(created.ID); r.Alarm || r.Name != "Vitamin K" {
+		t.Errorf("after alarm alone: alarm %v, name %q", r.Alarm, r.Name)
+	}
+
+	// A field that cannot be stored, and none at all, are errors.
+	for _, fields := range [][]string{{"pauses"}, {"alarm", "status"}, {}} {
+		if _, err := s.UpdateRoutine(ctx, user.ID, changed, fields); err == nil {
+			t.Errorf("UpdateRoutine(%v): no error", fields)
+		}
+	}
+}
+
+func TestRoutineUpdates_InMemory(t *testing.T) {
+	checkRoutineUpdates(t, t.Context(), routinetest.New(), core.User{ID: testOwner})
 }
 
 // The schedule holds only the fields of its frequency.

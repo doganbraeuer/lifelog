@@ -2795,6 +2795,7 @@ This is how every routine endpoint returns a routine:
   },
   "startDate": "2026-11-18",
   "endDate": "2026-12-01",
+  "alarm": true,
   "status": "active",
   "pauses": [],
   "createdAt": "2026-11-18T07:02:11Z",
@@ -2816,10 +2817,14 @@ This is how every routine endpoint returns a routine:
 | `schedule` | Object | When the occurrences are, see [schedule](#schedule) |
 | `startDate` | String | First day, `YYYY-MM-DD`, a plain date like `documentDate` |
 | `endDate` | String or `null` | Last day, inclusive. `null`: no end. |
+| `alarm` | Boolean | `true` if the routine has an alarm („Wecker“). `false` for a routine stored before the field existed. |
 | `status` | String | `upcoming`, `active`, `paused` or `ended`, see [routine status](#routine-status) |
 | `pauses` | List | All pauses, oldest first, see [pauses](#pauses) |
 | `createdAt` | String | Time of creation (RFC 3339, UTC) |
 | `progress` | Object | Computed at the time of the request, see [progress](#routine-progress) |
+
+The ringing is up to the app; the backend only stores `alarm` and returns
+it, and no occurrence, status, progress or log depends on it.
 
 #### Schedule
 
@@ -3073,6 +3078,7 @@ Rules:
 | `weekdays` | 1–7 different values | `400 INVALID_REQUEST` |
 | Schedule fields | only those of the `frequency`; a field of another frequency is an error, also with `null` | `400 INVALID_REQUEST` |
 | `startDate`, `endDate`, `until` (3.21) | valid calendar dates `YYYY-MM-DD` from 2000-01-01 to 2099-12-31; `endDate` ≥ `startDate` | `400 INVALID_REQUEST` |
+| `alarm` | `true` or `false`, never a text or a number; optional when creating (missing or `null`: `false`) | `400 INVALID_REQUEST` |
 | Pauses per routine | at most 100 | `409 ROUTINE_LIMIT_REACHED`, `details.limit`: `pauses` |
 | `takenAt` | local day on or after 2000-01-01 in the user's time zone, at most 5 minutes ahead of server time | `400 INVALID_REQUEST` |
 | Logs per routine and day | at most 100, local day of `takenAt` | `409 ROUTINE_LIMIT_REACHED`, `details.limit`: `logs` |
@@ -3211,6 +3217,7 @@ All of the user's routines of the module, in every status, sorted by
       "schedule": { "frequency": "daily", "interval": 1, "times": ["08:00"] },
       "startDate": "2026-11-18",
       "endDate": null,
+      "alarm": false,
       "status": "active",
       "pauses": [],
       "createdAt": "2026-11-18T06:55:40Z",
@@ -3253,6 +3260,7 @@ Content-Type: application/json
 | `schedule` | Object | Required, see [schedule](#schedule) |
 | `startDate` | String | Required, `YYYY-MM-DD`; may be in the past |
 | `endDate` | String or `null` | Optional |
+| `alarm` | Boolean or `null` | Optional, default `false` |
 
 Unknown fields are an error. The rules are in
 [limits and validation](#limits-and-validation).
@@ -3294,6 +3302,7 @@ Monday 2026-11-23 at 09:15:
   "schedule": { "frequency": "hourly", "interval": 1, "windowStart": "08:00", "windowEnd": "20:00" },
   "startDate": "2026-11-23",
   "endDate": null,
+  "alarm": false,
   "status": "active",
   "pauses": [],
   "createdAt": "2026-11-23T08:15:03Z",
@@ -3333,6 +3342,7 @@ Monday 2026-11-23 at 09:15:
 | `schedule.windowEnd` | Das Ende des Zeitfensters muss nach dem Beginn liegen. |
 | `schedule.weekdays` | Bitte mindestens einen Wochentag wählen. (also not a list) / Unbekannter Wochentag. / Jeden Wochentag nur einmal. |
 | `startDate`, `endDate` | Das Datum muss im Format JJJJ-MM-TT angegeben werden. / Das Datum muss zwischen 2000 und 2099 liegen. / Das Enddatum darf nicht vor dem Startdatum liegen. |
+| `alarm` | Der Wecker muss an oder aus sein. (not a Boolean) |
 
 `details.value` is the rejected value as sent (a single element for a
 list, e.g. `"8 Uhr"`); it is missing for a missing field, `null`, an
@@ -3341,8 +3351,8 @@ errors, the first in this order is reported: unknown field
 (alphabetical), `module`, `name`, `amount`, `unit`, `schedule` (object,
 unknown field, `frequency`, fields of another frequency, `interval`, then
 `windowStart`, `windowEnd`, the window's order, or `weekdays`, `times`;
-more than 24 times before their format), `startDate`, `endDate`, `endDate`
-before `startDate`.
+more than 24 times before their format), `startDate`, `endDate`, `alarm`,
+`endDate` before `startDate`.
 
 `details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
 [reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04));
@@ -3389,6 +3399,7 @@ also for 3.20. A body that is not a JSON object has no `field` and no
 | `startDate`, `endDate` | Not a string | `wrong_type` | `value` |
 | `startDate`, `endDate` | Not `YYYY-MM-DD`, or the day does not exist | `invalid_format` | `value` |
 | `startDate`, `endDate` | Before 2000 or after 2099 | `out_of_range` | `min`: `2000`, `max`: `2099` (years) |
+| `alarm` | Not a Boolean, e.g. `"true"` or `1` | `wrong_type` | `value` |
 | `endDate` | Before `startDate` | `before_start` | `value` |
 
 ```json
@@ -3438,6 +3449,7 @@ stays unchanged; `null` clears it.
 | `schedule` | Object | Replaced as a whole, never merged; `null` is not allowed |
 | `startDate` | String | `null` is not allowed |
 | `endDate` | String or `null` | `null` removes the end |
+| `alarm` | Boolean | `null` is not allowed |
 
 `id`, `module`, `status`, `pauses`, `createdAt`, `progress` and unknown
 fields are an error (`400 INVALID_REQUEST`, `details.field`), as for
@@ -3479,14 +3491,14 @@ again.
 | 500 | `INTERNAL_ERROR` | |
 
 `message` for `INVALID_REQUEST`, in addition to 3.18 (`null` for `name`,
-`schedule` or `startDate` gives the message of that field):
+`schedule`, `startDate` or `alarm` gives the message of that field):
 
 | Case | `details.field` | `message` | `reason` (proposal, i18n, 2026-12-04) |
 |---|---|---|---|
 | Body not a JSON object | – | Bitte die Änderung als JSON-Objekt schicken. | – |
 | Empty body `{}` | – | Bitte mindestens ein Feld zum Ändern schicken. | – |
 | A field that cannot be changed | the field, e.g. `status` | Das Feld status kann nicht geändert werden. | `not_allowed` |
-| `null` for `name`, `schedule` or `startDate` | the field | the message of that field | `required` |
+| `null` for `name`, `schedule`, `startDate` or `alarm` | the field | the message of that field | `required` |
 | New `startDate` after the stored `endDate` | `startDate` | Das Startdatum darf nicht nach dem Enddatum liegen. | `before_start` |
 | New `endDate` before the (new or stored) `startDate` | `endDate` | Das Enddatum darf nicht vor dem Startdatum liegen. | `before_start` |
 | A `unit` while the `amount` is or becomes `null` | `unit` | Eine Einheit braucht eine Menge. | `requires_amount` |
@@ -4541,6 +4553,21 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-24: An alarm for a routine
+
+1. **New field `alarm`** (Boolean) of a routine ([3.16](#the-routine)):
+   optional when creating (3.18; missing or `null` is `false`), can be
+   changed (3.20; missing stays unchanged, `null` is an error), and in
+   every answer that has a routine. The backend only stores it.
+2. **Errors:** `400 INVALID_REQUEST` with `details.field`: `alarm` and the
+   `reason` `wrong_type` or `required`, checked after `endDate` and before
+   the rule that `endDate` is not before `startDate`.
+
+Nothing has to be migrated: a routine stored before reads as `false`. An
+app that does not know the field ignores it, and a change it sends leaves
+the alarm as it is. A backend from before this change refuses the field
+with `unknown_field`, so the server is updated before an app that sends it.
 
 ### 2026-12-23: Values that are often negative, corrected values with a mark
 

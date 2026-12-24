@@ -205,6 +205,17 @@ func TestRoutines_List(t *testing.T) {
 	}
 }
 
+// updateFieldsStore notes the fields UpdateRoutine gets.
+type updateFieldsStore struct {
+	RoutineStore
+	written []string
+}
+
+func (s *updateFieldsStore) UpdateRoutine(ctx context.Context, userID string, r core.Routine, fields []string) (bool, error) {
+	s.written = append(s.written, fields...)
+	return s.RoutineStore.UpdateRoutine(ctx, userID, r, fields)
+}
+
 func TestRoutines_Update(t *testing.T) {
 	ctx := context.Background()
 
@@ -225,6 +236,36 @@ func TestRoutines_Update(t *testing.T) {
 		}
 		if slices.Contains(methods(f.store.Calls(mark)), "UpdateRoutine") {
 			t.Error("UpdateRoutine called without a change")
+		}
+	})
+
+	t.Run("only the alarm", func(t *testing.T) {
+		f := newRoutinesFixture(t)
+		v := f.create(t, f.a, bloodPressure)
+		store := &updateFieldsStore{RoutineStore: f.store}
+		f.routines.store = store
+		for _, step := range []struct {
+			body    string
+			alarm   bool
+			written []string // nil: nothing is written
+		}{
+			{`{"alarm": false}`, false, nil},
+			{`{"alarm": true}`, true, []string{"alarm"}},
+			{`{"alarm": true}`, true, nil},
+			{`{"name": "Puls"}`, true, []string{"name"}},
+			{`{"alarm": false, "name": "Puls"}`, false, []string{"alarm"}},
+		} {
+			store.written = nil
+			got, err := f.routines.Update(ctx, f.a, v.ID, body(t, step.body))
+			if err != nil || got.Alarm != step.alarm {
+				t.Fatalf("%s: alarm %v, %v", step.body, got.Alarm, err)
+			}
+			if !slices.Equal(store.written, step.written) {
+				t.Errorf("%s: written %v, want %v", step.body, store.written, step.written)
+			}
+			if stored, _ := f.store.Routine(v.ID); stored.Alarm != step.alarm {
+				t.Errorf("%s: stored alarm %v", step.body, stored.Alarm)
+			}
 		}
 	})
 
