@@ -110,6 +110,43 @@ func TestReference_WithoutCrossCheck(t *testing.T) {
 	}
 }
 
+// Two accounts with the same demo document: the measurement says how to
+// choose one, and with -username only that account's entry is the
+// reference. Two entries of one account stay an error the flag cannot
+// solve.
+func TestReference_SameDocumentInTwoAccounts(t *testing.T) {
+	const other = "6730bbbbbbbbbbbbbbbbbbbb"
+	name := "01_lab_report_2026-01-20.pdf"
+	f := demoFile{Path: "pdf/" + name, Name: name, Doc: documentKey(name)}
+	entryOf := func(id, userID string) core.Entry {
+		e := labEntry()
+		e.ID, e.UserID, e.File = id, userID, core.File{FileName: name, MimeType: core.MimePDF}
+		return e
+	}
+	entries := []core.Entry{entryOf("e1", other), entryOf("e2", owner)}
+
+	_, _, err := reference(f, []demoFile{f}, entries, "")
+	if err == nil || !strings.Contains(err.Error(), "-username") || !strings.Contains(err.Error(), "e1, e2") {
+		t.Errorf("two accounts: error %v, want both entries and the flag", err)
+	}
+
+	own, err := entriesOf(t.Context(), newMemStore(), entries, " Tester ") // normalized like at the login
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ref, ok, err := reference(f, []demoFile{f}, own, ""); err != nil || !ok || ref.ID != "e2" {
+		t.Errorf("one account: entry %q, found %v, error %v; want e2", ref.ID, ok, err)
+	}
+	if _, err := entriesOf(t.Context(), newMemStore(), entries, "nobody"); err == nil || !strings.Contains(err.Error(), "nobody") {
+		t.Errorf("unknown account: error %v", err)
+	}
+
+	twice := []core.Entry{entryOf("e2", owner), entryOf("e3", owner)}
+	if _, _, err := reference(f, []demoFile{f}, twice, ""); err == nil || strings.Contains(err.Error(), "-username") {
+		t.Errorf("two entries of one account: error %v, want one without the flag", err)
+	}
+}
+
 func TestMeasureRow(t *testing.T) {
 	e := labEntry()
 	r := words("Labor Muster GmbH", "Befunddatum: 20.01.2026", "Gesamtcholesterin 232 mgjdl", "Triglyceride mg/dl")
