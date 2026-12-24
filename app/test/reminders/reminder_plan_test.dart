@@ -39,6 +39,21 @@ extension on Map<String, dynamic> {
 final now = DateTime.utc(2026, 11, 23, 9, 30);
 
 void main() {
+  test('an ID that another reminder has already is not used twice', () {
+    List<PlannedReminder> plan(Set<int> taken) => planReminders(
+      l10n: de,
+      occurrences: [
+        occurrence(pressure, DateTime.utc(2026, 11, 23, 19), '20:00'),
+      ],
+      routines: [pressure],
+      now: now,
+      isIOS: false,
+      taken: taken,
+    );
+    final id = plan(const {}).single.id;
+    expect(plan({id, id + 1}).single.id, id + 2);
+  });
+
   test('only open occurrences in the future, nearest first', () {
     final plan = planReminders(
       l10n: de,

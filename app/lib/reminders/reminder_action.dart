@@ -45,6 +45,8 @@ import 'replan_reminders.dart';
 /// An alarm stops ringing in any case, also without network: the user has
 /// answered. Its silent reminder stays until the log worked
 /// ([stopRinging]).
+///
+/// [clock] is asked again after the network, which can take its time.
 Future<bool> logFromReminderButton(
   ReminderTap tap, {
   required SessionStore store,
@@ -52,7 +54,7 @@ Future<bool> logFromReminderButton(
   required Reminders reminders,
   required AppLocalizations l10n,
   required List<String> modules,
-  required DateTime now,
+  required DateTime Function() clock,
   required bool isIOS,
 }) async {
   final status = switch (tap.actionId) {
@@ -69,7 +71,7 @@ Future<bool> logFromReminderButton(
     }
   }
   final stored = await store.read();
-  if (stored == null || stored.isExpired(now)) return false;
+  if (stored == null || stored.isExpired(clock())) return false;
   final api = createApi()..useToken(stored.token);
   try {
     try {
@@ -96,7 +98,7 @@ Future<bool> logFromReminderButton(
         modules: modules,
         reminders: reminders,
         l10n: l10n,
-        now: now,
+        clock: clock,
         isIOS: isIOS,
       );
     } on Exception {
@@ -126,7 +128,7 @@ Future<bool> logInBackground(
   required SessionStore store,
   required Reminders Function(AppLocalizations l10n) createReminders,
   required List<String> modules,
-  required DateTime now,
+  required DateTime Function() clock,
   required bool isIOS,
   DisplaySettingsStore? displayStore,
   List<Locale>? deviceLocales,
@@ -146,7 +148,7 @@ Future<bool> logInBackground(
     reminders: createReminders(l10n),
     l10n: l10n,
     modules: modules,
-    now: now,
+    clock: clock,
     isIOS: isIOS,
   );
 }
@@ -233,7 +235,7 @@ Future<void> _logInBackground(ReminderTap tap) async {
     store: SecureSessionStore(),
     createReminders: _backgroundReminders,
     modules: ModuleCatalog.defaults().activeIds,
-    now: DateTime.now().toUtc(),
+    clock: () => DateTime.now().toUtc(),
     isIOS: defaultTargetPlatform == TargetPlatform.iOS,
   );
   // Only after planning anew: if the app is running, its screens reload,

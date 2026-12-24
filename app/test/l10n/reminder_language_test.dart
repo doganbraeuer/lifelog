@@ -372,7 +372,7 @@ void main() {
           return reminders;
         },
         modules: const ['health'],
-        now: now,
+        clock: () => now,
         isIOS: false,
         displayStore: MemoryDisplaySettingsStore(
           stored == null ? null : jsonEncode({'language': stored}),

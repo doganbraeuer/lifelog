@@ -137,7 +137,7 @@ void main() {
         ),
         createReminders: (_) => FakeReminders(),
         modules: const ['health'],
-        now: mockNow,
+        clock: () => mockNow,
         isIOS: false,
       );
       expect(logged, isTrue);

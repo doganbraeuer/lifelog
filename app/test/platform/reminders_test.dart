@@ -272,6 +272,25 @@ void main() {
       );
     }
 
+    test('what is shown says whether it is a ring; Android 7 does not know, '
+        'so it can be one', () async {
+      for (final (channelId, rings) in [
+        ('routine_alarm', true),
+        ('routine_reminders', false),
+        (null, true),
+      ]) {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              channel,
+              (_) async => [
+                {'id': 7, 'channelId': channelId, 'title': 'Eisen'},
+              ],
+            );
+        final shown = (await reminders.shown()).single;
+        expect((shown.id, shown.rings), (7, rings), reason: '$channelId');
+      }
+    });
+
     test('a plan names the channel and the buttons in the language of '
         'now', () async {
       final plan = [reminder(withAmountButton: true)];

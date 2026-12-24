@@ -387,24 +387,26 @@ void main() {
       final mock = fastMock();
       final pressure = await idOf(mock, 'Blutdruck messen');
       final ids = reminderIdsOf(occurrenceKey(pressure, due));
-      PendingReminder planned(int id, ReminderKind kind) => PendingReminder(
-        id: id,
-        title: 'Blutdruck messen',
-        body: '08:00 – erledigt?',
-        tap: ReminderTap(
-          module: 'health',
-          routineId: pressure,
-          dueAt: due,
-          kind: kind,
-        ),
-      );
+      PendingReminder planned(int id, ReminderKind kind, int minutes) =>
+          PendingReminder(
+            id: id,
+            title: 'Blutdruck messen',
+            body: '08:00 – erledigt?',
+            tap: ReminderTap(
+              module: 'health',
+              routineId: pressure,
+              dueAt: due,
+              kind: kind,
+              at: due.add(Duration(minutes: minutes)),
+            ),
+          );
       final reminders = FakeReminders();
       await startApp(tester, mock, reminders);
       reminders
         ..cancelled.clear()
         ..pendingAnswer = [
-          planned(ids[3], ReminderKind.silent),
-          planned(ids[2], ReminderKind.ring),
+          planned(ids[3], ReminderKind.silent, 22),
+          planned(ids[2], ReminderKind.ring, 20),
         ]
         ..onTap!(
           ReminderTap(
@@ -412,6 +414,7 @@ void main() {
             routineId: pressure,
             dueAt: due,
             kind: ReminderKind.ring,
+            at: due.add(const Duration(minutes: 10)),
             actionId: action,
             notificationId: ids[1],
           ),

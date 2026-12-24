@@ -53,6 +53,17 @@ class AndroidNotifications {
     final planned? => _dueAt(planned),
     null => null,
   };
+
+  /// Those of [pending] that Android will really bring.
+  Set<int> get armed => {..._alarms}..remove(openAppReminderId);
+
+  /// When a planned reminder is due.
+  DateTime dueAtOf(int id) => _dueAt(_pending[id]!);
+
+  /// The payload of a planned or shown reminder.
+  String? payloadOf(int id) =>
+      (_pending[id] ?? _shown[id]?.arguments)?['payload'] as String?;
+
   Set<int> get shown => _shown.keys.toSet();
 
   /// Whether a shown reminder is making a sound that repeats.
@@ -81,6 +92,11 @@ class AndroidNotifications {
 
   /// The user turned the channel with this ID off.
   String? channelOff;
+
+  /// Android 15 and later: opening the app after a forced stop counts as a
+  /// restart of the phone for it (`BOOT_COMPLETED`).
+  var bootAfterForcedStop = true;
+  var _stopped = false;
 
   /// Runs the app's code for the background when a reminder has ended or a
   /// button was tapped.
@@ -179,12 +195,17 @@ class AndroidNotifications {
     );
   }
 
-  /// The user taps the reminder itself, which removes it; the app opens.
-  NotificationResponse tap(int id) => NotificationResponse(
-    notificationResponseType: NotificationResponseType.selectedNotification,
-    id: id,
-    payload: _shown.remove(id)!.arguments['payload'] as String?,
-  );
+  /// The user taps the reminder itself, which removes it unless it is not
+  /// `autoCancel`; the app opens.
+  NotificationResponse tap(int id) {
+    final shown = _shown[id]!;
+    if (shown.details['autoCancel'] != false) _shown.remove(id);
+    return NotificationResponse(
+      notificationResponseType: NotificationResponseType.selectedNotification,
+      id: id,
+      payload: shown.arguments['payload'] as String?,
+    );
+  }
 
   /// The user takes the permission for exact alarms away: Android deletes
   /// these alarms without telling the app, and the package's list still
@@ -194,16 +215,33 @@ class AndroidNotifications {
     _alarms.removeWhere((id) => _isExact(_pending[id]!));
   }
 
-  /// The phone is off until [time]: afterwards the package plans its list
-  /// again, except what it may not, and what is due comes at once.
+  /// The phone is off until [time], or the app is updated then: afterwards
+  /// the package plans its list again, except what it may not, and what is
+  /// due comes at once.
   Future<void> restartedAt(DateTime time) async {
     _shown.clear();
+    _stopped = false;
     if (!exactAllowed) _pending.removeWhere((_, planned) => _isExact(planned));
     _alarms
       ..clear()
       ..addAll(_pending.keys);
     _now = time;
     showDue(time);
+  }
+
+  /// The user, or a battery saver, stops the app by force: Android deletes
+  /// its alarms and its shown reminders; the package's list stays.
+  void forceStop() {
+    _stopped = true;
+    _alarms.clear();
+    _shown.clear();
+  }
+
+  /// The app is opened at [time]. To be called before it plans anew.
+  Future<void> openedAt(DateTime time) async {
+    _now = time;
+    if (_stopped && bootAfterForcedStop) return restartedAt(time);
+    _stopped = false;
   }
 
   static Map<Object?, Object?> _details(Map<Object?, Object?> arguments) =>
@@ -215,7 +253,14 @@ class AndroidNotifications {
   static DateTime _dueAt(Map<Object?, Object?> planned) =>
       DateTime.parse('${planned['scheduledDateTime']}Z');
 
+  /// Every call to the package waits this many turns of the event loop, so
+  /// that things that happen at the same time interleave.
+  int Function()? turns;
+
   Future<Object?> _answer(MethodCall call) async {
+    for (var i = turns?.call() ?? 0; i > 0; i--) {
+      await Future<void>.delayed(Duration.zero);
+    }
     calls.add(call);
     switch (call.method) {
       case 'zonedSchedule':
@@ -254,6 +299,7 @@ class AndroidNotifications {
         return [
           for (final shown in _shown.values)
             {
+              'channelId': shown.details['channelId'],
               for (final key in ['id', 'title', 'body'])
                 key: shown.arguments[key],
             },

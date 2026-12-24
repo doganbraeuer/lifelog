@@ -15,9 +15,9 @@ import 'reminder_plan.dart';
 /// ([staysPlanned]).
 ///
 /// A routine with an alarm rings if the phone allows it
-/// ([Reminders.alarmState]); otherwise it gets a normal reminder. The rings
-/// still to come of an occurrence that is due stay as long as its routine
-/// has an alarm that may ring; without them one silent reminder stays.
+/// ([Reminders.alarmState]); otherwise it gets a normal reminder. An alarm
+/// that is due and not answered rings on ([planDueAlarms]); if it may not
+/// any more, one silent reminder stays.
 ///
 /// One more reminder asks to open the app before the plan ends
 /// ([openAppAt]). Every new plan replaces it, also one already shown.
@@ -34,13 +34,14 @@ import 'reminder_plan.dart';
 /// Returns reminder ID → routine of every occurrence loaded, the next
 /// [lastKnown]. Returns `null` and changes nothing if loading fails (no
 /// network, an error of the backend), or if [proceed] answers `false` after
-/// loading (e.g. the session ended meanwhile).
+/// loading (e.g. the session ended meanwhile). [clock] is asked after it
+/// too: an alarm can have rung, or been snoozed, while it was loading.
 Future<Map<int, String>?> replanReminders({
   required ApiClient api,
   required List<String> modules,
   required Reminders reminders,
   required AppLocalizations l10n,
-  required DateTime now,
+  required DateTime Function() clock,
   required bool isIOS,
   Map<int, String> lastKnown = const {},
   bool Function()? proceed,
@@ -60,7 +61,6 @@ Future<Map<int, String>?> replanReminders({
   } on ApiException {
     return null; // keep the planned reminders
   }
-  if (proceed != null && !proceed()) return null;
   List<int> idsOf(Occurrence o) =>
       reminderIdsOf(occurrenceKey(o.routineId, o.dueAt));
   final routineIds = {for (final r in routines) r.id};
@@ -76,35 +76,56 @@ Future<Map<int, String>?> replanReminders({
   };
 
   /// `false`: the phone refused the rings.
-  Future<bool> replan({required bool canRing}) async {
-    final plan = planReminders(
+  Future<bool> replan(DateTime now, {required bool canRing}) async {
+    final pending = await reminders.pending();
+    // What the occurrence still waits for, though it is due.
+    final waiting = {
+      for (final r in pending)
+        if ((r.tap, today) case (final tap?, final today?)
+            when staysPlanned(
+              tap,
+              occurrences: occurrences,
+              routines: routines,
+              today: today,
+              now: now,
+            ))
+          r.id: r,
+    };
+    final due = planDueAlarms(
       l10n: l10n,
       occurrences: occurrences,
       routines: routines,
+      pending: [...waiting.values],
       now: now,
-      isIOS: isIOS,
       canRing: canRing,
     );
+    final plan = [
+      ...due,
+      ...planReminders(
+        l10n: l10n,
+        occurrences: occurrences,
+        routines: routines,
+        now: now,
+        isIOS: isIOS,
+        canRing: canRing,
+        taken: {for (final r in due) r.id},
+      ),
+    ];
     final planned = {for (final r in plan) r.id};
     final cancel = <int>{};
     final silenced = <ReminderTap>[];
-    for (final PendingReminder(:id, :tap) in await reminders.pending()) {
+    for (final PendingReminder(:id) in pending) {
       if (planned.contains(id)) continue;
       if (id == testAlarmId || id == openAppReminderId) continue;
-      final stays =
-          tap != null &&
-          today != null &&
-          staysPlanned(
-            tap,
-            occurrences: occurrences,
-            routines: routines,
-            today: today,
-            now: now,
-          );
+      final tap = waiting[id]?.tap;
       final mayRing = canRing && withAlarm.contains(tap?.routineId);
-      if (stays && (tap.kind != ReminderKind.ring || mayRing)) continue;
+      if (tap != null &&
+          !tap.at.isAfter(now) &&
+          (tap.kind != ReminderKind.ring || mayRing)) {
+        continue; // Android still holds it back
+      }
       cancel.add(id);
-      if (stays) silenced.add(tap);
+      if (tap?.kind == ReminderKind.ring) silenced.add(tap!);
     }
     if (!await reminders.apply(plan, cancel: cancel, remove: remove)) {
       return false;
@@ -112,14 +133,17 @@ Future<Map<int, String>?> replanReminders({
     for (final tap in silenced) {
       await keepOneReminder(reminders, tap);
     }
+    await makeWayForNext(reminders, due);
     return true;
   }
 
+  if (proceed != null && !proceed()) return null;
+  final now = clock();
   final canRing =
       withAlarm.isNotEmpty &&
       !isIOS &&
       await reminders.alarmState() == AlarmState.ready;
-  if (!await replan(canRing: canRing)) await replan(canRing: false);
+  if (!await replan(now, canRing: canRing)) await replan(now, canRing: false);
   await reminders.planOpenApp(
     lastDay == null
         ? null

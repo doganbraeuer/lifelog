@@ -2,6 +2,7 @@
 // app") from the plan to the answer: three rings of a minute, always exactly
 // one reminder to answer, and nothing lost if the phone may not ring. With
 // the real `PluginReminders`; test/android_notifications.dart plays Android.
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
@@ -18,6 +19,24 @@ import 'package:lifelog/session/session_store.dart';
 import '../android_notifications.dart';
 import '../helpers.dart';
 
+/// The occurrences wait for [list], as on a slow network.
+class _Backend extends MockApiClient {
+  _Backend(DateTime Function() clock)
+    : super(withSampleData: false, delay: Duration.zero, clock: clock);
+
+  Completer<void>? list;
+
+  @override
+  Future<OccurrenceList> listOccurrences({
+    required String module,
+    PlainDate? from,
+    PlainDate? to,
+  }) async {
+    await list?.future;
+    return super.listOccurrences(module: module, from: from, to: to);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -29,7 +48,7 @@ void main() {
       DateTime.utc(2090, 11, 22, 7, minutes, seconds);
 
   late DateTime now;
-  late MockApiClient mock;
+  late _Backend mock;
   late FakeSessionStore store;
   late AndroidNotifications android;
   late PluginReminders reminders;
@@ -43,7 +62,7 @@ void main() {
     now = start;
     known = {};
     language = const Locale('de');
-    mock = fastMock(withSampleData: false, clock: () => now);
+    mock = _Backend(() => now);
     store = FakeSessionStore(
       StoredSession(token: mock.signInForTest('admin'), expiresAt: farFuture),
     );
@@ -80,7 +99,7 @@ void main() {
         reminders: create(de),
         l10n: de,
         modules: const ['health'],
-        now: now,
+        clock: () => now,
         isIOS: false,
       );
       mock.useToken(store.session?.token);
@@ -111,7 +130,7 @@ void main() {
         modules: const ['health'],
         reminders: reminders,
         l10n: de,
-        now: now,
+        clock: () => now,
         isIOS: isIOS,
         lastKnown: known,
       ))!;
@@ -616,5 +635,341 @@ void main() {
     await passTo(eight(60));
     expect(android.history, [(eight(), 'ring')]);
     expect(android.shown, isEmpty);
+  });
+
+  group('due and open: the alarm rings on, whatever happened', () {
+    /// Things that happen while the alarm is under way, each with the new
+    /// plans the app makes.
+    late final happens = <String, Future<void> Function(Routine)>{
+      'answered by mistake and taken back': (r) async {
+        final log = await mock.addRoutineLog(
+          r.id,
+          NewRoutineLog(
+            status: LogStatus.done,
+            source: LogSource.manual,
+            dueAt: eight(),
+          ),
+        );
+        for (final id in idsOf(r)) {
+          await reminders.cancel(id);
+        }
+        await replan();
+        expect(android.pending, isEmpty);
+        await mock.deleteRoutineLog(r.id, log.id);
+        await replan();
+      },
+      'paused and resumed': (r) async {
+        await mock.pauseRoutine(r.id);
+        await replan();
+        await mock.resumeRoutine(r.id);
+        await replan();
+      },
+      'the alarm turned off and on': (r) async {
+        await mock.updateRoutine(r.id, const RoutinePatch(alarm: false));
+        await replan();
+        await mock.updateRoutine(r.id, const RoutinePatch(alarm: true));
+        await replan();
+      },
+      'a forced stop, Android 14 and older': (_) async {
+        android
+          ..bootAfterForcedStop = false
+          ..forceStop();
+        await android.openedAt(now);
+        await replan();
+      },
+      'a forced stop, Android 15 and later': (_) async {
+        android.forceStop();
+        await android.openedAt(now);
+        await replan();
+      },
+      'a restart': (_) async {
+        await android.restartedAt(now);
+        await replan();
+      },
+      'the permission away and back': (_) async {
+        android.takeExactAlarmsAway();
+        android.exactAllowed = true;
+        await replan();
+      },
+      'the permission away and back, with a plan in between': (_) async {
+        android.takeExactAlarmsAway();
+        await replan();
+        android.exactAllowed = true;
+        await replan();
+      },
+      'the channel off and on, with a plan in between': (_) async {
+        android.channelOff = 'routine_alarm';
+        await replan();
+        android.channelOff = null;
+        await replan();
+      },
+      'nothing but a new plan': (_) => replan(),
+    };
+
+    /// An answer or a pause ends what the user had chosen for this alarm.
+    const endsTheCourse = {
+      'answered by mistake and taken back',
+      'paused and resumed',
+    };
+
+    for (final MapEntry(key: what, value: happen) in happens.entries) {
+      for (final (moment, time) in [
+        ('while it rings', eight(0, 30)),
+        ('after the first ring', eight(2)),
+        ('after the second ring', eight(12)),
+      ]) {
+        test('$what, $moment', () async {
+          final vitamin = await routine();
+          await replan();
+          await passTo(time);
+          await happen(vitamin);
+          expect(android.armed, android.pending);
+          await passTo(DateTime.utc(2090, 11, 22, 20));
+          expect(
+            [
+              for (final (at, what) in android.history)
+                if (what == 'ring') at,
+            ],
+            [eight(), eight(10), eight(20)],
+          );
+          expect(android.shownTexts, [text]);
+          expect(android.mostShown, 1);
+        });
+      }
+
+      test('$what, after „In 10 Minuten“', () async {
+        final vitamin = await routine();
+        await replan();
+        await passTo(eight(0, 5));
+        await android.tapButton(android.shown.single, reminderActionSnooze);
+        await passTo(eight(2));
+        await happen(vitamin);
+        expect(android.armed, android.pending);
+        await passTo(DateTime.utc(2090, 11, 22, 20));
+        expect(
+          [
+            for (final (at, what) in android.history)
+              if (what == 'ring') at,
+          ],
+          endsTheCourse.contains(what)
+              ? [eight(), eight(10), eight(20)]
+              : [eight(), eight(10, 5), eight(20, 5), eight(30, 5)],
+        );
+        expect(android.shownTexts, [text]);
+        expect(android.mostShown, 1);
+      });
+
+      test('$what, after „Ja“ without network', () async {
+        final vitamin = await routine();
+        await replan();
+        await passTo(eight(0, 5));
+        mock.simulateError = true;
+        await android.tapButton(android.shown.single, reminderActionDone);
+        mock.simulateError = false;
+        await passTo(eight(2));
+        await happen(vitamin);
+        expect(android.armed, android.pending);
+        await passTo(DateTime.utc(2090, 11, 22, 20));
+        expect(
+          [
+            for (final (at, what) in android.history)
+              if (what == 'ring') at,
+          ],
+          endsTheCourse.contains(what)
+              ? [eight(), eight(10), eight(20)]
+              : [eight()],
+        );
+        expect(android.shownTexts, [text]);
+        expect(android.mostShown, 1);
+      });
+    }
+
+    test('a new plan does not end a ring', () async {
+      await routine();
+      await replan();
+      await passTo(eight(0, 30));
+      await replan();
+      expect(android.ringing, isTrue);
+      expect(android.history, [(eight(), 'ring')]);
+    });
+
+    test('„In 10 Minuten“ while a new plan is loading: only the new start '
+        'counts', () async {
+      await routine();
+      await replan();
+      await passTo(DateTime.utc(2090, 11, 22, 6, 59, 58));
+      final list = mock.list = Completer();
+      final plan = replan();
+      await passTo(eight(0, 5));
+      await android.tapButton(android.shown.single, reminderActionSnooze);
+      mock.list = null;
+      list.complete();
+      await plan;
+      await passTo(DateTime.utc(2090, 11, 22, 20));
+      expect(android.history.where((h) => h.$2 == 'ring').map((h) => h.$1), [
+        eight(),
+        eight(10, 5),
+        eight(20, 5),
+        eight(30, 5),
+      ]);
+      expect(android.shownTexts, [text]);
+    });
+
+    test('„In 10 Minuten“, then „Ja“ without network when it rings again: '
+        'the silent reminder stays, also after new plans', () async {
+      await routine();
+      await replan();
+      await passTo(eight(0, 5));
+      await android.tapButton(android.shown.single, reminderActionSnooze);
+      await passTo(eight(20, 10));
+      mock.simulateError = true;
+      await android.tapButton(android.shown.single, reminderActionDone);
+      mock.simulateError = false;
+      for (final minutes in [25, 40]) {
+        await passTo(eight(minutes));
+        await replan();
+        expect(android.shownTexts, [text], reason: '$minutes');
+      }
+      expect(android.history.where((h) => h.$2 == 'ring').map((h) => h.$1), [
+        eight(),
+        eight(10, 5),
+        eight(20, 5),
+      ]);
+    });
+
+    test('„In 10 Minuten“ when the phone may not ring any more: a new plan '
+        'keeps the normal reminder', () async {
+      await routine();
+      await replan();
+      await passTo(eight(0, 5));
+      android.takeExactAlarmsAway();
+      await android.tapButton(android.shown.single, reminderActionSnooze);
+      await replan();
+      await passTo(eight(60));
+      expect(android.history, [(eight(), 'ring'), (eight(10, 5), 'normal')]);
+      expect(android.shown, hasLength(1));
+    });
+
+    test('the alarm turned on for a reminder that is shown: one reminder, '
+        'which rings on', () async {
+      final vitamin = await routine(alarm: false);
+      await replan();
+      await passTo(eight(5));
+      expect(android.history, [(eight(), 'normal')]);
+      await mock.updateRoutine(vitamin.id, const RoutinePatch(alarm: true));
+      await replan();
+      expect(android.shownTexts, [text]);
+      await passTo(eight(60));
+      expect(android.history.where((h) => h.$2 == 'ring').map((h) => h.$1), [
+        eight(10),
+        eight(20),
+      ]);
+      expect(android.shownTexts, [text]);
+      expect(android.mostShown, 1);
+    });
+
+    test('snoozed, and the phone may not ring any more: a normal reminder at '
+        'that time; allowed again: it rings then', () async {
+      for (final again in [false, true]) {
+        android = AndroidNotifications()..inBackground = android.inBackground;
+        now = start;
+        final vitamin = await routine();
+        await replan();
+        await passTo(eight(0, 5));
+        await android.tapButton(android.shown.single, reminderActionSnooze);
+        await passTo(eight(2));
+        android.takeExactAlarmsAway();
+        await replan();
+        expect(android.shown, isEmpty, reason: 'quiet for 10 minutes');
+        expect(android.pending, {idsOf(vitamin).first});
+        android.exactAllowed = again;
+        await replan();
+        await passTo(DateTime.utc(2090, 11, 22, 20));
+        expect(android.history.skip(1).first, (
+          eight(10, 5),
+          again ? 'ring' : 'normal',
+        ));
+        expect(android.shown, hasLength(1));
+        await mock.deleteRoutine(vitamin.id);
+      }
+    });
+
+    test('just after midnight, after a forced stop', () async {
+      await routine(times: ['23:55']);
+      await replan();
+      await passTo(DateTime.utc(2090, 11, 22, 23, 1)); // 00:01
+      android
+        ..bootAfterForcedStop = false
+        ..forceStop();
+      await android.openedAt(now = DateTime.utc(2090, 11, 22, 23, 2));
+      await replan();
+      await passTo(DateTime.utc(2090, 11, 23, 5));
+      expect(
+        [
+          for (final (at, what) in android.history)
+            if (what == 'ring') at,
+        ],
+        [
+          DateTime.utc(2090, 11, 22, 22, 55),
+          DateTime.utc(2090, 11, 22, 23, 5),
+          DateTime.utc(2090, 11, 22, 23, 15),
+        ],
+      );
+      expect(android.shown, hasLength(1));
+    });
+
+    test('stopped by force before the appointment, opened after it, Android '
+        '14 and older: one reminder', () async {
+      final vitamin = await routine();
+      await replan();
+      android
+        ..bootAfterForcedStop = false
+        ..forceStop();
+      await passTo(eight(5));
+      await android.openedAt(now);
+      await replan();
+      // The ring of 08:00 is still in the list, but will never come.
+      expect(android.pending, idsOf(vitamin).toSet());
+      expect(android.armed, idsOf(vitamin).skip(1).toSet());
+      await passTo(DateTime.utc(2090, 11, 22, 20));
+      expect(android.history.where((h) => h.$2 == 'ring').map((h) => h.$1), [
+        eight(10),
+        eight(20),
+      ]);
+      expect(android.shownTexts, [text]);
+      expect(android.mostShown, 1);
+    });
+
+    test('no ring once the next occurrence rings, also if that is due '
+        'too', () async {
+      await routine(times: ['08:00', '08:08']);
+      await replan();
+      await passTo(eight(9, 30));
+      android
+        ..bootAfterForcedStop = false
+        ..forceStop();
+      await android.openedAt(now);
+      await replan();
+      final before = android.history.length;
+      await passTo(eight(60));
+      expect(
+        [
+          for (final (at, what) in android.history.skip(before))
+            if (what == 'ring') at,
+        ],
+        [eight(18), eight(28)],
+        reason: 'only those of 08:08',
+      );
+      expect(android.shown, hasLength(2), reason: 'one of each');
+    });
+
+    test('a routine without an alarm: nothing is added', () async {
+      await routine(alarm: false);
+      await replan();
+      await passTo(eight(5));
+      await replan();
+      expect(android.pending, isEmpty);
+      expect(android.shown, hasLength(1));
+    });
   });
 }

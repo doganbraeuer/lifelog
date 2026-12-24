@@ -92,11 +92,15 @@ class ShownReminder {
     required this.id,
     required this.title,
     required this.body,
+    this.rings = false,
   });
 
   final int id;
   final String title;
   final String body;
+
+  /// It is a ring of an alarm, or can be one: Android 7 does not say it.
+  final bool rings;
 
   @override
   String toString() => 'ShownReminder($id)';
@@ -317,6 +321,10 @@ class PluginReminders implements Reminders {
               id: id,
               title: shown.title ?? '',
               body: shown.body ?? '',
+              rings: switch (shown.channelId) {
+                null => !_iOS,
+                final channel => channel == alarmTone.channelId,
+              },
             ),
       ];
     } on PlatformException {

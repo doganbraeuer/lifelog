@@ -46,8 +46,8 @@ const snoozeDuration = Duration(minutes: 10);
 /// Only the nearest occurrences with an alarm get every ring: three a day
 /// for a week. A later one rings once until the next plan, which every start
 /// of the app and every answer makes. So at most 60 occurrences with an
-/// alarm need 60 × 2 + 21 × 2 = 162 planned reminders; Android allows an app
-/// 500.
+/// alarm need 60 × 2 + 21 × 2 = 162 planned reminders, and an alarm that is
+/// under way ([planDueAlarms]) at most four more; Android allows an app 500.
 const maxRepeatedAlarms = 21;
 
 /// „Probealarm“ in the form: its ID, which no new plan touches, and when it
@@ -82,6 +82,8 @@ class PlannedReminder {
     required this.withAmountButton,
     this.kind = ReminderKind.normal,
     DateTime? at,
+    this.snoozedTo,
+    this.quiet = false,
   }) : at = at ?? dueAt;
 
   /// Stable for the occurrence, so that a reminder can be removed after a
@@ -95,6 +97,10 @@ class PlannedReminder {
   /// alarm and the silent reminder after them.
   final DateTime at;
   final ReminderKind kind;
+
+  /// See [ReminderTap.snoozedTo] and [ReminderTap.quiet].
+  final DateTime? snoozedTo;
+  final bool quiet;
   final String module;
   final String routineId;
   final String title;
@@ -104,15 +110,28 @@ class PlannedReminder {
   /// alarm: Android shows at most three buttons.
   final bool withAmountButton;
 
-  /// IDs and the point in time, never a name: Android stores the payload
-  /// with the planned notification.
-  String get payload => reminderPayload(module, routineId, dueAt, kind: kind);
+  /// The occurrence it is about, see [occurrenceKey].
+  String get key => occurrenceKey(routineId, dueAt);
+
+  /// IDs and points in time, never a name: Android stores the payload with
+  /// the planned notification.
+  String get payload => reminderPayload(
+    module,
+    routineId,
+    dueAt,
+    kind: kind,
+    at: at,
+    snoozedTo: snoozedTo,
+    quiet: quiet,
+  );
 
   /// The same occurrence and text as [kind], under [id] at [at].
   PlannedReminder _as(
     ReminderKind kind, {
     required int id,
     required DateTime at,
+    DateTime? snoozedTo,
+    bool quiet = false,
   }) => PlannedReminder(
     id: id,
     dueAt: dueAt,
@@ -123,6 +142,8 @@ class PlannedReminder {
     withAmountButton: kind == ReminderKind.normal && withAmountButton,
     kind: kind,
     at: at,
+    snoozedTo: snoozedTo,
+    quiet: quiet,
   );
 
   @override
@@ -154,11 +175,17 @@ String reminderPayload(
   String routineId,
   DateTime dueAt, {
   ReminderKind kind = ReminderKind.normal,
+  DateTime? at,
+  DateTime? snoozedTo,
+  bool quiet = false,
 }) => jsonEncode({
   'm': module,
   'r': routineId,
   'd': formatTimestamp(dueAt),
   if (kind != ReminderKind.normal) 'k': kind.name,
+  if (at != null && at != dueAt) 't': formatTimestamp(at),
+  if (snoozedTo != null) 's': formatTimestamp(snoozedTo),
+  if (quiet) 'q': true,
 });
 
 /// A tap on a reminder or one of its buttons.
@@ -168,9 +195,12 @@ class ReminderTap {
     required this.routineId,
     required this.dueAt,
     this.kind = ReminderKind.normal,
+    DateTime? at,
+    this.snoozedTo,
+    this.quiet = false,
     this.actionId,
     this.notificationId,
-  });
+  }) : at = at ?? dueAt;
 
   /// `null` if the payload is not one of ours.
   static ReminderTap? fromPayload(
@@ -188,12 +218,17 @@ class ReminderTap {
       }) {
         final dueAt = DateTime.tryParse(due);
         if (dueAt == null) return null;
+        DateTime? time(Object? value) =>
+            value is String ? DateTime.tryParse(value)?.toUtc() : null;
         return ReminderTap(
           module: module,
           routineId: routineId,
           dueAt: dueAt.toUtc(),
           kind:
               ReminderKind.values.asNameMap()[json['k']] ?? ReminderKind.normal,
+          at: time(json['t']),
+          snoozedTo: time(json['s']),
+          quiet: json['q'] == true,
           actionId: actionId == null || actionId.isEmpty ? null : actionId,
           notificationId: notificationId,
         );
@@ -210,6 +245,19 @@ class ReminderTap {
 
   /// What it was, or is planned as.
   final ReminderKind kind;
+
+  /// When it was planned for: [dueAt], or later ([PlannedReminder.at]).
+  final DateTime at;
+
+  /// When the alarm starts again after „In 10 Minuten“; `null` for one that
+  /// started at [dueAt]. With [quiet] it is what the user has changed about
+  /// this alarm: the phone keeps it only here, and a new plan goes on from
+  /// it ([planDueAlarms]).
+  final DateTime? snoozedTo;
+
+  /// The user has answered, but the server does not know it (no network): no
+  /// further ring, only the silent reminder.
+  final bool quiet;
 
   /// [reminderActionDone], [reminderActionSkipped], [reminderActionAmount],
   /// [reminderActionSnooze], or `null` for a tap on the reminder itself.
@@ -247,21 +295,32 @@ List<int> reminderIdsOf(String key) => [
 
 /// The reminders of an alarm that starts at [start], with the occurrence and
 /// the text of [reminder]: a ring at each of [ringTimes] (only the first
-/// without [repeat]), and the silent one after them. No ring at or after
-/// [next], the routine's next occurrence, which rings itself then.
+/// without [repeat], none if [quiet]), and the silent one after them. No
+/// ring at or after [next], the routine's next occurrence, which rings
+/// itself then. A [start] other than the occurrence's is a snoozed one.
 List<PlannedReminder> alarmReminders(
   PlannedReminder reminder, {
   required DateTime start,
   required DateTime? next,
   bool repeat = true,
+  bool quiet = false,
 }) {
-  final ids = reminderIdsOf(occurrenceKey(reminder.routineId, reminder.dueAt));
+  final ids = reminderIdsOf(reminder.key);
+  PlannedReminder planned(ReminderKind kind, int id, Duration after) =>
+      reminder._as(
+        kind,
+        id: id,
+        at: start.add(after),
+        snoozedTo: start == reminder.dueAt ? null : start,
+        quiet: quiet,
+      );
   return [
     for (final (i, after) in ringTimes.indexed)
-      if ((i == 0 || repeat) &&
+      if (!quiet &&
+          (i == 0 || repeat) &&
           (next == null || start.add(after).isBefore(next)))
-        reminder._as(ReminderKind.ring, id: ids[i], at: start.add(after)),
-    reminder._as(ReminderKind.silent, id: ids.last, at: start.add(silentAfter)),
+        planned(ReminderKind.ring, ids[i], after),
+    planned(ReminderKind.silent, ids.last, silentAfter),
   ];
 }
 
@@ -281,6 +340,8 @@ List<PlannedReminder> alarmReminders(
 ///   shows previews on the lock screen depending on the user's setting;
 /// - the texts are those of [l10n]. The phone stores them with the planned
 ///   reminder, so a new language needs a new plan.
+///
+/// [taken] are the IDs of the alarms already due ([planDueAlarms]).
 List<PlannedReminder> planReminders({
   required AppLocalizations l10n,
   required List<Occurrence> occurrences,
@@ -289,10 +350,11 @@ List<PlannedReminder> planReminders({
   required bool isIOS,
   bool canRing = false,
   int max = maxPlannedReminders,
+  Set<int> taken = const {},
 }) {
   final byId = {for (final r in routines) r.id: r};
   final candidates = _toCome(occurrences, routines, now);
-  final used = {testAlarmId, openAppReminderId};
+  final used = {testAlarmId, openAppReminderId, ...taken};
   final plan = <PlannedReminder>[];
   var alarms = 0;
   for (final (i, o) in candidates.take(max).indexed) {
@@ -319,6 +381,110 @@ List<PlannedReminder> planReminders({
     }
   }
   return plan;
+}
+
+/// What is still to come after [now] of the alarms that are due and not
+/// answered: every new plan plans it again, so an alarm rings on whatever
+/// happened since it started (an answer taken back, a pause, a forced stop,
+/// the permission away and back, …).
+///
+/// These are the open [occurrences] with an alarm that may ring, and those
+/// of which [pending] still names something of an alarm: the phone's list,
+/// only what [staysPlanned]. One from before today is only there; its text
+/// is taken from there too.
+///
+/// Two things go on as the user has chosen: a snoozed alarm from its new
+/// start ([ReminderTap.snoozedTo]), and one answered without network with
+/// the silent reminder only ([ReminderTap.quiet]). Both end with an answer
+/// that arrives or a pause, because nothing of the alarm is planned then.
+///
+/// If the alarm may not ring any more ([canRing], or the user turned it
+/// off), the silent reminder comes; for a snoozed one that has not started
+/// again a normal one at that time, as [snoozeAlarm] plans it.
+List<PlannedReminder> planDueAlarms({
+  required AppLocalizations l10n,
+  required List<Occurrence> occurrences,
+  required List<Routine> routines,
+  required List<PendingReminder> pending,
+  required DateTime now,
+  required bool canRing,
+}) {
+  final byId = {for (final r in routines) r.id: r};
+  final left = <String, List<ReminderTap>>{};
+  final due = <String, PlannedReminder>{};
+  for (final PendingReminder(:title, :body, :tap) in pending) {
+    if (tap == null ||
+        tap.kind == ReminderKind.normal && tap.snoozedTo == null) {
+      continue;
+    }
+    (left[tap.key] ??= []).add(tap);
+    due[tap.key] = PlannedReminder(
+      id: reminderId(tap.key),
+      dueAt: tap.dueAt,
+      module: tap.module,
+      routineId: tap.routineId,
+      title: title,
+      body: body,
+      withAmountButton: false,
+    );
+  }
+  for (final o in occurrences) {
+    final routine = byId[o.routineId];
+    if (routine == null || !o.isOpen || o.dueAt.isAfter(now)) continue;
+    final reminder = _reminder(l10n, o, routine, false);
+    due[reminder.key] = reminder;
+  }
+  return [
+    for (final MapEntry(:key, value: reminder) in due.entries)
+      ..._stillToCome(
+        reminder,
+        left: left[key] ?? const [],
+        next: occurrences
+            .where(
+              (o) =>
+                  o.isOpen &&
+                  o.routineId == reminder.routineId &&
+                  o.dueAt.isAfter(reminder.dueAt),
+            )
+            .map((o) => o.dueAt)
+            .fold(null, (a, b) => a == null || b.isBefore(a) ? b : a),
+        now: now,
+        mayRing: canRing && (byId[reminder.routineId]?.alarm ?? false),
+      ),
+  ];
+}
+
+/// What is still to come after [now] of one alarm that is due, for
+/// [planDueAlarms]; [left] is what the phone still has planned of it.
+List<PlannedReminder> _stillToCome(
+  PlannedReminder reminder, {
+  required List<ReminderTap> left,
+  required DateTime? next,
+  required DateTime now,
+  required bool mayRing,
+}) {
+  if (!mayRing && left.isEmpty) return const []; // never was an alarm
+  final start =
+      left.map((tap) => tap.snoozedTo).nonNulls.firstOrNull ?? reminder.dueAt;
+  if (!mayRing && start.isAfter(now)) {
+    return [
+      reminder._as(
+        ReminderKind.normal,
+        id: reminder.id,
+        at: start,
+        snoozedTo: start,
+      ),
+    ];
+  }
+  return [
+    for (final r in alarmReminders(
+      reminder,
+      start: start,
+      next: next,
+      quiet: left.any((tap) => tap.quiet),
+    ))
+      if (r.at.isAfter(now) && (mayRing || r.kind == ReminderKind.silent)) r,
+  ];
 }
 
 /// When the reminder to open the app should come, or `null` if no routine
@@ -367,9 +533,9 @@ bool _goesOnAfter(Routine routine, PlainDate day) {
 
 /// Whether a planned reminder of [occurrence] stays although no new plan
 /// contains it: it is due ([now]), but Android still holds it back, and the
-/// occurrence is still to be answered. [planReminders] takes only
-/// occurrences to come, so without this rule opening the app in these
-/// minutes would delete the reminder.
+/// occurrence is still to be answered. A new plan has only reminders to
+/// come, so without this rule opening the app in these minutes would delete
+/// the reminder.
 ///
 /// [occurrences] and [routines] are what the server answered, [today] its
 /// first day (`from`). The occurrence must be `open` in it. One before

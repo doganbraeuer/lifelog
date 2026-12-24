@@ -178,6 +178,7 @@ void main() {
 
   for (final (clock, time, expected) in [
     ('07:50', at(7, 50), [at(8), at(8, 10), at(8, 20)]),
+    ('08:03', at(8, 3), [at(8), at(8, 10), at(8, 20)]),
   ]) {
     for (final left in ['stays', 'left while it runs', 'left before the tap']) {
       testWidgets('„Rückgängig“ at $clock, the '

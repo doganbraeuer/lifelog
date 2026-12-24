@@ -76,7 +76,7 @@ void main() {
         reminders: reminders,
         l10n: de,
         modules: const ['health'],
-        now: mockNow,
+        clock: () => mockNow,
         isIOS: false,
       );
 

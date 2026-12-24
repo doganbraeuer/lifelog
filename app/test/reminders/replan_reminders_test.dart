@@ -55,7 +55,7 @@ void main() {
       modules: const ['health'],
       reminders: reminders,
       l10n: de,
-      now: now,
+      clock: () => now,
       isIOS: false,
       lastKnown: known,
     );

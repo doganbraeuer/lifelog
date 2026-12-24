@@ -168,7 +168,7 @@ class RoutineSync extends ChangeNotifier {
       modules: modules,
       reminders: reminders,
       l10n: texts(),
-      now: _clock(),
+      clock: _clock,
       isIOS: _isIOS,
       lastKnown: _lastKnown,
       // A session that ended while loading plans nothing more, and what was
