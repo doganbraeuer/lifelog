@@ -1094,6 +1094,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The start date can\'t be after the end date.';
 
   @override
+  String get errorFieldAlarm => 'The alarm must be on or off.';
+
+  @override
   String get errorFieldPauseUntil => 'The pause can\'t end before today.';
 
   @override

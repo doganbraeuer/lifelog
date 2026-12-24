@@ -908,6 +908,14 @@ void main() {
         'Das Startdatum darf nicht nach dem Enddatum liegen.',
         "The start date can't be after the end date.",
       ),
+      for (final reason in ['required', 'wrong_type'])
+        (
+          'alarm',
+          reason,
+          {},
+          'Der Wecker muss an oder aus sein.',
+          'The alarm must be on or off.',
+        ),
       (
         'until',
         'before_start',

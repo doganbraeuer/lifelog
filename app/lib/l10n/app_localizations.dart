@@ -1772,6 +1772,12 @@ abstract class AppLocalizations {
   /// **'The start date can\'t be after the end date.'**
   String get errorFieldStartAfterEnd;
 
+  /// Error message in the routine form: the setting „Wecker“ (an alarm at every scheduled time) was neither on nor off.
+  ///
+  /// In en, this message translates to:
+  /// **'The alarm must be on or off.'**
+  String get errorFieldAlarm;
+
   /// Error message when pausing a routine until a day in the past.
   ///
   /// In en, this message translates to:

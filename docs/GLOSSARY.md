@@ -466,6 +466,10 @@ Tight places: tab labels about 10 characters, the large button
 | Termine heute / Nächste Termine | Due today / Coming up | routine detail |
 | Eintragen / Zurücknehmen | Record / Undo | a scheduled time in the routine detail; „Schon eingetragen“ → „Already recorded“ |
 | Erinnerung / Erinnerungen | Reminder / Reminders | notifications |
+| Wecker | Alarm | setting of a routine: the phone rings when it is due; „Wecker: an“ → „Alarm: on“ |
+| In 10 Minuten | In 10 minutes | button on the reminder of a routine with an alarm; very short |
+| Probealarm | Test alarm | routine form; its button „Stopp“ → „Stop“ |
+| Nicht stören | Do Not Disturb | Android's name |
 | 08:00 · 250 ml – erledigt? | 08:00 · 250 ml – done? | text of a reminder; the title is the routine's name |
 | Lifelog: Erinnerung | Lifelog: Reminder | title of a reminder on the iPhone, with „Zeit für deine Routine · 08:00“ → „Time for your routine · 08:00“; never the routine's name |
 | Erinnerungen an Routinen | Routine reminders | the app's kind of notification in Android's settings |
@@ -921,7 +925,10 @@ else below is stage 1.
 | Wochentage | weekdays: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` | `weekdays` | „Mo“, „Di“, „Mi“, „Do“, „Fr“, „Sa“, „So“ |
 | Zeitfenster (stündlich) | window start, window end | `windowStart`, `windowEnd` | „von 08:00 bis 20:00“ |
 | Startdatum, Enddatum | start date, end date | `startDate`, `endDate` | „Beginn“, „Ende“ |
-| Wecker (einer Routine) | alarm | `alarm` (Boolean; since 2026-12-24) | |
+| Wecker (einer Routine) | alarm | `alarm` (Boolean; since 2026-12-24) | „Wecker“, „Mit Wecker“ |
+| klingeln, ein Klingeln (höchstens 1 Minute) | ring | app only | |
+| in 10 Minuten noch einmal | snooze | app only | „In 10 Minuten“ |
+| Probealarm | test alarm | app only | „Probealarm“ |
 | Zielmenge pro Termin, Einheit | amount, unit | `amount`, `unit` | „Menge“, „Einheit“ |
 | Termin (geplanter Zeitpunkt) | occurrence | `core.Occurrence`; Dart `Occurrence` | „Termin“ |
 | fällig um | due at | `dueAt` (RFC 3339, UTC) | |

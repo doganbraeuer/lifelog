@@ -316,6 +316,7 @@ String? _fixedFieldText(
       l.errorFieldDateRange,
     ('endDate', 'before_start') => l.errorFieldEndBeforeStart,
     ('startDate', 'before_start') => l.errorFieldStartAfterEnd,
+    ('alarm', 'required' || 'wrong_type') => l.errorFieldAlarm,
     ('until', 'before_start') => l.errorFieldPauseUntil,
     ('status', 'required' || 'wrong_type' || 'unknown_value') =>
       l.errorFieldLogStatus,
@@ -368,6 +369,7 @@ String? _perFieldText(
     'unit' => l.errorFieldUnit,
     'schedule' => l.errorFieldScheduleCheck,
     'startDate' || 'endDate' || 'until' => l.errorFieldDate,
+    'alarm' => l.errorFieldAlarm,
     'status' => l.errorFieldLogStatus,
     'source' => l.errorFieldLogSource,
     'dueAt' || 'takenAt' => l.errorFieldInstant,

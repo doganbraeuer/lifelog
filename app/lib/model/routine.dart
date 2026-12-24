@@ -253,6 +253,7 @@ class Routine {
     required this.schedule,
     required this.startDate,
     required this.endDate,
+    this.alarm = false,
     required this.status,
     required this.pauses,
     required this.createdAt,
@@ -270,6 +271,8 @@ class Routine {
         readDateOrNull(json, 'startDate') ??
         (throw const FormatException('Field "startDate" is missing')),
     endDate: readDateOrNull(json, 'endDate'),
+    // Missing: a server from before the field.
+    alarm: json['alarm'] == null ? false : readBool(json, 'alarm'),
     status: readEnum(json, 'status', RoutineStatus.values),
     pauses: readList(json, 'pauses', RoutinePause.fromJson),
     createdAt: readTimestamp(json, 'createdAt'),
@@ -291,6 +294,10 @@ class Routine {
 
   /// Last day, inclusive; `null`: no end.
   final PlainDate? endDate;
+
+  /// „Wecker“: the phone rings at every occurrence. The backend only stores
+  /// it; the ringing is up to the app.
+  final bool alarm;
   final RoutineStatus status;
 
   /// All pauses, oldest first.
@@ -467,6 +474,7 @@ class NewRoutine {
     required this.schedule,
     required this.startDate,
     this.endDate,
+    this.alarm = false,
   });
 
   /// Always sent, so that no area ends up in health by accident.
@@ -478,6 +486,9 @@ class NewRoutine {
   final PlainDate startDate;
   final PlainDate? endDate;
 
+  /// Sent only when it is on: a server from before the field refuses it.
+  final bool alarm;
+
   Map<String, dynamic> toJson() => {
     'module': module,
     'name': name,
@@ -486,6 +497,7 @@ class NewRoutine {
     'schedule': schedule.toJson(),
     'startDate': startDate.iso,
     if (endDate != null) 'endDate': endDate!.iso,
+    if (alarm) 'alarm': true,
   };
 
   @override
@@ -503,6 +515,7 @@ class RoutinePatch {
     this.schedule,
     this.startDate,
     this.endDate,
+    this.alarm,
   });
 
   /// The difference between [routine] and the edited form [edited]. Equal
@@ -522,6 +535,7 @@ class RoutinePatch {
           ? edited.startDate
           : null,
       endDate: edited.endDate != routine.endDate ? Value(edited.endDate) : null,
+      alarm: edited.alarm != routine.alarm ? edited.alarm : null,
     );
   }
 
@@ -535,13 +549,17 @@ class RoutinePatch {
   final PlainDate? startDate;
   final Value<PlainDate?>? endDate;
 
+  /// `null` is not allowed here either.
+  final bool? alarm;
+
   bool get isEmpty =>
       name == null &&
       amount == null &&
       unit == null &&
       schedule == null &&
       startDate == null &&
-      endDate == null;
+      endDate == null &&
+      alarm == null;
 
   Map<String, dynamic> toJson() => {
     if (name != null) 'name': name,
@@ -551,6 +569,7 @@ class RoutinePatch {
     if (schedule != null) 'schedule': schedule!.toJson(),
     if (startDate != null) 'startDate': startDate!.iso,
     if (endDate case final endDate?) 'endDate': endDate.value?.iso,
+    if (alarm != null) 'alarm': alarm,
   };
 
   /// Only the names of the changed fields, like the backend's log.

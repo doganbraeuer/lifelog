@@ -288,6 +288,7 @@
   "errorFieldDateRange": "Das Datum muss zwischen 2000 und 2099 liegen.",
   "errorFieldEndBeforeStart": "Das Enddatum darf nicht vor dem Startdatum liegen.",
   "errorFieldStartAfterEnd": "Das Startdatum darf nicht nach dem Enddatum liegen.",
+  "errorFieldAlarm": "Der Wecker muss an oder aus sein.",
   "errorFieldPauseUntil": "Das Ende der Pause darf nicht vor heute liegen.",
   "errorFieldDate": "Bitte das Datum prüfen.",
   "errorFieldLogStatus": "Unbekannter Status.",

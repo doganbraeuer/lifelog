@@ -1110,6 +1110,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Startdatum darf nicht nach dem Enddatum liegen.';
 
   @override
+  String get errorFieldAlarm => 'Der Wecker muss an oder aus sein.';
+
+  @override
   String get errorFieldPauseUntil =>
       'Das Ende der Pause darf nicht vor heute liegen.';
 

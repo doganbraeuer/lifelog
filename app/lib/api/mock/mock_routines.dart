@@ -69,6 +69,7 @@ const _msgDateFormat = 'Das Datum muss im Format JJJJ-MM-TT angegeben werden.';
 const _msgDateRange = 'Das Datum muss zwischen 2000 und 2099 liegen.';
 const _msgEndBeforeStart = 'Das Enddatum darf nicht vor dem Startdatum liegen.';
 const _msgStartAfterEnd = 'Das Startdatum darf nicht nach dem Enddatum liegen.';
+const _msgAlarm = 'Der Wecker muss an oder aus sein.';
 const _msgPauseBody = 'Bitte die Pause als JSON-Objekt schicken.';
 const _msgPauseUntil = 'Das Ende der Pause darf nicht vor heute liegen.';
 const _msgLogBody = 'Bitte den Verlaufseintrag als JSON-Objekt schicken.';
@@ -86,6 +87,7 @@ const _msgRangeReversed =
     'Das Ende des Zeitraums darf nicht vor dem Anfang liegen.';
 
 const _routineCreateFields = [
+  'alarm',
   'amount',
   'endDate',
   'module',
@@ -95,6 +97,7 @@ const _routineCreateFields = [
   'unit',
 ];
 const _routinePatchFields = [
+  'alarm',
   'amount',
   'endDate',
   'name',
@@ -270,6 +273,7 @@ class _Routine {
     required this.schedule,
     required this.startDay,
     required this.endDay,
+    this.alarm = false,
   });
 
   String id = '';
@@ -280,6 +284,7 @@ class _Routine {
   _Schedule schedule;
   int startDay;
   int? endDay;
+  bool alarm;
   List<_Pause> pauses = [];
   DateTime createdAt = DateTime.utc(1970);
 
@@ -292,6 +297,7 @@ class _Routine {
           schedule: schedule,
           startDay: startDay,
           endDay: endDay,
+          alarm: alarm,
         )
         ..id = id
         ..pauses = [for (final p in pauses) _Pause(p.from, p.until)]
@@ -809,8 +815,8 @@ List<int> _parseWeekdays(Object? value) {
 }
 
 /// `POST /routines` (routine.go, ParseNewRoutine). Order: body, unknown
-/// field, module, name, amount, unit, schedule, startDate, endDate, endDate
-/// before startDate.
+/// field, module, name, amount, unit, schedule, startDate, endDate, alarm,
+/// endDate before startDate.
 _Routine _parseNewRoutine(
   Map<String, dynamic>? body,
   bool Function(String) isKnownModule,
@@ -840,6 +846,7 @@ _Routine _parseNewRoutine(
   final end = body['endDate'] == null
       ? null
       : _parseDate(body['endDate'], 'endDate');
+  final alarm = body['alarm'] != null && _parseAlarm(body['alarm']);
   if (end != null && end < start) throw _endBeforeStart(body['endDate']);
   return _Routine(
     module: module,
@@ -849,8 +856,17 @@ _Routine _parseNewRoutine(
     schedule: schedule,
     startDay: start,
     endDay: end,
+    alarm: alarm,
   );
 }
+
+/// `true` or `false`, never a text or a number (routine.go,
+/// parseRoutineAlarm).
+bool _parseAlarm(Object? value) => switch (value) {
+  final bool alarm => alarm,
+  null => throw _invalid(_msgAlarm, 'alarm', 'required'),
+  _ => throw _invalid(_msgAlarm, 'alarm', 'wrong_type', value: value),
+};
 
 ApiException _unitNeedsAmount(Object? unit) =>
     _invalid(_msgUnitNeedsAmount, 'unit', 'requires_amount', value: unit);
@@ -888,6 +904,7 @@ _Routine _applyPatch(_Routine routine, Map<String, dynamic>? body) {
         ? null
         : _parseDate(body['endDate'], 'endDate');
   }
+  if (body.containsKey('alarm')) n.alarm = _parseAlarm(body['alarm']);
   if (n.unit != null && n.amount == null) throw _unitNeedsAmount(body['unit']);
   if (n.endDay != null && n.endDay! < n.startDay) {
     if (body['endDate'] != null) throw _endBeforeStart(body['endDate']);
@@ -1124,6 +1141,7 @@ class MockRoutines {
       'schedule': r.schedule.toJson(),
       'startDate': dateOfDay(r.startDay).iso,
       'endDate': r.endDay == null ? null : dateOfDay(r.endDay!).iso,
+      'alarm': r.alarm,
       'status': _statusOn(r, _today(loc)),
       'pauses': [
         for (final p in r.pauses)

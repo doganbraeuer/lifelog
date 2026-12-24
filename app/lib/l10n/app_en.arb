@@ -1765,6 +1765,10 @@
   "@errorFieldStartAfterEnd": {
     "description": "Error message in the routine form."
   },
+  "errorFieldAlarm": "The alarm must be on or off.",
+  "@errorFieldAlarm": {
+    "description": "Error message in the routine form: the setting „Wecker“ (an alarm at every scheduled time) was neither on nor off."
+  },
   "errorFieldPauseUntil": "The pause can't end before today.",
   "@errorFieldPauseUntil": {
     "description": "Error message when pausing a routine until a day in the past."
