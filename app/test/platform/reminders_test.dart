@@ -158,7 +158,12 @@ void main() {
 
       for (final (details, ringing) in [(ring, true), (silent, false)]) {
         final buttons = details.actions!;
-        expect([for (final a in buttons.take(2)) a.title], ['Ja', 'Nein']);
+        expect(
+          [for (final a in buttons) (a.id, a.title)],
+          [('done', 'Ja'), ('skipped', 'Nein'), ('snooze', 'In 10 Minuten')],
+        );
+        expect(buttons.last.showsUserInterface, isFalse);
+        expect(buttons.last.cancelNotification, ringing);
         for (final button in buttons.take(2)) {
           expect(button.showsUserInterface, !inBackground);
           // While it rings, a button ends the sound at once.

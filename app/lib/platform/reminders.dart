@@ -520,6 +520,12 @@ List<AndroidNotificationAction> _alarmButtons(
       showsUserInterface: !inBackground,
       cancelNotification: ringing || !inBackground,
     ),
+  // Never opens the app: nothing is sent for it.
+  AndroidNotificationAction(
+    reminderActionSnooze,
+    l.alarmSnooze,
+    cancelNotification: ringing,
+  ),
 ];
 
 /// The buttons on iOS, registered once when the app starts: one category

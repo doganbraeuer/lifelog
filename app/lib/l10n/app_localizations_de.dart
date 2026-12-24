@@ -682,6 +682,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Erinnert an die Termine deiner Routinen.';
 
   @override
+  String get alarmSnooze => 'In 10 Minuten';
+
+  @override
   String get alarmChannelName => 'Wecker für Routinen';
 
   @override

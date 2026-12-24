@@ -40,6 +40,9 @@ const ringDuration = Duration(minutes: 1);
 /// them is taken away.
 const silentAfter = Duration(minutes: 22);
 
+/// „In 10 Minuten“: the alarm starts again this much later.
+const snoozeDuration = Duration(minutes: 10);
+
 /// Only the nearest occurrences with an alarm get every ring: three a day
 /// for a week. A later one rings once until the next plan, which every start
 /// of the app and every answer makes. So at most 60 occurrences with an
@@ -51,6 +54,9 @@ const maxRepeatedAlarms = 21;
 const reminderActionDone = 'done';
 const reminderActionSkipped = 'skipped';
 const reminderActionAmount = 'amount';
+
+/// „In 10 Minuten“ of an alarm; nothing is logged.
+const reminderActionSnooze = 'snooze';
 
 /// A reminder to plan for one occurrence.
 class PlannedReminder {
@@ -194,7 +200,7 @@ class ReminderTap {
   final ReminderKind kind;
 
   /// [reminderActionDone], [reminderActionSkipped], [reminderActionAmount],
-  /// or `null` for a tap on the reminder itself.
+  /// [reminderActionSnooze], or `null` for a tap on the reminder itself.
   final String? actionId;
   final int? notificationId;
 

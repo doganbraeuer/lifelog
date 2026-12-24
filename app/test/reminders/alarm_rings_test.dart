@@ -64,6 +64,15 @@ void main() {
           deviceLocales: [language],
         );
       }
+      if (response.actionId == reminderActionSnooze) {
+        return snoozeInBackground(
+          tap,
+          createReminders: create,
+          now: now,
+          displayStore: MemoryDisplaySettingsStore(),
+          deviceLocales: [language],
+        );
+      }
       await logFromReminderButton(
         tap,
         store: store,
@@ -117,7 +126,8 @@ void main() {
   Future<List<RoutineLog>> logs(Routine routine) =>
       mock.listRoutineLogs(routine.id);
 
-  const text = 'Vitamin D | 08:00 · 2 Stück – erledigt? | Ja | Nein';
+  const text =
+      'Vitamin D | 08:00 · 2 Stück – erledigt? | Ja | Nein | In 10 Minuten';
 
   test(
     'without an answer: three rings, then one silent reminder stays',
@@ -156,7 +166,7 @@ void main() {
     await replan();
     language = const Locale('en');
     await passTo(eight(1));
-    expect(android.shownTexts.single, endsWith('| Yes | No'));
+    expect(android.shownTexts.single, endsWith('| Yes | No | In 10 minutes'));
   });
 
   group('„Ja“', () {
@@ -254,6 +264,145 @@ void main() {
     },
   );
 
+  group('„In 10 Minuten“', () {
+    Future<void> snooze() =>
+        android.tapButton(android.shown.single, reminderActionSnooze);
+
+    for (final (title, minutes) in [
+      ('on the first ring', 0),
+      ('on the silent reminder after it', 5),
+      ('on the third ring', 20),
+      ('on the silent reminder at the end', 60),
+    ]) {
+      test('$title: quiet for 10 minutes, then it starts again', () async {
+        final vitamin = await routine();
+        await replan();
+        final from = eight(minutes, 5);
+        await passTo(from);
+        final before = android.history.length;
+        // Neither the network nor a login is needed.
+        mock.simulateError = true;
+        final session = store.session;
+        store.session = null;
+        await snooze();
+        expect(android.shown, isEmpty);
+        expect(android.pending, idsOf(vitamin).toSet());
+        await passTo(DateTime.utc(2090, 11, 22, 20));
+        expect(
+          [
+            for (final (at, what) in android.history.skip(before))
+              (at.difference(from), what),
+          ],
+          [
+            (const Duration(minutes: 10), 'ring'),
+            (const Duration(minutes: 11), 'silent'),
+            (const Duration(minutes: 20), 'ring'),
+            (const Duration(minutes: 21), 'silent'),
+            (const Duration(minutes: 30), 'ring'),
+            (const Duration(minutes: 31), 'silent'),
+            (const Duration(minutes: 32), 'silent'),
+          ],
+        );
+        expect(android.shownTexts, [text]);
+        expect(android.mostShown, 1);
+
+        // Still open, and an answer counts for 08:00.
+        mock.simulateError = false;
+        store.session = session;
+        mock.useToken(session!.token);
+        expect(await logs(vitamin), isEmpty);
+        await android.tapButton(android.shown.single, reminderActionDone);
+        expect((await logs(vitamin)).single.dueAt, eight());
+        expect(android.shown, isEmpty);
+      });
+    }
+
+    test('a new plan meanwhile changes nothing; an answer in the app ends '
+        'it', () async {
+      final vitamin = await routine();
+      await replan();
+      await passTo(eight(0, 5));
+      await snooze();
+      await passTo(eight(3));
+      final calls = android.calls.length;
+      await replan();
+      expect(android.pending, idsOf(vitamin).toSet());
+      expect([
+        for (final call in android.calls.skip(calls)) call.method,
+      ], isNot(contains('cancel')));
+      await mock.addRoutineLog(
+        vitamin.id,
+        NewRoutineLog(
+          status: LogStatus.done,
+          source: LogSource.manual,
+          dueAt: eight(),
+        ),
+      );
+      await replan();
+      expect(android.pending, isEmpty);
+      expect(android.shown, isEmpty);
+    });
+
+    test('no ring once the next occurrence rings', () async {
+      await routine(times: ['08:00', '08:25']);
+      await replan();
+      await passTo(eight(0, 5));
+      await snooze();
+      await passTo(eight(24));
+      expect(
+        [
+          for (final (at, what) in android.history)
+            if (what == 'ring') at,
+        ],
+        [eight(), eight(10, 5), eight(20, 5)],
+      );
+      await passTo(eight(34));
+      expect(android.history.last, (eight(32, 5), 'silent'));
+      expect(android.history.where((h) => h.$1 == eight(30, 5)), isEmpty);
+      expect(android.shownTexts.toSet(), {
+        text,
+        text.replaceFirst('08:00', '08:25'),
+      }, reason: 'one of each occurrence');
+    });
+
+    test('the next occurrence rings before: the silent one stays', () async {
+      await routine(times: ['08:00', '08:08']);
+      await replan();
+      await passTo(eight(0, 5));
+      await snooze();
+      expect(android.ringing, isFalse);
+      expect(android.shownTexts, [text]);
+      await passTo(eight(8));
+      expect(android.ringing, isTrue);
+      expect(android.shownTexts, hasLength(2));
+    });
+
+    test('the phone may not ring any more: a normal reminder', () async {
+      final vitamin = await routine();
+      await replan();
+      await passTo(eight(0, 5));
+      android.takeExactAlarmsAway();
+      await snooze();
+      expect(android.shown, isEmpty);
+      expect(android.pending, {idsOf(vitamin).first});
+      await passTo(eight(60));
+      expect(android.history, [(eight(), 'ring'), (eight(10, 5), 'normal')]);
+    });
+
+    test('answered in the app meanwhile: nothing comes back', () async {
+      final vitamin = await routine();
+      await replan();
+      await passTo(eight(0, 5));
+      final ring = android.shown.single;
+      for (final id in idsOf(vitamin).skip(1)) {
+        await reminders.cancel(id);
+      }
+      await android.tapButton(ring, reminderActionSnooze);
+      expect(android.pending, isEmpty);
+      expect(android.shown, isEmpty);
+    });
+  });
+
   group('a new plan between two rings', () {
     test('changes nothing', () async {
       final vitamin = await routine();
@@ -326,7 +475,9 @@ void main() {
       expect(android.pending, {idsOf(vitamin).first});
       await passTo(eight(60));
       expect(android.history, [(eight(), 'normal')]);
-      expect(android.shownTexts, ['$text | Andere Menge']);
+      expect(android.shownTexts, [
+        'Vitamin D | 08:00 · 2 Stück – erledigt? | Ja | Nein | Andere Menge',
+      ]);
     });
 
     test('the channel is turned off: the same', () async {

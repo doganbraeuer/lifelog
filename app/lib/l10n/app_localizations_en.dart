@@ -681,6 +681,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reminds you when your routines are due.';
 
   @override
+  String get alarmSnooze => 'In 10 minutes';
+
+  @override
   String get alarmChannelName => 'Routine alarms';
 
   @override

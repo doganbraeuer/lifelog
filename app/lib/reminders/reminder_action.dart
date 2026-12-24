@@ -168,6 +168,26 @@ Future<void> ringEnded(
   await keepOneReminder(createReminders(appLocalizationsFor(locale)), tap);
 }
 
+/// „In 10 Minuten“ on the reminder of an alarm ([snoozeAlarm]), in the
+/// language and without a login as in [ringEnded].
+Future<void> snoozeInBackground(
+  ReminderTap tap, {
+  required Reminders Function(AppLocalizations l10n) createReminders,
+  required DateTime now,
+  DisplaySettingsStore? displayStore,
+  List<Locale>? deviceLocales,
+}) async {
+  final locale = await loadAppLocale(
+    store: displayStore,
+    deviceLocales: deviceLocales,
+  );
+  await snoozeAlarm(
+    createReminders(appLocalizationsFor(locale)),
+    tap,
+    now: now,
+  );
+}
+
 /// Entry point of the reminder buttons in the background, and of a ring that
 /// has ended. Top level and marked, so that the compiler keeps it for the
 /// isolate.
@@ -184,6 +204,14 @@ void reminderButtonInBackground(NotificationResponse response) {
   if (response.notificationResponseType ==
       NotificationResponseType.notificationDismissed) {
     unawaited(ringEnded(tap, createReminders: _backgroundReminders));
+  } else if (tap.actionId == reminderActionSnooze) {
+    unawaited(
+      snoozeInBackground(
+        tap,
+        createReminders: _backgroundReminders,
+        now: DateTime.now().toUtc(),
+      ),
+    );
   } else if (apiBaseUrl.trim().isNotEmpty) {
     unawaited(_logInBackground(tap));
   }

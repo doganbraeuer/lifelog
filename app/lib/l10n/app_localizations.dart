@@ -1100,6 +1100,12 @@ abstract class AppLocalizations {
   /// **'Reminds you when your routines are due.'**
   String get reminderChannelDescription;
 
+  /// Button on the reminder of a routine with an alarm, beside routineYes and routineNo: the alarm rings again in 10 minutes. Three buttons share one row, at most about 14 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'In 10 minutes'**
+  String get alarmSnooze;
+
   /// Like reminderChannelName, for the routines with an alarm: in the notification settings of Android the user can choose another sound for them or turn them off.
   ///
   /// In en, this message translates to:

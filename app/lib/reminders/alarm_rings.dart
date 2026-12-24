@@ -46,6 +46,71 @@ Future<void> stopRinging(Reminders reminders, ReminderTap tap) async {
   }
 }
 
+/// „In 10 Minuten“: the reminder goes, and the alarm starts again in
+/// [snoozeDuration], with every ring and under the same IDs. The occurrence
+/// stays open and keeps its `dueAt`. No network is needed.
+///
+/// If the routine's next occurrence rings before that, the silent reminder
+/// stays instead. If the phone may not ring any more, a normal reminder
+/// comes then. Nothing happens if the occurrence was answered meanwhile.
+Future<void> snoozeAlarm(
+  Reminders reminders,
+  ReminderTap tap, {
+  required DateTime now,
+}) async {
+  final text = await _textOf(reminders, tap);
+  if (text == null) return;
+  final start = now.add(snoozeDuration);
+  final later = [
+    for (final r in await reminders.pending())
+      if (r.tap case final other?
+          when other.routineId == tap.routineId &&
+              other.dueAt.isAfter(tap.dueAt))
+        other.dueAt,
+  ]..sort();
+  final next = later.firstOrNull;
+  if (next != null && !start.isBefore(next)) {
+    return stopRinging(reminders, tap);
+  }
+  final ids = reminderIdsOf(tap.key);
+  final reminder = PlannedReminder(
+    id: ids.first,
+    dueAt: tap.dueAt,
+    module: tap.module,
+    routineId: tap.routineId,
+    title: text.$1,
+    body: text.$2,
+    withAmountButton: false,
+    at: start,
+  );
+  final plan = await reminders.alarmState() == AlarmState.ready
+      ? alarmReminders(reminder, start: start, next: next)
+      : [reminder];
+  // Cancelling a shown reminder also cancels what is planned under its ID,
+  // so that one is planned last. Until then the others are there already:
+  // nothing is lost if Android ends the app halfway.
+  final shown = {for (final r in await reminders.shown()) r.id};
+  await reminders.apply(
+    [
+      for (final r in plan)
+        if (!shown.contains(r.id)) r,
+    ],
+    cancel: {
+      ...ids.where(shown.contains),
+      ...ids.toSet().difference({for (final r in plan) r.id}),
+    },
+    remove: const {},
+  );
+  await reminders.apply(
+    [
+      for (final r in plan)
+        if (shown.contains(r.id)) r,
+    ],
+    cancel: const {},
+    remove: const {},
+  );
+}
+
 /// Title and text of an occurrence, as they were planned: the network is not
 /// needed for them, and the routine's name is stored nowhere else.
 Future<(String, String)?> _textOf(Reminders reminders, ReminderTap tap) async {

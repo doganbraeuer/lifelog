@@ -1209,6 +1209,10 @@
   "@reminderChannelDescription": {
     "description": "Explanation of reminderChannelName in the notification settings of Android. One sentence."
   },
+  "alarmSnooze": "In 10 minutes",
+  "@alarmSnooze": {
+    "description": "Button on the reminder of a routine with an alarm, beside routineYes and routineNo: the alarm rings again in 10 minutes. Three buttons share one row, at most about 14 characters."
+  },
   "alarmChannelName": "Routine alarms",
   "@alarmChannelName": {
     "description": "Like reminderChannelName, for the routines with an alarm: in the notification settings of Android the user can choose another sound for them or turn them off."
