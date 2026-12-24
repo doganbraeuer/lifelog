@@ -9,28 +9,6 @@ import (
 	"lifelog/backend/internal/core"
 )
 
-// The comparison indexes values by name. Warn once per file, even when
-// several names repeat or several models read the same document.
-func truthWarnings(rs []result) string {
-	var b strings.Builder
-	checked := map[string]bool{}
-	for _, r := range rs {
-		if checked[r.file] {
-			continue
-		}
-		checked[r.file] = true
-		seen := map[string]bool{}
-		for _, f := range r.facts {
-			if seen[f.Name] {
-				fmt.Fprintf(&b, "Warning: %s has repeated names in its truth file. Per-value counts are unreliable.\n", r.file)
-				break
-			}
-			seen[f.Name] = true
-		}
-	}
-	return b.String()
-}
-
 // buildSeries takes one model's readings. Treat every entry as reviewed
 // so grouping is measured independently of OCR and cross-check results.
 func buildSeries(rs []result) ([]core.Series, []string) {
@@ -39,16 +17,12 @@ func buildSeries(rs []result) ([]core.Series, []string) {
 	now := time.Now()
 	for _, r := range rs {
 		if r.err != nil {
-			warnings = append(warnings, r.file+" excluded after a read error")
+			warnings = append(warnings, fmt.Sprintf("%s excluded: %v", r.file, r.err))
 			continue
 		}
-		e, dropped, err := core.CheckExtraction(r.extraction, core.DefaultModule)
-		if err != nil {
-			warnings = append(warnings, fmt.Sprintf("%s excluded: %v", r.file, err))
-			continue
-		}
-		if len(dropped) > 0 {
-			warnings = append(warnings, fmt.Sprintf("%s dropped fields: %v", r.file, dropped))
+		e := r.entry
+		if len(r.dropped) > 0 {
+			warnings = append(warnings, fmt.Sprintf("%s dropped fields: %v", r.file, r.dropped))
 		}
 		e.ID, e.Status, e.ReviewedAt = r.file, core.EntryReady, &now
 		entries = append(entries, e)
@@ -70,7 +44,7 @@ func seriesReport(rs []result) string {
 		fmt.Fprintf(&b, "\n### %s\n\nExtracted fact names\n\n", files[0].model)
 		for _, r := range files {
 			var names []string
-			for _, f := range r.extraction.Facts {
+			for _, f := range r.entry.Facts {
 				names = append(names, f.Name)
 			}
 			fmt.Fprintf(&b, "- %s: %s\n", r.file, strings.Join(names, ", "))

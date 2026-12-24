@@ -10,32 +10,39 @@
 //	go run ./cmd/readcheck -models gemini-3.1-flash-lite,gemini-3.8-flash -out ../docs/ocr/2026-12-02-models.md
 //
 // Per model and file: values read correctly, wrong value, wrong unit,
-// missing, invented (not in the document), wrong lab mark (H/L), and the
-// time.
+// missing, additional (not in the truth file), wrong lab mark (H/L), and
+// the time. A reading is checked as the upload checks it
+// (core.CheckExtraction): one the upload would refuse counts as an error.
 //
 // Models starting with "claude-" are read by Claude (ANTHROPIC_API_KEY in
 // .env), all others by Gemini; "claude-sonnet-5-5+values" reads without the
 // full text, as the cross-check does. -pair names two models: for every true value
 // it shows whether both read the same, and whether that shared value is
-// right. That is the rule of the cross-check: a value counts as safe when
-// both models agree, so "both the same but wrong" is the number that must
-// stay at zero.
+// right. "The same" is what the upload's cross-check confirms
+// (core.CompareReadings): a value counts as safe when both models agree, so
+// "both the same but wrong" is the number that must stay at zero.
 //
 //	go run ./cmd/readcheck -models gemini-3.1-flash-lite,claude-haiku-5-5,claude-sonnet-5-5 -pair gemini-3.1-flash-lite,claude-sonnet-5-5
+//
+// Wrong flags end the run before the first call: a model named twice, a
+// -pair that is not two different models from -models, an -out that cannot
+// be written.
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
-	"unicode"
 
 	"lifelog/backend/internal/config"
 	"lifelog/backend/internal/core"
@@ -64,72 +71,176 @@ type result struct {
 	took                                  time.Duration
 	err                                   error
 	examples                              []string
-	// got: per true value (by its name) what the model read, normalized
-	// as "value|unit|flag"; missing if the model did not read it.
-	got        map[string]string
-	facts      []truthFact
-	extraction core.Extraction
+	facts                                 []core.Fact // the true values
+	// entry is the reading as the upload would store it, dropped the
+	// fields it would leave out (core.CheckExtraction).
+	entry   core.Entry
+	dropped []string
+	// read: per true value the index of its value in entry.Facts, -1 if
+	// the model did not read it. By position, not by name: a report with a
+	// blood and a urine section has the same names twice.
+	read []int
+}
+
+const (
+	defaultModels = "gemini-3.1-flash-lite,claude-haiku-5-5,claude-sonnet-5-5"
+	defaultPair   = "gemini-3.1-flash-lite,claude-sonnet-5-5"
+	// valuesOnly after a claude model: read without the full text.
+	valuesOnly = "+values"
+)
+
+type options struct {
+	models string // comma-separated
+	pair   string // two of models, comma-separated; "" for no cross-check
+	// usualPair: pair is the default, nobody asked for it. It is left out
+	// if one of its models does not read.
+	usualPair bool
+	dir, out  string
+	series    bool
 }
 
 func main() {
-	models := flag.String("models", "gemini-3.1-flash-lite,claude-haiku-5-5,claude-sonnet-5-5", "comma-separated models to compare (claude-* via ANTHROPIC_API_KEY)")
-	pair := flag.String("pair", "gemini-3.1-flash-lite,claude-sonnet-5-5", "two models to cross-check (both must be in -models); empty for none")
+	models := flag.String("models", defaultModels, "comma-separated models to compare (claude-* via ANTHROPIC_API_KEY)")
+	pair := flag.String("pair", defaultPair, "two different models from -models to cross-check; empty for none")
 	dir := flag.String("dir", "testdata/readcheck", "folder with the documents and their .truth.json")
 	out := flag.String("out", "", "also write the report as Markdown to this file")
 	series := flag.Bool("series", false, "show extracted names and reviewed series per model (synthetic files only)")
 	flag.Parse()
-	if err := run(strings.Split(*models, ","), *pair, *dir, *out, *series); err != nil {
+	o := options{models: *models, pair: *pair, usualPair: true, dir: *dir, out: *out, series: *series}
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "pair" {
+			o.usualPair = false
+		}
+	})
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := run(ctx, o, modelReaders(ctx)); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
 }
 
-func run(models []string, pair, dir, out string, series bool) error {
-	if err := config.LoadDotenv(); err != nil {
-		return err
-	}
-	c, err := config.Load(os.Getenv)
-	if err != nil {
-		return err
-	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-
-	files, err := documents(dir)
-	if err != nil {
-		return err
-	}
-	newReader := func(m string) (reader, error) {
+// modelReaders returns the reader of a model by its name. The configuration
+// is read with the first one.
+func modelReaders(ctx context.Context) func(string) (reader, error) {
+	load := sync.OnceValues(func() (config.Config, error) {
+		if err := config.LoadDotenv(); err != nil {
+			return config.Config{}, err
+		}
+		return config.Load(os.Getenv)
+	})
+	return func(m string) (reader, error) {
+		c, err := load()
+		if err != nil {
+			return nil, err
+		}
 		if strings.HasPrefix(m, "claude-") {
 			// "claude-…+values": without the full text, as the cross-check
 			// reads (claude.ReadValues).
-			name, valuesOnly := strings.CutSuffix(m, "+values")
-			return claude.New(claude.Settings{APIKey: os.Getenv("ANTHROPIC_API_KEY"), Model: name, ValuesOnly: valuesOnly})
+			name, noText := strings.CutSuffix(m, valuesOnly)
+			return claude.New(claude.Settings{APIKey: os.Getenv("ANTHROPIC_API_KEY"), Model: name, ValuesOnly: noText})
 		}
 		return gemini.New(ctx, gemini.Settings{APIKey: c.GeminiKey, Model: m, EmbeddingModel: c.GeminiEmbeddingModel})
+	}
+}
+
+func run(ctx context.Context, o options, newReader func(string) (reader, error)) error {
+	models, pair, err := o.check()
+	if err != nil {
+		return err
+	}
+	files, err := documents(o.dir)
+	if err != nil {
+		return err
 	}
 	results, err := checkModels(ctx, models, files, newReader)
 	if err != nil {
 		return err
 	}
-	warnings := truthWarnings(results)
-	fmt.Print(warnings)
 	cross := ""
-	if pair = strings.TrimSpace(pair); pair != "" {
-		a, b, ok := strings.Cut(pair, ",")
-		if !ok {
-			return fmt.Errorf("-pair needs two models, separated by a comma")
-		}
-		cross = crossCheck(results, strings.TrimSpace(a), strings.TrimSpace(b))
+	if pair != nil {
+		cross = crossCheck(results, pair[0], pair[1])
 		fmt.Print("\n" + cross)
+	} else if o.usualPair {
+		fmt.Printf("\nNo cross-check: %s are not both in -models, and -pair names no other two.\n", o.pair)
 	}
 	grouping := ""
-	if series {
+	if o.series {
 		grouping = seriesReport(results)
 		fmt.Print(grouping)
 	}
-	if out != "" {
-		return os.WriteFile(out, []byte(markdown(results)+"\n"+warnings+cross+grouping), 0o644)
+	if o.out != "" {
+		return os.WriteFile(o.out, []byte(markdown(results)+"\n"+cross+grouping), 0o644)
+	}
+	return nil
+}
+
+// check refuses flags that would only fail, or give a useless report, after
+// the paid calls. It returns the models and the two to cross-check (nil for
+// no cross-check).
+func (o options) check() (models, pair []string, err error) {
+	for _, m := range strings.Split(o.models, ",") {
+		m = strings.TrimSpace(m)
+		if m == "" {
+			return nil, nil, errors.New("-models has an empty name")
+		}
+		if slices.Contains(models, m) {
+			return nil, nil, fmt.Errorf("-models names %s twice", m)
+		}
+		models = append(models, m)
+	}
+	if pair, err = o.checkPair(models); err != nil {
+		return nil, nil, fmt.Errorf("-pair: %w", err)
+	}
+	if o.out != "" {
+		if err := checkWritable(o.out); err != nil {
+			return nil, nil, fmt.Errorf("-out: %w", err)
+		}
+	}
+	return models, pair, nil
+}
+
+func (o options) checkPair(models []string) ([]string, error) {
+	if strings.TrimSpace(o.pair) == "" {
+		return nil, nil
+	}
+	pair := strings.Split(o.pair, ",")
+	if len(pair) != 2 {
+		return nil, errors.New("needs two models, separated by a comma")
+	}
+	for i, m := range pair {
+		m = strings.TrimSpace(m)
+		if !slices.Contains(models, m) {
+			if o.usualPair {
+				return nil, nil
+			}
+			return nil, fmt.Errorf("%q is not in -models", m)
+		}
+		pair[i] = m
+	}
+	// Reading twice with one model, once without the full text, is no
+	// second opinion either.
+	if strings.TrimSuffix(pair[0], valuesOnly) == strings.TrimSuffix(pair[1], valuesOnly) {
+		return nil, errors.New("needs two different models")
+	}
+	return pair, nil
+}
+
+// checkWritable opens path for writing. An existing file keeps its content,
+// a missing one is not left behind.
+func checkWritable(path string) error {
+	_, err := os.Stat(path)
+	missing := errors.Is(err, fs.ErrNotExist)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0o644)
+	if err != nil {
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if missing {
+		return os.Remove(path)
 	}
 	return nil
 }
@@ -165,17 +276,20 @@ func checkModels(ctx context.Context, models, files []string, newReader func(str
 	return results, nil
 }
 
-// crossCheck compares two models value by value against the truth, per
-// document: both read the same and it is right (safe, no "!"), both the
-// same but wrong (dangerous: would pass unmarked), different (→ "!"), and
-// at least one did not read the value (→ "!").
+// crossCheck compares the readings of two models per document, as the
+// upload compares its two (core.CompareReadings, a is the first model), and
+// holds them against the truth: both the same and right (safe, no "!"),
+// both the same but wrong (dangerous: would pass unmarked), different
+// (→ "!"), and at least one did not read the value (→ "!"). A value both
+// read the same that the truth file does not have is wrong too. The values
+// that are the same but wrong are listed below the table.
 func crossCheck(rs []result, a, b string) string {
 	byKey := map[[2]string]result{}
 	for _, r := range rs {
 		byKey[[2]string{r.model, r.file}] = r
 	}
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "Cross-check %s + %s\n\n| Dokument | gleich & richtig | gleich & FALSCH | verschieden (!) | fehlt bei einem (!) |\n|---|---|---|---|---|\n", a, b)
+	var sb, wrong strings.Builder
+	fmt.Fprintf(&sb, "Cross-check %s + %s\n\n| Document | same and right | same and WRONG | different (!) | missing in one (!) |\n|---|---|---|---|---|\n", a, b)
 	for _, ra := range rs {
 		if ra.model != a {
 			continue
@@ -185,25 +299,42 @@ func crossCheck(rs []result, a, b string) string {
 			continue
 		}
 		if ra.err != nil || rb.err != nil {
-			fmt.Fprintf(&sb, "| %s | Fehler bei einem Modell | | | |\n", ra.file)
+			fmt.Fprintf(&sb, "| %s | error in one model | | | |\n", ra.file)
 			continue
 		}
+		// What the upload would count as confirmed by the second model.
+		agreed := map[string]bool{}
+		for _, field := range core.CompareReadings(ra.entry, rb.entry, b).Agreed {
+			agreed[field] = true
+		}
+		confirmed := func(f core.Fact) bool { return agreed["facts."+f.ID] }
+
 		var sameRight, sameWrong, differ, missing int
-		for _, f := range ra.facts {
-			ga, okA := ra.got[f.Name]
-			gb, okB := rb.got[f.Name]
+		for i, want := range ra.facts {
 			switch {
-			case !okA || !okB:
+			case ra.read[i] >= 0 && confirmed(ra.entry.Facts[ra.read[i]]):
+				if got := ra.entry.Facts[ra.read[i]]; sameReading(want, got) {
+					sameRight++
+				} else {
+					sameWrong++
+					fmt.Fprintf(&wrong, "- %s: %s, printed %s\n", ra.file, label(got), reading(want))
+				}
+			case ra.read[i] < 0 || rb.read[i] < 0:
 				missing++
-			case ga != gb:
-				differ++
-			case ga == norm(f.Value)+"|"+norm(f.Unit)+"|"+norm(f.Flag):
-				sameRight++
 			default:
+				differ++
+			}
+		}
+		for i, got := range ra.entry.Facts {
+			if confirmed(got) && !slices.Contains(ra.read, i) {
 				sameWrong++
+				fmt.Fprintf(&wrong, "- %s: %s, not in the truth file\n", ra.file, label(got))
 			}
 		}
 		fmt.Fprintf(&sb, "| %s | %d | %d | %d | %d |\n", ra.file, sameRight, sameWrong, differ, missing)
+	}
+	if wrong.Len() > 0 {
+		sb.WriteString("\nSame and wrong:\n\n" + wrong.String())
 	}
 	return sb.String()
 }
@@ -261,7 +392,6 @@ func check(ctx context.Context, g reader, model, file string) result {
 		r.err = fmt.Errorf("truth: %w", err)
 		return r
 	}
-	r.facts = t.Facts
 	data, err := os.ReadFile(file)
 	if err != nil {
 		r.err = err
@@ -274,102 +404,101 @@ func check(ctx context.Context, g reader, model, file string) result {
 		r.err = err
 		return r
 	}
-	r.total = len(t.Facts)
-	r.extraction = x
-	r.dateOK = x.DocumentDate != nil && *x.DocumentDate == t.DocumentDate
-	compare(&r, t.Facts, x.Facts)
+	if strings.HasSuffix(model, valuesOnly) && strings.TrimSpace(x.FullText) == "" {
+		// CheckExtraction needs a full text; like the upload's cross-check,
+		// put in a placeholder. It is not compared.
+		x.FullText = "(not read)"
+	}
+	if r.entry, r.dropped, r.err = core.CheckExtraction(x, core.DefaultModule); r.err != nil {
+		return r
+	}
+	r.dateOK = r.entry.DocumentDate != nil && *r.entry.DocumentDate == t.DocumentDate
+	for _, f := range t.Facts {
+		r.facts = append(r.facts, core.Fact{Name: f.Name, Value: f.Value, Unit: &f.Unit, Flag: &f.Flag})
+	}
+	r.count()
 	return r
 }
 
-// compare matches every true value with the extracted value of the same
-// name (normalized, so "Hämoglobin (Hb)" matches "Hämoglobin"). Each
-// extracted value is used once.
-func compare(r *result, want []truthFact, got []core.ExtractedFact) {
-	used := make([]bool, len(got))
-	for _, w := range want {
-		i := slices.IndexFunc(got, func(g core.ExtractedFact) bool { return sameName(w.Name, g.Name) })
-		for i >= 0 && used[i] {
-			j := slices.IndexFunc(got[i+1:], func(g core.ExtractedFact) bool { return sameName(w.Name, g.Name) })
-			if j < 0 {
-				i = -1
-				break
-			}
-			i += 1 + j
-		}
-		if i < 0 {
+// count holds the reading against the true values.
+func (r *result) count() {
+	r.total = len(r.facts)
+	r.read = pairFacts(r.facts, r.entry.Facts)
+	for i, w := range r.facts {
+		if r.read[i] < 0 {
 			r.missing++
-			r.note("fehlt: %s %s %s", w.Name, w.Value, w.Unit)
+			r.note("missing: %s", label(w))
 			continue
 		}
-		used[i] = true
-		g := got[i]
-		unit := ""
-		if g.Unit != nil {
-			unit = *g.Unit
-		}
-		if r.got == nil {
-			r.got = map[string]string{}
-		}
-		gotFlag := ""
-		if g.Flag != nil {
-			gotFlag = *g.Flag
-		}
-		r.got[w.Name] = norm(g.Value) + "|" + norm(unit) + "|" + norm(gotFlag)
+		g := r.entry.Facts[r.read[i]]
 		switch {
-		case norm(g.Value) != norm(w.Value):
+		case !sameReading(core.Fact{Value: g.Value}, core.Fact{Value: w.Value}):
 			r.wrongValue++
-			r.note("falscher Wert: %s %q statt %q", w.Name, g.Value, w.Value)
-		case norm(unit) != norm(w.Unit):
+			r.note("wrong value: %s %q, printed %q", w.Name, g.Value, w.Value)
+		case !sameReading(core.Fact{Unit: g.Unit}, core.Fact{Unit: w.Unit}):
 			r.wrongUnit++
-			r.note("andere Einheit: %s %q statt %q", w.Name, unit, w.Unit)
+			r.note("other unit: %s %q, printed %q", w.Name, text(g.Unit), text(w.Unit))
 		default:
 			r.correct++
 		}
-		flag := ""
-		if g.Flag != nil {
-			flag = *g.Flag
-		}
-		if norm(flag) != norm(w.Flag) {
+		if !sameReading(core.Fact{Flag: g.Flag}, core.Fact{Flag: w.Flag}) {
 			r.wrongFlag++
-			r.note("Kennzeichen: %s %q statt %q", w.Name, flag, w.Flag)
+			r.note("wrong mark: %s %q, printed %q", w.Name, text(g.Flag), text(w.Flag))
 		}
 	}
-	for i, g := range got {
-		if !used[i] {
+	for i, g := range r.entry.Facts {
+		if !slices.Contains(r.read, i) {
 			r.invented++
-			r.note("zusätzlich: %s %s", g.Name, g.Value)
+			r.note("additional: %s", label(g))
 		}
 	}
 }
 
-func (r *result) note(format string, args ...any) {
-	if len(r.examples) < 6 {
-		r.examples = append(r.examples, fmt.Sprintf(format, args...))
+// pairFacts finds for every true value the one the model read for it: the
+// index in got, -1 if there is none. Each value of got is used once. The
+// exact name comes first, then a similar one ("Hämoglobin (Hb)" for
+// "Hämoglobin"). Of several values with the name an equal reading comes
+// first, then the order in the document: names that are printed twice stay
+// apart, also if the model reads only one of them.
+func pairFacts(want, got []core.Fact) []int {
+	read := slices.Repeat([]int{-1}, len(want))
+	used := make([]bool, len(got))
+	for _, pass := range []struct{ exactName, equal bool }{{true, true}, {true, false}, {false, true}, {false, false}} {
+		for i, w := range want {
+			if read[i] >= 0 {
+				continue
+			}
+			for k, g := range got {
+				if used[k] || pass.exactName && !strings.EqualFold(w.Name, g.Name) || !sameName(w.Name, g.Name) ||
+					pass.equal && !sameReading(w, g) {
+					continue
+				}
+				read[i], used[k] = k, true
+				break
+			}
+		}
 	}
+	return read
 }
 
-// norm: lower case, without spaces, decimal comma as point, micro sign as µ.
-func norm(s string) string {
-	s = strings.ToLower(strings.ReplaceAll(s, "µ", "μ"))
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsSpace(r) {
-			return -1
-		}
-		if r == ',' {
-			return '.'
-		}
-		return r
-	}, s)
-	return s
+// sameReading: would the upload count a and b as the same value, unit and
+// lab mark? The rule is core.CompareReadings; the names do not count here.
+func sameReading(a, b core.Fact) bool {
+	a.Name, b.Name = "", ""
+	return agree(a, b)
 }
 
-// sameName: the normalized names are equal, or one starts with the other
-// followed by a space or bracket ("Hämoglobin (Hb)").
+func agree(a, b core.Fact) bool {
+	return len(core.CompareReadings(core.Entry{Facts: []core.Fact{a}}, core.Entry{Facts: []core.Fact{b}}, "").Agreed) == 1
+}
+
+// sameName: the upload pairs the names (core.CompareReadings), or one
+// starts with the other followed by a space or bracket ("Hämoglobin Hb").
 func sameName(want, got string) bool {
-	w, g := strings.ToLower(strings.TrimSpace(want)), strings.ToLower(strings.TrimSpace(got))
-	if w == g {
+	if agree(core.Fact{Name: want}, core.Fact{Name: got}) {
 		return true
 	}
+	w, g := strings.ToLower(strings.TrimSpace(want)), strings.ToLower(strings.TrimSpace(got))
 	for _, p := range [][2]string{{w, g}, {g, w}} {
 		if strings.HasPrefix(p[1], p[0]+" ") || strings.HasPrefix(p[1], p[0]+"(") {
 			return true
@@ -378,11 +507,32 @@ func sameName(want, got string) bool {
 	return false
 }
 
+func (r *result) note(format string, args ...any) {
+	if len(r.examples) < 6 {
+		r.examples = append(r.examples, fmt.Sprintf(format, args...))
+	}
+}
+
+// label: "Kreatinin 0,92 mg/dl H".
+func label(f core.Fact) string { return f.Name + " " + reading(f) }
+
+// reading: "0,92 mg/dl H", without the parts that are not there.
+func reading(f core.Fact) string {
+	return strings.Join(strings.Fields(f.Value+" "+text(f.Unit)+" "+text(f.Flag)), " ")
+}
+
+func text(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
 func line(r result) string {
 	if r.err != nil {
-		return fmt.Sprintf("%-24s %-44s FEHLER nach %.0f s: %v", r.model, r.file, r.took.Seconds(), r.err)
+		return fmt.Sprintf("%-24s %-44s ERROR after %.0f s: %v", r.model, r.file, r.took.Seconds(), r.err)
 	}
-	return fmt.Sprintf("%-24s %-44s richtig %2d/%d · falscher Wert %d · andere Einheit %d · fehlt %d · zusätzlich %d · Kennzeichen falsch %d · Datum %s · %.0f s",
+	return fmt.Sprintf("%-24s %-44s correct %2d/%d · wrong value %d · other unit %d · missing %d · additional %d · wrong mark %d · date %s · %.0f s",
 		r.model, r.file, r.correct, r.total, r.wrongValue, r.wrongUnit, r.missing, r.invented, r.wrongFlag, yes(r.dateOK), r.took.Seconds())
 }
 
@@ -390,15 +540,15 @@ func yes(b bool) string {
 	if b {
 		return "ok"
 	}
-	return "falsch"
+	return "wrong"
 }
 
 func markdown(rs []result) string {
 	var b strings.Builder
-	b.WriteString("| Modell | Dokument | richtig | falscher Wert | andere Einheit | fehlt | zusätzlich | Kennzeichen falsch | Datum | Dauer |\n|---|---|---|---|---|---|---|---|---|---|\n")
+	b.WriteString("| Model | Document | correct | wrong value | other unit | missing | additional | wrong mark | Date | Time |\n|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, r := range rs {
 		if r.err != nil {
-			fmt.Fprintf(&b, "| %s | %s | Fehler: %v | | | | | | | %.0f s |\n", r.model, r.file, r.err, r.took.Seconds())
+			fmt.Fprintf(&b, "| %s | %s | Error: %v | | | | | | | %.0f s |\n", r.model, r.file, r.err, r.took.Seconds())
 			continue
 		}
 		fmt.Fprintf(&b, "| %s | %s | %d/%d | %d | %d | %d | %d | %d | %s | %.0f s |\n",

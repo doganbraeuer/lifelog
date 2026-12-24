@@ -7,20 +7,25 @@ import (
 	"lifelog/backend/internal/core"
 )
 
-func reading(file, date, name, value string) result {
+func seriesReading(t *testing.T, file, date, name, value string) result {
+	t.Helper()
 	unit := "mg/dl"
-	return result{model: "fake", file: file, extraction: core.Extraction{
+	e, _, err := core.CheckExtraction(core.Extraction{
 		Readable: true, DocumentDate: &date, Type: "lab_report", FullText: name + " " + value,
 		Facts: []core.ExtractedFact{{Name: name, Value: value, Unit: &unit}},
-	}}
+	}, core.DefaultModule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result{model: "fake", file: file, entry: e}
 }
 
 func TestBuildSeries(t *testing.T) {
-	blood := reading("blood.pdf", "2026-10-20", "Kreatinin", "0,95")
-	urine := reading("urine.pdf", "2026-11-17", "Kreatinin", "110")
-	qualified := reading("urine.pdf", "2026-11-17", "Kreatinin (Harn)", "110")
-	blood2 := reading("blood2.pdf", "2026-11-03", "Kreatinin", "0,92")
-	urine2 := reading("urine2.pdf", "2026-11-03", "Kreatinin (Harn)", "98")
+	blood := seriesReading(t, "blood.pdf", "2026-10-20", "Kreatinin", "0,95")
+	urine := seriesReading(t, "urine.pdf", "2026-11-17", "Kreatinin", "110")
+	qualified := seriesReading(t, "urine.pdf", "2026-11-17", "Kreatinin (Harn)", "110")
+	blood2 := seriesReading(t, "blood2.pdf", "2026-11-03", "Kreatinin", "0,92")
+	urine2 := seriesReading(t, "urine2.pdf", "2026-11-03", "Kreatinin (Harn)", "98")
 
 	for _, tc := range []struct {
 		name  string
@@ -48,18 +53,9 @@ func TestBuildSeries(t *testing.T) {
 	}
 }
 
-func TestTruthWarnings(t *testing.T) {
-	mixed := result{file: "mixed.pdf", facts: []truthFact{{Name: "A"}, {Name: "A"}, {Name: "B"}, {Name: "B"}}}
-	single := result{file: "single.pdf", facts: []truthFact{{Name: "A"}}}
-	got := truthWarnings([]result{mixed, single, mixed})
-	if strings.Count(got, "\n") != 1 || !strings.Contains(got, "mixed.pdf") || !strings.Contains(got, "unreliable") {
-		t.Fatal(got)
-	}
-}
-
 func TestSeriesReportSeparatesModels(t *testing.T) {
-	blood := reading("blood.pdf", "2026-10-20", "Kreatinin", "0,95")
-	urine := reading("urine.pdf", "2026-11-17", "Kreatinin", "110")
+	blood := seriesReading(t, "blood.pdf", "2026-10-20", "Kreatinin", "0,95")
+	urine := seriesReading(t, "urine.pdf", "2026-11-17", "Kreatinin", "110")
 	urine.model = "other"
 	if got := seriesReport([]result{blood, urine}); strings.Contains(got, "multiple files") {
 		t.Fatal(got)
