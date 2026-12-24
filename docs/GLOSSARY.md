@@ -921,6 +921,7 @@ else below is stage 1.
 | Wochentage | weekdays: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` | `weekdays` | „Mo“, „Di“, „Mi“, „Do“, „Fr“, „Sa“, „So“ |
 | Zeitfenster (stündlich) | window start, window end | `windowStart`, `windowEnd` | „von 08:00 bis 20:00“ |
 | Startdatum, Enddatum | start date, end date | `startDate`, `endDate` | „Beginn“, „Ende“ |
+| Wecker (einer Routine) | alarm | `alarm` (Boolean; since 2026-12-24) | |
 | Zielmenge pro Termin, Einheit | amount, unit | `amount`, `unit` | „Menge“, „Einheit“ |
 | Termin (geplanter Zeitpunkt) | occurrence | `core.Occurrence`; Dart `Occurrence` | „Termin“ |
 | fällig um | due at | `dueAt` (RFC 3339, UTC) | |
@@ -951,7 +952,7 @@ else below is stage 1.
 
 | Item | Value |
 |---|---|
-| routine fields | `id`, `module`, `name`, `amount`, `unit`, `schedule`, `startDate`, `endDate`, `status`, `pauses`, `createdAt`, `progress` |
+| routine fields | `id`, `module`, `name`, `amount`, `unit`, `schedule`, `startDate`, `endDate`, `alarm`, `status`, `pauses`, `createdAt`, `progress` |
 | `schedule` fields | `frequency`, `interval`, `times`, `weekdays`, `windowStart`, `windowEnd` |
 | occurrence fields | `routineId`, `dueAt`, `date`, `time`, `status`, `logId` |
 | log fields | `id`, `routineId`, `dueAt`, `takenAt`, `status`, `amount`, `source`, `entryId`, `timeZone`, `createdAt` |

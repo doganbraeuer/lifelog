@@ -134,6 +134,8 @@ func TestRoutineReasons_Create(t *testing.T) {
 		{"startDate range", map[string]string{"startDate": `"1999-12-31"`}, wantReason{"startDate", FieldReasonOutOfRange, 2000, 2099}},
 		{"endDate format", map[string]string{"endDate": `"23.11.2026"`}, wantReason{"endDate", FieldReasonInvalidFormat, 0, 0}},
 		{"endDate before start", map[string]string{"endDate": `"2026-11-22"`}, wantReason{"endDate", FieldReasonBeforeStart, 0, 0}},
+		{"alarm text", map[string]string{"alarm": `"true"`}, wantReason{"alarm", FieldReasonWrongType, 0, 0}},
+		{"alarm number", map[string]string{"alarm": `1`}, wantReason{"alarm", FieldReasonWrongType, 0, 0}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -152,6 +154,12 @@ func TestRoutineReasons_PatchAndBody(t *testing.T) {
 	checkReason(t, err, wantReason{"status", FieldReasonNotAllowed, 0, 0})
 	_, _, err = ApplyRoutinePatch(r, map[string]any{"startDate": "2027-01-01"})
 	checkReason(t, err, wantReason{"startDate", FieldReasonBeforeStart, 0, 0})
+	_, _, err = ApplyRoutinePatch(r, map[string]any{"alarm": nil})
+	checkReason(t, err, wantReason{"alarm", FieldReasonRequired, 0, 0})
+	_, _, err = ApplyRoutinePatch(r, map[string]any{"alarm": "true"})
+	checkReason(t, err, wantReason{"alarm", FieldReasonWrongType, 0, 0})
+	_, _, err = ApplyRoutinePatch(r, map[string]any{"alarm": 1.0})
+	checkReason(t, err, wantReason{"alarm", FieldReasonWrongType, 0, 0})
 
 	// Errors about the whole body have no field and no reason.
 	for _, err := range []error{

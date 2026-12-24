@@ -62,7 +62,7 @@ func TestRoutineAPI_Create(t *testing.T) {
 	a := newRoutineAPI(t)
 	rec := a.call(http.MethodPost, "/api/v1/routines", waterBody)
 	checkBody(t, rec, http.StatusCreated, `{"id":"`+id(1)+`","module":"health","name":"Wasser","amount":250,"unit":"ml",`+
-		`"schedule":{"frequency":"hourly","interval":1,"windowStart":"08:00","windowEnd":"20:00"},"startDate":"2026-11-23","endDate":null,`+
+		`"schedule":{"frequency":"hourly","interval":1,"windowStart":"08:00","windowEnd":"20:00"},"startDate":"2026-11-23","endDate":null,"alarm":false,`+
 		`"status":"active","pauses":[],"createdAt":"2026-11-23T09:15:00Z",`+
 		`"progress":{"today":{"done":0,"skipped":0,"due":13,"amountDone":0,"amountTarget":3250},`+
 		`"week":{"done":0,"skipped":0,"due":91,"amountDone":0,"amountTarget":22750},"period":null}}`)
@@ -81,7 +81,7 @@ func TestRoutineAPI_GetListUpdate(t *testing.T) {
 		"schedule": {"frequency": "weekly", "interval": 2, "weekdays": ["fri", "tue"], "times": ["07:00"]}, "startDate": "2026-11-23"}`)
 
 	bloodPressure := `{"id":"` + id(1) + `","module":"health","name":"Blutdruck messen","amount":null,"unit":null,` +
-		`"schedule":{"frequency":"daily","interval":1,"times":["08:00","20:00"]},"startDate":"2026-11-18","endDate":"2026-12-01",` +
+		`"schedule":{"frequency":"daily","interval":1,"times":["08:00","20:00"]},"startDate":"2026-11-18","endDate":"2026-12-01","alarm":false,` +
 		`"status":"active","pauses":[],"createdAt":"2026-11-23T09:15:00Z",` +
 		`"progress":{"today":{"done":0,"skipped":0,"due":2,"amountDone":null,"amountTarget":null},` +
 		`"week":{"done":0,"skipped":0,"due":14,"amountDone":null,"amountTarget":null},` +
@@ -104,6 +104,64 @@ func TestRoutineAPI_GetListUpdate(t *testing.T) {
 		!strings.Contains(body, `"endDate":"2026-12-07"`) || !strings.Contains(body, `"day":6,"days":20`) {
 		t.Errorf("PATCH: %d %s", rec.Code, body)
 	}
+}
+
+// alarm is in every answer that carries a routine, and nothing else about
+// the routine depends on it.
+func TestRoutineAPI_Alarm(t *testing.T) {
+	a := newRoutineAPI(t)
+	path := "/api/v1/routines/" + id(1)
+	const occurrences = "/api/v1/routines/occurrences?from=2026-11-23&to=2026-11-29"
+	// answer checks alarm in the answer and returns the answer without it.
+	answer := func(step, method, path, body string, status int, alarm bool) string {
+		t.Helper()
+		rec := a.call(method, path, body)
+		got, field := rec.Body.String(), fmt.Sprintf(`"alarm":%v,`, alarm)
+		if rec.Code != status || strings.Count(got, field) != 1 {
+			t.Errorf("%s: %d %s, want %d with %s once", step, rec.Code, got, status, field)
+		}
+		return strings.Replace(got, field, "", 1)
+	}
+
+	withAlarm := strings.Replace(vitaminDBody, "{", `{"alarm": true, `, 1)
+	created := answer("create", http.MethodPost, "/api/v1/routines", withAlarm, http.StatusCreated, true)
+	planned := a.call(http.MethodGet, occurrences, "").Body.String()
+	answer("get", http.MethodGet, path, "", http.StatusOK, true)
+	answer("list", http.MethodGet, "/api/v1/routines", "", http.StatusOK, true)
+	answer("pause", http.MethodPost, path+"/pause", "", http.StatusOK, true)
+	answer("resume", http.MethodPost, path+"/resume", "", http.StatusOK, true)
+
+	off := answer("off", http.MethodPatch, path, `{"alarm": false}`, http.StatusOK, false)
+	if off != created {
+		t.Errorf("the alarm changed more than itself:\n%s\n%s", created, off)
+	}
+	if got := a.call(http.MethodGet, occurrences, "").Body.String(); got != planned {
+		t.Errorf("occurrences without the alarm:\n%s\nwith it:\n%s", got, planned)
+	}
+	answer("get after off", http.MethodGet, path, "", http.StatusOK, false)
+	answer("on", http.MethodPatch, path, `{"alarm": true}`, http.StatusOK, true)
+	answer("change of the name", http.MethodPatch, path, `{"name": "Vitamin K"}`, http.StatusOK, true)
+	answer("get after the name", http.MethodGet, path, "", http.StatusOK, true)
+
+	for i, alarm := range []string{"", `"alarm": null, `, `"alarm": false, `} {
+		body := strings.Replace(vitaminDBody, `{"name": "Vitamin D"`, fmt.Sprintf(`{%s"name": "Ohne %d"`, alarm, i), 1)
+		answer("create with "+alarm, http.MethodPost, "/api/v1/routines", body, http.StatusCreated, false)
+	}
+}
+
+func TestRoutineAPI_AlarmErrors(t *testing.T) {
+	a := newRoutineAPI(t)
+	a.call(http.MethodPost, "/api/v1/routines", vitaminDBody)
+	path := "/api/v1/routines/" + id(1)
+	want := func(reason, value string) string {
+		return `{"error":{"code":"INVALID_REQUEST","message":"Der Wecker muss an oder aus sein.","details":{"field":"alarm","reason":"` + reason + `"` + value + `}}}`
+	}
+	for alarm, value := range map[string]string{`"true"`: `,"value":"true"`, `1`: `,"value":1`, `[true]`: `,"value":[true]`} {
+		body := strings.Replace(vitaminDBody, `{"name": "Vitamin D"`, `{"name": "Neu", "alarm": `+alarm, 1)
+		checkBody(t, a.call(http.MethodPost, "/api/v1/routines", body), http.StatusBadRequest, want("wrong_type", value))
+		checkBody(t, a.call(http.MethodPatch, path, `{"alarm": `+alarm+`}`), http.StatusBadRequest, want("wrong_type", value))
+	}
+	checkBody(t, a.call(http.MethodPatch, path, `{"alarm": null}`), http.StatusBadRequest, want("required", ""))
 }
 
 func TestRoutineAPI_ResumeUpcoming(t *testing.T) {

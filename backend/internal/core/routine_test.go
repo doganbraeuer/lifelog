@@ -128,9 +128,24 @@ func TestParseNewRoutine_Valid(t *testing.T) {
 			}
 		}},
 		{"20-character unit", `{"name": "x", "amount": 2, "unit": "` + strings.Repeat("u", 20) + `", ` + daily + `}`, nil},
-		{"nulls", `{"name": "x", "amount": null, "unit": null, "endDate": null, "module": null, ` + daily + `}`, func(t *testing.T, r Routine) {
-			if r.Amount != nil || r.Unit != nil || r.EndDate != nil || r.Module != "health" {
+		{"nulls", `{"name": "x", "amount": null, "unit": null, "endDate": null, "alarm": null, "module": null, ` + daily + `}`, func(t *testing.T, r Routine) {
+			if r.Amount != nil || r.Unit != nil || r.EndDate != nil || r.Alarm || r.Module != "health" {
 				t.Errorf("%+v", r)
+			}
+		}},
+		{"alarm on", `{"name": "x", "alarm": true, ` + daily + `}`, func(t *testing.T, r Routine) {
+			if !r.Alarm {
+				t.Error("alarm is off")
+			}
+		}},
+		{"alarm off", `{"name": "x", "alarm": false, ` + daily + `}`, func(t *testing.T, r Routine) {
+			if r.Alarm {
+				t.Error("alarm is on")
+			}
+		}},
+		{"alarm missing", `{"name": "x", ` + daily + `}`, func(t *testing.T, r Routine) {
+			if r.Alarm {
+				t.Error("alarm is on")
 			}
 		}},
 		{"module health", `{"name": "x", "module": "health", ` + daily + `}`, nil},
@@ -181,6 +196,9 @@ func hourList(n int) string {
 	}
 	return strings.Join(parts, ", ")
 }
+
+// wantAlarmMessage: API.md 3.18, the message of the field alarm.
+const wantAlarmMessage = "Der Wecker muss an oder aus sein."
 
 func TestParseNewRoutine_Errors(t *testing.T) {
 	// base is a valid body; a case appends fields, and a repeated key
@@ -302,6 +320,12 @@ func TestParseNewRoutine_Errors(t *testing.T) {
 		{"endDate 2100", base + `, "endDate": "2100-01-01"}`, "endDate", msgDateRange, "2100-01-01"},
 		{"endDate before startDate", base + `, "endDate": "2026-11-22"}`, "endDate", msgEndBeforeStart, "2026-11-22"},
 		{"schedule before startDate", base + `, "schedule": null, "startDate": "x"}`, "schedule", msgSchedule, nil},
+
+		{"alarm text", base + `, "alarm": "true"}`, "alarm", wantAlarmMessage, "true"},
+		{"alarm empty text", base + `, "alarm": ""}`, "alarm", wantAlarmMessage, ""},
+		{"alarm number", base + `, "alarm": 1}`, "alarm", wantAlarmMessage, float64(1)},
+		{"endDate before alarm", base + `, "endDate": "x", "alarm": "x"}`, "endDate", msgDateFormat, "x"},
+		{"alarm before the order of the dates", base + `, "endDate": "2026-11-22", "alarm": 0}`, "alarm", wantAlarmMessage, float64(0)},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -406,6 +430,17 @@ func TestApplyRoutinePatch(t *testing.T) {
 				t.Errorf("routine changed:\n%+v\n%+v", old, n)
 			}
 		}},
+		{"alarm on", `{"alarm": true}`, []string{"alarm"}, func(t *testing.T, old, n Routine) {
+			if !n.Alarm {
+				t.Error("alarm is off")
+			}
+			n.Alarm = old.Alarm
+			if !reflect.DeepEqual(old, n) {
+				t.Errorf("other fields changed:\n%+v\n%+v", old, n)
+			}
+		}},
+		{"alarm off when it is off", `{"alarm": false}`, []string{}, nil},
+		{"alarm last", `{"alarm": true, "endDate": null, "name": "Puls"}`, []string{"name", "endDate", "alarm"}, nil},
 		{"everything else stays", `{"name": "Puls"}`, []string{"name"}, func(t *testing.T, old, n Routine) {
 			n.Name = old.Name
 			if !reflect.DeepEqual(old, n) {
@@ -434,6 +469,36 @@ func TestApplyRoutinePatch(t *testing.T) {
 	}
 }
 
+// A routine with an alarm: only a request that names alarm changes it.
+func TestApplyRoutinePatch_AlarmOn(t *testing.T) {
+	cases := []struct {
+		name, body string
+		alarm      bool
+		changed    []string
+	}{
+		{"off", `{"alarm": false}`, false, []string{"alarm"}},
+		{"on again", `{"alarm": true}`, true, []string{}},
+		{"name", `{"name": "Puls"}`, true, []string{"name"}},
+		{"name, alarm as it is", `{"name": "Puls", "alarm": true}`, true, []string{"name"}},
+		{"every other field", `{"name": "Puls", "amount": null, "startDate": "2026-11-01", "endDate": null,
+			"schedule": {"frequency": "daily", "interval": 2, "times": ["09:00"]}}`, true,
+			[]string{"name", "amount", "unit", "schedule", "startDate", "endDate"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			old := patchBase(t)
+			old.Alarm = true
+			n, changed, err := ApplyRoutinePatch(old, jsonBody(t, c.body))
+			if err != nil {
+				t.Fatalf("err = %v", err)
+			}
+			if n.Alarm != c.alarm || !slices.Equal(changed, c.changed) {
+				t.Errorf("alarm %v, changed %v; want %v, %v", n.Alarm, changed, c.alarm, c.changed)
+			}
+		})
+	}
+}
+
 func TestApplyRoutinePatch_Errors(t *testing.T) {
 	cases := []struct {
 		name, body, field, message string
@@ -456,6 +521,12 @@ func TestApplyRoutinePatch_Errors(t *testing.T) {
 		{"startDate null", `{"startDate": null}`, "startDate", msgDateFormat, nil},
 		{"amount 0", `{"amount": 0}`, "amount", msgAmount, float64(0)},
 		{"unit too long", `{"unit": "` + strings.Repeat("u", 21) + `"}`, "unit", msgUnitLength, strings.Repeat("u", 21)},
+
+		{"alarm null", `{"alarm": null}`, "alarm", wantAlarmMessage, nil},
+		{"alarm text", `{"alarm": "on"}`, "alarm", wantAlarmMessage, "on"},
+		{"alarm number", `{"alarm": 1}`, "alarm", wantAlarmMessage, float64(1)},
+		{"endDate before alarm", `{"alarm": null, "endDate": "x"}`, "endDate", msgDateFormat, "x"},
+		{"alarm before the rules over the routine", `{"alarm": null, "amount": null, "unit": "ml", "startDate": "2026-12-02"}`, "alarm", wantAlarmMessage, nil},
 
 		// Rules over the merged routine.
 		{"amount null with a unit", `{"amount": null, "unit": "ml"}`, "unit", msgUnitNeedsAmount, "ml"},

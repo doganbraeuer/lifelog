@@ -100,6 +100,7 @@ func TestIntegrationRoutines_RoundTripAndList(t *testing.T) {
 	earlier := routineOf(t, userA, "Blutdruck messen", 10)
 	until := core.DateFromYMD(2026, 11, 30)
 	earlier.Pauses = []core.Pause{{From: core.DateFromYMD(2026, 11, 20), Until: &until}}
+	earlier.Alarm = true
 	for _, r := range []core.Routine{later, earlier} {
 		if err := s.CreateRoutine(ctx, userA, r); err != nil {
 			t.Fatal(err)
@@ -131,7 +132,7 @@ func TestIntegrationRoutines_RoundTripAndList(t *testing.T) {
 func equalRoutines(a, b core.Routine) bool {
 	return a.ID == b.ID && a.UserID == b.UserID && a.Name == b.Name && a.Module == b.Module &&
 		equalFloat(a.Amount, b.Amount) && equalString(a.Unit, b.Unit) && a.Schedule.Equal(b.Schedule) &&
-		a.StartDate == b.StartDate && equalDate(a.EndDate, b.EndDate) && slices.EqualFunc(a.Pauses, b.Pauses,
+		a.StartDate == b.StartDate && equalDate(a.EndDate, b.EndDate) && a.Alarm == b.Alarm && slices.EqualFunc(a.Pauses, b.Pauses,
 		func(x, y core.Pause) bool { return x.From == y.From && equalDate(x.Until, y.Until) }) &&
 		a.CreatedAt.Equal(b.CreatedAt)
 }
@@ -205,6 +206,39 @@ func TestIntegrationRoutines_UpdateOnlyNamedFields(t *testing.T) {
 	}
 	if _, err := s.UpdateRoutine(ctx, userA, changed, []string{"pauses"}); err == nil {
 		t.Error("a field that cannot be stored was accepted")
+	}
+}
+
+// Changes of a routine, also two at the same moment.
+func TestIntegrationRoutines_Updates(t *testing.T) {
+	s, ctx := testStore(t)
+	checkRoutineUpdates(t, ctx, s, core.User{ID: userA})
+}
+
+// A routine stored before the field alarm existed reads as false, and the
+// alarm can be switched on.
+func TestIntegrationRoutines_StoredWithoutAlarm(t *testing.T) {
+	s, ctx := testStore(t)
+	r := routineOf(t, userA, "Vitamin D", 1)
+	if err := s.CreateRoutine(ctx, userA, r); err != nil {
+		t.Fatal(err)
+	}
+	filter := bson.D{{Key: "_id", Value: mustOID(t, r.ID)}}
+	if _, err := s.routines.UpdateOne(ctx, filter, bson.D{{Key: "$unset", Value: bson.D{{Key: "alarm", Value: ""}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.routines.CountDocuments(ctx, bson.D{{Key: "alarm", Value: bson.D{{Key: "$exists", Value: true}}}}); err != nil || n != 0 {
+		t.Fatalf("documents with alarm: %d, %v", n, err)
+	}
+	if list, err := s.ListRoutines(ctx, userA, "health"); err != nil || len(list) != 1 || !equalRoutines(list[0], r) {
+		t.Errorf("ListRoutines = %+v, %v; want the routine without alarm", list, err)
+	}
+	r.Alarm = true
+	if found, err := s.UpdateRoutine(ctx, userA, r, []string{"alarm"}); err != nil || !found {
+		t.Fatalf("UpdateRoutine = %v, %v", found, err)
+	}
+	if got, _, err := s.GetRoutine(ctx, userA, r.ID); err != nil || !equalRoutines(got, r) {
+		t.Errorf("after switching it on: %+v, %v", got, err)
 	}
 }
 

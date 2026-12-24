@@ -120,6 +120,7 @@ type Routine struct {
 	Schedule  Schedule
 	StartDate Date
 	EndDate   *Date // last day, inclusive; nil: no end
+	Alarm     bool  // for the app, which does the ringing; only stored here
 	Pauses    []Pause
 	CreatedAt time.Time
 }
@@ -284,12 +285,13 @@ const (
 	msgDateRange        = "Das Datum muss zwischen 2000 und 2099 liegen."
 	msgEndBeforeStart   = "Das Enddatum darf nicht vor dem Startdatum liegen."
 	msgStartAfterEnd    = "Das Startdatum darf nicht nach dem Enddatum liegen."
+	msgAlarm            = "Der Wecker muss an oder aus sein."
 )
 
 // Fields of the requests.
 var (
-	routineCreateFields   = []string{"amount", "endDate", "module", "name", "schedule", "startDate", "unit"}
-	routinePatchFields    = []string{"amount", "endDate", "name", "schedule", "startDate", "unit"}
+	routineCreateFields   = []string{"alarm", "amount", "endDate", "module", "name", "schedule", "startDate", "unit"}
+	routinePatchFields    = []string{"alarm", "amount", "endDate", "name", "schedule", "startDate", "unit"}
 	routineReadOnlyFields = []string{"createdAt", "id", "module", "pauses", "progress", "status"}
 	scheduleFields        = []string{"frequency", "interval", "times", "weekdays", "windowEnd", "windowStart"}
 )
@@ -314,8 +316,8 @@ var scheduleFieldsOf = map[Frequency][]string{
 //
 // The first error is reported, in this order: unknown field
 // (alphabetical), module, name, amount, unit, schedule, startDate,
-// endDate, endDate before startDate. The same request therefore always
-// gives the same error.
+// endDate, alarm, endDate before startDate. The same request therefore
+// always gives the same error.
 func ParseNewRoutine(body map[string]any) (Routine, error) {
 	if body == nil {
 		return Routine{}, bodyError(msgRoutineBody)
@@ -357,6 +359,12 @@ func ParseNewRoutine(body map[string]any) (Routine, error) {
 		}
 		r.EndDate = &end
 	}
+	// Missing or null: no alarm.
+	if v := body["alarm"]; v != nil {
+		if r.Alarm, err = parseRoutineAlarm(v); err != nil {
+			return Routine{}, err
+		}
+	}
 	if r.EndDate != nil && *r.EndDate < r.StartDate {
 		return Routine{}, invalidRoutine(msgEndBeforeStart, "endDate", FieldReasonBeforeStart, body["endDate"])
 	}
@@ -369,14 +377,14 @@ func ParseNewRoutine(body map[string]any) (Routine, error) {
 // schedule is replaced as a whole.
 //
 // changed lists the fields whose stored value changes, by their API names
-// in a fixed order (name, amount, unit, schedule, startDate, endDate). If
-// it is empty, the request only repeated values that already apply, and
-// nothing needs to be stored. r itself is not changed.
+// in a fixed order (name, amount, unit, schedule, startDate, endDate,
+// alarm). If it is empty, the request only repeated values that already
+// apply, and nothing needs to be stored. r itself is not changed.
 //
 // body as in ParseNewRoutine. Order of the errors: body not an object,
 // empty body, field names (alphabetical; read-only and unknown), name,
-// amount, unit, schedule, startDate, endDate, then the rules over the
-// merged routine (unit needs an amount, endDate not before startDate).
+// amount, unit, schedule, startDate, endDate, alarm, then the rules over
+// the merged routine (unit needs an amount, endDate not before startDate).
 func ApplyRoutinePatch(r Routine, body map[string]any) (updated Routine, changed []string, err error) {
 	if body == nil {
 		return Routine{}, nil, bodyError(msgPatchBody)
@@ -431,6 +439,11 @@ func ApplyRoutinePatch(r Routine, body map[string]any) (updated Routine, changed
 			n.EndDate = &end
 		}
 	}
+	if v, ok := body["alarm"]; ok {
+		if n.Alarm, err = parseRoutineAlarm(v); err != nil {
+			return Routine{}, nil, err
+		}
+	}
 
 	// The old routine was valid, so a unit without an amount can only come
 	// from this request: a unit sent while the amount is (or becomes) null.
@@ -465,6 +478,9 @@ func changedRoutineFields(old, n Routine) []string {
 	}
 	if !equalPtr(old.EndDate, n.EndDate) {
 		changed = append(changed, "endDate")
+	}
+	if old.Alarm != n.Alarm {
+		changed = append(changed, "alarm")
 	}
 	return changed
 }
@@ -614,6 +630,18 @@ func parseRoutineDate(v any, field string) (Date, error) {
 			withMin(minRoutineYear).withMax(maxRoutineYear)
 	}
 	return d, nil
+}
+
+// parseRoutineAlarm: true or false, never a text or a number.
+func parseRoutineAlarm(v any) (bool, error) {
+	if v == nil {
+		return false, invalidRoutine(msgAlarm, "alarm", FieldReasonRequired, nil)
+	}
+	on, ok := v.(bool)
+	if !ok {
+		return false, invalidRoutine(msgAlarm, "alarm", FieldReasonWrongType, v)
+	}
+	return on, nil
 }
 
 // parseSchedule reads "schedule" (API.md 3.16 "Schedule"). Order: object,
