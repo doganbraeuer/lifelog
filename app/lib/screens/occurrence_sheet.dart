@@ -10,6 +10,7 @@ import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../routines/log_occurrence.dart';
 import '../widgets/amount_field.dart';
+import '../widgets/navigation.dart';
 import 'routine_actions.dart';
 
 /// One occurrence („Termin“) in a bottom sheet with large buttons: „Ja,
@@ -17,17 +18,21 @@ import 'routine_actions.dart';
 /// amount actually taken. Opened by „Andere Menge“, by a reminder and from
 /// the routine's detail.
 ///
-/// Returns a [LogResult] once something was logged (or the occurrence
-/// turned out to be logged already), `null` if the sheet was closed.
-Future<LogResult?> showOccurrenceSheet(
+/// [onLogged] gets the [LogResult] once something was logged (or the
+/// occurrence turned out to be logged already), also if the sheet was closed
+/// before the answer came. An error that comes so late goes to
+/// [onLateError]; otherwise the sheet shows it itself.
+Future<void> showOccurrenceSheet(
   BuildContext context, {
   required ApiClient api,
   required Routine routine,
   required Occurrence occurrence,
   required PlainDate today,
+  required void Function(LogResult result) onLogged,
+  required void Function(ApiException error) onLateError,
   LogSource source = LogSource.manual,
   bool focusAmount = false,
-}) => showModalBottomSheet<LogResult>(
+}) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -37,6 +42,8 @@ Future<LogResult?> showOccurrenceSheet(
     routine: routine,
     occurrence: occurrence,
     today: today,
+    onLogged: onLogged,
+    onLateError: onLateError,
     source: source,
     focusAmount: focusAmount,
   ),
@@ -49,6 +56,8 @@ class OccurrenceSheet extends StatefulWidget {
     required this.routine,
     required this.occurrence,
     required this.today,
+    required this.onLogged,
+    required this.onLateError,
     this.source = LogSource.manual,
     this.focusAmount = false,
   });
@@ -59,6 +68,10 @@ class OccurrenceSheet extends StatefulWidget {
 
   /// Today in the user's time zone, from the backend.
   final PlainDate today;
+
+  /// See [showOccurrenceSheet].
+  final void Function(LogResult result) onLogged;
+  final void Function(ApiException error) onLateError;
 
   /// `notification` when a reminder opened the sheet (3.16 "Logs").
   final LogSource source;
@@ -96,9 +109,14 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
         source: widget.source,
         amount: amount,
       );
-      if (mounted) Navigator.pop(context, result);
+      if (mounted) closePage(context);
+      widget.onLogged(result);
     } on ApiException catch (e) {
-      if (mounted) _showError(errorText(context.l10n, e));
+      if (mounted && isPageOpen(context)) {
+        _showError(errorText(context.l10n, e));
+      } else {
+        widget.onLateError(e);
+      }
     }
   }
 

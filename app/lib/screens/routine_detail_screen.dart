@@ -222,20 +222,26 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     }
   }
 
-  Future<void> _openOccurrence(Routine routine, Occurrence occurrence) async {
-    final result = await showOccurrenceSheet(
-      context,
-      api: widget.api,
-      routine: routine,
-      occurrence: occurrence,
-      today: _today,
-    );
-    if (result == null || !mounted) return;
-    if (result.alreadyLogged case final error?) {
-      _show(errorText(context.l10n, error));
-    }
-    widget.onChanged?.call();
-    await _load();
+  /// The answer counts also after the sheet was closed.
+  Future<void> _openOccurrence(Routine routine, Occurrence occurrence) =>
+      showOccurrenceSheet(
+        context,
+        api: widget.api,
+        routine: routine,
+        occurrence: occurrence,
+        today: _today,
+        onLogged: (result) {
+          widget.onChanged?.call();
+          _logAnswered(result.alreadyLogged);
+        },
+        onLateError: _logAnswered,
+      );
+
+  /// The answer to an occurrence, with [error] if there is one to show.
+  void _logAnswered(ApiException? error) {
+    if (!mounted) return;
+    if (error != null) _show(errorText(context.l10n, error));
+    _load();
   }
 
   Future<void> _takeBack(Routine routine, Occurrence occurrence) async {
