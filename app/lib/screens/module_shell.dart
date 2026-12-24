@@ -99,7 +99,10 @@ class _ModuleShellState extends State<ModuleShell> {
   /// Access to „Werte“, to reload it after an upload or a correction.
   final _series = GlobalKey<SeriesScreenState>();
 
-  void _entriesChanged() => _series.currentState?.markStale();
+  /// Nothing loads any more once the module was closed.
+  void _entriesChanged() {
+    if (mounted && isPageOpen(context)) _series.currentState?.markStale();
+  }
 
   @override
   void initState() {
@@ -186,20 +189,32 @@ class _ModuleShellState extends State<ModuleShell> {
 
   /// Opens an entry on top of the current page without switching to the
   /// timeline. That way „Zurück“ leads back e.g. to the answer to a question.
+  /// Timeline and „Werte“ load again when the entry is closed, and once more
+  /// after an answer that comes later.
   Future<void> _openEntryOnTop(String entryId) async {
     _dropFocus();
     var changed = false;
+    void loadLists() {
+      _timeline.currentState?.reload();
+      if (changed) _entriesChanged();
+      changed = false;
+    }
+
     await openPage<void>(
       context,
       EntryScreen(
         api: widget.api,
         entryId: entryId,
         onChanged: () => changed = true,
+        onLateAnswer: (message) {
+          if (!mounted || !isPageOpen(context)) return;
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(message)));
+          loadLists();
+        },
       ),
     );
-    if (!mounted) return;
-    _timeline.currentState?.reload();
-    if (changed) _entriesChanged();
+    if (mounted) loadLists();
   }
 
   @override

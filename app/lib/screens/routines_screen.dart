@@ -329,6 +329,11 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         routineId: routine.id,
         moduleId: widget.moduleId,
         onChanged: _sync?.refresh,
+        onLateAnswer: (message) {
+          if (!mounted || !isPageOpen(context)) return;
+          if (message != null) _show(message);
+          reload();
+        },
       ),
     );
     if (!mounted) return;

@@ -64,6 +64,7 @@ class EntryScreen extends StatefulWidget {
     this.onSkip,
     this.onReviewed,
     this.onChanged,
+    this.onLateAnswer,
     this.pdfViewer = const PdfxViewer(),
   });
 
@@ -82,8 +83,14 @@ class EntryScreen extends StatefulWidget {
   /// In a series: called after „Geprüft“ succeeded.
   final VoidCallback? onReviewed;
 
-  /// A correction, review or deletion succeeded, also during „Alle prüfen“.
+  /// A correction, review or deletion succeeded, also during „Alle prüfen“
+  /// and after the page was closed.
   final VoidCallback? onChanged;
+
+  /// The answer to a change came after the user had left the page
+  /// („Zurück“), with the message this page would have shown. Whoever opened
+  /// the page shows it and loads its list again. [onChanged] comes first.
+  final ValueChanged<String>? onLateAnswer;
 
   /// Shows and renders PDFs; replaced by a fake viewer in tests.
   final PdfViewer pdfViewer;
@@ -212,17 +219,34 @@ class _EntryScreenState extends State<EntryScreen> {
     }
   }
 
-  /// A 409 `ENTRY_NOT_READY`: the entry changed its status meanwhile (a
-  /// race). Says so and loads it again.
-  bool _notReady(
-    ApiException error,
-    ScaffoldMessengerState message,
-    AppLocalizations l10n,
-  ) {
-    if (error.code != ErrorCode.entryNotReady) return false;
-    message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
-    if (mounted) _load();
-    return true;
+  /// Whether the user is still on this page. After „Zurück“ it is there
+  /// until its animation is over, but nothing happens on it any more.
+  bool get _open => mounted && isPageOpen(context);
+
+  /// Says how a change went: here, or on the page below if this one was
+  /// closed before the answer. Comes before [closePage]; the message stays
+  /// on screen.
+  void _tell(String message) {
+    if (_open) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } else {
+      widget.onLateAnswer?.call(message);
+    }
+  }
+
+  /// The end of a page that closes itself after a change.
+  void _tellAndClose(String message) {
+    _tell(message);
+    if (!_open) return;
+    HapticFeedback.lightImpact();
+    closePage(context);
+  }
+
+  /// After a 409 `ENTRY_NOT_READY` the entry has changed its status
+  /// meanwhile (a race): loads it again.
+  void _loadIfNotReady(ApiException error) {
+    if (error.code == ErrorCode.entryNotReady && _open) _load();
   }
 
   // -------------------------------------------------------------------------
@@ -232,20 +256,19 @@ class _EntryScreenState extends State<EntryScreen> {
   Future<void> _save(EntryPatch patch) async {
     if (patch.isEmpty) return;
     setState(() => _saving = true);
-    final message = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     try {
       final entry = await widget.api.correct(widget.entryId, patch);
-      if (!mounted) return;
-      setState(() => _entry = entry);
       widget.onChanged?.call();
-      HapticFeedback.lightImpact(); // Make success noticeable
-      message.showSnackBar(SnackBar(content: Text(l10n.entryMessageCorrected)));
+      if (_open) {
+        setState(() => _entry = entry);
+        HapticFeedback.lightImpact(); // Make success noticeable
+      }
+      _tell(l10n.entryMessageCorrected);
     } on ApiException catch (error) {
       // The old state stays on screen; the backend changed nothing.
-      if (!_notReady(error, message, l10n)) {
-        message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
-      }
+      _tell(errorText(l10n, error));
+      _loadIfNotReady(error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -379,20 +402,21 @@ class _EntryScreenState extends State<EntryScreen> {
       },
     );
     if (confirmed != true || !mounted) return;
+    await _deleteAndClose(context.l10n.entryMessageDeleted);
+  }
 
-    final message = ScaffoldMessenger.of(context);
+  /// Deletes the entry, says [done] and closes the page.
+  Future<void> _deleteAndClose(String done) async {
     final l10n = context.l10n;
     setState(() => _saving = true);
     try {
       await widget.api.deleteEntry(widget.entryId);
-      if (!mounted) return;
       widget.onChanged?.call();
-      closePage(context);
-      HapticFeedback.lightImpact();
-      message.showSnackBar(SnackBar(content: Text(l10n.entryMessageDeleted)));
+      _tellAndClose(done);
     } on ApiException catch (error) {
-      // Nothing deleted (or the entry is still visible): the view stays.
-      message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
+      // Nothing deleted (or the entry is still visible): the view stays,
+      // with its buttons.
+      _tell(errorText(l10n, error));
       if (mounted) setState(() => _saving = false);
     }
   }
@@ -406,53 +430,29 @@ class _EntryScreenState extends State<EntryScreen> {
   /// user has just seen the values. If that fails, it is saved anyway and a
   /// message says so.
   Future<void> _keep() async {
-    final message = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     String? reviewFailed;
     if (_entry?.needsOpenReview ?? false) {
       setState(() => _saving = true);
       try {
         await widget.api.reviewEntry(widget.entryId);
-        if (!mounted) return;
         widget.onChanged?.call();
       } on ApiException catch (error) {
         reviewFailed = errorText(l10n, error);
       }
-      if (!mounted) return;
     }
-    closePage(context);
-    HapticFeedback.lightImpact();
-    message.showSnackBar(
-      SnackBar(
-        content: Text(
-          reviewFailed == null
-              ? l10n.entryMessageSaved
-              : l10n.entryMessageSavedNotReviewed(reviewFailed),
-        ),
-      ),
+    _tellAndClose(
+      reviewFailed == null
+          ? l10n.entryMessageSaved
+          : l10n.entryMessageSavedNotReviewed(reviewFailed),
     );
   }
 
   /// „Verwerfen“: deletes the entry with its original file and chunks,
   /// without asking again (the button says what it does, and the entry
   /// was created a moment ago).
-  Future<void> _discard() async {
-    final message = ScaffoldMessenger.of(context);
-    final l10n = context.l10n;
-    setState(() => _saving = true);
-    try {
-      await widget.api.deleteEntry(widget.entryId);
-      if (!mounted) return;
-      widget.onChanged?.call();
-      closePage(context);
-      HapticFeedback.lightImpact();
-      message.showSnackBar(SnackBar(content: Text(l10n.entryMessageDiscarded)));
-    } on ApiException catch (error) {
-      // Nothing deleted: the entry stays on screen with its buttons.
-      message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
-      if (mounted) setState(() => _saving = false);
-    }
-  }
+  Future<void> _discard() =>
+      _deleteAndClose(context.l10n.entryMessageDiscarded);
 
   // -------------------------------------------------------------------------
   // Failed and review
@@ -460,18 +460,16 @@ class _EntryScreenState extends State<EntryScreen> {
 
   /// „Erneut versuchen“ on a failed entry: back to processing.
   Future<void> _retry() async {
-    final message = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     setState(() => _saving = true);
     try {
       final entry = await widget.api.retryEntry(widget.entryId);
-      if (!mounted) return;
-      _show(entry);
-      message.showSnackBar(SnackBar(content: Text(l10n.entryMessageRetrying)));
+      if (_open) _show(entry);
+      _tell(l10n.entryMessageRetrying);
     } on ApiException catch (error) {
       // E.g. the daily limit; or it is no longer failed: show it as it is.
-      message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
-      if (error.code == ErrorCode.entryNotFailed && mounted) _load();
+      _tell(errorText(l10n, error));
+      if (error.code == ErrorCode.entryNotFailed && _open) _load();
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -481,25 +479,24 @@ class _EntryScreenState extends State<EntryScreen> {
   /// the next entry follows.
   Future<void> _markReviewed() async {
     if (_saving) return; // a second tap before the button is off
-    final message = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     setState(() => _saving = true);
     try {
       final entry = await widget.api.reviewEntry(widget.entryId);
-      if (!mounted) return;
       widget.onChanged?.call();
-      final onReviewed = widget.onReviewed;
-      if (onReviewed != null) {
-        _leaveSeriesEntry(onReviewed);
-        return;
+      if (_open) {
+        final onReviewed = widget.onReviewed;
+        if (onReviewed != null) {
+          _leaveSeriesEntry(onReviewed);
+          return;
+        }
+        _show(entry);
+        HapticFeedback.lightImpact();
       }
-      _show(entry);
-      HapticFeedback.lightImpact();
-      message.showSnackBar(SnackBar(content: Text(l10n.entryMessageReviewed)));
+      _tell(l10n.entryMessageReviewed);
     } on ApiException catch (error) {
-      if (!_notReady(error, message, l10n)) {
-        message.showSnackBar(SnackBar(content: Text(errorText(l10n, error))));
-      }
+      _tell(errorText(l10n, error));
+      _loadIfNotReady(error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

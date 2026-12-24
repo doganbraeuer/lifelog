@@ -7,8 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/api_exception.dart';
 import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
+import 'package:lifelog/model/series.dart';
 import 'package:lifelog/model/user.dart';
 import 'package:lifelog/reminders/reminder_plan.dart';
 import 'package:lifelog/screens/change_password_screen.dart';
@@ -24,8 +26,32 @@ import 'entry_screen_test.dart' show tapAndSettle;
 import 'reminder_over_page_test.dart' show HeldMock;
 import 'routines_screen_test.dart' show idOf, inCard, navItem;
 
-/// Also holds what the routines and the settings save.
+/// Also holds what the routines and the settings save, and notes which lists
+/// are loaded.
 class LateMock extends HeldMock {
+  /// `entries`, `series` or `routines` for every list that was asked for.
+  final loaded = <String>[];
+
+  @override
+  Future<List<EntrySummary>> listEntriesWithParameters(
+    Map<String, String> parameter,
+  ) {
+    loaded.add('entries');
+    return super.listEntriesWithParameters(parameter);
+  }
+
+  @override
+  Future<List<Series>> listSeries({required String module}) {
+    loaded.add('series');
+    return super.listSeries(module: module);
+  }
+
+  @override
+  Future<List<Routine>> listRoutines({required String module}) {
+    loaded.add('routines');
+    return super.listRoutines(module: module);
+  }
+
   @override
   Future<RoutineLog> addRoutineLog(String id, NewRoutineLog log) async {
     await answer();
@@ -74,13 +100,14 @@ Future<void> settleShort(WidgetTester tester) async {
 }
 
 /// Taps [save], closes the page with [close] and lets the answer arrive [ms]
-/// milliseconds later.
+/// milliseconds later. [before] runs right before the answer.
 Future<void> answerAfterClosing(
   WidgetTester tester,
   LateMock api,
   Finder save, {
   required Future<void> Function() close,
   required int ms,
+  void Function()? before,
 }) async {
   final gate = api.gate = Completer();
   await tester.tap(save);
@@ -92,6 +119,7 @@ Future<void> answerAfterClosing(
   for (var t = 0; t < ms; t += 100) {
     await tester.pump(const Duration(milliseconds: 100));
   }
+  before?.call();
   api.gate = null;
   gate.complete();
   await settleShort(tester);

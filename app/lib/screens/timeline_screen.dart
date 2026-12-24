@@ -275,10 +275,20 @@ class TimelineScreenState extends State<TimelineScreen> {
         entryId: entryId,
         review: review,
         onChanged: widget.onEntriesChanged,
+        onLateAnswer: _lateAnswer,
       ),
     );
     // After a correction e.g. the date may have changed.
     if (mounted) reload();
+  }
+
+  /// The answer to a change on a page that is closed already: says it here
+  /// and loads again, unless the module has been closed too.
+  void _lateAnswer(String message) {
+    if (!mounted || !isPageOpen(context)) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+    reload();
   }
 
   /// „Alle prüfen (n)“: the entries that ask for a review, one after
@@ -296,6 +306,7 @@ class TimelineScreenState extends State<TimelineScreen> {
         api: widget.api,
         entryIds: ids,
         onChanged: widget.onEntriesChanged,
+        onLateAnswer: _lateAnswer,
       ),
     );
     if (!mounted) return;
