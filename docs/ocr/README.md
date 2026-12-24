@@ -1,9 +1,10 @@
 # OCR measurements
 
-[Blood and urine series by reading model, 2026-12-16](2026-12-16-material.md) uses `readcheck -series`.
-
 Measurements of the second reader that checks extracted values
-(docs/API.md, section 2, verification). Each file is generated with
+(docs/API.md, section 2, verification). The reports of the models that read
+the documents are at the end: [reading models](#reading-models-cmdreadcheck).
+
+Each `<date>-tesseract*.md` is generated with
 
 ```sh
 cd backend && go run ./cmd/ocrcheck -values -out ../docs/ocr/<date>-<engine>.md
@@ -58,7 +59,7 @@ tolerate typical OCR confusions in units, (c) PaddleOCR. Decision (Dogan,
 Result: [2026-11-11-tesseract-upscale.md](2026-11-11-tesseract-upscale.md).
 
 The Tesseract adapter now scales an image whose long side is shorter than
-`tesseract.DefaultMinLongSide` up to that size (Catmull-Rom), at most to
+`ocr.DefaultMinLongSide` up to that size (Catmull-Rom), at most to
 twice its size. Series on the demo photos (`go run ./cmd/ocrcheck -upscale
 <n>`):
 
@@ -264,3 +265,64 @@ cd backend && go run ./cmd/ocrcheck -values -extra ~/Desktop/01_lab_report_2026-
 
 It is checked against the same entry as the PDF and the demo photo of that
 document.
+
+## Reading models (`cmd/readcheck`)
+
+`readcheck` lets every model read synthetic lab reports whose values are
+known and counts what it read right (one paid call per model and file):
+
+```sh
+cd backend && go run ./cmd/readcheck -models <model>,<model> -pair <model>,<model> -out ../docs/ocr/<date>-<name>.md
+```
+
+The large lab report has 52 values as a PDF and 40 on the photo of its
+first page. The cross-check table holds two models against each other. The
+number that must stay at zero is "same and wrong" („gleich & FALSCH“):
+such a value would pass the upload unmarked.
+
+The tables up to 2026-12-12 are in German. The four reports of 2026-12-02 to
+2026-12-12 and the one of 2026-12-16 were made with a looser comparison: it
+ignored case and spaces („G/l“ and „g/l“ counted as equal), and the
+cross-check kept only one of two values with the same name. `readcheck` now
+compares as the upload does (`core.CompareReadings`), so newer numbers
+cannot be compared directly with these.
+
+### 2026-12-02: Gemini Flash-Lite and 3.8 Flash
+
+Result: [2026-12-02-models.md](2026-12-02-models.md). Flash-Lite read all 52
+values of the PDF and 39 of 40 of the photo; one value had another unit.
+Gemini 3.8 Flash answered neither file: both calls ended with HTTP 504 after
+49 s, so there is no comparison of the two.
+
+### 2026-12-11: a second model, Haiku or Sonnet
+
+Result: [2026-12-11-claude.md](2026-12-11-claude.md). Claude Sonnet 5.5 read
+every value of both files. Claude Haiku 5.5 read all 40 values of the photo
+with two wrong marks, but none of the 52 of the PDF. That is why Sonnet is
+the second reading model (`config.DefaultSecondModel`).
+
+### 2026-12-12: Flash-Lite and Sonnet on worse photos
+
+Results: [2026-12-12-claude.md](2026-12-12-claude.md) (Sonnet reads the full
+text too) and [2026-12-12-claude-values.md](2026-12-12-claude-values.md)
+(Sonnet reads the values only, as in the upload's cross-check). Besides the
+PDF and the photo there is a tilted, a dark and a blurry photo of the page.
+
+| | Full text | Values only |
+|---|---|---|
+| Sonnet, values right | 212/212 | 212/212 |
+| Flash-Lite, values right | 209/212 | 209/212 |
+| Same and right | 209 | 209 |
+| Same and wrong | **0** | **0** |
+| Different | 3 | 3 |
+| Time of Sonnet per file | 14–22 s | 10–17 s |
+
+The three differences are one unit on each of three photos that Flash-Lite
+read differently. Without the full text Sonnet is faster and read the values
+just as well.
+
+### 2026-12-16: blood and urine in one series
+
+Result: [2026-12-16-material.md](2026-12-16-material.md), with
+`readcheck -series`. Flash-Lite returned the bare names for blood and urine
+values, so both appeared together in five series.
