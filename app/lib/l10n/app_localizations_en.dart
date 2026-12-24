@@ -681,6 +681,52 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reminds you when your routines are due.';
 
   @override
+  String get routineAlarm => 'Alarm';
+
+  @override
+  String get routineAlarmHint =>
+      'Rings when it is due for up to 1 minute, even on silent. Without an answer it rings again after 10 and 20 minutes.';
+
+  @override
+  String get alarmDoNotDisturb =>
+      'In Do Not Disturb it only rings if alarms are allowed there.';
+
+  @override
+  String get alarmBattery =>
+      'If the test alarm does not ring, allow background activity for Lifelog in the phone\'s battery settings.';
+
+  @override
+  String get alarmPermissionText =>
+      'So that the alarm rings on time, allow Lifelog to set alarms on the next page.';
+
+  @override
+  String get alarmNotAllowed =>
+      'The alarm is not allowed to ring. You get a normal reminder instead, often a little later.';
+
+  @override
+  String get alarmAllow => 'Allow';
+
+  @override
+  String get alarmChannelOff =>
+      'The alarm is turned off in the phone\'s settings. You get a normal reminder instead.';
+
+  @override
+  String get alarmOpenSettings => 'Open settings';
+
+  @override
+  String get alarmTest => 'Test alarm';
+
+  @override
+  String get alarmTestStarted =>
+      'The test alarm rings in about 10 seconds. You can lock the phone now.';
+
+  @override
+  String get alarmTestText => 'This is how the alarm rings.';
+
+  @override
+  String get alarmTestStop => 'Stop';
+
+  @override
   String get alarmSnooze => 'In 10 minutes';
 
   @override

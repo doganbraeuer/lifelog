@@ -84,7 +84,7 @@ Future<Map<int, String>?> replanReminders({
     final cancel = <int>{};
     final silenced = <ReminderTap>[];
     for (final PendingReminder(:id, :tap) in await reminders.pending()) {
-      if (planned.contains(id)) continue;
+      if (planned.contains(id) || id == testAlarmId) continue;
       final stays =
           tap != null &&
           today != null &&

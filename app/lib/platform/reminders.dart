@@ -42,6 +42,14 @@ abstract interface class Reminders {
 
   Future<AlarmState> alarmState();
 
+  /// Opens the system page on which the user allows exact alarms, and
+  /// answers when the user is back.
+  Future<AlarmState> requestAlarms();
+
+  /// „Probealarm“: one ring in ten seconds, as an alarm rings, about no
+  /// occurrence.
+  Future<void> testAlarm();
+
   /// The reminders the phone still has planned, also one that is due but
   /// held back by the system.
   Future<List<PendingReminder>> pending();
@@ -261,6 +269,30 @@ class PluginReminders implements Reminders {
   }
 
   @override
+  Future<AlarmState> requestAlarms() async {
+    try {
+      await _android?.requestExactAlarmsPermission();
+    } on PlatformException {
+      // No such page: the notice in the app stays.
+    }
+    return alarmState();
+  }
+
+  @override
+  Future<void> testAlarm() async {
+    final l = texts();
+    await _android?.createNotificationChannel(alarmChannel(l));
+    await _plugin.zonedSchedule(
+      id: testAlarmId,
+      scheduledDate: tz.TZDateTime.now(tz.UTC).add(testAlarmDelay),
+      notificationDetails: testAlarmDetails(l),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      title: l.alarmTest,
+      body: l.alarmTestText,
+    );
+  }
+
+  @override
   Future<List<PendingReminder>> pending() async => [
     for (final planned in await _plugin.pendingNotificationRequests())
       PendingReminder(
@@ -464,6 +496,23 @@ const _insistent = 4;
 NotificationDetails ringDetails(
   AppLocalizations l, {
   required bool inBackground,
+}) => _ringing(
+  l,
+  buttons: _alarmButtons(l, inBackground: inBackground, ringing: true),
+  tellsWhenEnded: true,
+);
+
+/// The „Probealarm“ sounds like a ring; its only button ends it.
+NotificationDetails testAlarmDetails(AppLocalizations l) => _ringing(
+  l,
+  buttons: [AndroidNotificationAction('stop', l.alarmTestStop)],
+  tellsWhenEnded: false,
+);
+
+NotificationDetails _ringing(
+  AppLocalizations l, {
+  required List<AndroidNotificationAction> buttons,
+  required bool tellsWhenEnded,
 }) => NotificationDetails(
   android: AndroidNotificationDetails(
     alarmTone.channelId,
@@ -478,8 +527,10 @@ NotificationDetails ringDetails(
     visibility: NotificationVisibility.private,
     additionalFlags: Int32List.fromList([_insistent]),
     timeoutAfter: ringDuration.inMilliseconds,
-    dismissIsolate: NotificationDismissedIsolate.background,
-    actions: _alarmButtons(l, inBackground: inBackground, ringing: true),
+    dismissIsolate: tellsWhenEnded
+        ? NotificationDismissedIsolate.background
+        : null,
+    actions: buttons,
   ),
 );
 

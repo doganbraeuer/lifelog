@@ -173,6 +173,22 @@ void main() {
     }
   });
 
+  test('the „Probealarm“ rings like an alarm, with one button', () {
+    final test = testAlarmDetails(de).android!;
+    final ring = ringDetails(de, inBackground: true).android!;
+    expect(test.channelId, ring.channelId);
+    expect(test.sound, ring.sound);
+    expect(test.audioAttributesUsage, ring.audioAttributesUsage);
+    expect(test.category, ring.category);
+    expect(test.additionalFlags, ring.additionalFlags);
+    expect(test.timeoutAfter, ring.timeoutAfter);
+    expect(test.dismissIsolate, isNull);
+    final stop = test.actions!.single;
+    expect((stop.title, stop.cancelNotification), ('Stopp', true));
+    expect(stop.showsUserInterface, isFalse);
+    expect(testAlarmDetails(en).android!.actions!.single.title, 'Stop');
+  });
+
   test('the categories of iOS', () {
     List<List<(String, String)>> labels(
       AppLocalizations l, {

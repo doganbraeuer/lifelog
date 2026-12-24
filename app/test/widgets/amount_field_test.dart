@@ -252,7 +252,8 @@ void main() {
     }
 
     Future<void> showAmount(WidgetTester tester) async {
-      await tester.tap(find.byType(SwitchListTile));
+      // „Mit Menge“; the second switch is the alarm.
+      await tester.tap(find.byType(SwitchListTile).first);
       await tester.pumpAndSettle();
     }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -9,10 +10,13 @@ import '../l10n/routine_labels.dart';
 import '../l10n/routine_texts.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
+import '../platform/reminders.dart';
+import '../reminders/routine_sync.dart';
 import '../widgets/amount_field.dart';
 import '../widgets/code_point_limit.dart';
 import '../widgets/navigation.dart';
 import '../widgets/time_input_dialog.dart';
+import 'reminder_notice.dart';
 import 'routine_actions.dart';
 
 /// Unit suggestions under the amount, in the app's language (only a help;
@@ -38,9 +42,9 @@ const maxRoutineNameLength = 60;
 
 /// „Neue Routine“ or „Routine bearbeiten“: name, optional amount and unit,
 /// schedule (hourly in a window, daily, weekly on weekdays, each every N),
-/// start and optional end. Large controls, one preview line, and the same
-/// checks and texts as the backend before anything is sent; whatever the
-/// backend still refuses is shown at the field it names.
+/// alarm (Android), start and optional end. Large controls, one preview
+/// line, and the same checks and texts as the backend before anything is
+/// sent; whatever the backend still refuses is shown at the field it names.
 ///
 /// Returns the created or changed routine.
 class RoutineFormScreen extends StatefulWidget {
@@ -66,7 +70,7 @@ class RoutineFormScreen extends StatefulWidget {
 }
 
 /// Which part of the form an error belongs to.
-enum _Part { name, amount, unit, schedule, start, end, general }
+enum _Part { name, amount, unit, schedule, alarm, start, end, general }
 
 class _RoutineFormScreenState extends State<RoutineFormScreen> {
   late final Routine? _old = widget.routine;
@@ -85,12 +89,22 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
   late var _weekdays = _old == null || _old.schedule.weekdays.isEmpty
       ? {_weekdayOf(widget.today)}
       : {..._old.schedule.weekdays};
+  late var _alarm = _old?.alarm ?? false;
   late var _start = _old?.startDate ?? widget.today;
   late var _end = _old?.endDate;
 
   /// Looked up when shown, so that they follow a change of the language.
   final _errors = <_Part, String Function(AppLocalizations)>{};
   var _busy = false;
+
+  /// `null` outside the app (e.g. the form tested on its own).
+  RoutineSync? _sync;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync = RoutineSyncScope.maybeOf(context);
+  }
 
   static Weekday _weekdayOf(PlainDate date) =>
       Weekday.values[DateTime.utc(date.year, date.month, date.day).weekday - 1];
@@ -165,6 +179,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
       schedule: _schedule,
       startDate: _start,
       endDate: _end,
+      alarm: _alarm,
     );
   }
 
@@ -208,9 +223,93 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
       'unit' => _Part.unit,
       'startDate' => _Part.start,
       'endDate' => _Part.end,
+      'alarm' => _Part.alarm,
       String() when field.startsWith('schedule') => _Part.schedule,
       _ => _Part.general,
     };
+  }
+
+  /// Switching the alarm on asks for what it needs. A „no“ leaves it on:
+  /// the notice below says what happens instead.
+  void _setAlarm(bool on) {
+    setState(() {
+      _alarm = on;
+      _errors.remove(_Part.alarm);
+    });
+    if (on) _allowAlarm();
+  }
+
+  /// Asks for the permissions still missing: first notifications, then,
+  /// after a sentence why, the system page for alarms. Returns whether the
+  /// alarm may ring now.
+  Future<bool> _allowAlarm() async {
+    final sync = _sync;
+    if (sync == null) return false;
+    if (sync.permission != ReminderPermission.granted &&
+        await sync.requestPermission() != ReminderPermission.granted) {
+      return false;
+    }
+    if (sync.alarmState != AlarmState.notAllowed) {
+      return sync.alarmState == AlarmState.ready;
+    }
+    if (!mounted) return false;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.l10n.routineAlarm),
+        content: Text(context.l10n.alarmPermissionText),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.l10n.commonLater),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.l10n.commonContinue),
+          ),
+        ],
+      ),
+    );
+    return go == true && await sync.requestAlarms() == AlarmState.ready;
+  }
+
+  Future<void> _testAlarm() async {
+    if (!await _allowAlarm()) return;
+    await _sync?.reminders.testAlarm();
+    if (mounted) showRoutineSnackBar(context, context.l10n.alarmTestStarted);
+  }
+
+  /// Below the switch while it is on: what can keep the alarm from ringing,
+  /// and the „Probealarm“ to try it.
+  List<Widget> _alarmDetails(AppLocalizations l10n, ThemeData theme) {
+    final sync = _sync;
+    final notice = sync?.permission == ReminderPermission.denied
+        ? ReminderNotice(
+            icon: Icons.notifications_off_outlined,
+            text: l10n.routinesRemindersOff,
+            action: l10n.routinesTurnOn,
+            onPressed: _busy
+                ? null
+                : () => sync!.requestPermission(openSettings: true),
+          )
+        : ReminderNotice.forAlarm(
+            l10n,
+            sync?.alarmState,
+            onAllow: _busy ? null : sync?.requestAlarms,
+            onOpenSettings: _busy ? null : sync?.reminders.openSettings,
+          );
+    return [
+      Text(l10n.alarmDoNotDisturb, style: theme.textTheme.bodyLarge),
+      if (notice != null) ...[const SizedBox(height: 12), notice],
+      const SizedBox(height: 16),
+      OutlinedButton(
+        style: largeOutlined(context),
+        onPressed: _busy || sync == null ? null : _testAlarm,
+        child: Text(l10n.alarmTest),
+      ),
+      const SizedBox(height: 8),
+      Text(l10n.alarmBattery, style: theme.textTheme.bodyLarge),
+    ];
   }
 
   /// Two large fields „Stunde“ and „Minute“ instead of the Material time
@@ -528,6 +627,20 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
             ),
           ],
           ?error(_Part.schedule),
+          // The iPhone cannot ring like this. The setting stays as it is.
+          if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+            const SizedBox(height: 16),
+            SwitchListTile(
+              key: const ValueKey('routine-alarm'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.routineAlarm, style: bigText),
+              subtitle: Text(l10n.routineAlarmHint),
+              value: _alarm,
+              onChanged: _busy ? null : _setAlarm,
+            ),
+            ?error(_Part.alarm),
+            if (_alarm) ..._alarmDetails(l10n, theme),
+          ],
           heading(l10n.routinePeriod),
           OutlinedButton(
             style: largeOutlined(context),

@@ -1100,6 +1100,84 @@ abstract class AppLocalizations {
   /// **'Reminds you when your routines are due.'**
   String get reminderChannelDescription;
 
+  /// Switch in the routine form: the phone rings like an alarm clock when the routine is due. Also the title of the dialog with alarmPermissionText.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm'**
+  String get routineAlarm;
+
+  /// Routine form, below the switch routineAlarm: what it does.
+  ///
+  /// In en, this message translates to:
+  /// **'Rings when it is due for up to 1 minute, even on silent. Without an answer it rings again after 10 and 20 minutes.'**
+  String get routineAlarmHint;
+
+  /// Routine form, below the switch routineAlarm while it is on. Use Android's own name for Do Not Disturb.
+  ///
+  /// In en, this message translates to:
+  /// **'In Do Not Disturb it only rings if alarms are allowed there.'**
+  String get alarmDoNotDisturb;
+
+  /// Routine form, below the button alarmTest: many phones stop apps in the background to save power.
+  ///
+  /// In en, this message translates to:
+  /// **'If the test alarm does not ring, allow background activity for Lifelog in the phone\'s battery settings.'**
+  String get alarmBattery;
+
+  /// Dialog after the switch routineAlarm was turned on, before a page of the phone's settings opens. Buttons: commonLater, commonContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'So that the alarm rings on time, allow Lifelog to set alarms on the next page.'**
+  String get alarmPermissionText;
+
+  /// Notice in the routine form and at the top of the routines list: the phone does not let the app set alarms. Below it stands the button alarmAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'The alarm is not allowed to ring. You get a normal reminder instead, often a little later.'**
+  String get alarmNotAllowed;
+
+  /// Button below alarmNotAllowed: opens the page of the phone's settings on which alarms are allowed. At most about 20 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get alarmAllow;
+
+  /// Like alarmNotAllowed: the user turned off the app's kind of notification alarmChannelName. Below it stands the button alarmOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'The alarm is turned off in the phone\'s settings. You get a normal reminder instead.'**
+  String get alarmChannelOff;
+
+  /// Button below alarmChannelOff: opens the phone's settings for the app's notifications. At most about 25 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get alarmOpenSettings;
+
+  /// Button in the routine form: the alarm rings once in 10 seconds, to try it. Also the title of that reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Test alarm'**
+  String get alarmTest;
+
+  /// Message at the bottom after a tap on alarmTest.
+  ///
+  /// In en, this message translates to:
+  /// **'The test alarm rings in about 10 seconds. You can lock the phone now.'**
+  String get alarmTestStarted;
+
+  /// Text of the reminder that rings after a tap on alarmTest.
+  ///
+  /// In en, this message translates to:
+  /// **'This is how the alarm rings.'**
+  String get alarmTestText;
+
+  /// The only button on the reminder of alarmTest: ends the ringing.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get alarmTestStop;
+
   /// Button on the reminder of a routine with an alarm, beside routineYes and routineNo: the alarm rings again in 10 minutes. Three buttons share one row, at most about 14 characters.
   ///
   /// In en, this message translates to:

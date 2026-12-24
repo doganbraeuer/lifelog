@@ -595,6 +595,21 @@ void main() {
     expect(android.mostShown, 1);
   });
 
+  test('„Probealarm“: one ring without an answer, which no new plan '
+      'touches', () async {
+    await reminders.testAlarm();
+    expect(android.pending, {testAlarmId});
+    await routine();
+    await replan();
+    expect(android.pending, hasLength(5));
+    expect(android.pending, contains(testAlarmId));
+    // The package plans it with the real clock, so it is due here at once.
+    await android.passTo(start);
+    expect([for (final (_, what) in android.history) what], ['ring']);
+    expect(android.shown, isEmpty, reason: 'over after a minute');
+    expect(android.pending, hasLength(4));
+  });
+
   test('the logout removes the rings still to come', () async {
     await routine();
     await replan();

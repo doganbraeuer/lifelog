@@ -65,6 +65,11 @@ class RoutineSync extends ChangeNotifier {
   ReminderPermission? get permission => _permission;
   ReminderPermission? _permission;
 
+  /// Whether the alarm of a routine may ring; `null` until known, and on
+  /// iOS, where the app has no alarm.
+  AlarmState? get alarmState => _alarmState;
+  AlarmState? _alarmState;
+
   /// A tap on a reminder that is not handled yet.
   final pendingTap = ValueNotifier<ReminderTap?>(null);
 
@@ -146,8 +151,10 @@ class RoutineSync extends ChangeNotifier {
 
   Future<void> _updatePermission() async {
     final now = await reminders.permission();
-    if (now != _permission) {
+    final alarms = _isIOS ? null : await reminders.alarmState();
+    if (now != _permission || alarms != _alarmState) {
       _permission = now;
+      _alarmState = alarms;
       notifyListeners();
     }
   }
@@ -184,6 +191,14 @@ class RoutineSync extends ChangeNotifier {
     _permission = result;
     notifyListeners();
     if (result == ReminderPermission.granted) await refresh();
+    return result;
+  }
+
+  /// Opens the system page on which the user allows alarms, and plans anew
+  /// when the user is back.
+  Future<AlarmState> requestAlarms() async {
+    final result = await reminders.requestAlarms();
+    await refresh();
     return result;
   }
 
@@ -258,6 +273,7 @@ class RoutineSync extends ChangeNotifier {
     _refused.clear();
     _lastKnown = {};
     _permission = null;
+    _alarmState = null;
     pendingTap.value = null;
     await reminders.clear();
   }

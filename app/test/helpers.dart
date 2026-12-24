@@ -173,6 +173,20 @@ class FakeReminders implements Reminders {
   @override
   Future<AlarmState> alarmState() async => alarmAnswer;
 
+  /// What the user chooses on the system page for alarms; `null`: nothing.
+  AlarmState? alarmRequestAnswer;
+  var alarmRequests = 0;
+  var alarmTests = 0;
+
+  @override
+  Future<AlarmState> requestAlarms() async {
+    alarmRequests++;
+    return alarmAnswer = alarmRequestAnswer ?? alarmAnswer;
+  }
+
+  @override
+  Future<void> testAlarm() async => alarmTests++;
+
   /// What the phone answers in [pending] and [shown]; a plan or a shown
   /// reminder does not change them.
   List<PendingReminder> pendingAnswer = const [];

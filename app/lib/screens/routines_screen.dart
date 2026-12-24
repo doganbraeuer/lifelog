@@ -17,6 +17,7 @@ import '../widgets/error_view.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 import 'occurrence_sheet.dart';
+import 'reminder_notice.dart';
 import 'routine_actions.dart';
 import 'routine_detail_screen.dart';
 import 'routine_form_screen.dart';
@@ -463,38 +464,14 @@ class RoutinesScreenState extends State<RoutinesScreen> {
               ),
             ),
           if (_sync?.permission == ReminderPermission.denied)
-            Card(
-              key: const ValueKey('reminders-off'),
-              margin: const EdgeInsets.only(bottom: 16),
-              color: theme.colorScheme.secondaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.notifications_off_outlined),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            l10n.routinesRemindersOff,
-                            style: theme.textTheme.bodyLarge,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.tonal(
-                      style: FilledButton.styleFrom(
-                        minimumSize: largeButtonSize,
-                        textStyle: theme.textTheme.titleMedium,
-                      ),
-                      onPressed: _enableReminders,
-                      child: Text(l10n.routinesTurnOn),
-                    ),
-                  ],
-                ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: ReminderNotice(
+                key: const ValueKey('reminders-off'),
+                icon: Icons.notifications_off_outlined,
+                text: l10n.routinesRemindersOff,
+                action: l10n.routinesTurnOn,
+                onPressed: _enableReminders,
               ),
             ),
           if (todays.isNotEmpty) ...[

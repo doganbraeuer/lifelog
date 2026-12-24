@@ -50,6 +50,11 @@ const snoozeDuration = Duration(minutes: 10);
 /// 500.
 const maxRepeatedAlarms = 21;
 
+/// „Probealarm“ in the form: its ID, which no new plan touches, and when it
+/// rings, so that there is time to lock the phone.
+const testAlarmId = 2;
+const testAlarmDelay = Duration(seconds: 10);
+
 /// IDs of the buttons; the same values as the log's `status`.
 const reminderActionDone = 'done';
 const reminderActionSkipped = 'skipped';

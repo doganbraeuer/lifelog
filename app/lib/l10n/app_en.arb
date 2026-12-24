@@ -1209,6 +1209,58 @@
   "@reminderChannelDescription": {
     "description": "Explanation of reminderChannelName in the notification settings of Android. One sentence."
   },
+  "routineAlarm": "Alarm",
+  "@routineAlarm": {
+    "description": "Switch in the routine form: the phone rings like an alarm clock when the routine is due. Also the title of the dialog with alarmPermissionText."
+  },
+  "routineAlarmHint": "Rings when it is due for up to 1 minute, even on silent. Without an answer it rings again after 10 and 20 minutes.",
+  "@routineAlarmHint": {
+    "description": "Routine form, below the switch routineAlarm: what it does."
+  },
+  "alarmDoNotDisturb": "In Do Not Disturb it only rings if alarms are allowed there.",
+  "@alarmDoNotDisturb": {
+    "description": "Routine form, below the switch routineAlarm while it is on. Use Android's own name for Do Not Disturb."
+  },
+  "alarmBattery": "If the test alarm does not ring, allow background activity for Lifelog in the phone's battery settings.",
+  "@alarmBattery": {
+    "description": "Routine form, below the button alarmTest: many phones stop apps in the background to save power."
+  },
+  "alarmPermissionText": "So that the alarm rings on time, allow Lifelog to set alarms on the next page.",
+  "@alarmPermissionText": {
+    "description": "Dialog after the switch routineAlarm was turned on, before a page of the phone's settings opens. Buttons: commonLater, commonContinue."
+  },
+  "alarmNotAllowed": "The alarm is not allowed to ring. You get a normal reminder instead, often a little later.",
+  "@alarmNotAllowed": {
+    "description": "Notice in the routine form and at the top of the routines list: the phone does not let the app set alarms. Below it stands the button alarmAllow."
+  },
+  "alarmAllow": "Allow",
+  "@alarmAllow": {
+    "description": "Button below alarmNotAllowed: opens the page of the phone's settings on which alarms are allowed. At most about 20 characters."
+  },
+  "alarmChannelOff": "The alarm is turned off in the phone's settings. You get a normal reminder instead.",
+  "@alarmChannelOff": {
+    "description": "Like alarmNotAllowed: the user turned off the app's kind of notification alarmChannelName. Below it stands the button alarmOpenSettings."
+  },
+  "alarmOpenSettings": "Open settings",
+  "@alarmOpenSettings": {
+    "description": "Button below alarmChannelOff: opens the phone's settings for the app's notifications. At most about 25 characters."
+  },
+  "alarmTest": "Test alarm",
+  "@alarmTest": {
+    "description": "Button in the routine form: the alarm rings once in 10 seconds, to try it. Also the title of that reminder."
+  },
+  "alarmTestStarted": "The test alarm rings in about 10 seconds. You can lock the phone now.",
+  "@alarmTestStarted": {
+    "description": "Message at the bottom after a tap on alarmTest."
+  },
+  "alarmTestText": "This is how the alarm rings.",
+  "@alarmTestText": {
+    "description": "Text of the reminder that rings after a tap on alarmTest."
+  },
+  "alarmTestStop": "Stop",
+  "@alarmTestStop": {
+    "description": "The only button on the reminder of alarmTest: ends the ringing."
+  },
   "alarmSnooze": "In 10 minutes",
   "@alarmSnooze": {
     "description": "Button on the reminder of a routine with an alarm, beside routineYes and routineNo: the alarm rings again in 10 minutes. Three buttons share one row, at most about 14 characters."
