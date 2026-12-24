@@ -1217,6 +1217,14 @@
   "@routineAlarmHint": {
     "description": "Routine form, below the switch routineAlarm: what it does."
   },
+  "routineAlarmOn": "Alarm: on",
+  "@routineAlarmOn": {
+    "description": "Line on the routine's page, below its schedule, start and end: the switch routineAlarm is on."
+  },
+  "routineWithAlarm": "With alarm",
+  "@routineWithAlarm": {
+    "description": "Routines list, for the screen reader: the alarm clock icon beside the routine's name."
+  },
   "alarmDoNotDisturb": "In Do Not Disturb it only rings if alarms are allowed there.",
   "@alarmDoNotDisturb": {
     "description": "Routine form, below the switch routineAlarm while it is on. Use Android's own name for Do Not Disturb."

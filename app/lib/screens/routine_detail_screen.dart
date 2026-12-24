@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -471,6 +472,10 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                           ),
                     style: theme.textTheme.bodyLarge,
                   ),
+                  // The iPhone does not ring.
+                  if (routine.alarm &&
+                      defaultTargetPlatform != TargetPlatform.iOS)
+                    Text(l10n.routineAlarmOn, style: theme.textTheme.bodyLarge),
                 ],
               ),
             ),

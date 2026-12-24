@@ -1112,6 +1112,18 @@ abstract class AppLocalizations {
   /// **'Rings when it is due for up to 1 minute, even on silent. Without an answer it rings again after 10 and 20 minutes.'**
   String get routineAlarmHint;
 
+  /// Line on the routine's page, below its schedule, start and end: the switch routineAlarm is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm: on'**
+  String get routineAlarmOn;
+
+  /// Routines list, for the screen reader: the alarm clock icon beside the routine's name.
+  ///
+  /// In en, this message translates to:
+  /// **'With alarm'**
+  String get routineWithAlarm;
+
   /// Routine form, below the switch routineAlarm while it is on. Use Android's own name for Do Not Disturb.
   ///
   /// In en, this message translates to:

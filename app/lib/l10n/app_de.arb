@@ -178,6 +178,8 @@
   "reminderChannelDescription": "Erinnert an die Termine deiner Routinen.",
   "routineAlarm": "Wecker",
   "routineAlarmHint": "Klingelt zum Termin bis zu 1 Minute, auch wenn das Handy stumm ist. Ohne Antwort noch einmal nach 10 und 20 Minuten.",
+  "routineAlarmOn": "Wecker: an",
+  "routineWithAlarm": "Mit Wecker",
   "alarmDoNotDisturb": "Bei „Nicht stören“ klingelt er nur, wenn dort Wecker erlaubt sind.",
   "alarmBattery": "Klingelt der Probealarm nicht, erlaube Lifelog in den Akku-Einstellungen des Handys die Aktivität im Hintergrund.",
   "alarmPermissionText": "Damit der Wecker pünktlich klingelt, erlaube Lifelog auf der nächsten Seite, Wecker zu stellen.",

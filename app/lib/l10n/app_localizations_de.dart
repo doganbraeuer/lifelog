@@ -689,6 +689,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Klingelt zum Termin bis zu 1 Minute, auch wenn das Handy stumm ist. Ohne Antwort noch einmal nach 10 und 20 Minuten.';
 
   @override
+  String get routineAlarmOn => 'Wecker: an';
+
+  @override
+  String get routineWithAlarm => 'Mit Wecker';
+
+  @override
   String get alarmDoNotDisturb =>
       'Bei „Nicht stören“ klingelt er nur, wenn dort Wecker erlaubt sind.';
 

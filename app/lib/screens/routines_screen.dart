@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -442,6 +443,24 @@ class RoutinesScreenState extends State<RoutinesScreen> {
 
     final theme = Theme.of(context);
     final l10n = context.l10n;
+    final notice = _sync?.permission == ReminderPermission.denied
+        ? ReminderNotice(
+            key: const ValueKey('reminders-off'),
+            icon: Icons.notifications_off_outlined,
+            text: l10n.routinesRemindersOff,
+            action: l10n.routinesTurnOn,
+            onPressed: _enableReminders,
+          )
+        // Only where an alarm is waiting to ring.
+        : routines.any((r) => r.alarm && r.status != RoutineStatus.ended)
+        ? ReminderNotice.forAlarm(
+            l10n,
+            _sync?.alarmState,
+            key: const ValueKey('alarm-off'),
+            onAllow: _sync?.requestAlarms,
+            onOpenSettings: _sync?.reminders.openSettings,
+          )
+        : null;
     return RefreshIndicator(
       onRefresh: reload,
       child: ListView(
@@ -463,17 +482,8 @@ class RoutinesScreenState extends State<RoutinesScreen> {
                 ),
               ),
             ),
-          if (_sync?.permission == ReminderPermission.denied)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: ReminderNotice(
-                key: const ValueKey('reminders-off'),
-                icon: Icons.notifications_off_outlined,
-                text: l10n.routinesRemindersOff,
-                action: l10n.routinesTurnOn,
-                onPressed: _enableReminders,
-              ),
-            ),
+          if (notice != null)
+            Padding(padding: const EdgeInsets.only(bottom: 16), child: notice),
           if (todays.isNotEmpty) ...[
             Text(l10n.routinesToday, style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -545,6 +555,32 @@ class _EmptyRoutines extends StatelessWidget {
   }
 }
 
+/// The name, and beside it whether the routine has an alarm (not on the
+/// iPhone, where it does not ring).
+class _RoutineName extends StatelessWidget {
+  const _RoutineName(this.routine);
+
+  final Routine routine;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = Text(
+      routine.name,
+      style: Theme.of(context).textTheme.titleLarge,
+    );
+    if (!routine.alarm || defaultTargetPlatform == TargetPlatform.iOS) {
+      return name;
+    }
+    return Row(
+      children: [
+        Flexible(child: name),
+        const SizedBox(width: 8),
+        Icon(Icons.alarm, semanticLabel: context.l10n.routineWithAlarm),
+      ],
+    );
+  }
+}
+
 /// A routine with occurrences today: progress, the next open occurrence and
 /// the buttons.
 class _TodayCard extends StatelessWidget {
@@ -593,12 +629,7 @@ class _TodayCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      routine.name,
-                      style: theme.textTheme.titleLarge,
-                    ),
-                  ),
+                  Expanded(child: _RoutineName(routine)),
                   const Icon(Icons.chevron_right),
                 ],
               ),
@@ -747,7 +778,7 @@ class _OtherRoutineTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        title: Text(routine.name, style: theme.textTheme.titleLarge),
+        title: _RoutineName(routine),
         subtitle: Text(
           '${_state(context)}\n'
           '${capitalize(describeSchedule(context.l10n, routine.schedule))}',

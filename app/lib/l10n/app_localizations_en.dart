@@ -688,6 +688,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Rings when it is due for up to 1 minute, even on silent. Without an answer it rings again after 10 and 20 minutes.';
 
   @override
+  String get routineAlarmOn => 'Alarm: on';
+
+  @override
+  String get routineWithAlarm => 'With alarm';
+
+  @override
   String get alarmDoNotDisturb =>
       'In Do Not Disturb it only rings if alarms are allowed there.';
 
