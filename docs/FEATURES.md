@@ -442,6 +442,9 @@ opens:
   speech recognition not reachable, unexpected answer): the message plus
   „Erneut versuchen“, which sends the same recording again without speaking
   again, and „Verwerfen“.
+- Daily limit (`LIMIT_REACHED`): „Du hast dein Tageslimit erreicht. Morgen
+  geht es weiter.“ with the same two buttons. The recording waits only as
+  long as the view is open.
 - The phone cannot start or save the recording (`RECORDING_FAILED`): „Die
   Aufnahme konnte nicht gestartet werden. Bitte noch einmal versuchen.“ or
   „Die Aufnahme konnte nicht gespeichert werden. Bitte noch einmal
@@ -886,8 +889,9 @@ Tab „Zeitleiste“ (first tab of a module).
 - Each row shows the type (icon and colored dot on the axis), the issuer
   („Quelle unbekannt“ if none) and, on the right in the line of the type,
   the date in larger type („ohne Datum“ if none; a date from the import
-  day with the time of the import). Tap a row to open the
-  [entry](#11-entry).
+  day with the time of the import). With large text, when both do not fit
+  next to each other, the date stands below the type; it never breaks
+  inside. Tap a row to open the [entry](#11-entry).
 - The title bars of the module's pages have the light module color. A fixed
   title gets smaller instead of being cut off, here and on every other page.
 - Sort menu: „Nach Dokumentdatum“ or „Nach Importdatum“. With the import

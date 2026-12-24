@@ -159,6 +159,8 @@ Future<void> showSheet(
     ),
     today: today,
     focusAmount: true,
+    onLogged: (_) {},
+    onLateError: (_) {},
   );
   await tester.pumpAndSettle();
   expect(find.byType(OccurrenceSheet), findsOneWidget);

@@ -189,19 +189,40 @@ class RoutinesScreenState extends State<RoutinesScreen> {
       await _log(routine, occurrence, status, source: LogSource.notification);
       return;
     }
-    final result = await showOccurrenceSheet(
-      context,
-      api: widget.api,
-      routine: routine,
-      occurrence: occurrence,
-      today: _today,
+    await _openSheet(
+      routine,
+      occurrence,
       source: LogSource.notification,
       focusAmount: tap.actionId == reminderActionAmount,
     );
-    if (result == null || !mounted) return;
-    _report(routine, result);
-    _changed();
   }
+
+  /// The occurrence in its sheet. The answer counts also after the sheet was
+  /// closed, as long as the module is open.
+  Future<void> _openSheet(
+    Routine routine,
+    Occurrence occurrence, {
+    LogSource source = LogSource.manual,
+    required bool focusAmount,
+  }) => showOccurrenceSheet(
+    context,
+    api: widget.api,
+    routine: routine,
+    occurrence: occurrence,
+    today: _today,
+    source: source,
+    focusAmount: focusAmount,
+    onLogged: (result) {
+      if (!mounted || !isPageOpen(context)) return;
+      _report(routine, result);
+      _changed();
+    },
+    onLateError: (error) {
+      if (!mounted || !isPageOpen(context)) return;
+      _show(errorText(context.l10n, error));
+      _changed();
+    },
+  );
 
   /// „Einschalten“ on the notice: asks again, or opens the settings if
   /// Android no longer asks.
@@ -275,19 +296,8 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   }
 
   /// „Andere Menge“: the occurrence in the sheet with the amount field.
-  Future<void> _otherAmount(Routine routine, Occurrence occurrence) async {
-    final result = await showOccurrenceSheet(
-      context,
-      api: widget.api,
-      routine: routine,
-      occurrence: occurrence,
-      today: _today,
-      focusAmount: true,
-    );
-    if (result == null || !mounted) return;
-    _report(routine, result);
-    _changed();
-  }
+  Future<void> _otherAmount(Routine routine, Occurrence occurrence) =>
+      _openSheet(routine, occurrence, focusAmount: true);
 
   /// Confirms a log with „Rückgängig“, or shows that it was done already.
   void _report(Routine routine, LogResult result) {
@@ -319,6 +329,11 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         routineId: routine.id,
         moduleId: widget.moduleId,
         onChanged: _sync?.refresh,
+        onLateAnswer: (message) {
+          if (!mounted || !isPageOpen(context)) return;
+          if (message != null) _show(message);
+          reload();
+        },
       ),
     );
     if (!mounted) return;

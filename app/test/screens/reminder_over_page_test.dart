@@ -34,60 +34,60 @@ import 'routines_screen_test.dart' show navItem;
 
 /// Holds the answers to everything a page saves until [gate] is completed;
 /// with [error] they are an error.
-mixin _Held on MockApiClient {
+mixin Held on MockApiClient {
   Completer<void>? gate;
   ApiException? error;
 
-  Future<void> _answer() async {
+  Future<void> answer() async {
     await gate?.future;
     if (error case final error?) throw error;
   }
 
   @override
   Future<Entry> correct(String id, EntryPatch patch) async {
-    await _answer();
+    await answer();
     return super.correct(id, patch);
   }
 
   @override
   Future<void> deleteEntry(String id) async {
-    await _answer();
+    await answer();
     await super.deleteEntry(id);
   }
 
   @override
   Future<Entry> reviewEntry(String id) async {
-    await _answer();
+    await answer();
     return super.reviewEntry(id);
   }
 
   @override
   Future<Entry> retryEntry(String id) async {
-    await _answer();
+    await answer();
     return super.retryEntry(id);
   }
 
   @override
   Future<void> deleteRoutine(String id) async {
-    await _answer();
+    await answer();
     await super.deleteRoutine(id);
   }
 
   @override
   Future<Routine> pauseRoutine(String id, {PlainDate? until}) async {
-    await _answer();
+    await answer();
     return super.pauseRoutine(id, until: until);
   }
 
   @override
   Future<Routine> updateRoutine(String id, RoutinePatch patch) async {
-    await _answer();
+    await answer();
     return super.updateRoutine(id, patch);
   }
 }
 
-class _HeldMock extends MockApiClient with _Held {
-  _HeldMock()
+class HeldMock extends MockApiClient with Held {
+  HeldMock()
     : super(
         delay: Duration.zero,
         uploadDelay: Duration.zero,
@@ -100,8 +100,8 @@ class _HeldMock extends MockApiClient with _Held {
 
 /// Reads an uploaded file at once, so that the entry opens with „Speichern“
 /// and „Verwerfen“.
-class _HeldLegacyMock extends LegacyMock with _Held {
-  _HeldLegacyMock() : super(clock: () => mockNow);
+class HeldLegacyMock extends LegacyMock with Held {
+  HeldLegacyMock() : super(clock: () => mockNow);
 }
 
 void main() {
@@ -384,7 +384,7 @@ void main() {
     /// page of the type [page] is still open then; the answer arrives.
     Future<void> saveWithReminder(
       WidgetTester tester,
-      _Held api,
+      Held api,
       Finder save,
       Type page,
     ) async {
@@ -413,7 +413,7 @@ void main() {
 
     testWidgets('a correction below the occurrence („Routinen“ was open '
         'before): the message, and „Werte“ is new', (tester) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       // So that the corrected value stays in „Werte“.
       await api.reviewEntry(noteId);
       await open(tester, api: api, tab: 'Werte');
@@ -439,7 +439,7 @@ void main() {
 
     testWidgets('a correction: the message, and the row of the timeline is '
         'new', (tester) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       await open(tester, api: api);
       await openEntry(tester);
       await tapAndSettle(tester, find.byTooltip(de.correctionIssuer));
@@ -463,7 +463,7 @@ void main() {
     });
 
     testWidgets('„Geprüft“', (tester) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       await open(tester, api: api);
       await openEntry(tester, noteId);
       final button = find.byKey(const Key('markReviewed'));
@@ -476,7 +476,7 @@ void main() {
     });
 
     testWidgets('„Erneut versuchen“ on a failed entry', (tester) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       final failed = await uploadInBackground(api, 'modelerror.pdf');
       await open(tester, api: api);
       await openEntry(tester, failed.id);
@@ -496,7 +496,7 @@ void main() {
     testWidgets('an entry is deleted: the message, then the occurrence', (
       tester,
     ) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       await open(tester, api: api);
       await openEntry(tester);
       await tapAndSettle(tester, find.byTooltip(de.entryDelete));
@@ -519,7 +519,7 @@ void main() {
     ]) {
       testWidgets('$name below a new entry: the message, then the '
           'occurrence', (tester) async {
-        final api = _HeldMock();
+        final api = HeldMock();
         await open(tester, api: api);
         unawaited(
           tester
@@ -545,7 +545,7 @@ void main() {
 
     testWidgets('„Geprüft“ on the last entry of „Alle prüfen“: the summary, '
         'then the occurrence', (tester) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       for (final e in await api.listEntries(module: 'health')) {
         if (e.needsOpenReview && e.id != noteId) await api.reviewEntry(e.id);
       }
@@ -571,7 +571,7 @@ void main() {
     testWidgets('a routine is paused: the message, and the list is new', (
       tester,
     ) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       await open(tester, api: api, tab: 'Routinen');
       expect(find.textContaining('pausiert'), findsNothing);
       await openRoutineDetail(tester);
@@ -594,7 +594,7 @@ void main() {
 
     testWidgets('a routine is deleted below the occurrence: the detail '
         'closes, the occurrence stays', (tester) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       await open(tester, api: api, tab: 'Routinen');
       await openRoutineDetail(tester);
       await tapInDetail(tester, 'Löschen');
@@ -615,7 +615,7 @@ void main() {
 
     testWidgets('the original on top of an entry that is saving closes, the '
         'entry stays', (tester) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       await open(tester, api: api);
       await openEntry(tester, noteId);
       api.gate = Completer();
@@ -646,7 +646,7 @@ void main() {
       testWidgets('after the answer ($name) the next tap closes the entry', (
         tester,
       ) async {
-        final api = _HeldMock();
+        final api = HeldMock();
         await open(tester, api: api);
         await openEntry(tester, noteId);
         api.error = error;
@@ -665,7 +665,7 @@ void main() {
 
       testWidgets('after the answer ($name) the next tap closes the detail of '
           'a routine', (tester) async {
-        final api = _HeldMock();
+        final api = HeldMock();
         await open(tester, api: api, tab: 'Routinen');
         await openRoutineDetail(tester);
         await tapInDetail(tester, 'Pausieren');
@@ -693,7 +693,7 @@ void main() {
     /// transition and checks the end.
     Future<void> answerWhileClosing(
       WidgetTester tester,
-      _Held api,
+      Held api,
       Finder save,
       Type page,
     ) async {
@@ -713,7 +713,7 @@ void main() {
     }
 
     testWidgets('an entry is deleted', (tester) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       await open(tester, api: api);
       await openEntry(tester);
       await tapAndSettle(tester, find.byTooltip(de.entryDelete));
@@ -728,7 +728,7 @@ void main() {
     });
 
     testWidgets('a new entry is discarded', (tester) async {
-      final api = _HeldLegacyMock();
+      final api = HeldLegacyMock();
       final chooser = FakeFileChooser()..pdfs = [testPdf('neu.pdf')];
       await open(tester, tab: de.navUploadTab, api: api, chooser: chooser);
       await uploadPdfs(tester, 1);
@@ -743,7 +743,7 @@ void main() {
     });
 
     testWidgets('the last entry of the review is checked', (tester) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       for (final e in await api.listEntries(module: 'health')) {
         if (e.needsOpenReview && e.id != noteId) await api.reviewEntry(e.id);
       }
@@ -759,7 +759,7 @@ void main() {
     });
 
     testWidgets('a routine is deleted', (tester) async {
-      final api = _HeldMock();
+      final api = HeldMock();
       await open(tester, api: api, tab: 'Routinen');
       await openRoutineDetail(tester);
       await tapInDetail(tester, 'Löschen');
@@ -853,7 +853,7 @@ void main() {
 
   testWidgets('the form is saved while the occurrence lies on top of it: the '
       'form closes, the occurrence stays', (tester) async {
-    final api = _HeldMock()..gate = Completer();
+    final api = HeldMock()..gate = Completer();
     await open(tester, api: api, tab: 'Routinen');
     await openRoutineDetail(tester);
     await tapInDetail(tester, 'Bearbeiten');

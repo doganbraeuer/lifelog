@@ -60,12 +60,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     // after a successful change (docs/API.md 3.14: all other tokens of the
     // account end).
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final changed = context.l10n.passwordChanged;
     try {
       await SessionScope.of(context).changePassword(_current.text, _next.text);
       messenger.showSnackBar(SnackBar(content: Text(changed)));
-      if (!widget.mandatory && mounted) navigator.pop();
+      if (!widget.mandatory && mounted) closePage(context);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {

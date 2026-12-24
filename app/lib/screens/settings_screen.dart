@@ -351,7 +351,7 @@ class _DisplayNameDialogState extends State<_DisplayNameDialog> {
     });
     try {
       await widget.save(_field.text.trim());
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) closePage(context, true);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {

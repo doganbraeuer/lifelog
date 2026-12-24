@@ -11,6 +11,7 @@ import 'package:lifelog/screens/entry_screen.dart';
 import 'package:lifelog/screens/modules_screen.dart';
 
 import '../helpers.dart';
+import 'routines_screen_test.dart' show navItem;
 
 /// The microphone in the field „Dokumentinhalt“.
 Finder micButton() => find.widgetWithIcon(IconButton, Icons.mic_none);
@@ -122,6 +123,23 @@ class _StatusFailsMock extends MockApiClient {
     code: ErrorCode.networkError,
     message: 'Keine Verbindung zum Server.',
   );
+}
+
+/// The daily limit is reached while [limited].
+class _LimitMock extends MockApiClient {
+  _LimitMock()
+    : super(
+        delay: Duration.zero,
+        uploadDelay: Duration.zero,
+        transcriptionDelay: Duration.zero,
+      );
+
+  var limited = true;
+
+  // The mock itself answers 429 for this name.
+  @override
+  Future<Transcript> transcribe(Uint8List bytes, String fileName) =>
+      super.transcribe(bytes, limited ? 'limitreached.m4a' : fileName);
 }
 
 /// The recording does not reach the server in time while [slow].
@@ -532,6 +550,75 @@ void main() {
 
     expect(recorder.hasFile, isFalse);
     expect(fieldController(tester).text, transcript);
+  });
+
+  group('the daily limit is reached (LIMIT_REACHED)', () {
+    const limit = 'Du hast dein Tageslimit erreicht. Morgen geht es weiter.';
+
+    /// A recording is there, and its transcription was refused.
+    Future<(_LimitMock, FakeVoiceRecorder)> reachLimit(
+      WidgetTester tester,
+    ) async {
+      final mock = _LimitMock();
+      final recorder = FakeVoiceRecorder();
+      await goToText(tester, mock, recorder);
+      await tester.enterText(textField(), 'Schon getippt');
+      await startRecording(tester);
+      await stopAndTranscribe(tester);
+      expect(find.text(limit), findsOneWidget);
+      expect(recorder.hasFile, isTrue);
+      return (mock, recorder);
+    }
+
+    testWidgets('the recording is kept, the next day a retry works', (
+      tester,
+    ) async {
+      final (mock, recorder) = await reachLimit(tester);
+
+      // Still the same day: the message again, the recording stays.
+      await tester.tap(find.text('Erneut versuchen'));
+      await tester.pumpAndSettle();
+      expect(find.text(limit), findsOneWidget);
+      expect(recorder.hasFile, isTrue);
+
+      mock.limited = false;
+      await tester.tap(find.text('Erneut versuchen'));
+      await tester.pumpAndSettle();
+      expect(find.text(limit), findsNothing);
+      expect(recorder.starts, 1);
+      expect(recorder.hasFile, isFalse);
+      expect(fieldController(tester).text, 'Schon getippt $transcript');
+    });
+
+    testWidgets('it stays while another tab is open', (tester) async {
+      final (_, recorder) = await reachLimit(tester);
+      await tester.tap(navItem(de.navAsk));
+      await tester.pumpAndSettle();
+      expect(recorder.hasFile, isTrue);
+      await tester.tap(navItem(de.navUploadTab));
+      await tester.pumpAndSettle();
+      expect(find.text(limit), findsOneWidget);
+      expect(find.text('Erneut versuchen'), findsOneWidget);
+    });
+
+    testWidgets('„Verwerfen“ deletes it, the text is unchanged', (
+      tester,
+    ) async {
+      final (_, recorder) = await reachLimit(tester);
+      await tester.tap(find.text('Verwerfen'));
+      await tester.pumpAndSettle();
+      expect(recorder.hasFile, isFalse);
+      expect(find.text(limit), findsNothing);
+      expect(fieldController(tester).text, 'Schon getippt');
+    });
+
+    testWidgets('leaving the module deletes it', (tester) async {
+      final (_, recorder) = await reachLimit(tester);
+      await tester.tap(find.text('Übersicht'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ModulesScreen), findsOneWidget);
+      expect(recorder.hasFile, isFalse);
+    });
   });
 
   testWidgets('„Verwerfen“ after an error deletes the recording', (

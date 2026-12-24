@@ -29,6 +29,7 @@ class RoutineDetailScreen extends StatefulWidget {
     required this.routineId,
     required this.moduleId,
     this.onChanged,
+    this.onLateAnswer,
   });
 
   final ApiClient api;
@@ -37,6 +38,12 @@ class RoutineDetailScreen extends StatefulWidget {
 
   /// After every change, e.g. to plan the reminders again.
   final VoidCallback? onChanged;
+
+  /// The answer to a change came after the user had left the page
+  /// („Zurück“), with the message this page would have shown (`null`: none).
+  /// Whoever opened the page shows it and loads its list again. [onChanged]
+  /// comes first.
+  final ValueChanged<String?>? onLateAnswer;
 
   @override
   State<RoutineDetailScreen> createState() => _RoutineDetailScreenState();
@@ -87,18 +94,35 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   void _show(String message, {SnackBarAction? action}) =>
       showRoutineSnackBar(context, message, action: action);
 
-  /// Runs an action, then reloads; errors show their text.
-  Future<void> _run(Future<void> Function() action) async {
+  /// Whether the user is still on this page. After „Zurück“ it is there
+  /// until its animation is over, but nothing happens on it any more.
+  bool get _open => mounted && isPageOpen(context);
+
+  /// Runs an action, says [done] and reloads; errors show their text.
+  Future<void> _run(Future<void> Function() action, {String? done}) async {
+    final l10n = context.l10n;
     setState(() => _busy = true);
+    String? message;
     try {
       await action();
+      message = done;
       widget.onChanged?.call();
     } on ApiException catch (e) {
-      if (mounted) _show(errorText(context.l10n, e));
+      message = errorText(l10n, e);
     }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    await _load();
+    if (mounted) setState(() => _busy = false);
+    _answered(message);
+  }
+
+  /// After the answer to a change: says [message] and loads again, here or,
+  /// if this page was closed before, on the page below.
+  void _answered(String? message) {
+    if (!_open) {
+      widget.onLateAnswer?.call(message);
+      return;
+    }
+    if (message != null) _show(message);
+    _load();
   }
 
   Future<bool> _confirm({
@@ -175,16 +199,16 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         if (picked == null || !mounted) return;
         until = PlainDate.fromDateTime(picked);
     }
-    await _run(() async {
-      await widget.api.pauseRoutine(routine.id, until: until);
-      if (mounted) _show(context.l10n.routineMessagePaused(routine.name));
-    });
+    await _run(
+      () => widget.api.pauseRoutine(routine.id, until: until),
+      done: context.l10n.routineMessagePaused(routine.name),
+    );
   }
 
-  Future<void> _resume(Routine routine) => _run(() async {
-    await widget.api.resumeRoutine(routine.id);
-    if (mounted) _show(context.l10n.routineMessageResumed(routine.name));
-  });
+  Future<void> _resume(Routine routine) => _run(
+    () => widget.api.resumeRoutine(routine.id),
+    done: context.l10n.routineMessageResumed(routine.name),
+  );
 
   Future<void> _edit(Routine routine) async {
     final saved = await openPage<Routine>(
@@ -210,32 +234,46 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       action: context.l10n.commonDelete,
     );
     if (!confirmed || !mounted) return;
+    final l10n = context.l10n;
     setState(() => _busy = true);
     try {
       await widget.api.deleteRoutine(routine.id);
       widget.onChanged?.call();
-      if (mounted) closePage(context, true);
+      if (mounted && isPageOpen(context)) {
+        // The list says it.
+        closePage(context, true);
+      } else {
+        widget.onLateAnswer?.call(l10n.routineMessageDeleted(routine.name));
+      }
     } on ApiException catch (e) {
-      if (!mounted) return;
+      final message = errorText(l10n, e);
+      if (!_open) {
+        widget.onLateAnswer?.call(message);
+        return;
+      }
       setState(() => _busy = false);
-      _show(errorText(context.l10n, e));
+      _show(message);
     }
   }
 
-  Future<void> _openOccurrence(Routine routine, Occurrence occurrence) async {
-    final result = await showOccurrenceSheet(
+  /// The answer counts also after the sheet was closed.
+  Future<void> _openOccurrence(Routine routine, Occurrence occurrence) {
+    final l10n = context.l10n;
+    return showOccurrenceSheet(
       context,
       api: widget.api,
       routine: routine,
       occurrence: occurrence,
       today: _today,
+      onLogged: (result) {
+        widget.onChanged?.call();
+        _answered(switch (result.alreadyLogged) {
+          final error? => errorText(l10n, error),
+          null => null,
+        });
+      },
+      onLateError: (error) => _answered(errorText(l10n, error)),
     );
-    if (result == null || !mounted) return;
-    if (result.alreadyLogged case final error?) {
-      _show(errorText(context.l10n, error));
-    }
-    widget.onChanged?.call();
-    await _load();
   }
 
   Future<void> _takeBack(Routine routine, Occurrence occurrence) async {
@@ -268,22 +306,20 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       builder: (_) => _ExtraAmountDialog(routine: routine),
     );
     if (amount == null || !mounted) return;
-    await _run(() async {
-      await widget.api.addRoutineLog(
+    final l10n = context.l10n;
+    await _run(
+      () => widget.api.addRoutineLog(
         routine.id,
         NewRoutineLog(
           status: LogStatus.done,
           source: LogSource.manual,
           amount: amount,
         ),
-      );
-      if (mounted) {
-        final l10n = context.l10n;
-        _show(
-          l10n.routineMessageExtra(amountWithUnit(l10n, amount, routine.unit)),
-        );
-      }
-    });
+      ),
+      done: l10n.routineMessageExtra(
+        amountWithUnit(l10n, amount, routine.unit),
+      ),
+    );
   }
 
   @override

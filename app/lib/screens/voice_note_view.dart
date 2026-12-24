@@ -16,10 +16,12 @@ import '../widgets/motion.dart';
 const autoStopAfter = Duration(seconds: maxRecordingSeconds - 2);
 
 /// For these errors a second attempt with the same recording is
-/// worthwhile; the recording is kept until then.
+/// worthwhile, at the daily limit on the next day; the recording is kept
+/// until then.
 const _retryable = {
   ErrorCode.networkError,
   ErrorCode.internalError,
+  ErrorCode.limitReached,
   ErrorCode.modelUnavailable,
   ErrorCode.uploadTimeout,
   ErrorCode.unexpectedResponse,
@@ -34,9 +36,11 @@ enum _Phase { starting, recording, transcribing, failed }
 /// of the upload page inserts the text into its field ([insertTranscript])
 /// for checking and saves it through the text import.
 ///
-/// The recording is deleted as soon as it is no longer needed: after the
-/// transcription, after an error without a chance of success, on
-/// „Abbrechen“ and „Verwerfen“, and when this view goes away.
+/// After an error that a second attempt can fix, also at the daily limit
+/// (`LIMIT_REACHED`), the recording is kept for „Erneut versuchen“ as long
+/// as this view is open. Otherwise it is deleted as soon as it is no longer
+/// needed: after the transcription, after an error without a chance of
+/// success, on „Abbrechen“ and „Verwerfen“, and when this view goes away.
 ///
 /// Errors go to [onError], so the upload page shows them in its error card.
 class VoiceNoteView extends StatefulWidget {

@@ -30,12 +30,16 @@ class ReviewSeriesScreen extends StatefulWidget {
     required this.api,
     required this.entryIds,
     this.onChanged,
+    this.onLateAnswer,
     this.pdfViewer = const PdfxViewer(),
   });
 
   final ApiClient api;
   final List<String> entryIds;
   final VoidCallback? onChanged;
+
+  /// See [EntryScreen.onLateAnswer].
+  final ValueChanged<String>? onLateAnswer;
 
   /// Shows and renders PDFs; replaced by a fake viewer in tests.
   final PdfViewer pdfViewer;
@@ -100,6 +104,7 @@ class _ReviewSeriesScreenState extends State<ReviewSeriesScreen> {
       onSkip: () => _next(index, reviewed: false),
       onReviewed: () => _next(index, reviewed: true),
       onChanged: widget.onChanged,
+      onLateAnswer: widget.onLateAnswer,
       pdfViewer: widget.pdfViewer,
     );
   }

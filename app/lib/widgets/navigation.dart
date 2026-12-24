@@ -86,6 +86,11 @@ void closePage<T>(BuildContext context, [T? result]) {
   }
 }
 
+/// Whether the page (sheet, dialog) of [context] is still open. `false` from
+/// the moment it closes: it is there until its animation is over, but the
+/// user has left it. [context] must still be mounted.
+bool isPageOpen(BuildContext context) => ModalRoute.isActiveOf(context) ?? true;
+
 /// The title of an app bar with a fixed text: smaller instead of cut off
 /// with „…“ if it does not fit next to the buttons. A title with a name in it
 /// (entry, series, routine) can be too long for that and is a plain [Text].
