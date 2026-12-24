@@ -73,9 +73,9 @@ class RoutineSync extends ChangeNotifier {
   /// A tap on a reminder that is not handled yet.
   final pendingTap = ValueNotifier<ReminderTap?>(null);
 
-  /// Counts changes made outside the screens (a log by a reminder button in
-  /// the background, a new time zone): the routines tab reloads when it
-  /// changes.
+  /// Counts the changes of routines and logs, wherever they were made (on a
+  /// screen, by a reminder button in the background, a new time zone): the
+  /// routines tab reloads when it changes.
   final dataChanged = ValueNotifier<int>(0);
 
   /// Modules whose shell is open, with how often (a shell registers
@@ -96,13 +96,16 @@ class RoutineSync extends ChangeNotifier {
 
   bool isModuleOpen(String module) => _openModules.containsKey(module);
 
-  /// A reminder button logged an occurrence in the background (path A),
-  /// while the app runs: the screens reload, the reminders are planned
-  /// again.
-  void loggedInBackground() {
+  /// A routine or a log has changed: the lists that are open load again, and
+  /// the reminders are planned again. Not left to the page that made the
+  /// change: it can be closed before the server answers.
+  void changed() {
+    if (_disposed) return;
     dataChanged.value++;
     refresh();
   }
+
+  var _disposed = false;
 
   /// Brings everything up to date. Errors (no network, …) are swallowed:
   /// the next refresh tries again.
@@ -168,8 +171,9 @@ class RoutineSync extends ChangeNotifier {
       now: _clock(),
       isIOS: _isIOS,
       lastKnown: _lastKnown,
-      // A session that ended while loading plans nothing more.
-      proceed: () => session.phase == SessionPhase.ready,
+      // A session that ended while loading plans nothing more, and what was
+      // loaded before a change is out of date: the next run loads again.
+      proceed: () => session.phase == SessionPhase.ready && !_again,
     );
     if (known != null) _lastKnown = known;
   }
@@ -280,6 +284,7 @@ class RoutineSync extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     pendingTap.dispose();
     dataChanged.dispose();
     super.dispose();

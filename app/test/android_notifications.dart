@@ -258,6 +258,10 @@ class AndroidNotifications {
                 key: shown.arguments[key],
             },
         ];
+      case 'initialize' ||
+          'areNotificationsEnabled' ||
+          'requestNotificationsPermission':
+        return true;
       case 'canScheduleExactNotifications':
         return exactAllowed;
       case 'getNotificationChannels':

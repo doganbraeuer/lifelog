@@ -76,12 +76,12 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     final sync = RoutineSyncScope.maybeOf(context);
     if (sync != _sync) {
       _sync?.pendingTap.removeListener(_handlePendingTap);
-      _sync?.dataChanged.removeListener(reload);
+      _sync?.dataChanged.removeListener(_reloadIfOpen);
       _sync = sync;
       sync?.pendingTap.addListener(_handlePendingTap);
-      // A reminder button logged in the background while the app is open
+      // Also a reminder button in the background while the app is open
       // (pulling the notifications down does not leave the app).
-      sync?.dataChanged.addListener(reload);
+      sync?.dataChanged.addListener(_reloadIfOpen);
     }
   }
 
@@ -89,8 +89,13 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   void dispose() {
     _lifecycle.dispose();
     _sync?.pendingTap.removeListener(_handlePendingTap);
-    _sync?.dataChanged.removeListener(reload);
+    _sync?.dataChanged.removeListener(_reloadIfOpen);
     super.dispose();
+  }
+
+  /// Not for the short time in which the module is closing.
+  void _reloadIfOpen() {
+    if (isPageOpen(context)) reload();
   }
 
   /// Loads routines and occurrences (today and six days). Public, so that
@@ -126,10 +131,15 @@ class RoutinesScreenState extends State<RoutinesScreen> {
 
   PlainDate get _today => _occurrences!.from;
 
-  /// After every change: reload, and plan the reminders again.
+  /// After every change: the reminders are planned again, and every open
+  /// list loads again. That can be the list of a module that was opened
+  /// again after this page was left.
   void _changed() {
-    _sync?.refresh();
-    reload();
+    if (_sync case final sync?) {
+      sync.changed();
+    } else if (mounted) {
+      reload();
+    }
   }
 
   /// A tap on a reminder of this module, once the routines are loaded. The
@@ -199,8 +209,8 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     );
   }
 
-  /// The occurrence in its sheet. The answer counts also after the sheet was
-  /// closed, as long as the module is open.
+  /// The occurrence in its sheet. The answer counts also after the sheet or
+  /// the module was closed; it is told only as long as the module is open.
   Future<void> _openSheet(
     Routine routine,
     Occurrence occurrence, {
@@ -215,14 +225,13 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     source: source,
     focusAmount: focusAmount,
     onLogged: (result) {
-      if (!mounted || !isPageOpen(context)) return;
-      _report(routine, result);
       _changed();
+      if (mounted && isPageOpen(context)) _report(routine, result);
     },
     onLateError: (error) {
+      _changed();
       if (!mounted || !isPageOpen(context)) return;
       _show(errorText(context.l10n, error));
-      _changed();
     },
   );
 
@@ -269,7 +278,8 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   void _show(String message, {SnackBarAction? action}) =>
       showRoutineSnackBar(context, message, action: action);
 
-  /// „Ja“ or „Nein“ on a card, or on a reminder.
+  /// „Ja“ or „Nein“ on a card, or on a reminder. The answer counts also after
+  /// the module was closed: an alarm must not ring on.
   Future<void> _log(
     Routine routine,
     Occurrence occurrence,
@@ -285,16 +295,15 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         status: status,
         source: source,
       );
-      if (!mounted) return;
       // Done now (or already): its reminder must not come any more.
       _sync?.cancelReminderOf(routine.id, occurrence.dueAt);
-      _report(routine, result);
+      if (mounted) _report(routine, result);
     } on ApiException catch (e) {
       if (mounted) _show(errorText(context.l10n, e));
     } finally {
       if (mounted) setState(() => _busy.remove(routine.id));
     }
-    if (mounted) _changed();
+    _changed();
   }
 
   /// „Andere Menge“: the occurrence in the sheet with the amount field.
@@ -330,7 +339,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         api: widget.api,
         routineId: routine.id,
         moduleId: widget.moduleId,
-        onChanged: _sync?.refresh,
+        onChanged: _changed,
         onLateAnswer: (message) {
           if (!mounted || !isPageOpen(context)) return;
           if (message != null) _show(message);
@@ -348,7 +357,6 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   /// „Neue Routine“ (wish of 2026-11-16: a button at the bottom).
   Future<void> _newRoutine() async {
     final first = _routines?.isEmpty ?? true;
-    final sync = _sync;
     final created = await openPage<Routine>(
       context,
       RoutineFormScreen(
@@ -357,7 +365,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         today: _occurrences?.from ?? PlainDate.fromDateTime(DateTime.now()),
         onLateAnswer: (saved, error) {
           // Its reminders are planned also if the module was closed too.
-          if (saved != null) sync?.refresh();
+          if (saved != null) _changed();
           if (!mounted || !isPageOpen(context)) return;
           if (saved != null) _created(saved, first: first);
           if (error != null) _show(error);
@@ -365,22 +373,25 @@ class RoutinesScreenState extends State<RoutinesScreen> {
       ),
       holdsInput: true,
     );
-    if (created != null && mounted) await _created(created, first: first);
+    if (created == null) return;
+    _changed();
+    if (mounted) await _created(created, first: first);
   }
 
   Future<void> _created(Routine routine, {required bool first}) async {
     _show(context.l10n.routineMessageCreated(routine.name));
-    _changed();
     if (first) await _askForReminders();
   }
 
+  /// „Rückgängig“ can still be tapped after the module was closed: the
+  /// message stays for some seconds.
   Future<void> _undo(Routine routine, RoutineLog log) async {
     try {
       await widget.api.deleteRoutineLog(routine.id, log.id);
     } on ApiException catch (e) {
       if (mounted) _show(errorText(context.l10n, e));
     }
-    if (mounted) _changed();
+    _changed();
   }
 
   @override

@@ -501,7 +501,7 @@ void main() {
       final (mock, id) = await openTab(tester);
       await logBehindTheBack(mock, id);
       RoutineSyncScope.maybeOf(tester.element(find.byType(RoutinesScreen)))!
-          .loggedInBackground();
+          .changed();
       await tester.pumpAndSettle();
       expect(inCard('Blutdruck messen', find.text('heute 1 von 2')), findsOne);
     });
