@@ -505,11 +505,10 @@ List<PlannedReminder> _stillToCome(
 ///
 /// Half an hour after the first planned occurrence, on the last day that is
 /// within [openAppWithin] and not after the last planned one ([max], see
-/// [planReminders]). So it comes at a time of day the user has chosen; an
-/// answer to that occurrence makes a new plan before; and it does not come
-/// while an alarm rings, when Android would put the two together and hide
-/// the buttons on a locked screen. If nothing is planned, after
-/// [openAppWithin].
+/// [planReminders]). So it comes at a time of day the user has chosen, and
+/// an answer to that occurrence makes a new plan before. At that time of day
+/// usually no alarm rings: Android would put the two together and hide the
+/// buttons on a locked screen. If nothing is planned, after [openAppWithin].
 DateTime? openAppAt({
   required List<Occurrence> occurrences,
   required List<Routine> routines,

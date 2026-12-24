@@ -1211,7 +1211,7 @@
   },
   "reminderChannelName": "Routine reminders",
   "@reminderChannelName": {
-    "description": "Name of the app's only kind of notification in the notification settings of Android. At most about 40 characters."
+    "description": "Name of one of the app's two kinds of notification in the notification settings of Android: every reminder except the rings of an alarm (alarmChannelName). At most about 40 characters."
   },
   "reminderChannelDescription": "Reminds you when your routines are due.",
   "@reminderChannelDescription": {
@@ -1221,7 +1221,7 @@
   "@routineAlarm": {
     "description": "Switch in the routine form: the phone rings like an alarm clock when the routine is due. Also the title of the dialog with alarmPermissionText."
   },
-  "routineAlarmHint": "Rings when it is due for up to 1 minute, even on silent. Without an answer it rings again after 10 and 20 minutes.",
+  "routineAlarmHint": "Rings for up to 1 minute when it is due, even on silent. Without an answer it rings again after 10 and 20 minutes.",
   "@routineAlarmHint": {
     "description": "Routine form, below the switch routineAlarm: what it does."
   },

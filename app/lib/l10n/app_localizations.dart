@@ -1100,7 +1100,7 @@ abstract class AppLocalizations {
   /// **'Open Lifelog once to keep your reminders and alarms going. The app plans at most 7 days ahead.'**
   String get reminderOpenAppText;
 
-  /// Name of the app's only kind of notification in the notification settings of Android. At most about 40 characters.
+  /// Name of one of the app's two kinds of notification in the notification settings of Android: every reminder except the rings of an alarm (alarmChannelName). At most about 40 characters.
   ///
   /// In en, this message translates to:
   /// **'Routine reminders'**
@@ -1121,7 +1121,7 @@ abstract class AppLocalizations {
   /// Routine form, below the switch routineAlarm: what it does.
   ///
   /// In en, this message translates to:
-  /// **'Rings when it is due for up to 1 minute, even on silent. Without an answer it rings again after 10 and 20 minutes.'**
+  /// **'Rings for up to 1 minute when it is due, even on silent. Without an answer it rings again after 10 and 20 minutes.'**
   String get routineAlarmHint;
 
   /// Line on the routine's page, below its schedule, start and end: the switch routineAlarm is on.

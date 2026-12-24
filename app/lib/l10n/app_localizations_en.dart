@@ -692,7 +692,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routineAlarmHint =>
-      'Rings when it is due for up to 1 minute, even on silent. Without an answer it rings again after 10 and 20 minutes.';
+      'Rings for up to 1 minute when it is due, even on silent. Without an answer it rings again after 10 and 20 minutes.';
 
   @override
   String get routineAlarmOn => 'Alarm: on';
