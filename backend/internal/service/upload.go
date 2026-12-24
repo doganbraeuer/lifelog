@@ -23,8 +23,9 @@ import (
 // UploadStore is what the upload needs from the database. Implemented by
 // store.Store. Every method takes the user: everything an upload stores
 // carries the owner, and the duplicate check only looks at the user's own
-// entries. GetEntry and RetryEntry are for reading a failed entry again
-// (Retry).
+// entries. GetEntry tells whether an entry was stored although SaveEntry
+// failed (saveEntry); GetEntry and RetryEntry are for reading a failed entry
+// again (Retry).
 type UploadStore interface {
 	EntryByHash(ctx context.Context, userID, sha256 string) (id string, status core.EntryStatus, found bool, err error)
 	SaveFile(ctx context.Context, userID, id, fileName, mimeType string, data []byte) error
@@ -106,6 +107,8 @@ type Uploader struct {
 	newID      func() string
 	now        func() time.Time
 	ocrTimeout time.Duration
+	// storeTimeout is the constant of that name; shorter in tests.
+	storeTimeout time.Duration
 	// second is the second reading model (WithSecondReader); nil: none.
 	second      DocumentReader
 	secondModel string
@@ -129,7 +132,7 @@ func NewUploader(s UploadStore, r llm.Reader, e llm.Embedder, rec ocr.Recognizer
 		panic("service: NewUploader needs a UsageCounter")
 	}
 	return &Uploader{store: s, reader: r, embedder: e, recognizer: rec, usage: usage, newID: newID, now: time.Now,
-		ocrTimeout: OCRTimeout, wake: make(chan struct{}, 1)}
+		ocrTimeout: OCRTimeout, storeTimeout: storeTimeout, wake: make(chan struct{}, 1)}
 }
 
 // WithSecondReader adds a second reading model from another provider (plan
@@ -258,9 +261,18 @@ const (
 	SyncCrossCheckLimit = 80 * time.Second
 )
 
-// cleanupTimeout: time for removing half-stored parts. Runs with a context
-// of its own, because the request's context has often already expired or
-// been canceled by then.
+// storeTimeout: time for storing an upload, from the original to the entry.
+// It runs without the request's context (storing), so it needs a limit of
+// its own. 30 s as for deleting (deleteTimeout): a file of 10 MB then needs
+// about 3 Mbit/s to the database. A synchronous upload that has used all its
+// time for reading (about 85 s, SyncCrossCheckLimit) still answers within
+// the server's WriteTimeout (150 s, cmd/server), also if asking for the
+// entry and cleaning up take all of cleanupTimeout each: 135 s.
+const storeTimeout = 30 * time.Second
+
+// cleanupTimeout: time for asking whether an entry was stored (saveEntry),
+// and again for removing half-stored parts. Both run with a context of
+// their own, because the time for storing may be over by then.
 const cleanupTimeout = 10 * time.Second
 
 // Upload uploads the user's file, has it read and stores everything.
@@ -277,7 +289,10 @@ const cleanupTimeout = 10 * time.Second
 //     values against what the second reader read (core.Verify).
 //  7. Store file → chunks → words → entry, each with the owner. The entry
 //     comes last; if a step fails, the parts already stored are removed
-//     again. This way no half entry is left behind.
+//     again. This way no half entry is left behind. Once begun, storing
+//     runs to its end even if the app drops the connection (storing), and
+//     nothing is removed before it is known that the entry is not stored
+//     (saveEntry).
 //
 // With up.Background, steps 4 to 7 do not run in the request: after step 3
 // the file and an entry with status processing are stored (accept), and the
@@ -473,23 +488,44 @@ func (u *Uploader) newEntry(in input, hash string, now time.Time) core.Entry {
 // fields as in docs/API.md, section 2: nothing read yet (type, date and
 // issuer null, empty full text, no facts, unchecked/not_run). Then it wakes
 // the worker. The entry comes after the file, so the worker always finds
-// the original. If the unique index reports a duplicate (the same file at
-// the same time), the file is removed again and the existing entry named.
+// the original. If the entry cannot be stored, saveEntry decides what
+// becomes of the file.
 func (u *Uploader) accept(ctx context.Context, e core.Entry, data []byte) (core.Entry, error) {
+	ctx, cancel, err := u.storing(ctx)
+	if err != nil {
+		return core.Entry{}, err
+	}
+	defer cancel()
 	e.Status = core.EntryProcessing
 	e.Verification = core.Unchecked(core.ReasonNotRun)
 	if err := u.store.SaveFile(ctx, e.UserID, e.File.ID, e.File.FileName, e.File.MimeType, data); err != nil {
 		u.cleanup(ctx, e, false)
 		return core.Entry{}, err
 	}
-	if err := u.store.SaveEntry(ctx, e.UserID, e); err != nil {
-		u.cleanup(ctx, e, false)
-		return core.Entry{}, u.duplicateOr(ctx, e, err)
+	if err := u.saveEntry(ctx, e, false); err != nil {
+		return core.Entry{}, err
 	}
 	// Only IDs, never the file name or content.
 	slog.Info("upload accepted", "entry", e.ID, "user", e.UserID)
 	u.wakeWorker()
 	return e, nil
+}
+
+// storing returns the context in which an upload is stored, from SaveFile to
+// SaveEntry: from now on only storeTimeout ends it, no longer the client's
+// connection (context.WithoutCancel, as in Deleter.Delete). Otherwise a
+// client that goes away after the database stored the entry, but before it
+// answered, would make SaveEntry fail, and the original of a stored entry
+// would be removed.
+//
+// If the request is already over, storing returns its error and nothing is
+// stored.
+func (u *Uploader) storing(ctx context.Context) (context.Context, context.CancelFunc, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), u.storeTimeout)
+	return ctx, cancel, nil
 }
 
 // wakeWorker signals the worker without ever blocking.
@@ -805,7 +841,14 @@ func verificationFrom(e core.Entry, r core.OCRResult, err error, now time.Time) 
 	return v, &r
 }
 
+// save is step 7 of a synchronous upload: it stores the original, the
+// chunks, the words (if any) and the entry, in this order.
 func (u *Uploader) save(ctx context.Context, e core.Entry, chunks []core.Chunk, words *core.OCRResult, data []byte) error {
+	ctx, cancel, err := u.storing(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
 	if err := u.store.SaveFile(ctx, e.UserID, e.File.ID, e.File.FileName, e.File.MimeType, data); err != nil {
 		u.cleanup(ctx, e, false)
 		return err
@@ -820,23 +863,60 @@ func (u *Uploader) save(ctx context.Context, e core.Entry, chunks []core.Chunk, 
 			return err
 		}
 	}
+	return u.saveEntry(ctx, e, true)
+}
+
+// saveEntry stores the entry, the last step of accept and save, and removes
+// the parts stored before (cleanup) if it could not be stored. An error of
+// the store does not prove that: the network can break, or storeTimeout end,
+// after the database stored the entry and before it answered. So saveEntry
+// first asks for the entry, with a context of its own:
+//
+//   - It is there (same ID and owner): the upload succeeded, nil.
+//   - It is not there: cleanup, and the error stays.
+//   - core.ErrDuplicate: the entry with this hash is asked for. Usually the
+//     same user uploaded the same file at the same time and was faster:
+//     cleanup, and a *DuplicateError names that entry, as in step 2. If it is
+//     this very entry, the upload succeeded, nil.
+//   - No answer: nothing is deleted, and the error stays. Parts without an
+//     entry are the smaller harm: nobody sees them, and they are deleted
+//     with the account.
+//
+// If the insert reaches the database only after the answer "not there", the
+// entry stays without the parts cleanup removed, until the user deletes it
+// and uploads the file again.
+func (u *Uploader) saveEntry(ctx context.Context, e core.Entry, withChunks bool) error {
 	err := u.store.SaveEntry(ctx, e.UserID, e)
 	if err == nil {
 		return nil
 	}
-	u.cleanup(ctx, e, true)
-	return u.duplicateOr(ctx, e, err)
-}
 
-// duplicateOr turns the store's core.ErrDuplicate into a *DuplicateError
-// that names the existing entry, as in step 2: the same user uploaded the
-// same file at the same time and was faster. Other errors stay as they are.
-func (u *Uploader) duplicateOr(ctx context.Context, e core.Entry, err error) error {
+	askCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+	defer cancel()
+	var stored bool
+	var askErr error
 	if errors.Is(err, core.ErrDuplicate) {
-		if id, status, found, ferr := u.store.EntryByHash(ctx, e.UserID, e.File.Sha256); ferr == nil && found {
-			return &DuplicateError{EntryID: id, Status: status}
+		id, status, found, ferr := u.store.EntryByHash(askCtx, e.UserID, e.File.Sha256)
+		stored, askErr = found && id == e.ID, ferr
+		if found && !stored {
+			err = &DuplicateError{EntryID: id, Status: status}
 		}
+	} else {
+		_, stored, askErr = u.store.GetEntry(askCtx, e.UserID, e.ID)
 	}
+
+	switch {
+	case askErr != nil:
+		// Only IDs. The cause is in err, which the API logs.
+		slog.Error("upload: not known whether the entry is stored, nothing deleted",
+			"entry", e.ID, "file", e.File.ID, "user", e.UserID)
+		return err
+	case stored:
+		slog.Warn("upload: the entry is stored, although storing it returned an error",
+			"entry", e.ID, "user", e.UserID)
+		return nil
+	}
+	u.cleanup(ctx, e, withChunks)
 	return err
 }
 

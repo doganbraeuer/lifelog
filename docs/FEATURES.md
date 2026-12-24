@@ -1958,10 +1958,13 @@ states.
 
 ### No half entries
 
-- **Upload:** file → chunks → words → entry; the entry comes last. If a step
-  fails, the parts already stored are removed (with their own 10 s time
-  limit, even if the request was canceled). If the app loses the connection
-  during an upload, either a complete entry exists or nothing.
+- **Upload:** file → chunks → words → entry; the entry comes last. Once
+  storing has begun, it runs to its end even if the app disconnects, for at
+  most 30 s. If a step fails, the parts already stored are removed (with
+  their own 10 s time limit). If the database gives no clear answer whether
+  it stored the entry, the backend asks for it first; without an answer it
+  removes nothing. If the app loses the connection during an upload, either
+  a complete entry exists or nothing.
 - **Delete:** entry last; a repeated delete cleans up the rest; deleting
   continues if the app disconnects.
 - **Duplicates:** the unique index on the hash also holds for two uploads at

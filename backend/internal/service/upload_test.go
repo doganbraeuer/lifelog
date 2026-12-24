@@ -368,7 +368,7 @@ func TestUpload_CleanupOnStoreErrors(t *testing.T) {
 		{"words fail", "SaveOCR",
 			[]string{"EntryByHash", "SaveFile", "SaveChunks", "SaveOCR", "DeleteChunks", "DeleteOCR", "DeleteFile"}},
 		{"entry fails", "SaveEntry",
-			[]string{"EntryByHash", "SaveFile", "SaveChunks", "SaveOCR", "SaveEntry", "DeleteChunks", "DeleteOCR", "DeleteFile"}},
+			[]string{"EntryByHash", "SaveFile", "SaveChunks", "SaveOCR", "SaveEntry", "GetEntry", "DeleteChunks", "DeleteOCR", "DeleteFile"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -404,25 +404,6 @@ func TestUpload_SimultaneousDuplicate(t *testing.T) {
 	}
 	if !s.store.isEmpty() {
 		t.Error("own file and chunks must be removed again")
-	}
-}
-
-func TestUpload_CleanupAlsoAfterCancel(t *testing.T) {
-	// The app cancels while saving. Cleaning up needs a context of its own,
-	// otherwise it fails itself because of the cancellation.
-	s := newSetup()
-	ctx, cancel := context.WithCancel(context.Background())
-	s.store.errs["SaveEntry"] = context.Canceled
-	cancel()
-
-	// The fakes ignore the context; what matters is that it cleans up and
-	// the cancellation stays recognizable.
-	_, err := s.uploader.Upload(ctx, testUser, Upload{Data: []byte(pdf)})
-	if !errors.Is(err, context.Canceled) {
-		t.Errorf("err = %v", err)
-	}
-	if !s.store.isEmpty() {
-		t.Error("not cleaned up after cancel")
 	}
 }
 

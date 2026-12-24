@@ -188,3 +188,90 @@ func TestSyncBound_WorkerNotCapped(t *testing.T) {
 		}
 	})
 }
+
+// Storing has a limit of its own, because the client's connection no longer
+// ends it: a database that hangs at any step ends the upload at
+// storeTimeout. Cleaning up does not depend on that limit: nothing is left.
+func TestSyncBound_HangingStore(t *testing.T) {
+	for _, c := range uploadCases {
+		for _, step := range c.steps {
+			for _, limit := range []time.Duration{storeTimeout, time.Second} {
+				t.Run(c.name+", "+step+", "+limit.String(), func(t *testing.T) {
+					synctest.Test(t, func(t *testing.T) {
+						b, s := newStoring()
+						b.uploader.storeTimeout = limit
+						s.delay[step] = time.Hour
+						start := time.Now()
+						_, err := c.upload(context.Background(), b.uploader)
+						if took := time.Since(start); took != limit {
+							t.Errorf("took %v, want %v", took, limit)
+						}
+						if !errors.Is(err, context.DeadlineExceeded) {
+							t.Errorf("err = %v, want context.DeadlineExceeded", err)
+						}
+						if !b.store.isEmpty() {
+							t.Error("something is still stored")
+						}
+						if len(b.uploader.wake) != 0 {
+							t.Error("the worker was woken for nothing")
+						}
+					})
+				})
+			}
+		}
+	}
+}
+
+// serverWriteTimeout is the WriteTimeout of the server (cmd/server), which
+// starts when the form has been received.
+const serverWriteTimeout = 150 * time.Second
+
+// The slowest synchronous upload: reading takes until SyncCrossCheckLimit,
+// then the database hangs while the entry is stored, answers late whether it
+// is there, and hangs while the parts are removed. The upload still ends
+// well within the server's WriteTimeout, so the app gets an answer.
+func TestSyncBound_HangingStoreStillAnswers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := slowSetup(slowReading, nil, slowSecond)
+		d := newDriverStore(newQueueStore())
+		const lateAnswer = cleanupTimeout - time.Millisecond
+		d.delay["SaveEntry"], d.delay["GetEntry"], d.delay["DeleteChunks"] = time.Hour, lateAnswer, time.Hour
+		s.uploader.store = d
+		want := SyncCrossCheckLimit + storeTimeout + lateAnswer + cleanupTimeout
+		if _, err := upload(t, s, pdf, "scan.pdf", want); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("err = %v, want context.DeadlineExceeded", err)
+		}
+		if margin := serverWriteTimeout - want; margin < 10*time.Second {
+			t.Errorf("only %v left until the server gives up the connection", margin)
+		}
+	})
+}
+
+// The database stores the entry, but answers only after storeTimeout, and
+// asking for the entry hangs. The upload ends, and nothing is deleted.
+func TestSyncBound_HangingQuestion(t *testing.T) {
+	for _, c := range uploadCases {
+		t.Run(c.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				b, s := newStoring()
+				const answer = storeTimeout + time.Second
+				s.after["SaveEntry"] = func() { time.Sleep(answer) }
+				s.delay["GetEntry"] = time.Hour
+				start := time.Now()
+				_, err := c.upload(context.Background(), b.uploader)
+				if took, want := time.Since(start), answer+cleanupTimeout; took != want {
+					t.Errorf("took %v, want %v", took, want)
+				}
+				if !errors.Is(err, context.DeadlineExceeded) {
+					t.Errorf("err = %v, want context.DeadlineExceeded", err)
+				}
+				if len(b.store.entries) != 1 {
+					t.Fatalf("%d entries stored, want 1", len(b.store.entries))
+				}
+				for _, q := range b.store.entries {
+					c.wantParts(t, b, q.e)
+				}
+			})
+		})
+	}
+}
