@@ -368,7 +368,7 @@ func TestUpload_CleanupOnStoreErrors(t *testing.T) {
 		{"words fail", "SaveOCR",
 			[]string{"EntryByHash", "SaveFile", "SaveChunks", "SaveOCR", "DeleteChunks", "DeleteOCR", "DeleteFile"}},
 		{"entry fails", "SaveEntry",
-			[]string{"EntryByHash", "SaveFile", "SaveChunks", "SaveOCR", "SaveEntry", "DeleteChunks", "DeleteOCR", "DeleteFile"}},
+			[]string{"EntryByHash", "SaveFile", "SaveChunks", "SaveOCR", "SaveEntry", "GetEntry", "DeleteChunks", "DeleteOCR", "DeleteFile"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

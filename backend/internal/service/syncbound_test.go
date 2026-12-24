@@ -227,16 +227,17 @@ func TestSyncBound_HangingStore(t *testing.T) {
 const serverWriteTimeout = 150 * time.Second
 
 // The slowest synchronous upload: reading takes until SyncCrossCheckLimit,
-// then the database hangs while the entry is stored and while the parts are
-// removed. It still ends well within the server's WriteTimeout, so the app
-// gets an answer.
+// then the database hangs while the entry is stored, answers late whether it
+// is there, and hangs while the parts are removed. The upload still ends
+// well within the server's WriteTimeout, so the app gets an answer.
 func TestSyncBound_HangingStoreStillAnswers(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s, _ := slowSetup(slowReading, nil, slowSecond)
 		d := newDriverStore(newQueueStore())
-		d.delay["SaveEntry"], d.delay["DeleteChunks"] = time.Hour, time.Hour
+		const lateAnswer = cleanupTimeout - time.Millisecond
+		d.delay["SaveEntry"], d.delay["GetEntry"], d.delay["DeleteChunks"] = time.Hour, lateAnswer, time.Hour
 		s.uploader.store = d
-		want := SyncCrossCheckLimit + storeTimeout + cleanupTimeout
+		want := SyncCrossCheckLimit + storeTimeout + lateAnswer + cleanupTimeout
 		if _, err := upload(t, s, pdf, "scan.pdf", want); !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("err = %v, want context.DeadlineExceeded", err)
 		}
@@ -244,4 +245,33 @@ func TestSyncBound_HangingStoreStillAnswers(t *testing.T) {
 			t.Errorf("only %v left until the server gives up the connection", margin)
 		}
 	})
+}
+
+// The database stores the entry, but answers only after storeTimeout, and
+// asking for the entry hangs. The upload ends, and nothing is deleted.
+func TestSyncBound_HangingQuestion(t *testing.T) {
+	for _, c := range uploadCases {
+		t.Run(c.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				b, s := newStoring()
+				const answer = storeTimeout + time.Second
+				s.after["SaveEntry"] = func() { time.Sleep(answer) }
+				s.delay["GetEntry"] = time.Hour
+				start := time.Now()
+				_, err := c.upload(context.Background(), b.uploader)
+				if took, want := time.Since(start), answer+cleanupTimeout; took != want {
+					t.Errorf("took %v, want %v", took, want)
+				}
+				if !errors.Is(err, context.DeadlineExceeded) {
+					t.Errorf("err = %v, want context.DeadlineExceeded", err)
+				}
+				if len(b.store.entries) != 1 {
+					t.Fatalf("%d entries stored, want 1", len(b.store.entries))
+				}
+				for _, q := range b.store.entries {
+					c.wantParts(t, b, q.e)
+				}
+			})
+		})
+	}
 }

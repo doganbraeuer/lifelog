@@ -16,19 +16,23 @@ import (
 // with everything it needs.
 
 // driverStore is a queueStore that answers like the MongoDB driver: a call
-// whose context is over does nothing and returns the context's error.
+// whose context is over does nothing and returns the context's error, and
+// a call can do its work and still return an error, because the answer got
+// lost.
 type driverStore struct {
 	*queueStore
 	// after runs when the method has done its work, before it answers. If
 	// the context of the call is over then, the caller gets its error.
 	after map[string]func()
+	// lost: the method does its work, but the caller gets this error.
+	lost map[string]error
 	// delay: the method takes this long; it does nothing if its context
 	// ends before.
 	delay map[string]time.Duration
 }
 
 func newDriverStore(s *queueStore) *driverStore {
-	return &driverStore{queueStore: s, after: map[string]func(){}, delay: map[string]time.Duration{}}
+	return &driverStore{queueStore: s, after: map[string]func(){}, lost: map[string]error{}, delay: map[string]time.Duration{}}
 }
 
 func (s *driverStore) do(ctx context.Context, method string, work func() error) error {
@@ -45,6 +49,9 @@ func (s *driverStore) do(ctx context.Context, method string, work func() error) 
 	}
 	if f := s.after[method]; f != nil {
 		f()
+	}
+	if err := s.lost[method]; err != nil {
+		return err
 	}
 	return ctx.Err()
 }
