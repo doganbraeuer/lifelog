@@ -385,7 +385,8 @@ class RoutinesScreenState extends State<RoutinesScreen> {
 
   Future<void> _created(Routine routine, {required bool first}) async {
     _show(context.l10n.routineMessageCreated(routine.name));
-    if (first) await _askForReminders();
+    // The switch of an alarm has already asked.
+    if (first && !routine.alarm) await _askForReminders();
   }
 
   /// „Rückgängig“ can still be tapped after the module was closed: the

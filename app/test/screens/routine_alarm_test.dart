@@ -225,6 +225,20 @@ void main() {
       expect((reminders.requests, reminders.settingsOpened), (2, 1));
     });
 
+    testWidgets('the first routine, notifications refused at the switch: '
+        'saving does not ask for them again', (tester) async {
+      useLargeScreen(tester);
+      reminders.permissionAnswer = ReminderPermission.denied;
+      await openForm(tester);
+      await tap(tester, alarmSwitch);
+      expect(reminders.requests, 1);
+      await name(tester, 'Vitamin D');
+      await tap(tester, find.text('Speichern'));
+      expect((await mock.listRoutines(module: 'health')).single.alarm, isTrue);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(reminders.requests, 1);
+    });
+
     testWidgets('the alarm is turned off in the phone\'s settings', (
       tester,
     ) async {
