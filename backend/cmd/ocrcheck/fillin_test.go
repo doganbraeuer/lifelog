@@ -81,6 +81,14 @@ func (s *memStore) ListUsers(context.Context) ([]core.User, error) {
 	return []core.User{{ID: owner}}, nil
 }
 
+// UserByUsername: the account "tester" is owner.
+func (s *memStore) UserByUsername(_ context.Context, username string) (core.User, bool, error) {
+	if username != "tester" {
+		return core.User{}, false, nil
+	}
+	return core.User{ID: owner, Username: username}, true, nil
+}
+
 func (s *memStore) OCRIDs(context.Context, string) ([]string, error) {
 	return slices.Sorted(maps.Keys(s.ocr)), nil
 }
@@ -186,7 +194,7 @@ func TestFillIn_EntriesChangedOrDeletedDuringTheRun(t *testing.T) {
 	s.beforeOpen[deletedBeforeOpen.File.ID] = func() { s.remove(deletedBeforeOpen) }
 
 	var out bytes.Buffer
-	if err := fillIn(context.Background(), &out, s, newVerifier(s), start, true, true); err != nil {
+	if _, err := fillIn(context.Background(), &out, s, newVerifier(s), start, true, true); err != nil {
 		t.Fatalf("run stopped: %v\n%s", err, out.String())
 	}
 
@@ -279,57 +287,70 @@ func (s deletingStore) DeleteEntry(_ context.Context, userID, id string) (bool, 
 }
 
 // A tester deletes an entry while the run checks it: the delete has
-// removed the original but not yet the entry. The run goes on with the next
-// entry; the delete finishes meanwhile, and at the end the run counts the
-// entry as deleted, stores nothing for it and ends without an error.
-func TestFillIn_DeleteBetweenOriginalAndEntry(t *testing.T) {
-	ctx := context.Background()
-	s := newMemStore()
-	gone, next := ldlEntry(1), ldlEntry(2)
-	s.put(gone)
-	s.put(next)
-	d := deletingStore{memStore: s, fileGone: make(chan struct{}), resume: make(chan struct{})}
-	deleted := make(chan error)
-	go func() { deleted <- service.NewDeleter(d).Delete(ctx, owner, gone.ID) }()
-	<-d.fileGone // the original is gone, the entry not yet
-	// The delete finishes while the run checks the next entry.
-	s.beforeOpen[next.File.ID] = func() {
-		d.resume <- struct{}{}
-		if err := <-deleted; err != nil {
-			t.Errorf("delete: %v", err)
-		}
-	}
-
-	var out bytes.Buffer
-	if err := fillIn(ctx, &out, s, newVerifier(s), []core.Entry{gone, next}, true, true); err != nil {
-		t.Fatalf("run stopped: %v\n%s", err, out.String())
-	}
-	if got := s.entries[next.ID]; got.Revision != 1 || factStatus(got.Verification) != core.FieldConfirmed {
-		t.Errorf("next entry: revision %d, facts.f1 %q; want checked and stored", got.Revision, factStatus(got.Verification))
-	}
-	if _, ok := s.ocr[gone.ID]; ok {
-		t.Error("words stored for the deleted entry")
-	}
-	text := out.String()
-	for _, want := range []string{
-		gone.ID + "  original missing, looked at again at the end",
-		gone.ID + "  deleted during its check, skipped",
-		"Stored for 1 entries (1 changed).",
-		"Skipped: 0 changed and 1 deleted since the run started; nothing stored for them.",
+// removed the original but not yet the entry. Whether the delete finishes
+// during the next check or only during the measurement, after the last
+// check: the run stores nothing for the entry, does not report its original
+// as missing and ends without an error.
+func TestParts_DeleteBetweenOriginalAndEntry(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		last bool // the deleted entry is the last one checked
+	}{
+		{"finishes during the next check", false},
+		{"finishes during the measurement", true},
 	} {
-		if !strings.Contains(text, want) {
-			t.Errorf("output without %q:\n%s", want, text)
-		}
-	}
-	if strings.Contains(text, "Not checked") {
-		t.Errorf("a completed delete reported as a missing original:\n%s", text)
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			s := newMemStore()
+			gone, other := ldlEntry(1), ldlEntry(2)
+			s.put(gone)
+			s.put(other)
+			d := deletingStore{memStore: s, fileGone: make(chan struct{}), resume: make(chan struct{})}
+			deleted := make(chan error)
+			go func() { deleted <- service.NewDeleter(d).Delete(ctx, owner, gone.ID) }()
+			<-d.fileGone // the original is gone, the entry not yet
+			finish := func() {
+				d.resume <- struct{}{}
+				if err := <-deleted; err != nil {
+					t.Errorf("delete: %v", err)
+				}
+			}
+			entries := []core.Entry{gone, other}
+			measurement := func() error { return nil }
+			if tc.last {
+				entries = []core.Entry{other, gone}
+				measurement = func() error { finish(); return nil }
+			} else {
+				s.beforeOpen[other.File.ID] = finish
+			}
+
+			var out bytes.Buffer
+			if err := parts(ctx, &out, s, newVerifier(s), entries, true, true, measurement); err != nil {
+				t.Errorf("run failed: %v", err)
+			}
+			if got := s.entries[other.ID]; got.Revision != 1 || factStatus(got.Verification) != core.FieldConfirmed {
+				t.Errorf("other entry: revision %d, facts.f1 %q; want checked and stored", got.Revision, factStatus(got.Verification))
+			}
+			if _, ok := s.ocr[gone.ID]; ok {
+				t.Error("words stored for the deleted entry")
+			}
+			text := out.String()
+			if !strings.Contains(text, "Stored for 1 entries (1 changed).") {
+				t.Errorf("other entry not stored:\n%s", text)
+			}
+			for _, not := range []string{gone.ID, "not checked", "Not checked"} {
+				if strings.Contains(text, not) {
+					t.Errorf("a completed delete is reported (%q):\n%s", not, text)
+				}
+			}
+		})
 	}
 }
 
 // An entry whose original is missing while the entry stays: the run goes
 // on, stores the other entries and prints its summary with the entry apart;
 // then it ends with an error, because that original is really missing.
-func TestFillIn_OriginalMissing(t *testing.T) {
+func TestParts_OriginalMissingIsReportedAtTheEnd(t *testing.T) {
 	s := newMemStore()
 	lost, next := ldlEntry(1), ldlEntry(2)
 	s.put(lost)
@@ -337,10 +358,15 @@ func TestFillIn_OriginalMissing(t *testing.T) {
 	delete(s.files, lost.File.ID)
 
 	var out bytes.Buffer
-	err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{lost, next}, true, true)
+	err := parts(context.Background(), &out, s, newVerifier(s), []core.Entry{lost, next}, true, true, func() error {
+		if strings.Contains(out.String(), lost.ID) {
+			t.Errorf("reported before the end of the run:\n%s", out.String())
+		}
+		return nil
+	})
 	text := out.String()
-	if err == nil || !strings.Contains(err.Error(), lost.ID) {
-		t.Errorf("err = %v, want an error naming %s", err, lost.ID)
+	if !errors.Is(err, core.ErrOriginalMissing) || !strings.Contains(err.Error(), lost.ID) {
+		t.Errorf("err = %v, want the missing original of %s", err, lost.ID)
 	}
 	if got := s.entries[next.ID]; got.Revision != 1 {
 		t.Errorf("next entry: revision %d, want 1 (checked and stored)", got.Revision)
@@ -349,9 +375,9 @@ func TestFillIn_OriginalMissing(t *testing.T) {
 		t.Errorf("entry without its original changed: revision %d, verification %+v", got.Revision, got.Verification)
 	}
 	for _, want := range []string{
-		lost.ID + "  original missing, looked at again at the end",
 		lost.ID + "  original missing, not checked",
 		"Stored for 1 entries (1 changed).",
+		"Original missing for 1 entries",
 		"Not checked: 1 entries whose original is missing.",
 	} {
 		if !strings.Contains(text, want) {
@@ -407,6 +433,41 @@ func TestParts_OriginalMissing(t *testing.T) {
 	}
 }
 
+// The list of entries is read at the start. Words of an entry uploaded
+// since then, read or still being read, are not words without an entry.
+func TestOrphans_EntryUploadedDuringTheRun(t *testing.T) {
+	s := newMemStore()
+	known, uploaded, processing := ldlEntry(1), ldlEntry(2), ldlEntry(3)
+	processing.Status = core.EntryProcessing
+	const orphan = "00000000000000000000000a"
+	for _, e := range []core.Entry{known, uploaded, processing} {
+		s.put(e)
+		s.ocr[e.ID] = pdfWords("LDL 154 mg/dl")
+	}
+	report := func() string {
+		t.Helper()
+		var out bytes.Buffer
+		if err := orphans(context.Background(), &out, s, []core.Entry{known}); err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(out.String())
+	}
+	if got, want := report(), "Stored words: 3, none without an entry."; got != want {
+		t.Errorf("report %q, want %q", got, want)
+	}
+	s.ocr[orphan] = pdfWords("left behind")
+	if got, want := report(), "Stored words: 4, WITHOUT an entry: "+orphan+" (not deleted)"; got != want {
+		t.Errorf("report %q, want %q", got, want)
+	}
+
+	// Without an answer nothing is named.
+	s.readErr = errors.New("connection lost")
+	var out bytes.Buffer
+	if err := orphans(context.Background(), &out, s, []core.Entry{known}); !errors.Is(err, s.readErr) || out.Len() != 0 {
+		t.Errorf("err = %v, output %q; want %v and no report", err, out.String(), s.readErr)
+	}
+}
+
 // Any other error of the fill-in part (here the interrupted run) still
 // stops the run before the other parts.
 func TestParts_OtherErrorStops(t *testing.T) {
@@ -436,7 +497,7 @@ func TestFillIn_DryRunSkipsDeletedEntries(t *testing.T) {
 	s.remove(deleted)
 
 	var out bytes.Buffer
-	if err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{kept, deleted}, true, false); err != nil {
+	if _, err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{kept, deleted}, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.wordsStored) != 0 || s.entries[kept.ID].Revision != 0 {
@@ -463,7 +524,7 @@ func TestFillIn_SkipsEntriesCheckedSinceTheStart(t *testing.T) {
 	s.entries[e.ID] = now
 
 	var out bytes.Buffer
-	if err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{e}, false, true); err != nil {
+	if _, err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{e}, false, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.entries[e.ID]; got.Verification.Engine != "other run" || got.Revision != 1 || len(s.wordsStored) != 0 {

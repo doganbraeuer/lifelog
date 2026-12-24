@@ -374,6 +374,7 @@ go run ./cmd/ocrcheck -values -out ../docs/ocr/<date>-tesseract.md   # measureme
 go run ./cmd/ocrcheck -upscale 3000                    # measure another scaling (0 = off)
 go run ./cmd/ocrcheck -downscale 3000                  # measure scaling large photos down (0 = off)
 go run ./cmd/ocrcheck -extra ~/Desktop/01_lab_report_2026-01-20_phone.jpg   # a real photo
+go run ./cmd/ocrcheck -username admin2                 # measure against the entries of this account
 ```
 
 `cmd/ocrcheck` calls no model. Results and their assessment: `docs/ocr/`.
@@ -382,10 +383,12 @@ since the run started is checked with its current values. With `-write`
 it stores the words and the verification together, and only if the entry
 did not change during its check; otherwise it stores nothing for it and
 counts it as skipped. An entry whose original is missing is looked at
-again at the end: deleted in the meantime, it counts as deleted; otherwise
-it is reported, the report on stored words without an entry and the
-measurement still run, and `ocrcheck` ends with an error after them. So
-`-write` may run while the server is in use.
+again at the end of the run, after the report on stored words without an
+entry and the measurement: deleted in the meantime, it is not mentioned;
+otherwise it is reported, and `ocrcheck` ends with an error. So `-write`
+may run while the server is in use. If several accounts have the same demo
+document, `-username` names the one whose entries the measurement compares
+with.
 
 ## Speech (transcription)
 

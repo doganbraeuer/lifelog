@@ -37,7 +37,7 @@ App ──HTTPS──▶ Caddy :443 ──▶ lifelog-server 127.0.0.1:8080 ─�
 
 | Path | What |
 |---|---|
-| `/opt/lifelog/bin/lifelog-server`, `lifelog-users`, `lifelog-speechcheck` | the programs, built on a Mac (below) |
+| `/opt/lifelog/bin/lifelog-server`, `lifelog-users`, `lifelog-speechcheck` | the programs, built on a Mac or a Windows PC (below) |
 | `/etc/lifelog/lifelog.env` | configuration and secrets (root, 600) |
 | `/etc/systemd/system/lifelog.service` | the backend service |
 | `/etc/caddy/Caddyfile` | reverse proxy and TLS |
@@ -79,7 +79,14 @@ model is off.
 answered 503, gemini-3.6-flash took 49 s and gemini-3.5-flash did not answer
 within 60 s for the prompt „Antworte nur mit OK.“, while Flash-Lite took 4 s.
 Reading with Flash-Lite was checked on two demo documents (5 of 5 and 4 of 4
-values confirmed by OCR). To be measured properly with `cmd/calibrate`.
+values confirmed by OCR). Measured since with `cmd/readcheck` on synthetic
+lab reports: [2026-12-02](ocr/2026-12-02-models.md) (Flash-Lite read 52 of
+52 values of the PDF and 39 of 40 of the photo right),
+[2026-12-11](ocr/2026-12-11-claude.md) and 2026-12-12
+([full text](ocr/2026-12-12-claude.md),
+[values only](ocr/2026-12-12-claude-values.md)) together with the second
+reading model, and [2026-12-16](ocr/2026-12-16-material.md) (blood and
+urine).
 
 ## Accounts and access
 
@@ -148,15 +155,42 @@ sudo awk -F= '{print $1, "=", length($0)-length($1)-1, "chars"}' /etc/lifelog/li
 sudo systemctl restart lifelog
 ```
 
-Which Gemini models answer right now, with the server key:
+Which Gemini models answer right now, with the server key. `awk` reads the
+key, not a shell: `lifelog.env` is a file for systemd, and a shell would
+lose a value with `&`. The key goes through a pipe, so neither the screen
+nor `ps` shows it:
 
 ```sh
-sudo bash -c 'set -a; . /etc/lifelog/lifelog.env; for m in gemini-3.8-flash gemini-3.6-flash gemini-3.1-flash-lite; do curl -s -o /dev/null --max-time 60 -w "$m HTTP %{http_code} %{time_total}s\n" -H "x-goog-api-key: $GEMINI_API_KEY" -H "Content-Type: application/json" -d "{\"contents\":[{\"parts\":[{\"text\":\"Antworte nur mit OK.\"}]}]}" https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent; done'
+for m in gemini-3.8-flash gemini-3.6-flash gemini-3.1-flash-lite; do
+  sudo awk '
+    sub(/^[ \t]*GEMINI_API_KEY[ \t]*=[ \t]*/, "") {
+      sub(/[ \t\r]+$/, "")
+      q = substr($0, 1, 1)
+      if ((q == "\"" || q == "\047") && q == substr($0, length($0))) $0 = substr($0, 2, length($0) - 2)
+      key = $0
+    }
+    END {
+      if (key == "") { print "GEMINI_API_KEY not found" > "/dev/stderr"; exit 1 }
+      print "x-goog-api-key: " key
+    }' /etc/lifelog/lifelog.env |
+    curl -s -o /dev/null --max-time 60 -w "$m HTTP %{http_code} %{time_total}s\n" \
+      -H @- -H "Content-Type: application/json" \
+      -d '{"contents":[{"parts":[{"text":"Antworte nur mit OK."}]}]}' \
+      "https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent"
+done
 ```
 
 ## Deploying a new backend
 
-On the Mac, from `backend/` on the branch to deploy:
+First a backup, on the server. Go on only when the log says
+„backup ok: … bytes“:
+
+```sh
+sudo systemctl start lifelog-backup.service
+sudo journalctl -u lifelog-backup.service -n 10 --no-pager
+```
+
+Then build, from `backend/` on the branch to deploy. On the Mac:
 
 ```sh
 mkdir -p /tmp/lifelog-build
@@ -168,10 +202,25 @@ shasum -a 256 /tmp/lifelog-build/*
 scp /tmp/lifelog-build/lifelog-* lifelog:/tmp/        # Host "lifelog" in ~/.ssh/config
 ```
 
+Or on Windows, in PowerShell:
+
+```powershell
+$build = Join-Path $env:TEMP "lifelog-build"
+$env:GOOS = "linux"; $env:GOARCH = "amd64"; $env:CGO_ENABLED = "0"
+foreach ($cmd in "server", "users", "speechcheck") {
+  go build -trimpath -ldflags="-s -w" -o "$build\lifelog-$cmd" "./cmd/$cmd"
+  if ($LASTEXITCODE) { throw "lifelog-$cmd was not built" }
+}
+Remove-Item Env:GOOS, Env:GOARCH, Env:CGO_ENABLED     # otherwise go run builds for Linux too
+$files = Get-ChildItem "$build\lifelog-*"
+$files | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() + "  " + $_.Name }
+scp $files.FullName lifelog:/tmp/                     # Host "lifelog" in .ssh\config of the user folder
+```
+
 On the server:
 
 ```sh
-sha256sum /tmp/lifelog-*                              # must match the Mac
+sha256sum /tmp/lifelog-*                              # must match the checksums of the build
 sudo cp -p /opt/lifelog/bin/lifelog-server /opt/lifelog/bin/lifelog-server.prev   # for a rollback
 sudo install -o root -g root -m 755 /tmp/lifelog-server /tmp/lifelog-users /tmp/lifelog-speechcheck /opt/lifelog/bin/
 rm /tmp/lifelog-*
@@ -232,6 +281,45 @@ The app is built with the server address:
 ```sh
 cd app && flutter build apk --release --dart-define=API_BASE_URL=https://lifelog-test.duckdns.org
 ```
+
+### Checking the stored entries again (`ocrcheck`)
+
+A deploy that changes OCR or the rules of the check does not check the
+stored entries again; `ocrcheck` does. For example, a digital PDF checked
+by a backend built from `main` before #47 (merged 2026-12-03, commit
+`dce661a`) keeps `needsReview: true` until then (docs/API.md, verification,
+`nameRowRule`). `ocrcheck` reads the originals with the same programs as an
+upload (`pdftotext`, `tesseract`) and calls no model:
+
+| Flags | What it does |
+|---|---|
+| none | shows what it would fill in for entries that were never checked |
+| `-write` | fills them in |
+| `-recheck` | shows what checking every entry again would change |
+| `-recheck -write` | checks every entry again and stores the result |
+
+- **lifelog keeps running.** `ocrcheck` reads each entry right before its
+  check and stores the words and the verification together, only if the
+  entry did not change in the meantime. A correction or a delete during
+  the check wins; the entry is skipped and counted.
+- **Built from the commit that is deployed**, and only after that deploy.
+  A backend built from `main` before #81 (merged 2026-12-22, commit
+  `9f73268`) does not mark its corrections: while it runs, `ocrcheck -write`
+  would not notice one and could store a check of the old values.
+- It is not one of the installed programs. Build it like them (`ocrcheck`
+  in the list of the loop), install it as `/opt/lifelog/bin/lifelog-ocrcheck`
+  and run it with the configuration like `lifelog-users`. It needs all of
+  `lifelog.env`, not only the database.
+- First without `-write`, then a backup, then with `-write`.
+- A run ends after 15 minutes with an error. What it stored until then
+  stays. `-write` alone goes on with the rest the next time; `-recheck`
+  starts again with the first entry.
+- Better not while many documents are being uploaded: the OCR of an upload
+  has 30 seconds, and both share the processor.
+- The output has only entry IDs, types and counts, no file names or
+  values. Without a `demo` folder, as on the server, it skips its
+  measurement. Exit code 1 with „original missing, not checked“ names
+  entries that have lost their original.
 
 ## Original files on disk (planned, not yet switched on)
 
@@ -359,7 +447,20 @@ ssh lifelog 'umask 077; cat > ~/age-key.txt' < ~/.lifelog-backup/key.txt
 # server
 sudo systemctl stop lifelog
 sudo systemctl start lifelog-backup.service       # a backup of the current state first
-sudo bash -c 'umask 077; . /etc/lifelog/lifelog.env; printf "uri: \"%s\"\n" "$MONGODB_URI" > /root/restore.yaml'
+# the URI for mongorestore, read with awk: a shell would lose the value because of its "&"
+sudo awk '
+  sub(/^[ \t]*MONGODB_URI[ \t]*=[ \t]*/, "") {
+    sub(/[ \t\r]+$/, "")
+    q = substr($0, 1, 1)
+    if ((q == "\"" || q == "\047") && q == substr($0, length($0))) $0 = substr($0, 2, length($0) - 2)
+    uri = $0
+  }
+  END {
+    if (uri == "") { print "MONGODB_URI not found" > "/dev/stderr"; exit 1 }
+    gsub("\047", "\047\047", uri)
+    print "uri: \047" uri "\047"
+  }' /etc/lifelog/lifelog.env | sudo sh -c 'umask 077; cat > /root/restore.yaml'
+sudo grep -c "^uri: 'mongodb" /root/restore.yaml  # must print 1; does not show the URI
 sudo bash -c 'age -d -i ~'"$USER"'/age-key.txt /var/backups/lifelog/FILE.age \
   | mongorestore --config=/root/restore.yaml --archive --gzip --drop --nsInclude "lifelog_test.*"'
 sudo rm /root/restore.yaml; rm ~/age-key.txt

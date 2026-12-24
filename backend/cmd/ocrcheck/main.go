@@ -17,6 +17,7 @@
 //	go run ./cmd/ocrcheck -upscale 0       # measure without scaling small images up
 //	go run ./cmd/ocrcheck -downscale 3000  # measure with large images scaled down to 3000 pixels
 //	go run ./cmd/ocrcheck -extra ~/Desktop/01_lab_report_2026-01-20_paper.jpg
+//	go run ./cmd/ocrcheck -username admin2 # measure against the entries of this account
 //
 // It does three things:
 //
@@ -34,17 +35,19 @@
 //     another run); an entry changed or deleted during its check is skipped
 //     and counted, and nothing is stored for it. Without -write a change
 //     during a check is not noticed. An entry whose original is missing is
-//     looked at again at the end: deleted in the meantime, it is counted
-//     as deleted; otherwise it is reported, parts 2 and 3 still run, and
-//     ocrcheck ends with an error after them. So -write may run while the
-//     server is in use.
+//     looked at again at the end of the run, after parts 2 and 3: deleted
+//     in the meantime, it is not mentioned; otherwise it is reported, and
+//     ocrcheck ends with an error. So -write may run while the server is
+//     in use.
 //  2. Words without an entry: lists stored words whose entry no longer
-//     exists (deleting should remove them). Only reports, deletes nothing.
+//     exists (deleting should remove them). An entry uploaded during the
+//     run is not one of them. Only reports, deletes nothing.
 //  3. Measure: reads every file in demo/ (PDFs once via the text layer and
 //     once with forced OCR, photos with OCR) and checks it against the entry
 //     uploaded from the same document. Shows per document and per variant
 //     how much is confirmed, so we can decide whether Tesseract is good
-//     enough or PaddleOCR is needed.
+//     enough or PaddleOCR is needed. If several accounts have a document,
+//     -username names the one whose entries count.
 //
 // Needs Poppler and Tesseract (backend/README.md, verification).
 package main
@@ -80,9 +83,10 @@ func main() {
 	upscale := flag.Int("upscale", ocr.DefaultMinLongSide, "scale images whose long side is shorter up to this many pixels before OCR; 0 = off")
 	downscale := flag.Int("downscale", ocr.DefaultMaxLongSide, "scale images whose long side is longer down to this many pixels before OCR; 0 = off")
 	extra := flag.String("extra", "", "comma-separated files outside demo/ to measure too, named like the document with _paper (photo of paper) or _phone (photo of a screen), e.g. 01_lab_report_2026-01-20_paper.jpg")
+	username := flag.String("username", "", "account whose entries the measurement compares with; needed if several accounts have the same demo document")
 	flag.Parse()
 
-	if err := run(options{write: *write, recheck: *recheck, demoDir: *demo, out: *out, values: *values, upscale: *upscale, downscale: *downscale, extra: *extra}); err != nil {
+	if err := run(options{write: *write, recheck: *recheck, demoDir: *demo, out: *out, values: *values, upscale: *upscale, downscale: *downscale, extra: *extra, username: *username}); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
@@ -97,6 +101,7 @@ type options struct {
 	upscale   int
 	downscale int
 	extra     string
+	username  string
 }
 
 func run(o options) error {
@@ -147,6 +152,12 @@ func run(o options) error {
 	if err != nil {
 		return err
 	}
+	references := entries
+	if o.username != "" {
+		if references, err = entriesOf(ctx, db, entries, o.username); err != nil {
+			return err
+		}
+	}
 	fmt.Printf("Database %q: %d entries. Programs: %s. No model is called.\n\n", c.MongoDB, len(entries), programs)
 
 	return parts(ctx, os.Stdout, db, service.NewVerifier(db, pipeline), entries, o.recheck, o.write, func() error {
@@ -156,7 +167,7 @@ func run(o options) error {
 			fmt.Printf("No demo folder %s: measurement skipped.\n", o.demoDir)
 			return nil
 		}
-		rep, err := measure(ctx, pipeline, entries, o.demoDir, extra)
+		rep, err := measure(ctx, pipeline, references, o.demoDir, extra)
 		if err != nil {
 			return err
 		}
@@ -184,17 +195,41 @@ type partsStore interface {
 
 // parts runs the three parts one after the other: fill in, words without an
 // entry, measure. A missing original does not stop the run: the other parts
-// still run, and the error for it is returned at the end, together with an
-// error of those parts. Any other error stops the run where it happens.
+// still run, and only then stillMissing reports it, together with an error
+// of those parts. Any other error stops the run where it happens.
 func parts(ctx context.Context, w io.Writer, db partsStore, v *service.Verifier, entries []core.Entry, recheck, write bool, measurement func() error) error {
-	missing := fillIn(ctx, w, db, v, entries, recheck, write)
-	if missing != nil && !errors.Is(missing, core.ErrOriginalMissing) {
-		return missing
+	missing, err := fillIn(ctx, w, db, v, entries, recheck, write)
+	if err != nil {
+		return err
 	}
-	if err := orphans(ctx, w, db, entries); err != nil {
-		return errors.Join(missing, err)
+	if err = orphans(ctx, w, db, entries); err == nil {
+		err = measurement()
 	}
-	return errors.Join(missing, measurement())
+	return errors.Join(stillMissing(ctx, w, db, missing), err)
+}
+
+// stillMissing looks again at the entries whose original was missing during
+// their check. Deleting removes the original before the entry, so an entry
+// that is gone by now was only being deleted; it is not mentioned. An entry
+// that still exists has lost its original: it is named, and the run ends
+// with an error.
+func stillMissing(ctx context.Context, w io.Writer, db entryReader, missing []core.Entry) error {
+	var ids []string
+	for _, e := range missing {
+		_, found, err := db.GetEntry(ctx, e.UserID, e.ID)
+		if err != nil {
+			return fmt.Errorf("entry %s: %w", e.ID, err)
+		}
+		if found {
+			ids = append(ids, e.ID)
+			fmt.Fprintf(w, "  %s  original missing, not checked\n", e.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	fmt.Fprintf(w, "Not checked: %d entries whose original is missing.\n", len(ids))
+	return fmt.Errorf("entries %s: %w", strings.Join(ids, ", "), core.ErrOriginalMissing)
 }
 
 // imageNote describes the image settings for the report.
@@ -252,11 +287,11 @@ type entryReader interface {
 // since the start. With write, the words and the verification are stored
 // together, and only if the entry did not change during its check
 // (service.Verifier.Save); otherwise nothing is stored for it and the run
-// goes on. An entry whose original is missing is looked at again after the
-// batch: gone by then, it was deleted during the run; still there, it is
-// reported, and fillIn returns an error after the summary. Skipped entries
-// are counted. Output goes to w: only IDs, types and counts.
-func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifier, entries []core.Entry, recheck, write bool) error {
+// goes on. Skipped entries are counted. An entry that still exists although
+// its original is missing may be in the middle of being deleted: it is
+// returned in missing, for a second look at the end of the run
+// (stillMissing). Output goes to w: only IDs, types and counts.
+func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifier, entries []core.Entry, recheck, write bool) (missing []core.Entry, err error) {
 	var todo []core.Entry
 	for _, e := range entries {
 		if recheck || service.NeedsCheck(e) {
@@ -269,11 +304,10 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 		fmt.Fprintf(w, "Fill in: %d of %d entries were never checked (not_run).\n", len(todo), len(entries))
 	}
 	changed, stored, skippedChanged, skippedDeleted := 0, 0, 0, 0
-	var missing []core.Entry
 	for _, start := range todo {
 		e, found, err := db.GetEntry(ctx, start.UserID, start.ID)
 		if err != nil {
-			return fmt.Errorf("entry %s: %w", start.ID, err)
+			return nil, fmt.Errorf("entry %s: %w", start.ID, err)
 		}
 		if !found {
 			skippedDeleted++
@@ -287,23 +321,20 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 		}
 		ver, words, err := v.Check(ctx, e)
 		if errors.Is(err, core.ErrOriginalMissing) {
-			// Deleting removes the original before the entry, so a delete
-			// may still be on its way: look again after the batch.
 			_, found, rerr := db.GetEntry(ctx, e.UserID, e.ID)
 			switch {
 			case rerr != nil:
-				return fmt.Errorf("entry %s: %w", e.ID, rerr)
+				return nil, fmt.Errorf("entry %s: %w", e.ID, rerr)
 			case !found:
 				skippedDeleted++
 				fmt.Fprintf(w, "  %s  deleted during its check, skipped\n", e.ID)
 			default:
 				missing = append(missing, e)
-				fmt.Fprintf(w, "  %s  original missing, looked at again at the end\n", e.ID)
 			}
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("entry %s: %w", e.ID, err)
+			return nil, fmt.Errorf("entry %s: %w", e.ID, err)
 		}
 		before, after := result(e.Verification), result(ver)
 		line := after
@@ -338,27 +369,13 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 			skippedDeleted++
 			fmt.Fprintln(w, "      not stored: the entry was deleted during its check")
 		case err != nil:
-			return fmt.Errorf("entry %s: %w", e.ID, err)
+			return nil, fmt.Errorf("entry %s: %w", e.ID, err)
 		default:
 			stored++
 			if before != after {
 				changed++
 			}
 		}
-	}
-	var notChecked []string
-	for _, e := range missing {
-		_, found, err := db.GetEntry(ctx, e.UserID, e.ID)
-		if err != nil {
-			return fmt.Errorf("entry %s: %w", e.ID, err)
-		}
-		if !found {
-			skippedDeleted++
-			fmt.Fprintf(w, "  %s  deleted during its check, skipped\n", e.ID)
-			continue
-		}
-		notChecked = append(notChecked, e.ID)
-		fmt.Fprintf(w, "  %s  original missing, not checked\n", e.ID)
 	}
 	switch {
 	case len(todo) == 0:
@@ -371,14 +388,11 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 		fmt.Fprintf(w, "Skipped: %d changed and %d deleted since the run started; nothing stored for them.\n",
 			skippedChanged, skippedDeleted)
 	}
-	if len(notChecked) > 0 {
-		fmt.Fprintf(w, "Not checked: %d entries whose original is missing.\n", len(notChecked))
+	if len(missing) > 0 {
+		fmt.Fprintf(w, "Original missing for %d entries; those that still exist at the end of the run are named there.\n", len(missing))
 	}
 	fmt.Fprintln(w)
-	if len(notChecked) > 0 {
-		return fmt.Errorf("entries %s: %w", strings.Join(notChecked, ", "), core.ErrOriginalMissing)
-	}
-	return nil
+	return missing, nil
 }
 
 type reasonCount struct {
@@ -409,36 +423,68 @@ func result(v core.Verification) string {
 	return fmt.Sprintf("checked via %s, %d of %d confirmed", v.Source, v.Confirmed, v.Total)
 }
 
-// orphans reports stored words whose entry no longer exists.
+// orphans reports stored words whose entry no longer exists. entries were
+// read at the start, and only those that were ready; words of any other
+// entry count only if the entry is not there now either.
 func orphans(ctx context.Context, w io.Writer, db partsStore, entries []core.Entry) error {
 	users, err := db.ListUsers(ctx)
 	if err != nil {
 		return err
 	}
-	var ids []string
-	for _, u := range users {
-		own, err := db.OCRIDs(ctx, u.ID)
-		if err != nil {
-			return err
-		}
-		ids = append(ids, own...)
-	}
 	known := map[string]bool{}
 	for _, e := range entries {
 		known[e.ID] = true
 	}
+	stored := 0
 	var left []string
-	for _, id := range ids {
-		if !known[id] {
-			left = append(left, id)
+	for _, u := range users {
+		ids, err := db.OCRIDs(ctx, u.ID)
+		if err != nil {
+			return err
+		}
+		stored += len(ids)
+		for _, id := range ids {
+			if known[id] {
+				continue
+			}
+			_, found, err := db.GetEntry(ctx, u.ID, id)
+			if err != nil {
+				return fmt.Errorf("entry %s: %w", id, err)
+			}
+			if !found {
+				left = append(left, id)
+			}
 		}
 	}
 	if len(left) == 0 {
-		fmt.Fprintf(w, "Stored words: %d, none without an entry.\n\n", len(ids))
+		fmt.Fprintf(w, "Stored words: %d, none without an entry.\n\n", stored)
 		return nil
 	}
-	fmt.Fprintf(w, "Stored words: %d, WITHOUT an entry: %s (not deleted)\n\n", len(ids), strings.Join(left, ", "))
+	fmt.Fprintf(w, "Stored words: %d, WITHOUT an entry: %s (not deleted)\n\n", stored, strings.Join(left, ", "))
 	return nil
+}
+
+// accountReader finds an account by its name (store.Store).
+type accountReader interface {
+	UserByUsername(ctx context.Context, username string) (u core.User, found bool, err error)
+}
+
+// entriesOf returns the entries of the account username.
+func entriesOf(ctx context.Context, db accountReader, entries []core.Entry, username string) ([]core.Entry, error) {
+	user, found, err := db.UserByUsername(ctx, core.NormalizeUsername(username))
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, fmt.Errorf("-username: no account %q", username)
+	}
+	var own []core.Entry
+	for _, e := range entries {
+		if e.UserID == user.ID {
+			own = append(own, e)
+		}
+	}
+	return own, nil
 }
 
 // measure reads every demo file and checks it against the entry uploaded
@@ -579,5 +625,9 @@ func reference(f demoFile, files []demoFile, entries []core.Entry, demoDir strin
 	for i, h := range hits {
 		ids[i] = h.ID
 	}
-	return core.Entry{}, false, errors.New("several entries for " + f.Doc + ": " + strings.Join(ids, ", "))
+	hint := ""
+	if slices.ContainsFunc(hits, func(e core.Entry) bool { return e.UserID != hits[0].UserID }) {
+		hint = " (in several accounts; choose one with -username)"
+	}
+	return core.Entry{}, false, fmt.Errorf("several entries for %s: %s%s", f.Doc, strings.Join(ids, ", "), hint)
 }
