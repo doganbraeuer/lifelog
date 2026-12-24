@@ -473,6 +473,7 @@ Tight places: tab labels about 10 characters, the large button
 | 08:00 · 250 ml – erledigt? | 08:00 · 250 ml – done? | text of a reminder; the title is the routine's name |
 | Lifelog: Erinnerung | Lifelog: Reminder | title of a reminder on the iPhone, with „Zeit für deine Routine · 08:00“ → „Time for your routine · 08:00“; never the routine's name |
 | Erinnerungen an Routinen | Routine reminders | the app's kind of notification in Android's settings |
+| Deine Erinnerungen hören bald auf | Your reminders will stop soon | title of the reminder on the sixth day without opening the app |
 | Erinnerungen sind ausgeschaltet / Einschalten | Reminders are off / Turn on | routines list without the permission |
 | offen / erledigt / ausgelassen / pausiert | to do / done / skipped / paused | occurrence status |
 | geplant / aktiv / beendet | planned / active / ended | routine status („pausiert“ as above) |
@@ -1001,17 +1002,23 @@ app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 | Zeitzone des Handys | device time zone | `DeviceTimeZone`, `PluginDeviceTimeZone` (flutter_timezone; other names for UTC such as `GMT`, which the backend refuses, become `UTC` via `normalizeUtcAlias`); `platform/device_time_zone.dart`; `SessionController.updateTimeZone` |
 | Abgleich von Zeitzone und Erinnerungen | routine sync | `RoutineSync`, `RoutineSyncScope`; `reminders/routine_sync.dart`; `refresh`, `clear`, `pendingTap` (a tap on a reminder not yet handled), `dataChanged` (the tab reloads), `texts` (the app's texts in the language of now) |
 | Erinnerungen (Schnittstelle zum Paket) | reminders | `Reminders`, `PluginReminders`, `ReminderPermission` (`granted`, `denied`); `platform/reminders.dart` |
-| Erinnerungsplan | reminder plan | `planReminders`, `PlannedReminder`, `maxPlannedReminders` (60); `reminders/reminder_plan.dart` |
+| Erinnerungsplan | reminder plan | `planReminders`, `PlannedReminder`, `maxPlannedReminders` (60 occurrences), `staysPlanned` (one that is due but held back by Android stays); `reminders/reminder_plan.dart` |
+| Klingeln und stille Erinnerung eines Weckers | rings and silent reminder of an alarm | `ReminderKind` (`normal`, `ring`, `silent`), `alarmReminders`, `ringTimes`, `ringDuration`, `silentAfter`, `maxRepeatedAlarms` (21), `snoozeDuration`; `keepOneReminder`, `stopRinging`, `snoozeAlarm` in `reminders/alarm_rings.dart`; `ringEnded` (background) |
+| Darf der Wecker klingeln? | alarm state | `AlarmState` (`ready`, `notAllowed`, `channelOff`), `Reminders.alarmState`, `requestAlarms` |
+| Weckton und Kanal des Weckers | alarm tone, alarm channel | `alarmTone` (`routine_alarm` and `content://settings/system/alarm_alert`, only changed together), `alarmChannel`, `ringDetails`, `silentDetails` |
+| Probealarm | test alarm | `testAlarm`, `testAlarmId` (2), `testAlarmDelay` |
+| Erinnerung am 6. Tag, die App zu öffnen | reminder to open the app | `openAppAt`, `planOpenApp`, `openAppReminderId` (3), `openAppAfter`, `openAppWithin`, `openAppDetails` |
+| geplante, angezeigte Erinnerung | pending, shown reminder | `PendingReminder`, `ShownReminder` |
 | neu planen vom Server | replan reminders | `replanReminders` (loads, plans, applies; used by `RoutineSync` and the reminder buttons in the background); `reminders/replan_reminders.dart`; `ModuleCatalog.activeIds` |
 | Erinnerung für heute (nur Debug) | reminder for today | `reminderForToday`, `RoutineSync.showNextNow`; „Nächste Erinnerung jetzt zeigen“, „Heute ist kein Termin mehr offen.“ |
-| ID und Inhalt einer Erinnerung | reminder ID, occurrence key, payload | `reminderId` (31-bit FNV-1a), `occurrenceKey` (`"<routineId>\|<dueAt>"`), `reminderPayload` (`{"m": module, "r": routineId, "d": dueAt}`, no name) |
+| ID und Inhalt einer Erinnerung | reminder ID, occurrence key, payload | `reminderId` (31-bit FNV-1a), `occurrenceKey` (`"<routineId>\|<dueAt>"`), `reminderIdsOf` (the four IDs of an occurrence), `reminderPayload` (`{"m": module, "r": routineId, "d": dueAt}`, no name; `"k"`: `ring` or `silent` for an alarm) |
 | Antippen einer Erinnerung oder eines Knopfs | reminder tap | `ReminderTap` |
-| Knöpfe der Erinnerung | reminder actions | `reminderActionDone` (`done`, „Ja“), `reminderActionSkipped` (`skipped`, „Nein“), `reminderActionAmount` (`amount`, „Andere Menge“) |
+| Knöpfe der Erinnerung | reminder actions | `reminderActionDone` (`done`, „Ja“), `reminderActionSkipped` (`skipped`, „Nein“), `reminderActionAmount` (`amount`, „Andere Menge“), `reminderActionSnooze` (`snooze`, „In 10 Minuten“) |
 | Knöpfe im Hintergrund | reminder button in the background | `reminderButtonInBackground` (entry point of the isolate), `logInBackground` (with the app's language), `logFromReminderButton`, `reminderPortName` (`lifelog_reminder_logged`); `reminders/reminder_action.dart` |
 | Kanal der Erinnerungen (Android) | notification channel | `reminderChannel`, `reminderChannelId` (`routine_reminders`, never changes), „Erinnerungen an Routinen“ (in the app's language); icon `ic_stat_lifelog`; `platform/reminders.dart` |
 | Aussehen und Knöpfe einer Erinnerung | reminder details | `reminderDetails`; `platform/reminders.dart` |
 | Kategorien der Knöpfe (iOS) | notification categories | `reminderCategories`: `routine_reminder` („Ja“, „Nein“), `routine_reminder_amount` (also „Andere Menge“) |
-| Hinweis ohne Erlaubnis | reminders off notice | „Erinnerungen sind ausgeschaltet. Du kannst Routinen trotzdem eintragen.“, „Einschalten“ |
+| Hinweis ohne Erlaubnis | reminders off notice, alarm notice | `ReminderNotice` (`screens/reminder_notice.dart`): „Erinnerungen sind ausgeschaltet. Du kannst Routinen trotzdem eintragen.“, „Einschalten“; „Der Wecker darf nicht klingeln. …“, „Erlauben“; „Der Wecker ist in den Einstellungen des Handys ausgeschaltet. …“, „Einstellungen öffnen“ |
 | Frage nach der Erlaubnis | permission question | „Erinnerungen“, „Damit Lifelog dich an deine Routinen erinnern kann, braucht es die Erlaubnis für Mitteilungen.“, „Später“, „Weiter“ |
 | Routinen im Mock | mock routines | `MockRoutines`, `expandSchedule`, `addSamples` („Vitamin D“, „Blutdruck messen“, „Wasser“); `api/mock/mock_routines.dart`; `ensureTimeZones`, `isAcceptedTimeZone`, `locationOrNull`; `api/mock/mock_time_zones.dart` |
 

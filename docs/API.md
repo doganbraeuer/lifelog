@@ -3135,15 +3135,17 @@ The app plans reminders as local notifications on the phone, e.g. with
 1. The app loads `GET /routines/occurrences` for today and the next 6 days
    and plans a notification for every occurrence with `status: open` and
    `dueAt` in the future. It never reminds of `done`, `skipped` or
-   `paused`.
+   `paused`. The reminder of an occurrence that is due stays planned while
+   the system still holds it back, as long as the occurrence is `open`.
 2. It plans again at start, when it comes back to the foreground, after
    every log, pause, resume or change of a routine, after a change of the
    time zone, and after every answer by a reminder button („Ja“, „Nein“),
    also in the background without opening the app. So the 7 planned days
-   move on for someone who only answers reminders. Known limit: someone
-   who neither opens the app nor answers a reminder for 7 days gets no
-   reminders after that; a later solution is a periodic background job
-   (e.g. WorkManager).
+   move on for someone who only answers reminders. Someone who neither
+   opens the app nor answers a reminder gets one more on the sixth day,
+   without a routine's name, that asks to open the app; without that,
+   nothing comes after 7 days. A later solution is a periodic background
+   job (e.g. WorkManager).
 3. **After the phone restarts**, Android has forgotten all planned
    notifications. The app plans them again: with the permission
    `RECEIVE_BOOT_COMPLETED` and the boot receiver of the notification
@@ -3153,17 +3155,28 @@ The app plans reminders as local notifications on the phone, e.g. with
    the nearest ones first. Android 13 and later needs the permission
    `POST_NOTIFICATIONS`. Battery savers (e.g. on the OnePlus test phone)
    can delay notifications.
-5. **Approximate reminders are enough** (a deliberate decision, open
-   question in [section 4](#open-questions-on-routines-2026-11-23)).
-   Since Android 14, `SCHEDULE_EXACT_ALARM` is no longer granted by
-   default, and `USE_EXACT_ALARM` is only allowed for alarm clock and
-   calendar apps. The app therefore plans inexact notifications
+5. **Approximate reminders are enough for a routine without `alarm`** (a
+   deliberate decision,
+   [section 4](#open-questions-on-routines-2026-11-23)). Since Android 14,
+   `SCHEDULE_EXACT_ALARM` is no longer granted by default, and
+   `USE_EXACT_ALARM` is only allowed for alarm clock and calendar apps.
+   The app therefore plans inexact notifications
    (`AndroidScheduleMode.inexactAllowWhileIdle`). They usually come a few
    minutes late, the later the further ahead they were planned: in the
    worst case about an hour, and in Doze (phone idle on battery) more. On
    the test phone a reminder planned 4 to 5 minutes ahead came 3 to 4
    minutes late. For a routine that is fine; the occurrence keeps its
    `dueAt`.
+
+   **A routine with `alarm: true` rings** (Android only): at `dueAt`
+   exactly, with the phone's alarm tone, for at most 60 seconds, and
+   again 10 and 20 minutes later while the occurrence is `open`. A ring at
+   or after the routine's next occurrence is left out. Between the rings
+   and after them one silent notification stays for the answer. For this
+   the app asks for `SCHEDULE_EXACT_ALARM` when the user switches the alarm
+   on. Without the permission, and on iOS, the routine gets a normal
+   reminder. Nothing of this is sent to the server; logs are the same with
+   and without an alarm.
 6. A notification has three buttons:
 
    | Button | Request |
@@ -3172,13 +3185,18 @@ The app plans reminders as local notifications on the phone, e.g. with
    | „Nein“ | the same with `status: skipped` |
    | „Andere Menge“ | opens the app at the occurrence; the user enters the amount, then the same request as „Ja“ with `amount` |
 
+   With an alarm the third button is „In 10 Minuten“ instead (Android shows
+   at most three): it rings again 10 minutes later, no request. The amount
+   can be entered after a tap on the notification.
+
    `409 ROUTINE_LOG_EXISTS` means the occurrence is already done, e.g. on
    another device. The app treats it as success, not as an error, and
    removes the reminder. There is no button „Schon erledigt“. If the request
    fails otherwise (e.g. no network), the occurrence stays open and the app
    offers it again when it is opened.
 7. **Lock screen:** a routine's name is health data. Android:
-   `visibility: private`. The notification package
+   `visibility: private` (not for the reminder to open the app, which names
+   no routine). The notification package
    (flutter_local_notifications 23) has no `publicVersion`, so there is no
    neutral text of our own: if the phone is set to hide sensitive content
    on the lock screen, Android shows the app's name and a placeholder of
@@ -4515,10 +4533,11 @@ as decided.
 17. **Prompt change (stage 2):** the read prompt determines `fullText`
     and with it the chunks. After adding the suggestions, run
     `cmd/calibrate` and the live tests again; `fullText` must not change.
-18. **Approximate reminders:** proposed deliberately, because exact alarms
-    are restricted since Android 14 (3.16, reminders). Is a delay of a few
-    minutes acceptable, also for medication? If not: ask for
-    `SCHEDULE_EXACT_ALARM` in the app settings, with a hint to the user.
+18. **Approximate reminders:** decided on 2026-12-24. A normal reminder
+    stays approximate, because exact alarms are restricted since Android 14.
+    Where a delay of some minutes matters, e.g. for medication, the user
+    gives the routine an alarm: it rings at the exact time, and only then
+    the app asks for `SCHEDULE_EXACT_ALARM` (3.16, reminders, point 5).
 
 ### Open questions on background uploads (2026-12-02)
 
@@ -4563,6 +4582,9 @@ Collected with the proposal
 2. **Errors:** `400 INVALID_REQUEST` with `details.field`: `alarm` and the
    `reason` `wrong_type` or `required`, checked after `endDate` and before
    the rule that `endDate` is not before `startDate`.
+3. **What the app does with it:** the routine rings on Android
+   ([3.16](#reminders-in-the-app), points 5 and 6), and open question 18
+   (approximate reminders) is decided.
 
 Nothing has to be migrated: a routine stored before reads as `false`. An
 app that does not know the field ignores it, and a change it sends leaves
