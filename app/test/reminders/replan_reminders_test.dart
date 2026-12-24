@@ -198,12 +198,128 @@ void main() {
     await routine(name: 'Wasser');
     android.calls.clear();
     await replan();
-    final methods = [for (final call in android.calls) call.method];
+    final methods = android.methods;
     expect(
       methods.lastIndexOf('zonedSchedule'),
       lessThan(methods.indexOf('cancel')),
     );
     expect(methods, isNot(contains('cancelAllPendingNotifications')));
+  });
+
+  group('the reminder to open the app before the plan ends', () {
+    /// Half past eight in Vienna, [days] days after the first day.
+    DateTime halfPastEight(int days) =>
+        DateTime.utc(2090, 11, 22 + days, 7, 30);
+
+    test('comes on the sixth day after an appointment, and moves on with '
+        'every plan', () async {
+      await routine();
+      await replan();
+      expect(android.openAppAt, halfPastEight(5));
+      now = eight.add(const Duration(minutes: 40));
+      await replan();
+      expect(android.openAppAt, halfPastEight(6));
+      now = now.add(const Duration(days: 3));
+      await replan();
+      expect(android.openAppAt, halfPastEight(9));
+    });
+
+    test('says what will happen, why, and what to do, in a text that opens '
+        'in full; no routine, no button', () async {
+      await routine();
+      await replan();
+      final planned =
+          android.calls
+                  .singleWhere(
+                    (call) =>
+                        call.method == 'zonedSchedule' &&
+                        (call.arguments as Map)['id'] == openAppReminderId,
+                  )
+                  .arguments
+              as Map;
+      expect(planned['title'], 'Deine Erinnerungen hören bald auf');
+      const text =
+          'Öffne Lifelog einmal, damit Erinnerungen und Wecker weiterlaufen. '
+          'Die App plant höchstens 7 Tage voraus.';
+      expect(planned['body'], text);
+      expect(planned['payload'], anyOf(isNull, ''));
+      final details = planned['platformSpecifics'] as Map;
+      expect(details['channelId'], reminderChannelId);
+      expect(details['style'], AndroidNotificationStyle.bigText.index);
+      expect((details['styleInformation'] as Map)['bigText'], text);
+      expect(details['actions'], isNull);
+      expect(planned.toString(), isNot(contains('Vitamin')));
+    });
+
+    test('shown already: a new plan takes it away', () async {
+      await routine();
+      await replan();
+      now = halfPastEight(5).add(const Duration(minutes: 10));
+      android.showDue(now);
+      expect(android.shown, contains(openAppReminderId));
+      await replan();
+      expect(android.shown, isNot(contains(openAppReminderId)));
+      expect(android.openAppAt, halfPastEight(11));
+    });
+
+    test('comes before the last planned one if the plan holds less than '
+        'seven days', () async {
+      // Ten a day: 60 are six days, and three routines only two.
+      final times = [for (var h = 8; h < 18; h++) '${h < 10 ? '0' : ''}$h:00'];
+      for (final name in ['A', 'B', 'C']) {
+        await routine(name: name, times: times);
+      }
+      await replan();
+      expect(android.pending, hasLength(maxPlannedReminders));
+      expect(android.openAppAt, halfPastEight(1));
+    });
+
+    test(
+      'is not needed if no routine goes on after the planned days',
+      () async {
+        await routine(endDate: PlainDate(2090, 11, 28));
+        final water = await routine(name: 'Wasser');
+        await replan();
+        expect(android.openAppAt, isNotNull);
+        await mock.pauseRoutine(water.id); // until it is resumed
+        await replan();
+        expect(android.pending, hasLength(7));
+        expect(android.openAppAt, isNull);
+        await mock.resumeRoutine(water.id);
+        await replan();
+        expect(android.openAppAt, isNotNull);
+        await mock.deleteRoutine(water.id);
+        await replan();
+        expect(android.openAppAt, isNull);
+      },
+    );
+
+    test('one day longer than planned: needed', () async {
+      await routine(endDate: PlainDate(2090, 11, 29));
+      await replan();
+      expect(android.openAppAt, isNotNull);
+    });
+
+    test('nothing planned, but a routine starts or goes on later: in six '
+        'days', () async {
+      final vitamin = await routine();
+      await mock.pauseRoutine(vitamin.id, until: PlainDate(2090, 12, 10));
+      await replan();
+      expect(android.pending, isEmpty);
+      expect(android.openAppAt, start.add(const Duration(days: 6)));
+    });
+
+    test('without a routine: none', () async {
+      await replan();
+      expect(android.openAppAt, isNull);
+    });
+
+    test('the next plan does not take it for a foreign one', () async {
+      await routine();
+      await replan();
+      await replan();
+      expect(android.openAppAt, halfPastEight(5));
+    });
   });
 
   test(

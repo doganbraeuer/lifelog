@@ -1088,6 +1088,18 @@ abstract class AppLocalizations {
   /// **'Time for your routine · {time}'**
   String reminderPrivateText(String time);
 
+  /// Notification on the sixth day without opening the app: the title. It must not name a routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reminders will stop soon'**
+  String get reminderOpenAppTitle;
+
+  /// Text below reminderOpenAppTitle: what to do, and why. Shown in full when the notification is opened.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Lifelog once to keep your reminders and alarms going. The app plans at most 7 days ahead.'**
+  String get reminderOpenAppText;
+
   /// Name of the app's only kind of notification in the notification settings of Android. At most about 40 characters.
   ///
   /// In en, this message translates to:

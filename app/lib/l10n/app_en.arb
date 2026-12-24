@@ -1201,6 +1201,14 @@
       }
     }
   },
+  "reminderOpenAppTitle": "Your reminders will stop soon",
+  "@reminderOpenAppTitle": {
+    "description": "Notification on the sixth day without opening the app: the title. It must not name a routine."
+  },
+  "reminderOpenAppText": "Open Lifelog once to keep your reminders and alarms going. The app plans at most 7 days ahead.",
+  "@reminderOpenAppText": {
+    "description": "Text below reminderOpenAppTitle: what to do, and why. Shown in full when the notification is opened."
+  },
   "reminderChannelName": "Routine reminders",
   "@reminderChannelName": {
     "description": "Name of the app's only kind of notification in the notification settings of Android. At most about 40 characters."

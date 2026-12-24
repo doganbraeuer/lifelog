@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/reminders/reminder_plan.dart';
 
 /// Android's side of the package flutter_local_notifications: the list of
 /// planned reminders and the shown ones, behind the package's method
@@ -25,6 +26,17 @@ class AndroidNotifications {
 
   final calls = <MethodCall>[];
 
+  /// The methods called, without the calls about the reminder to open the
+  /// app.
+  List<String> get methods => [
+    for (final call in calls)
+      if (switch (call.arguments) {
+        {'id': openAppReminderId} => false,
+        _ => true,
+      })
+        call.method,
+  ];
+
   /// The package's list of planned reminders.
   final _pending = <int, Map<Object?, Object?>>{};
 
@@ -32,8 +44,15 @@ class AndroidNotifications {
   final _alarms = <int>{};
   final _shown = <int, _Shown>{};
 
-  /// IDs still planned, also those that are due and held back.
-  Set<int> get pending => _pending.keys.toSet();
+  /// IDs still planned, also those that are due and held back; without the
+  /// reminder to open the app ([openAppAt]).
+  Set<int> get pending => _pending.keys.toSet()..remove(openAppReminderId);
+
+  /// When the reminder to open the app is planned, or `null`.
+  DateTime? get openAppAt => switch (_pending[openAppReminderId]) {
+    final planned? => _dueAt(planned),
+    null => null,
+  };
   Set<int> get shown => _shown.keys.toSet();
 
   /// Whether a shown reminder is making a sound that repeats.

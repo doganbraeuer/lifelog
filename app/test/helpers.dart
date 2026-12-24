@@ -209,6 +209,12 @@ class FakeReminders implements Reminders {
     return true;
   }
 
+  /// The last time given to [planOpenApp].
+  DateTime? openAppAt;
+
+  @override
+  Future<void> planOpenApp(DateTime? at) async => openAppAt = at;
+
   @override
   Future<void> cancel(int id) async => cancelled.add(id);
 

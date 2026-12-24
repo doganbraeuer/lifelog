@@ -675,6 +675,13 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get reminderOpenAppTitle => 'Deine Erinnerungen hören bald auf';
+
+  @override
+  String get reminderOpenAppText =>
+      'Öffne Lifelog einmal, damit Erinnerungen und Wecker weiterlaufen. Die App plant höchstens 7 Tage voraus.';
+
+  @override
   String get reminderChannelName => 'Erinnerungen an Routinen';
 
   @override

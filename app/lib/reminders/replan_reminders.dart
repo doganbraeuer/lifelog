@@ -19,6 +19,9 @@ import 'reminder_plan.dart';
 /// still to come of an occurrence that is due stay as long as its routine
 /// has an alarm that may ring; without them one silent reminder stays.
 ///
+/// One more reminder asks to open the app before the plan ends
+/// ([openAppAt]). Every new plan replaces it, also one already shown.
+///
 /// Shown reminders are removed if their occurrence is no longer open
 /// (logged, skipped, paused), or if their routine is in [lastKnown] (the
 /// occurrences of the last run) but no longer on the server (deleted). A
@@ -45,12 +48,14 @@ Future<Map<int, String>?> replanReminders({
   final routines = <Routine>[];
   final occurrences = <Occurrence>[];
   PlainDate? today;
+  PlainDate? lastDay;
   try {
     for (final module in modules) {
       routines.addAll(await api.listRoutines(module: module));
       final list = await api.listOccurrences(module: module);
       occurrences.addAll(list.occurrences);
       today = list.from; // without `from` in the request: the user's today
+      lastDay = list.to;
     }
   } on ApiException {
     return null; // keep the planned reminders
@@ -84,7 +89,8 @@ Future<Map<int, String>?> replanReminders({
     final cancel = <int>{};
     final silenced = <ReminderTap>[];
     for (final PendingReminder(:id, :tap) in await reminders.pending()) {
-      if (planned.contains(id) || id == testAlarmId) continue;
+      if (planned.contains(id)) continue;
+      if (id == testAlarmId || id == openAppReminderId) continue;
       final stays =
           tap != null &&
           today != null &&
@@ -114,6 +120,16 @@ Future<Map<int, String>?> replanReminders({
       !isIOS &&
       await reminders.alarmState() == AlarmState.ready;
   if (!await replan(canRing: canRing)) await replan(canRing: false);
+  await reminders.planOpenApp(
+    lastDay == null
+        ? null
+        : openAppAt(
+            occurrences: occurrences,
+            routines: routines,
+            lastDay: lastDay,
+            now: now,
+          ),
+  );
   return {
     for (final o in occurrences)
       for (final id in idsOf(o)) id: o.routineId,

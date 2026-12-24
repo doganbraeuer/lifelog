@@ -72,6 +72,10 @@ abstract interface class Reminders {
     required Set<int> remove,
   });
 
+  /// Plans the reminder to open the app at [at] (`null`: none), in place of
+  /// the one planned or shown before.
+  Future<void> planOpenApp(DateTime? at);
+
   Future<void> cancel(int id);
 
   /// Removes every planned and shown reminder (logout).
@@ -373,6 +377,25 @@ class PluginReminders implements Reminders {
   static const _exactNotPermitted = 'exact_alarms_not_permitted';
 
   @override
+  Future<void> planOpenApp(DateTime? at) async {
+    await cancel(openAppReminderId);
+    if (at == null) return;
+    final l = texts();
+    try {
+      await _plugin.zonedSchedule(
+        id: openAppReminderId,
+        scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+        notificationDetails: openAppDetails(l),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: l.reminderOpenAppTitle,
+        body: l.reminderOpenAppText,
+      );
+    } on PlatformException {
+      // The system refused it; the reminders themselves are planned.
+    }
+  }
+
+  @override
   Future<void> cancel(int id) => _plugin.cancel(id: id);
 
   @override
@@ -552,6 +575,23 @@ NotificationDetails silentDetails(
     visibility: NotificationVisibility.private,
     actions: _alarmButtons(l, inBackground: inBackground, ringing: false),
   ),
+);
+
+/// The reminder to open the app: its text is longer than a line, so it can
+/// be opened to read all of it. No routine, no button: a tap opens the app.
+NotificationDetails openAppDetails(AppLocalizations l) => NotificationDetails(
+  android: AndroidNotificationDetails(
+    reminderChannelId,
+    l.reminderChannelName,
+    channelDescription: l.reminderChannelDescription,
+    icon: 'ic_stat_lifelog',
+    importance: _importance,
+    priority: Priority.high,
+    category: AndroidNotificationCategory.reminder,
+    visibility: NotificationVisibility.public,
+    styleInformation: BigTextStyleInformation(l.reminderOpenAppText),
+  ),
+  iOS: const DarwinNotificationDetails(),
 );
 
 /// While it is [ringing], every button removes the reminder at once: the

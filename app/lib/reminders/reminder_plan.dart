@@ -55,6 +55,13 @@ const maxRepeatedAlarms = 21;
 const testAlarmId = 2;
 const testAlarmDelay = Duration(seconds: 10);
 
+/// The reminder that asks to open the app before the plan ends
+/// ([openAppAt]): its ID, how long after an appointment it comes, and the
+/// latest time after a plan.
+const openAppReminderId = 3;
+const openAppAfter = Duration(minutes: 30);
+const openAppWithin = Duration(days: 6);
+
 /// IDs of the buttons; the same values as the log's `status`.
 const reminderActionDone = 'done';
 const reminderActionSkipped = 'skipped';
@@ -284,11 +291,8 @@ List<PlannedReminder> planReminders({
   int max = maxPlannedReminders,
 }) {
   final byId = {for (final r in routines) r.id: r};
-  final candidates = [
-    for (final o in occurrences)
-      if (o.isOpen && o.dueAt.isAfter(now) && byId.containsKey(o.routineId)) o,
-  ]..sort(_byTimeThenRoutine);
-  final used = <int>{};
+  final candidates = _toCome(occurrences, routines, now);
+  final used = {testAlarmId, openAppReminderId};
   final plan = <PlannedReminder>[];
   var alarms = 0;
   for (final (i, o) in candidates.take(max).indexed) {
@@ -315,6 +319,50 @@ List<PlannedReminder> planReminders({
     }
   }
   return plan;
+}
+
+/// When the reminder to open the app should come, or `null` if no routine
+/// goes on after [lastDay], the last day of [occurrences]. Without it the
+/// reminders of a user who neither opens the app nor answers one would just
+/// stop: only a new plan moves them on.
+///
+/// Half an hour after the first planned occurrence, on the last day that is
+/// within [openAppWithin] and not after the last planned one ([max], see
+/// [planReminders]). So it comes at a time of day the user has chosen; an
+/// answer to that occurrence makes a new plan before; and it does not come
+/// while an alarm rings, when Android would put the two together and hide
+/// the buttons on a locked screen. If nothing is planned, after
+/// [openAppWithin].
+DateTime? openAppAt({
+  required List<Occurrence> occurrences,
+  required List<Routine> routines,
+  required PlainDate lastDay,
+  required DateTime now,
+  int max = maxPlannedReminders,
+}) {
+  if (!routines.any((r) => _goesOnAfter(r, lastDay))) return null;
+  final open = _toCome(occurrences, routines, now);
+  var latest = now.add(openAppWithin);
+  if (open.isEmpty) return latest;
+  if (open.length > max && open[max - 1].dueAt.isBefore(latest)) {
+    latest = open[max - 1].dueAt;
+  }
+  var at = open.first.dueAt.add(openAppAfter);
+  while (true) {
+    final later = at.add(const Duration(days: 1));
+    if (later.isAfter(latest)) return at;
+    at = later;
+  }
+}
+
+/// Whether [routine] can have occurrences after [day]: not if it ends by
+/// then, or is paused until it is resumed or to its end.
+bool _goesOnAfter(Routine routine, PlainDate day) {
+  final end = routine.endDate;
+  if (end != null && end.compareTo(day) <= 0) return false;
+  return !routine.pauses.any(
+    (p) => p.until == null || (end != null && p.until!.compareTo(end) >= 0),
+  );
 }
 
 /// Whether a planned reminder of [occurrence] stays although no new plan
@@ -401,6 +449,20 @@ PlannedReminder? reminderForToday({
     orElse: () => candidates.last,
   );
   return _reminder(l10n, o, byId[o.routineId]!, isIOS);
+}
+
+/// The open occurrences after [now] of a routine in [routines], the nearest
+/// first.
+List<Occurrence> _toCome(
+  List<Occurrence> occurrences,
+  List<Routine> routines,
+  DateTime now,
+) {
+  final known = {for (final r in routines) r.id};
+  return [
+    for (final o in occurrences)
+      if (o.isOpen && o.dueAt.isAfter(now) && known.contains(o.routineId)) o,
+  ]..sort(_byTimeThenRoutine);
 }
 
 int _byTimeThenRoutine(Occurrence a, Occurrence b) {

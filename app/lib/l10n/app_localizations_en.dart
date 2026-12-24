@@ -674,6 +674,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get reminderOpenAppTitle => 'Your reminders will stop soon';
+
+  @override
+  String get reminderOpenAppText =>
+      'Open Lifelog once to keep your reminders and alarms going. The app plans at most 7 days ahead.';
+
+  @override
   String get reminderChannelName => 'Routine reminders';
 
   @override

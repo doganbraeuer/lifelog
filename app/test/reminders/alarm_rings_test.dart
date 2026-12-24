@@ -324,12 +324,10 @@ void main() {
       await passTo(eight(0, 5));
       await snooze();
       await passTo(eight(3));
-      final calls = android.calls.length;
+      android.calls.clear();
       await replan();
       expect(android.pending, idsOf(vitamin).toSet());
-      expect([
-        for (final call in android.calls.skip(calls)) call.method,
-      ], isNot(contains('cancel')));
+      expect(android.methods, isNot(contains('cancel')));
       await mock.addRoutineLog(
         vitamin.id,
         NewRoutineLog(
