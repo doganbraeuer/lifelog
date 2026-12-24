@@ -1638,7 +1638,10 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
   of alarms. „Ja“ or „Nein“ ends it at once.
 - Without an answer the ringing ends by itself, and a silent reminder with
   the same buttons stays. The phone rings again after 10 and after 20
-  minutes, then only the silent reminder is left.
+  minutes, then only the silent reminder is left. A tap on it opens the
+  app; it stays until the occurrence is answered.
+- An answer taken back with „Rückgängig“ in these 20 minutes lets the
+  phone ring again; the same after a pause, or after the alarm was off.
 - „In 10 Minuten“ (in place of „Andere Menge“): the phone rings again 10
   minutes later, with everything that follows. Nothing is logged. The
   amount can be entered after a tap on the reminder.
@@ -1767,7 +1770,8 @@ einmal, damit Erinnerungen und Wecker weiterlaufen. Die App plant höchstens
     converts no time zone. Approximate (`inexactAllowWhileIdle`), except
     the rings of an alarm (see below).
   - One that is due but still held back by Android stays planned when the
-    app plans anew (`staysPlanned`), as long as its occurrence is open.
+    app plans anew (`staysPlanned`), as long as its occurrence is open and
+    it is not too old (see the restart below).
   - Planned again at the start of a session, on every return to the
     foreground, after every log, pause, resume, change, deletion or new
     routine, after a new time zone or a new language of the app, and after
@@ -1775,13 +1779,20 @@ einmal, damit Erinnerungen und Wecker weiterlaufen. Die App plant höchstens
     the app closed. If loading
     fails (no network), the planned reminders stay as they are. Runs in
     the app never overlap; logging out waits for a run under way, so that
-    it cannot plan on after the reminders were removed.
+    it cannot plan on after the reminders were removed. A change counts
+    wherever the user is when the server answers: the reminders are planned
+    and the open list loads again also if the page or the module was left
+    meanwhile (`RoutineSync.changed`).
+  - The steps on the phone (a new plan, a ring that has ended, a button,
+    the logout) run one after the other (`Reminders.inTurn`); none of them
+    waits for the network of another.
   - Reminders already shown are removed when their occurrence is no longer
     open (logged, paused) or their routine is deleted; one of an open
     occurrence stays.
   - Each reminder has a stable ID from routine and `dueAt` (31-bit FNV-1a),
     so the app can remove exactly that one after a log. The payload holds
-    only module, routine ID and `dueAt`, never the name.
+    only module, routine ID, `dueAt` and, for an alarm, what it is and
+    where it stands, never the name.
   - „Ja“ and „Nein“ run in a background isolate: it reads the token from
     the secure storage and sends `POST …/logs` with `source:
     notification`. `201`, or `409` (already logged), removes the reminder;
@@ -1791,9 +1802,17 @@ einmal, damit Erinnerungen und Wecker weiterlaufen. Die App plant höchstens
     (`replanReminders`), so the seven days move on for someone who only
     answers reminders; if that fails, the old plan stays. If the app is
     open, its tab reloads and it plans once more.
-  - After a restart the package's boot receiver plans the last list again
-    without opening the app (`RECEIVE_BOOT_COMPLETED`); the next start of
-    the app plans anew anyway.
+  - After a restart or an update of the app a receiver plans the last list
+    again without opening the app (`RECEIVE_BOOT_COMPLETED`); the next
+    start of the app plans anew anyway. Android 15 and later also starts it
+    when the app is opened after a forced stop. The package would bring
+    everything that is overdue at once, however old, so the app has a
+    receiver of its own in its place (`ReminderBootReceiver.kt`): it first
+    takes out of the list what is too old, a ring after 1 hour and any
+    other reminder after 12 hours. A new plan has the same limits
+    (`ringLateAtMost`, `reminderLateAtMost`). A test fails when the version
+    of the package changes, because the receiver relies on how the package
+    stores its list.
   - Text, buttons and the name of the channel are in the app's language,
     the same from the app and from the background: the isolate reads the
     stored setting and the phone's languages once. A new language (in the
@@ -1809,9 +1828,16 @@ einmal, damit Erinnerungen und Wecker weiterlaufen. Die App plant höchstens
     a silent reminder after 22 minutes, inexact. A ring at or after the
     routine's next occurrence is left out. Only the nearest 21 occurrences
     get the second and third ring: with 60 alarms that is 162 planned
-    entries, plus the one on the sixth day and „Probealarm“, of the 500
-    Android allows an app. Not `alarmClock`: Android would show each of them
-    as the next alarm in the status bar.
+    entries, plus at most four for each alarm that is under way (ringing,
+    or put off with „In 10 Minuten“), the one on the sixth day and
+    „Probealarm“, of the 500 Android allows an app. Not `alarmClock`:
+    Android would show each of them as the next alarm in the status bar.
+  - **An alarm that is due** (`planDueAlarms`): every new plan plans again
+    what is still to come of it, so it rings on whatever happened before.
+    Two things go on as the user has chosen, and stand in the payload for
+    it: the new start after „In 10 Minuten“, and „Ja“ or „Nein“ without
+    network, after which only the silent reminder is left. An answer that
+    arrives, or a pause, ends both.
   - **The ring** repeats its tone (`FLAG_INSISTENT`) until `timeoutAfter`
     removes it after 60 seconds. Android tells the app when it is gone, also
     after a swipe; the app's background code then shows the silent reminder
@@ -1823,8 +1849,9 @@ einmal, damit Erinnerungen und Wecker weiterlaufen. Die App plant höchstens
     inexact.
   - **Buttons:** a tap ends the ringing first. „Ja“ and „Nein“ then send the
     log as above; without network the silent reminder stays. „In 10
-    Minuten“ works without network and while logged out. If the routine's
-    next occurrence rings before that, the silent reminder stays instead.
+    Minuten“ works without network, and with an expired login until the app
+    is opened (the logout removes everything). If the routine's next
+    occurrence rings before that, the silent reminder stays instead.
   - **Permission** `SCHEDULE_EXACT_ALARM`, which Android 14 and later does
     not give by itself. The app checks it with every plan. If the user takes
     it away, Android ends the app and deletes the rings; the silent
@@ -1866,25 +1893,38 @@ einmal, damit Erinnerungen und Wecker weiterlaufen. Die App plant höchstens
   the alarm rings, but only for the next seconds, not for a whole night.
 - **An alarm rings on every phone** of the account and does not know what
   was logged elsewhere until the app plans anew: a ring is no proof that
-  something was not done. The reminder asks „erledigt?“.
+  something was not done. The reminder asks „erledigt?“. Just after
+  midnight even a new plan does not know it for an alarm of the evening
+  before, because it only loads from today on; for the same reason such an
+  alarm does not ring on after „Rückgängig“.
 - **An alarm can stay silent:** if the phone's alarm clock is set to no
   tone, the alarm volume is at zero, „Wecker für Routinen“ is set to silent
   in the phone's settings, „Nicht stören“ allows no alarms, or during a
   call. The reminder is there all the same.
-- If the phone was off at the time of an alarm, its rings come together
-  right after unlocking, for up to a minute.
+- If only „Erinnerungen an Routinen“ is turned off in the phone's settings,
+  an alarm rings, but no silent reminder comes between the rings and after
+  them, and no notice says so.
+- If the phone was off at the time of an alarm, its rings of the last hour
+  come together right after unlocking, for up to a minute. After more than
+  12 hours nothing comes; the occurrence stays open in the app.
+- An update of the app removes the reminders that are shown (Android does);
+  only what is planned comes again.
+- For a phone in Doze Android names a limit of one exact alarm per app
+  every 9 minutes, which would delay the second of two alarms a few minutes
+  apart; on the emulator with Android 17 it did not show.
 - If the permission for alarms is taken away between two rings, there can
   be two silent reminders of the same occurrence until the app is opened;
   one answer removes both.
 - The iPhone does not ring: the switch is hidden there, and a routine with
   an alarm gets normal reminders.
 - After a restart reminders come back only once the phone has been
-  unlocked (Android sends `BOOT_COMPLETED` then).
+  unlocked (Android sends `BOOT_COMPLETED` then): a phone that restarted in
+  the night and was not unlocked since does not ring in the morning.
 - **Planning horizon 7 days:** someone who neither opens the app nor
   answers a reminder, not even the one on the sixth day, gets no reminders
-  after 7 days. A later
-  solution is a periodic background job (e.g. WorkManager) that plans
-  anew.
+  after 7 days. A phone that was off at the time of that one and for 12
+  hours after it does not show it any more. A later solution is a periodic
+  background job (e.g. WorkManager) that plans anew.
 - After a change of the language, reminders already shown keep theirs; so
   do the planned ones without network, until the app loads them again.
 - The lock screen hides a routine's name only if the phone is set to hide
@@ -1945,8 +1985,14 @@ ear, and other makers' battery savers a phone: both not tested yet.
 | Alarm tone of the phone set to none | the reminder comes without a sound |
 | Permission taken away, app not opened | the rings are gone, the silent reminder still comes, also after a restart; „Ja“ `201`. After opening: normal reminders and the notice |
 | „Wecker für Routinen“ turned off | the notice, normal reminders; back on: the rings are planned again |
-| Restart, app not opened | the same alarms are planned after unlocking; if all are overdue, they ring together for a minute, then one reminder is left |
-| Update of the app, not opened | the same alarms are planned |
+| Restart, app not opened | every planned entry is there again after unlocking |
+| Update of the app, not opened | every planned entry is there again |
+| Phone off from before 08:00 until 08:30 | the rings come together after unlocking, for a minute; then one silent reminder is left |
+| Off until 10:00 / until 21:00 | only the silent reminder / nothing |
+| Forced stop, opened 3 days later | nothing rings; of these days only the silent reminder of the same morning comes, also while the server takes 10 seconds to answer. An update and a restart after it bring nothing old either |
+| Permission for alarms away, 3 days later given back, opened, then an update and a restart | nothing old rings or comes |
+| „Ja“, then „Rückgängig“ while the alarm is due | rings again 10 and 20 minutes after `dueAt`, also with the page left before „Rückgängig“ |
+| Tap on the silent reminder, back without an answer | it is still there |
 | Sixth day (clock moved) | the reminder with its full text when opened; a tap opens the app, which plans anew |
 | 60 occurrences with an alarm | 163 planned entries in about 1.5 seconds; scrolling is less smooth in that time |
 | Logout | nothing planned, not even a ring from „In 10 Minuten“ |
