@@ -159,7 +159,11 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   /// path B). Logs from here have `source: notification` (3.16 "Logs").
   Future<void> _openReminder(ReminderTap tap) async {
     final routine = _routines!.where((r) => r.id == tap.routineId).firstOrNull;
+    // The reminder of an alarm stays after a tap: it goes here if there is
+    // nothing to answer.
+    void removeReminder() => _sync?.cancelReminderOf(tap.routineId, tap.dueAt);
     if (routine == null) {
+      removeReminder();
       _show(context.l10n.routinesGone);
       return;
     }
@@ -187,6 +191,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         return;
       }
     }
+    if (occurrence == null || !occurrence.isOpen) removeReminder();
     if (!mounted) return;
     if (occurrence == null) {
       _show(context.l10n.routinesOccurrenceGone);

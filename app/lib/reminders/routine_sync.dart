@@ -208,12 +208,12 @@ class RoutineSync extends ChangeNotifier {
 
   /// A tap on a reminder (also the one that started the app).
   void handleTap(ReminderTap tap) {
-    if (tap.kind != ReminderKind.normal) unawaited(_keepOne(tap));
+    if (tap.kind == ReminderKind.ring) unawaited(_keepOne(tap));
     pendingTap.value = tap;
   }
 
-  /// The phone removes a reminder with the tap on it. The occurrence of an
-  /// alarm keeps a silent one until it is answered.
+  /// The phone removes a ring with the tap on it. The occurrence of an alarm
+  /// keeps a silent reminder until it is answered.
   Future<void> _keepOne(ReminderTap tap) async {
     try {
       await reminders.inTurn(() => keepOneReminder(reminders, tap));
@@ -222,8 +222,8 @@ class RoutineSync extends ChangeNotifier {
     }
   }
 
-  /// The reminders of an occurrence that was just logged in the app, also
-  /// the rings still to come.
+  /// The reminders of an occurrence that was just logged in the app or that
+  /// has nothing to answer any more, also the rings still to come.
   Future<void> cancelReminderOf(String routineId, DateTime dueAt) =>
       reminders.inTurn(() async {
         for (final id in reminderIdsOf(occurrenceKey(routineId, dueAt))) {

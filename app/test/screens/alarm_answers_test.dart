@@ -1,6 +1,7 @@
 // Answers to an alarm („Wecker“) in the app, with the whole app, the real
 // `PluginReminders` and test/android_notifications.dart as Android: „Ja“,
-// „Nein“ and „Rückgängig“ count wherever the user is when the server answers.
+// „Nein“ and „Rückgängig“ count wherever the user is when the server answers,
+// and the silent reminder stays until there is nothing left to answer.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import 'package:lifelog/reminders/reminder_plan.dart';
 import 'package:lifelog/reminders/routine_sync.dart';
 import 'package:lifelog/screens/modules_screen.dart';
 import 'package:lifelog/screens/occurrence_sheet.dart';
+import 'package:lifelog/screens/routines_screen.dart';
 
 import '../android_notifications.dart';
 import '../helpers.dart';
@@ -332,5 +334,80 @@ void main() {
     await passTo(tester, at(20));
     expect(rings(), [at(8)]);
     expect(android.shown, isEmpty);
+  });
+
+  group('a tap on the silent reminder', () {
+    /// All three rings are over; the last reminder is tapped.
+    Future<void> tapReminder(WidgetTester tester) async {
+      final response = android.tap(android.shown.single);
+      sync(tester).handleTap(
+        ReminderTap.fromPayload(response.payload, notificationId: response.id)!,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('it stays until the occurrence is answered', (tester) async {
+      await start(tester);
+      await passTo(tester, at(9));
+      for (var i = 0; i < 2; i++) {
+        await tapReminder(tester);
+        expect(find.byType(OccurrenceSheet), findsOneWidget);
+        await tester.tapAt(const Offset(10, 10)); // closes the sheet
+        await tester.pumpAndSettle();
+        expect(find.byType(OccurrenceSheet), findsNothing);
+        expect(android.shown, hasLength(1));
+      }
+      await tapReminder(tester);
+      await tester.tap(find.text('Ja, erledigt'));
+      await tester.pumpAndSettle();
+      expect(await status(), OccurrenceStatus.done);
+      expect(android.shown, isEmpty);
+    });
+
+    for (final (what, change, message)
+        in <(String, Future<void> Function(), String)>[
+          (
+            'was answered on another phone',
+            () => mock.addRoutineLog(
+              vitamin.id,
+              NewRoutineLog(
+                status: LogStatus.done,
+                source: LogSource.manual,
+                dueAt: at(8),
+              ),
+            ),
+            'Schon eingetragen',
+          ),
+          (
+            'no longer exists',
+            () => mock.updateRoutine(
+              vitamin.id,
+              const RoutinePatch(
+                schedule: RoutineSchedule.daily(interval: 1, times: ['21:00']),
+              ),
+            ),
+            'Diesen Termin gibt es nicht mehr.',
+          ),
+          (
+            'belongs to a deleted routine',
+            () => mock.deleteRoutine(vitamin.id),
+            'Diese Routine gibt es nicht mehr.',
+          ),
+        ]) {
+      testWidgets('the occurrence $what: the reminder goes', (tester) async {
+        await start(tester);
+        await passTo(tester, at(9));
+        await change();
+        // The list knows it, but no new plan has removed the reminder yet.
+        await tester
+            .state<RoutinesScreenState>(find.byType(RoutinesScreen))
+            .reload();
+        await tester.pumpAndSettle();
+        expect(android.shown, hasLength(1));
+        await tapReminder(tester);
+        expect(find.textContaining(message), findsOneWidget);
+        expect(android.shown, isEmpty);
+      });
+    }
   });
 }

@@ -155,6 +155,7 @@ void main() {
       expect(silent.timeoutAfter, isNull);
       expect(silent.dismissIsolate, isNull);
       expect(silent.visibility, NotificationVisibility.private);
+      expect(silent.autoCancel, isFalse, reason: 'stays after a tap');
 
       for (final (details, ringing) in [(ring, true), (silent, false)]) {
         final buttons = details.actions!;
@@ -166,8 +167,9 @@ void main() {
         expect(buttons.last.cancelNotification, ringing);
         for (final button in buttons.take(2)) {
           expect(button.showsUserInterface, !inBackground);
-          // While it rings, a button ends the sound at once.
-          expect(button.cancelNotification, ringing || !inBackground);
+          // While it rings, a button ends the sound at once. The silent one
+          // stays until the answer has arrived.
+          expect(button.cancelNotification, ringing);
         }
       }
     }

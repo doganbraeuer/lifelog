@@ -615,7 +615,9 @@ NotificationDetails _ringing(
 );
 
 /// The reminder of an alarm between its rings and after them: the normal
-/// one without a sound, with the buttons of the alarm.
+/// one without a sound, with the buttons of the alarm. It is the only one
+/// left to answer, so neither a tap nor a button removes it: the app does
+/// when the occurrence is answered or gone.
 NotificationDetails silentDetails(
   AppLocalizations l, {
   required bool inBackground,
@@ -628,6 +630,7 @@ NotificationDetails silentDetails(
     importance: _importance,
     priority: Priority.high,
     silent: true,
+    autoCancel: false,
     category: AndroidNotificationCategory.reminder,
     visibility: NotificationVisibility.private,
     actions: _alarmButtons(l, inBackground: inBackground, ringing: false),
@@ -666,7 +669,7 @@ List<AndroidNotificationAction> _alarmButtons(
       id,
       label,
       showsUserInterface: !inBackground,
-      cancelNotification: ringing || !inBackground,
+      cancelNotification: ringing,
     ),
   // Never opens the app: nothing is sent for it.
   AndroidNotificationAction(
