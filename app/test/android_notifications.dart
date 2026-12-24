@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,6 +100,9 @@ class AndroidNotifications {
   var bootAfterForcedStop = true;
   var _stopped = false;
 
+  /// How late each reminder was, in the order of [history].
+  final delays = <Duration>[];
+
   /// Runs the app's code for the background when a reminder has ended or a
   /// button was tapped.
   Future<void> Function(NotificationResponse)? inBackground;
@@ -147,10 +152,15 @@ class AndroidNotifications {
 
   void _fire(int id, DateTime at) {
     _alarms.remove(id);
-    _show(_pending.remove(id)!, at);
+    final planned = _pending.remove(id)!;
+    _show(planned, at, late: at.difference(_dueAt(planned)));
   }
 
-  void _show(Map<Object?, Object?> arguments, DateTime at) {
+  void _show(
+    Map<Object?, Object?> arguments,
+    DateTime at, {
+    Duration late = Duration.zero,
+  }) {
     final shown = _shown[arguments['id']! as int] = _Shown(arguments, at);
     history.add((
       at,
@@ -160,6 +170,7 @@ class AndroidNotifications {
           ? 'silent'
           : 'normal',
     ));
+    delays.add(late);
     if (_shown.length > mostShown) mostShown = _shown.length;
   }
 
@@ -217,10 +228,11 @@ class AndroidNotifications {
 
   /// The phone is off until [time], or the app is updated then: afterwards
   /// the package plans its list again, except what it may not, and what is
-  /// due comes at once.
+  /// due comes at once. The app's own receiver comes before it.
   Future<void> restartedAt(DateTime time) async {
     _shown.clear();
     _stopped = false;
+    if (_ownReceiver) _dropOld(time);
     if (!exactAllowed) _pending.removeWhere((_, planned) => _isExact(planned));
     _alarms
       ..clear()
@@ -243,6 +255,21 @@ class AndroidNotifications {
     if (_stopped && bootAfterForcedStop) return restartedAt(time);
     _stopped = false;
   }
+
+  /// `ReminderBootReceiver` stands in the manifest in place of the package's
+  /// receiver. It takes what is too old out of the list
+  /// (test/platform/boot_receiver_test.dart compares the limits).
+  static final _ownReceiver = File('android/app/src/main/AndroidManifest.xml')
+      .readAsStringSync()
+      .contains('.ReminderBootReceiver');
+
+  void _dropOld(DateTime time) => _pending.removeWhere((_, planned) {
+    final late = time.difference(_dueAt(planned));
+    return late >
+        (_details(planned)['channelId'] == 'routine_alarm'
+            ? const Duration(hours: 1)
+            : const Duration(hours: 12));
+  });
 
   static Map<Object?, Object?> _details(Map<Object?, Object?> arguments) =>
       arguments['platformSpecifics']! as Map<Object?, Object?>;

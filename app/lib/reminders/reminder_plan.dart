@@ -43,6 +43,17 @@ const silentAfter = Duration(minutes: 22);
 /// „In 10 Minuten“: the alarm starts again this much later.
 const snoozeDuration = Duration(minutes: 10);
 
+/// How late a ring, or any other reminder, may still come after a restart,
+/// an update of the app, a forced stop or a lost permission. An older one
+/// never comes: its text names only a time, so the 08:00 of yesterday would
+/// look like today's.
+///
+/// `ReminderBootReceiver.kt` has the same limits for the list the phone
+/// plans again before the app has run (test/platform/boot_receiver_test.dart
+/// compares them); [staysPlanned] has them for a new plan.
+const ringLateAtMost = Duration(hours: 1);
+const reminderLateAtMost = Duration(hours: 12);
+
 /// Only the nearest occurrences with an alarm get every ring: three a day
 /// for a week. A later one rings once until the next plan, which every start
 /// of the app and every answer makes. So at most 60 occurrences with an
@@ -535,7 +546,8 @@ bool _goesOnAfter(Routine routine, PlainDate day) {
 /// contains it: it is due ([now]), but Android still holds it back, and the
 /// occurrence is still to be answered. A new plan has only reminders to
 /// come, so without this rule opening the app in these minutes would delete
-/// the reminder.
+/// the reminder. One that is too old goes ([ringLateAtMost],
+/// [reminderLateAtMost]).
 ///
 /// [occurrences] and [routines] are what the server answered, [today] its
 /// first day (`from`). The occurrence must be `open` in it. One before
@@ -550,6 +562,10 @@ bool staysPlanned(
   required DateTime now,
 }) {
   if (occurrence.dueAt.isAfter(now)) return false;
+  final lateAtMost = occurrence.kind == ReminderKind.ring
+      ? ringLateAtMost
+      : reminderLateAtMost;
+  if (now.difference(occurrence.at) > lateAtMost) return false;
   for (final o in occurrences) {
     if (o.routineId == occurrence.routineId &&
         o.dueAt.isAtSameMomentAs(occurrence.dueAt)) {

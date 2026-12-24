@@ -9,7 +9,7 @@
     <!-- Reminders of routines (package flutter_local_notifications).
          POST_NOTIFICATIONS: Android 13 and later; the plugin declares it
          too. The app asks for it after the first routine, not at start.
-         RECEIVE_BOOT_COMPLETED: after a restart the plugin's boot receiver
+         RECEIVE_BOOT_COMPLETED: after a restart ReminderBootReceiver below
          plans the last list of reminders again (docs/API.md 3.16,
          reminders, point 3).
          SCHEDULE_EXACT_ALARM: only the alarm of a routine rings exactly;
@@ -61,13 +61,16 @@
         </activity>
         <!-- flutter_local_notifications: shows planned reminders, plans
              them again after a restart or an app update, and receives the
-             buttons „Ja“, „Nein“, „Andere Menge“. -->
+             buttons „Ja“, „Nein“, „Andere Menge“, „In 10 Minuten“. The
+             second one is the app's own in place of the package's
+             ScheduledNotificationBootReceiver, which would also bring
+             reminders that are days old. -->
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver
             android:exported="false"
-            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            android:name=".ReminderBootReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>

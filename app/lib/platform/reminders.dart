@@ -119,8 +119,9 @@ class ShownReminder {
 /// - `visibility: private`: on a locked screen Android hides the content
 ///   (and with it the routine's name) if the phone is set to hide
 ///   sensitive content. The package has no `publicVersion`.
-/// - After a restart the package's boot receiver plans the last list again
-///   (AndroidManifest.xml); the next start of the app plans anew anyway.
+/// - After a restart or an update of the app its list is planned again
+///   without what is too old by then (`ReminderBootReceiver.kt`), before the
+///   app has run; the next start of the app plans anew anyway.
 /// - In the app's language ([texts]). Android keeps the buttons with every
 ///   planned reminder and the name of the channel until it is created again:
 ///   [apply] and [showNow] set both. iOS takes the buttons from [initialize],
