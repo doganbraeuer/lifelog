@@ -105,6 +105,69 @@ void main() {
     expect(android.channelShowBadge, english.showBadge);
   });
 
+  test('the alarm: channel and sound belong together', () {
+    // Android fixes a channel's sound when it creates the channel. Whoever
+    // changes the sound needs a new ID too (see `alarmTone`), and this test
+    // then holds the new pair.
+    expect(
+      (alarmTone.channelId, alarmTone.sound.sound),
+      ('routine_alarm', 'content://settings/system/alarm_alert'),
+    );
+    final channel = alarmChannel(de);
+    expect(channel.id, alarmTone.channelId);
+    expect(channel.sound, alarmTone.sound);
+    expect(channel.audioAttributesUsage, AudioAttributesUsage.alarm);
+    expect(channel.importance, Importance.high);
+    expect(channel.bypassDnd, isFalse);
+    expect(channel.name, 'Wecker für Routinen');
+    expect(
+      channel.description,
+      'Klingelt zu den Terminen von Routinen mit Wecker.',
+    );
+    expect(alarmChannel(en).name, 'Routine alarms');
+    expect(alarmChannel(en).id, channel.id);
+
+    // A ring creates the same channel if it is missing.
+    final ring = ringDetails(de, inBackground: true).android!;
+    expect(ring.channelId, channel.id);
+    expect(ring.channelName, channel.name);
+    expect(ring.channelDescription, channel.description);
+    expect(ring.sound, channel.sound);
+    expect(ring.audioAttributesUsage, channel.audioAttributesUsage);
+    expect(ring.importance, channel.importance);
+    expect(ring.playSound, channel.playSound);
+    expect(ring.enableVibration, channel.enableVibration);
+  });
+
+  test('a ring repeats its sound for a minute, the silent one has none', () {
+    for (final inBackground in [true, false]) {
+      final ring = ringDetails(de, inBackground: inBackground).android!;
+      expect(ring.additionalFlags, [4], reason: 'FLAG_INSISTENT');
+      expect(ring.timeoutAfter, 60000);
+      expect(ring.dismissIsolate, NotificationDismissedIsolate.background);
+      expect(ring.category, AndroidNotificationCategory.alarm);
+      expect(ring.visibility, NotificationVisibility.private);
+
+      final silent = silentDetails(de, inBackground: inBackground).android!;
+      expect(silent.silent, isTrue);
+      expect(silent.channelId, reminderChannelId);
+      expect(silent.additionalFlags, isNull);
+      expect(silent.timeoutAfter, isNull);
+      expect(silent.dismissIsolate, isNull);
+      expect(silent.visibility, NotificationVisibility.private);
+
+      for (final (details, ringing) in [(ring, true), (silent, false)]) {
+        final buttons = details.actions!;
+        expect([for (final a in buttons.take(2)) a.title], ['Ja', 'Nein']);
+        for (final button in buttons.take(2)) {
+          expect(button.showsUserInterface, !inBackground);
+          // While it rings, a button ends the sound at once.
+          expect(button.cancelNotification, ringing || !inBackground);
+        }
+      }
+    }
+  });
+
   test('the categories of iOS', () {
     List<List<(String, String)>> labels(
       AppLocalizations l, {
@@ -201,6 +264,62 @@ void main() {
       // First, so that a failure keeps the old plan.
       expect(calls.first.method, 'createNotificationChannel');
     });
+
+    test(
+      'only the rings of an alarm are exact, in their own channel',
+      () async {
+        final reminders = PluginReminders(texts: () => de);
+        final plan = alarmReminders(
+          reminder(withAmountButton: true),
+          start: DateTime.utc(2090, 11, 23, 19),
+          next: null,
+        );
+        await reminders.apply(
+          [reminder(), ...plan],
+          cancel: const {},
+          remove: const {},
+        );
+        final planned = [
+          for (final call in calls)
+            if (call.method == 'zonedSchedule')
+              call.arguments as Map<Object?, Object?>,
+        ];
+        expect(
+          [
+            for (final p in planned)
+              (
+                p['scheduledDateTime'],
+                (p['platformSpecifics']!
+                    as Map<Object?, Object?>)['scheduleMode'],
+                (p['platformSpecifics']! as Map<Object?, Object?>)['channelId'],
+              ),
+          ],
+          [
+            (
+              '2090-11-23T19:00:00',
+              'inexactAllowWhileIdle',
+              'routine_reminders',
+            ),
+            ('2090-11-23T19:00:00', 'exactAllowWhileIdle', 'routine_alarm'),
+            ('2090-11-23T19:10:00', 'exactAllowWhileIdle', 'routine_alarm'),
+            ('2090-11-23T19:20:00', 'exactAllowWhileIdle', 'routine_alarm'),
+            (
+              '2090-11-23T19:22:00',
+              'inexactAllowWhileIdle',
+              'routine_reminders',
+            ),
+          ],
+        );
+        expect(
+          [
+            for (final call in calls)
+              if (call.method == 'createNotificationChannel')
+                (call.arguments as Map<Object?, Object?>)['id'],
+          ],
+          ['routine_reminders', 'routine_alarm'],
+        );
+      },
+    );
 
     test('a plan without reminders names the channel too', () async {
       language = en;

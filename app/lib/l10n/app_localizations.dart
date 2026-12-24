@@ -1100,6 +1100,18 @@ abstract class AppLocalizations {
   /// **'Reminds you when your routines are due.'**
   String get reminderChannelDescription;
 
+  /// Like reminderChannelName, for the routines with an alarm: in the notification settings of Android the user can choose another sound for them or turn them off.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine alarms'**
+  String get alarmChannelName;
+
+  /// Explanation of alarmChannelName in the notification settings of Android. One sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Rings when a routine with an alarm is due.'**
+  String get alarmChannelDescription;
+
   /// Occurrence sheet (opened by a reminder or from the routine detail): when the routine is due.
   ///
   /// In en, this message translates to:

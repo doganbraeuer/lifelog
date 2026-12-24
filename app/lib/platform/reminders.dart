@@ -9,6 +9,18 @@ import '../reminders/reminder_plan.dart';
 /// Whether the app may show reminders.
 enum ReminderPermission { granted, denied }
 
+/// Whether an alarm („Wecker“ of a routine) may ring.
+enum AlarmState {
+  ready,
+
+  /// Android does not let the app set exact alarms. Granted by default only
+  /// up to Android 13; the user can take it away at any time.
+  notAllowed,
+
+  /// The user turned the alarm's channel off in the phone's settings.
+  channelOff,
+}
+
 /// Local reminders on the phone (docs/API.md 3.16, "Reminders in the app").
 /// Behind an interface so that tests can use a fake.
 abstract interface class Reminders {
@@ -28,9 +40,14 @@ abstract interface class Reminders {
   /// longer asks for.
   Future<void> openSettings();
 
+  Future<AlarmState> alarmState();
+
   /// The reminders the phone still has planned, also one that is due but
   /// held back by the system.
   Future<List<PendingReminder>> pending();
+
+  /// The reminders shown right now. Empty if the phone cannot list them.
+  Future<List<ShownReminder>> shown();
 
   /// Plans [plan], then cancels the planned reminders whose ID is in
   /// [cancel], and removes the reminders already shown whose ID is in
@@ -39,8 +56,9 @@ abstract interface class Reminders {
   ///
   /// In this order: if the system ends the app halfway, nothing planned
   /// before is lost. A reminder that cannot be planned does not stop the
-  /// others.
-  Future<void> apply(
+  /// others. `false`: the phone refused a ring because the app may not set
+  /// exact alarms.
+  Future<bool> apply(
     List<PlannedReminder> plan, {
     required Set<int> cancel,
     required Set<int> remove,
@@ -51,16 +69,35 @@ abstract interface class Reminders {
   /// Removes every planned and shown reminder (logout).
   Future<void> clear();
 
-  /// Shows a reminder at once (debug only, for trying it out).
+  /// Shows a reminder at once, in place of a shown one with the same ID.
   Future<void> showNow(PlannedReminder reminder);
+}
+
+/// A reminder shown on the phone. Android does not say which occurrence it
+/// is about, only the ID and the text.
+class ShownReminder {
+  const ShownReminder({
+    required this.id,
+    required this.title,
+    required this.body,
+  });
+
+  final int id;
+  final String title;
+  final String body;
+
+  @override
+  String toString() => 'ShownReminder($id)';
 }
 
 /// [Reminders] with the package flutter_local_notifications.
 ///
-/// - Approximate, not exact (`AndroidScheduleMode.inexactAllowWhileIdle`):
-///   since Android 14 exact alarms are reserved for alarm clock and
-///   calendar apps. A reminder can come some minutes late; the occurrence
-///   keeps its `dueAt` (3.16, reminders, point 5).
+/// - Approximate (`AndroidScheduleMode.inexactAllowWhileIdle`): a reminder
+///   can come some minutes late; the occurrence keeps its `dueAt` (3.16,
+///   reminders, point 5). Only the rings of an alarm are exact, for which
+///   the user has to give the permission since Android 14. Not as
+///   `alarmClock`: Android would show every one of them as the next alarm
+///   in the status bar, in place of the user's own.
 /// - Planned with the point in time from the server in UTC; the phone
 ///   converts nothing.
 /// - `visibility: private`: on a locked screen Android hides the content
@@ -77,6 +114,7 @@ class PluginReminders implements Reminders {
     FlutterLocalNotificationsPlugin? plugin,
     required this.texts,
     this.backgroundButtons,
+    this.answersInBackground = true,
   }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
@@ -84,13 +122,18 @@ class PluginReminders implements Reminders {
   /// The app's texts in the language it uses right now.
   final AppLocalizations Function() texts;
 
-  /// Path A: „Ja“ and „Nein“ send the log in the background, without
-  /// opening the app; the reminder stays until it worked. `null` (the
-  /// mock, whose data lives only in the app's memory): path B, the buttons
-  /// open the app, which sends the log.
+  /// Runs in an isolate of its own, also when the app is closed: for the
+  /// buttons that do not open it, and when a ring has ended.
   final DidReceiveBackgroundNotificationResponseCallback? backgroundButtons;
 
-  bool get _inBackground => backgroundButtons != null;
+  /// Path A: „Ja“ and „Nein“ send the log in the background, without
+  /// opening the app; the reminder stays until it worked. `false` (the
+  /// mock, whose data lives only in the app's memory), or without
+  /// [backgroundButtons]: path B, the buttons open the app, which sends the
+  /// log.
+  final bool answersInBackground;
+
+  bool get _inBackground => backgroundButtons != null && answersInBackground;
 
   static bool get _iOS => defaultTargetPlatform == TargetPlatform.iOS;
 
@@ -182,37 +225,80 @@ class PluginReminders implements Reminders {
   }
 
   NotificationDetails _details(AppLocalizations l, PlannedReminder reminder) =>
-      reminderDetails(
-        l,
-        withAmountButton: reminder.withAmountButton,
-        inBackground: _inBackground,
-      );
+      switch (reminder.kind) {
+        ReminderKind.normal => reminderDetails(
+          l,
+          withAmountButton: reminder.withAmountButton,
+          inBackground: _inBackground,
+        ),
+        ReminderKind.ring => ringDetails(l, inBackground: _inBackground),
+        ReminderKind.silent => silentDetails(l, inBackground: _inBackground),
+      };
 
-  /// Creates the channel, or gives the existing one the name and the
-  /// description in the language of [l]. What the user changed in the
-  /// phone's settings (sound, off, …) stays.
-  Future<void> _nameChannel(AppLocalizations l) async =>
-      _android?.createNotificationChannel(reminderChannel(l));
+  /// Creates the channels of [reminders], or gives the existing ones the
+  /// name and the description in the language of [l]. What the user changed
+  /// in the phone's settings (sound, off, …) stays.
+  Future<void> _nameChannels(
+    AppLocalizations l,
+    List<PlannedReminder> reminders,
+  ) async {
+    await _android?.createNotificationChannel(reminderChannel(l));
+    if (reminders.any((r) => r.kind == ReminderKind.ring)) {
+      await _android?.createNotificationChannel(alarmChannel(l));
+    }
+  }
+
+  @override
+  Future<AlarmState> alarmState() async {
+    if (await _android?.canScheduleExactNotifications() != true) {
+      return AlarmState.notAllowed;
+    }
+    final channels = await _android?.getNotificationChannels() ?? const [];
+    final off = channels.any(
+      (c) => c.id == alarmTone.channelId && c.importance == Importance.none,
+    );
+    return off ? AlarmState.channelOff : AlarmState.ready;
+  }
 
   @override
   Future<List<PendingReminder>> pending() async => [
     for (final planned in await _plugin.pendingNotificationRequests())
       PendingReminder(
         id: planned.id,
+        title: planned.title ?? '',
+        body: planned.body ?? '',
         tap: ReminderTap.fromPayload(planned.payload),
       ),
   ];
 
   @override
-  Future<void> apply(
+  Future<List<ShownReminder>> shown() async {
+    try {
+      return [
+        for (final shown in await _plugin.getActiveNotifications())
+          if (shown.id case final id?)
+            ShownReminder(
+              id: id,
+              title: shown.title ?? '',
+              body: shown.body ?? '',
+            ),
+      ];
+    } on PlatformException {
+      return const []; // older systems
+    }
+  }
+
+  @override
+  Future<bool> apply(
     List<PlannedReminder> plan, {
     required Set<int> cancel,
     required Set<int> remove,
   }) async {
     final l = texts();
-    await _nameChannel(l);
+    await _nameChannels(l, plan);
+    var ringsAllowed = true;
     for (final reminder in plan) {
-      await _schedule(l, reminder);
+      if (!await _schedule(l, reminder)) ringsAllowed = false;
     }
     for (final id in cancel) {
       await _plugin.cancel(id: id);
@@ -220,35 +306,39 @@ class PluginReminders implements Reminders {
     // Shown reminders are found by ID: on Android the plugin reports no
     // payload for them (getActiveNotifications in its Java code).
     if (remove.isNotEmpty) {
-      try {
-        for (final shown in await _plugin.getActiveNotifications()) {
-          final id = shown.id;
-          if (id != null && remove.contains(id)) await _plugin.cancel(id: id);
-        }
-      } on PlatformException {
-        // Older systems cannot list shown notifications; they stay.
+      for (final ShownReminder(:id) in await shown()) {
+        if (remove.contains(id)) await _plugin.cancel(id: id);
       }
     }
+    return ringsAllowed;
   }
 
   /// Plans [reminder]; the same ID replaces what was planned under it.
-  Future<void> _schedule(AppLocalizations l, PlannedReminder reminder) async {
+  /// `false`: it is a ring, and the app may not set exact alarms.
+  Future<bool> _schedule(AppLocalizations l, PlannedReminder reminder) async {
     try {
       await _plugin.zonedSchedule(
         id: reminder.id,
-        scheduledDate: tz.TZDateTime.from(reminder.dueAt, tz.UTC),
+        scheduledDate: tz.TZDateTime.from(reminder.at, tz.UTC),
         notificationDetails: _details(l, reminder),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: reminder.kind == ReminderKind.ring
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
         title: reminder.title,
         body: reminder.body,
         payload: reminder.payload,
       );
     } on ArgumentError {
       // Became due while the plan was made: the package refuses it.
-    } on PlatformException {
+    } on PlatformException catch (e) {
       // The system refused this one; the others are still planned.
+      if (e.code == _exactNotPermitted) return false;
     }
+    return true;
   }
+
+  /// The package's code when Android lets the app set no exact alarms.
+  static const _exactNotPermitted = 'exact_alarms_not_permitted';
 
   @override
   Future<void> cancel(int id) => _plugin.cancel(id: id);
@@ -259,7 +349,7 @@ class PluginReminders implements Reminders {
   @override
   Future<void> showNow(PlannedReminder reminder) async {
     final l = texts();
-    await _nameChannel(l);
+    await _nameChannels(l, [reminder]);
     await _plugin.show(
       id: reminder.id,
       title: reminder.title,
@@ -289,9 +379,34 @@ AndroidNotificationChannel reminderChannel(AppLocalizations l) =>
       importance: _importance,
     );
 
-/// The same for the channel and for a reminder, which creates the channel if
+/// The same for a channel and for its reminders, which create the channel if
 /// it is missing.
 const _importance = Importance.high;
+
+/// The channel of the rings and its sound: the phone's own alarm tone, as
+/// the user has set it for the alarm clock. If that is „none“, the alarm is
+/// silent; the user can choose another tone for this channel in the phone's
+/// settings.
+///
+/// The two belong together: Android fixes the sound when it creates the
+/// channel, so another sound under the same ID changes nothing on a phone
+/// that has the channel. A new sound needs a new ID, and `_nameChannels`
+/// then deletes the old channel (`deleteNotificationChannel`).
+const alarmTone = (
+  channelId: 'routine_alarm',
+  sound: UriAndroidNotificationSound('content://settings/system/alarm_alert'),
+);
+
+/// Android's channel of the rings, in the language of [l].
+AndroidNotificationChannel alarmChannel(AppLocalizations l) =>
+    AndroidNotificationChannel(
+      alarmTone.channelId,
+      l.alarmChannelName,
+      description: l.alarmChannelDescription,
+      importance: _importance,
+      sound: alarmTone.sound,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+    );
 
 /// How a reminder looks, with its buttons „Ja“, „Nein“ and, for a routine
 /// with an amount, „Andere Menge“.
@@ -336,6 +451,76 @@ NotificationDetails reminderDetails(
     categoryIdentifier: withAmountButton ? _categoryWithAmount : _category,
   ),
 );
+
+/// Android's flag `FLAG_INSISTENT`: the sound repeats until the reminder is
+/// answered, removed or silenced (a key, the open notification shade). The
+/// phone's alarm tone can be only some seconds long.
+const _insistent = 4;
+
+/// How a ring of an alarm looks and sounds. It is gone after [ringDuration]
+/// or with its first button, and the sound with it. When it ends without an
+/// answer, Android tells the app in the background, which then shows the
+/// silent reminder ([silentDetails]) in its place.
+NotificationDetails ringDetails(
+  AppLocalizations l, {
+  required bool inBackground,
+}) => NotificationDetails(
+  android: AndroidNotificationDetails(
+    alarmTone.channelId,
+    l.alarmChannelName,
+    channelDescription: l.alarmChannelDescription,
+    icon: 'ic_stat_lifelog',
+    importance: _importance,
+    priority: Priority.high,
+    sound: alarmTone.sound,
+    audioAttributesUsage: AudioAttributesUsage.alarm,
+    category: AndroidNotificationCategory.alarm,
+    visibility: NotificationVisibility.private,
+    additionalFlags: Int32List.fromList([_insistent]),
+    timeoutAfter: ringDuration.inMilliseconds,
+    dismissIsolate: NotificationDismissedIsolate.background,
+    actions: _alarmButtons(l, inBackground: inBackground, ringing: true),
+  ),
+);
+
+/// The reminder of an alarm between its rings and after them: the normal
+/// one without a sound, with the buttons of the alarm.
+NotificationDetails silentDetails(
+  AppLocalizations l, {
+  required bool inBackground,
+}) => NotificationDetails(
+  android: AndroidNotificationDetails(
+    reminderChannelId,
+    l.reminderChannelName,
+    channelDescription: l.reminderChannelDescription,
+    icon: 'ic_stat_lifelog',
+    importance: _importance,
+    priority: Priority.high,
+    silent: true,
+    category: AndroidNotificationCategory.reminder,
+    visibility: NotificationVisibility.private,
+    actions: _alarmButtons(l, inBackground: inBackground, ringing: false),
+  ),
+);
+
+/// While it is [ringing], every button removes the reminder at once: the
+/// sound must not wait until the app has started in the background.
+List<AndroidNotificationAction> _alarmButtons(
+  AppLocalizations l, {
+  required bool inBackground,
+  required bool ringing,
+}) => [
+  for (final (id, label) in [
+    (reminderActionDone, l.routineYes),
+    (reminderActionSkipped, l.routineNo),
+  ])
+    AndroidNotificationAction(
+      id,
+      label,
+      showsUserInterface: !inBackground,
+      cancelNotification: ringing || !inBackground,
+    ),
+];
 
 /// The buttons on iOS, registered once when the app starts: one category
 /// without and one with „Andere Menge“.

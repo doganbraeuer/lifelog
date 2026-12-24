@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -8,6 +10,7 @@ import '../model/routine.dart';
 import '../platform/device_time_zone.dart';
 import '../platform/reminders.dart';
 import '../session/session_controller.dart';
+import 'alarm_rings.dart';
 import 'reminder_plan.dart';
 import 'replan_reminders.dart';
 
@@ -185,11 +188,28 @@ class RoutineSync extends ChangeNotifier {
   }
 
   /// A tap on a reminder (also the one that started the app).
-  void handleTap(ReminderTap tap) => pendingTap.value = tap;
+  void handleTap(ReminderTap tap) {
+    if (tap.kind != ReminderKind.normal) unawaited(_keepOne(tap));
+    pendingTap.value = tap;
+  }
 
-  /// The reminder of an occurrence that was just logged in the app.
-  Future<void> cancelReminderOf(String routineId, DateTime dueAt) =>
-      reminders.cancel(reminderId(occurrenceKey(routineId, dueAt)));
+  /// The phone removes a reminder with the tap on it. The occurrence of an
+  /// alarm keeps a silent one until it is answered.
+  Future<void> _keepOne(ReminderTap tap) async {
+    try {
+      await keepOneReminder(reminders, tap);
+    } on Exception {
+      // The next one still planned comes.
+    }
+  }
+
+  /// The reminders of an occurrence that was just logged in the app, also
+  /// the rings still to come.
+  Future<void> cancelReminderOf(String routineId, DateTime dueAt) async {
+    for (final id in reminderIdsOf(occurrenceKey(routineId, dueAt))) {
+      await reminders.cancel(id);
+    }
+  }
 
   /// Shows the reminder of an open occurrence of today at once (debug only,
   /// see [reminderForToday]). Loads the occurrences itself, so the day is

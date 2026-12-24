@@ -176,6 +176,8 @@
   "reminderPrivateText": "Zeit für deine Routine · {time}",
   "reminderChannelName": "Erinnerungen an Routinen",
   "reminderChannelDescription": "Erinnert an die Termine deiner Routinen.",
+  "alarmChannelName": "Wecker für Routinen",
+  "alarmChannelDescription": "Klingelt zu den Terminen von Routinen mit Wecker.",
   "occurrenceDue": "Termin: {when}",
   "occurrenceDueOpen": "Termin: {when} (noch offen)",
   "occurrencePaused": "An diesem Tag ist die Routine pausiert.",

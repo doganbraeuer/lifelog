@@ -682,6 +682,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Erinnert an die Termine deiner Routinen.';
 
   @override
+  String get alarmChannelName => 'Wecker für Routinen';
+
+  @override
+  String get alarmChannelDescription =>
+      'Klingelt zu den Terminen von Routinen mit Wecker.';
+
+  @override
   String occurrenceDue(String when) {
     return 'Termin: $when';
   }

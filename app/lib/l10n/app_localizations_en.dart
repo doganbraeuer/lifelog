@@ -681,6 +681,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reminds you when your routines are due.';
 
   @override
+  String get alarmChannelName => 'Routine alarms';
+
+  @override
+  String get alarmChannelDescription =>
+      'Rings when a routine with an alarm is due.';
+
+  @override
   String occurrenceDue(String when) {
     return 'Due: $when';
   }

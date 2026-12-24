@@ -12,12 +12,16 @@
          RECEIVE_BOOT_COMPLETED: after a restart the plugin's boot receiver
          plans the last list of reminders again (docs/API.md 3.16,
          reminders, point 3).
-         Deliberately NO SCHEDULE_EXACT_ALARM and NO USE_EXACT_ALARM:
-         reminders are approximate (inexactAllowWhileIdle). Since Android 14
-         exact alarms are not granted by default, and USE_EXACT_ALARM is
-         only for alarm clock and calendar apps (3.16, point 5). -->
+         SCHEDULE_EXACT_ALARM: only the alarm of a routine rings exactly;
+         every other reminder is approximate (inexactAllowWhileIdle). Since
+         Android 14 it is not granted by default: the app asks for it when
+         the user turns an alarm on, and without it a normal reminder comes
+         instead. Deliberately NO USE_EXACT_ALARM, which is granted without
+         a question but only meant for alarm clock and calendar apps (3.16,
+         point 5). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <!-- Bewusst KEINE CAMERA-Permission: image_picker nutzt die Kamera-App über
          einen Intent. Wäre CAMERA deklariert, müsste die App sie zur Laufzeit
          anfragen, sonst stürzt der Kamera-Aufruf ab. -->

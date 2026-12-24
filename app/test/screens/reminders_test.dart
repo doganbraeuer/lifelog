@@ -41,7 +41,7 @@ class _HeldReminders extends FakeReminders {
   var waiting = false;
 
   @override
-  Future<void> apply(
+  Future<bool> apply(
     List<PlannedReminder> plan, {
     required Set<int> cancel,
     required Set<int> remove,
@@ -51,7 +51,7 @@ class _HeldReminders extends FakeReminders {
       await gate.future;
       waiting = false;
     }
-    await super.apply(plan, cancel: cancel, remove: remove);
+    return super.apply(plan, cancel: cancel, remove: remove);
   }
 }
 
@@ -373,6 +373,82 @@ void main() {
       );
     await startApp(tester, mock, reminders);
     expect(find.byType(OccurrenceSheet), findsOneWidget);
+  });
+
+  group('a tap on a ringing reminder', () {
+    final due = DateTime.utc(2026, 11, 4, 7);
+
+    /// „Blutdruck messen“ at 08:00 rang once and was tapped; the phone
+    /// removed it. The next ring and the silent one are planned.
+    Future<(MockApiClient, FakeReminders, List<int>)> tapRing(
+      WidgetTester tester, {
+      String? action,
+    }) async {
+      final mock = fastMock();
+      final pressure = await idOf(mock, 'Blutdruck messen');
+      final ids = reminderIdsOf(occurrenceKey(pressure, due));
+      PendingReminder planned(int id, ReminderKind kind) => PendingReminder(
+        id: id,
+        title: 'Blutdruck messen',
+        body: '08:00 – erledigt?',
+        tap: ReminderTap(
+          module: 'health',
+          routineId: pressure,
+          dueAt: due,
+          kind: kind,
+        ),
+      );
+      final reminders = FakeReminders();
+      await startApp(tester, mock, reminders);
+      reminders
+        ..cancelled.clear()
+        ..pendingAnswer = [
+          planned(ids[3], ReminderKind.silent),
+          planned(ids[2], ReminderKind.ring),
+        ]
+        ..onTap!(
+          ReminderTap(
+            module: 'health',
+            routineId: pressure,
+            dueAt: due,
+            kind: ReminderKind.ring,
+            actionId: action,
+            notificationId: ids[1],
+          ),
+        );
+      await tester.pumpAndSettle();
+      return (mock, reminders, ids);
+    }
+
+    testWidgets('opens the occurrence, and a silent one stays until the '
+        'answer', (tester) async {
+      final (_, reminders, ids) = await tapRing(tester);
+      expect(find.byType(OccurrenceSheet), findsOneWidget);
+      final shown = reminders.shownNow.single;
+      expect((shown.kind, shown.id), (ReminderKind.silent, ids[2]));
+      expect(
+        (shown.title, shown.body),
+        ('Blutdruck messen', '08:00 – erledigt?'),
+      );
+      expect(shown.dueAt, due);
+      expect(reminders.cancelled, isEmpty);
+
+      await tester.tap(find.text('Ja, erledigt'));
+      await tester.pumpAndSettle();
+      expect(reminders.cancelled, ids, reason: 'also the rings to come');
+    });
+
+    testWidgets('its button „Ja“ (path B): logged, nothing is left', (
+      tester,
+    ) async {
+      final (mock, reminders, ids) = await tapRing(
+        tester,
+        action: reminderActionDone,
+      );
+      final pressure = await idOf(mock, 'Blutdruck messen');
+      expect((await mock.listRoutineLogs(pressure)).single.dueAt, due);
+      expect(reminders.cancelled, ids);
+    });
   });
 
   testWidgets('a module open on another tab switches to „Routinen“', (

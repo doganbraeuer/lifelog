@@ -1209,6 +1209,14 @@
   "@reminderChannelDescription": {
     "description": "Explanation of reminderChannelName in the notification settings of Android. One sentence."
   },
+  "alarmChannelName": "Routine alarms",
+  "@alarmChannelName": {
+    "description": "Like reminderChannelName, for the routines with an alarm: in the notification settings of Android the user can choose another sound for them or turn them off."
+  },
+  "alarmChannelDescription": "Rings when a routine with an alarm is due.",
+  "@alarmChannelDescription": {
+    "description": "Explanation of alarmChannelName in the notification settings of Android. One sentence."
+  },
   "occurrenceDue": "Due: {when}",
   "@occurrenceDue": {
     "description": "Occurrence sheet (opened by a reminder or from the routine detail): when the routine is due.",

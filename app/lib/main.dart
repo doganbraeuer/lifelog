@@ -46,11 +46,12 @@ Future<void> main() async {
       sessionStore: SecureSessionStore(),
       localData: PluginLocalData(),
       deviceTimeZone: PluginDeviceTimeZone(),
-      // Reminder buttons in the background need the real backend; the mock
-      // lives only in this isolate's memory.
       reminders: PluginReminders(
         texts: () => appLocalizationsFor(currentAppLocale(displaySettings)),
-        backgroundButtons: api.isMock ? null : reminderButtonInBackground,
+        backgroundButtons: reminderButtonInBackground,
+        // Sending in the background needs the real backend; the mock lives
+        // only in this isolate's memory.
+        answersInBackground: !api.isMock,
       ),
       queueStorage: FileQueueStorage(),
       displaySettings: displaySettings,

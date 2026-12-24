@@ -168,17 +168,31 @@ class FakeReminders implements Reminders {
   /// The [Reminders.apply] `remove` of every call.
   final removes = <Set<int>>[];
 
-  @override
-  Future<List<PendingReminder>> pending() async => const [];
+  AlarmState alarmAnswer = AlarmState.ready;
 
   @override
-  Future<void> apply(
+  Future<AlarmState> alarmState() async => alarmAnswer;
+
+  /// What the phone answers in [pending] and [shown]; a plan or a shown
+  /// reminder does not change them.
+  List<PendingReminder> pendingAnswer = const [];
+  List<ShownReminder> shownAnswer = const [];
+
+  @override
+  Future<List<PendingReminder>> pending() async => pendingAnswer;
+
+  @override
+  Future<List<ShownReminder>> shown() async => shownAnswer;
+
+  @override
+  Future<bool> apply(
     List<PlannedReminder> plan, {
     required Set<int> cancel,
     required Set<int> remove,
   }) async {
     plans.add(plan);
     removes.add(remove);
+    return true;
   }
 
   @override
