@@ -1,6 +1,7 @@
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../l10n/app_localizations.dart';
+import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../platform/reminders.dart';
 import 'reminder_plan.dart';
@@ -9,7 +10,8 @@ import 'reminder_plan.dart';
 /// in the app", points 1–2): loads the routines and the occurrences of today
 /// and the next six days of [modules] with [api], and replaces the planned
 /// reminders by those of the open occurrences ([planReminders]), with the
-/// texts of [l10n].
+/// texts of [l10n]. One that is due but not shown yet stays
+/// ([staysPlanned]).
 ///
 /// Shown reminders are removed if their occurrence is no longer open
 /// (logged, skipped, paused), or if their routine is in [lastKnown] (the
@@ -36,12 +38,13 @@ Future<Map<int, String>?> replanReminders({
 }) async {
   final routines = <Routine>[];
   final occurrences = <Occurrence>[];
+  PlainDate? today;
   try {
     for (final module in modules) {
       routines.addAll(await api.listRoutines(module: module));
-      occurrences.addAll(
-        (await api.listOccurrences(module: module)).occurrences,
-      );
+      final list = await api.listOccurrences(module: module);
+      occurrences.addAll(list.occurrences);
+      today = list.from; // without `from` in the request: the user's today
     }
   } on ApiException {
     return null; // keep the planned reminders
@@ -62,6 +65,21 @@ Future<Map<int, String>?> replanReminders({
     for (final MapEntry(key: id, value: routineId) in lastKnown.entries)
       if (!routineIds.contains(routineId)) id,
   };
-  await reminders.apply(plan, remove: remove);
+  final planned = {for (final r in plan) r.id};
+  final cancel = {
+    for (final PendingReminder(:id, :tap) in await reminders.pending())
+      if (!planned.contains(id) &&
+          (tap == null ||
+              today == null ||
+              !staysPlanned(
+                tap,
+                occurrences: occurrences,
+                routines: routines,
+                today: today,
+                now: now,
+              )))
+        id,
+  };
+  await reminders.apply(plan, cancel: cancel, remove: remove);
   return {for (final o in occurrences) idOf(o): o.routineId};
 }

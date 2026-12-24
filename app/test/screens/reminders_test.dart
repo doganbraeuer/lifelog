@@ -43,6 +43,7 @@ class _HeldReminders extends FakeReminders {
   @override
   Future<void> apply(
     List<PlannedReminder> plan, {
+    required Set<int> cancel,
     required Set<int> remove,
   }) async {
     if (gate case final gate?) {
@@ -50,7 +51,7 @@ class _HeldReminders extends FakeReminders {
       await gate.future;
       waiting = false;
     }
-    await super.apply(plan, remove: remove);
+    await super.apply(plan, cancel: cancel, remove: remove);
   }
 }
 

@@ -28,11 +28,23 @@ abstract interface class Reminders {
   /// longer asks for.
   Future<void> openSettings();
 
-  /// Replaces the planned reminders by [plan], and removes the reminders
-  /// already shown whose ID is in [remove] (their occurrence is done,
-  /// skipped or paused, or the routine was deleted). Other shown reminders
-  /// stay.
-  Future<void> apply(List<PlannedReminder> plan, {required Set<int> remove});
+  /// The reminders the phone still has planned, also one that is due but
+  /// held back by the system.
+  Future<List<PendingReminder>> pending();
+
+  /// Plans [plan], then cancels the planned reminders whose ID is in
+  /// [cancel], and removes the reminders already shown whose ID is in
+  /// [remove] (their occurrence is done, skipped or paused, or the routine
+  /// was deleted). All others stay as they are.
+  ///
+  /// In this order: if the system ends the app halfway, nothing planned
+  /// before is lost. A reminder that cannot be planned does not stop the
+  /// others.
+  Future<void> apply(
+    List<PlannedReminder> plan, {
+    required Set<int> cancel,
+    required Set<int> remove,
+  });
 
   Future<void> cancel(int id);
 
@@ -183,13 +195,28 @@ class PluginReminders implements Reminders {
       _android?.createNotificationChannel(reminderChannel(l));
 
   @override
+  Future<List<PendingReminder>> pending() async => [
+    for (final planned in await _plugin.pendingNotificationRequests())
+      PendingReminder(
+        id: planned.id,
+        tap: ReminderTap.fromPayload(planned.payload),
+      ),
+  ];
+
+  @override
   Future<void> apply(
     List<PlannedReminder> plan, {
+    required Set<int> cancel,
     required Set<int> remove,
   }) async {
     final l = texts();
     await _nameChannel(l);
-    await _plugin.cancelAllPendingNotifications();
+    for (final reminder in plan) {
+      await _schedule(l, reminder);
+    }
+    for (final id in cancel) {
+      await _plugin.cancel(id: id);
+    }
     // Shown reminders are found by ID: on Android the plugin reports no
     // payload for them (getActiveNotifications in its Java code).
     if (remove.isNotEmpty) {
@@ -202,9 +229,11 @@ class PluginReminders implements Reminders {
         // Older systems cannot list shown notifications; they stay.
       }
     }
-    final now = DateTime.now().toUtc();
-    for (final reminder in plan) {
-      if (!reminder.dueAt.isAfter(now)) continue;
+  }
+
+  /// Plans [reminder]; the same ID replaces what was planned under it.
+  Future<void> _schedule(AppLocalizations l, PlannedReminder reminder) async {
+    try {
       await _plugin.zonedSchedule(
         id: reminder.id,
         scheduledDate: tz.TZDateTime.from(reminder.dueAt, tz.UTC),
@@ -214,6 +243,10 @@ class PluginReminders implements Reminders {
         body: reminder.body,
         payload: reminder.payload,
       );
+    } on ArgumentError {
+      // Became due while the plan was made: the package refuses it.
+    } on PlatformException {
+      // The system refused this one; the others are still planned.
     }
   }
 

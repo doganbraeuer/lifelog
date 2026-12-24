@@ -191,12 +191,12 @@ void main() {
     test('a plan names the channel and the buttons in the language of '
         'now', () async {
       final plan = [reminder(withAmountButton: true)];
-      await reminders.apply(plan, remove: const {});
+      await reminders.apply(plan, cancel: const {}, remove: const {});
       expectTexts('zonedSchedule', de);
 
       calls.clear();
       language = en;
-      await reminders.apply(plan, remove: const {});
+      await reminders.apply(plan, cancel: const {}, remove: const {});
       expectTexts('zonedSchedule', en);
       // First, so that a failure keeps the old plan.
       expect(calls.first.method, 'createNotificationChannel');
@@ -204,7 +204,7 @@ void main() {
 
     test('a plan without reminders names the channel too', () async {
       language = en;
-      await reminders.apply(const [], remove: const {});
+      await reminders.apply(const [], cancel: const {}, remove: const {});
       expect(
         argumentsOf('createNotificationChannel')['name'],
         'Routine reminders',

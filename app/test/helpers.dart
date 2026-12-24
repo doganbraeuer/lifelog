@@ -169,8 +169,12 @@ class FakeReminders implements Reminders {
   final removes = <Set<int>>[];
 
   @override
+  Future<List<PendingReminder>> pending() async => const [];
+
+  @override
   Future<void> apply(
     List<PlannedReminder> plan, {
+    required Set<int> cancel,
     required Set<int> remove,
   }) async {
     plans.add(plan);

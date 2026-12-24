@@ -53,6 +53,19 @@ class PlannedReminder {
   String toString() => 'PlannedReminder($id)';
 }
 
+/// A reminder the phone has planned, as the phone reports it.
+class PendingReminder {
+  const PendingReminder({required this.id, required this.tap});
+
+  final int id;
+
+  /// The occurrence it is about, or `null` if it belongs to none.
+  final ReminderTap? tap;
+
+  @override
+  String toString() => 'PendingReminder($id)';
+}
+
 String reminderPayload(String module, String routineId, DateTime dueAt) =>
     jsonEncode({'m': module, 'r': routineId, 'd': formatTimestamp(dueAt)});
 
@@ -162,6 +175,61 @@ List<PlannedReminder> planReminders({
   }
   return plan;
 }
+
+/// Whether a planned reminder of [occurrence] stays although no new plan
+/// contains it: it is due ([now]), but Android still holds it back, and the
+/// occurrence is still to be answered. [planReminders] takes only
+/// occurrences to come, so without this rule opening the app in these
+/// minutes would delete the reminder.
+///
+/// [occurrences] and [routines] are what the server answered, [today] its
+/// first day (`from`). The occurrence must be `open` in it. One before
+/// [today] is not in it (just after midnight): it stays while its routine
+/// is active or ended. A later one that is missing no longer exists: its
+/// routine was changed.
+bool staysPlanned(
+  ReminderTap occurrence, {
+  required List<Occurrence> occurrences,
+  required List<Routine> routines,
+  required PlainDate today,
+  required DateTime now,
+}) {
+  if (occurrence.dueAt.isAfter(now)) return false;
+  for (final o in occurrences) {
+    if (o.routineId == occurrence.routineId &&
+        o.dueAt.isAtSameMomentAs(occurrence.dueAt)) {
+      return o.isOpen;
+    }
+  }
+  final start = _startOf(today, occurrences);
+  if (start != null && !occurrence.dueAt.isBefore(start)) return false;
+  return routines.any(
+    (r) =>
+        r.id == occurrence.routineId &&
+        (r.status == RoutineStatus.active || r.status == RoutineStatus.ended),
+  );
+}
+
+/// When [today] began in the user's time zone, computed from an occurrence,
+/// whose `dueAt`, `date` and `time` the server sends; `null` without one.
+/// On a day with a clock change it can be an hour off, which only matters
+/// for an occurrence in that hour around midnight.
+DateTime? _startOf(PlainDate today, List<Occurrence> occurrences) {
+  if (occurrences.isEmpty) return null;
+  final o = occurrences.reduce((a, b) => a.dueAt.isAfter(b.dueAt) ? b : a);
+  final [hours, minutes] = [
+    for (final part in o.time.split(':')) int.parse(part),
+  ];
+  return o.dueAt.subtract(
+    Duration(days: _daysBetween(today, o.date), hours: hours, minutes: minutes),
+  );
+}
+
+int _daysBetween(PlainDate from, PlainDate to) => DateTime.utc(
+  to.year,
+  to.month,
+  to.day,
+).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
 
 /// For „Nächste Erinnerung jetzt zeigen“ (debug builds only): the reminder
 /// of an open occurrence of [today], with the same ID and text as a planned
