@@ -348,17 +348,28 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   /// „Neue Routine“ (wish of 2026-11-16: a button at the bottom).
   Future<void> _newRoutine() async {
     final first = _routines?.isEmpty ?? true;
+    final sync = _sync;
     final created = await openPage<Routine>(
       context,
       RoutineFormScreen(
         api: widget.api,
         moduleId: widget.moduleId,
         today: _occurrences?.from ?? PlainDate.fromDateTime(DateTime.now()),
+        onLateAnswer: (saved, error) {
+          // Its reminders are planned also if the module was closed too.
+          if (saved != null) sync?.refresh();
+          if (!mounted || !isPageOpen(context)) return;
+          if (saved != null) _created(saved, first: first);
+          if (error != null) _show(error);
+        },
       ),
       holdsInput: true,
     );
-    if (created == null || !mounted) return;
-    _show(context.l10n.routineMessageCreated(created.name));
+    if (created != null && mounted) await _created(created, first: first);
+  }
+
+  Future<void> _created(Routine routine, {required bool first}) async {
+    _show(context.l10n.routineMessageCreated(routine.name));
     _changed();
     if (first) await _askForReminders();
   }

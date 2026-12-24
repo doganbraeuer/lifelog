@@ -54,6 +54,7 @@ class RoutineFormScreen extends StatefulWidget {
     required this.moduleId,
     required this.today,
     this.routine,
+    this.onLateAnswer,
   });
 
   final ApiClient api;
@@ -64,6 +65,11 @@ class RoutineFormScreen extends StatefulWidget {
 
   /// The routine to change; `null` for a new one.
   final Routine? routine;
+
+  /// The answer to „Speichern“ came after the user had left the form
+  /// („Zurück“): the routine as saved, or the message of the error. Whoever
+  /// opened the form shows it.
+  final void Function(Routine? saved, String? error)? onLateAnswer;
 
   @override
   State<RoutineFormScreen> createState() => _RoutineFormScreenState();
@@ -195,6 +201,7 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
       Navigator.pop(context, old);
       return;
     }
+    final l10n = context.l10n;
     setState(() => _busy = true);
     try {
       final saved = old == null
@@ -203,9 +210,16 @@ class _RoutineFormScreenState extends State<RoutineFormScreen> {
               old.id,
               RoutinePatch.between(old, request),
             );
-      if (mounted) closePage(context, saved);
+      if (mounted && isPageOpen(context)) {
+        closePage(context, saved);
+      } else {
+        widget.onLateAnswer?.call(saved, null);
+      }
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || !isPageOpen(context)) {
+        widget.onLateAnswer?.call(null, errorText(l10n, e));
+        return;
+      }
       setState(() {
         _busy = false;
         _errors[_partOf(e)] = (l) => errorText(l, e);
