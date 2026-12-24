@@ -106,6 +106,8 @@ type Uploader struct {
 	newID      func() string
 	now        func() time.Time
 	ocrTimeout time.Duration
+	// storeTimeout is the constant of that name; shorter in tests.
+	storeTimeout time.Duration
 	// second is the second reading model (WithSecondReader); nil: none.
 	second      DocumentReader
 	secondModel string
@@ -129,7 +131,7 @@ func NewUploader(s UploadStore, r llm.Reader, e llm.Embedder, rec ocr.Recognizer
 		panic("service: NewUploader needs a UsageCounter")
 	}
 	return &Uploader{store: s, reader: r, embedder: e, recognizer: rec, usage: usage, newID: newID, now: time.Now,
-		ocrTimeout: OCRTimeout, wake: make(chan struct{}, 1)}
+		ocrTimeout: OCRTimeout, storeTimeout: storeTimeout, wake: make(chan struct{}, 1)}
 }
 
 // WithSecondReader adds a second reading model from another provider (plan
@@ -258,9 +260,17 @@ const (
 	SyncCrossCheckLimit = 80 * time.Second
 )
 
+// storeTimeout: time for storing an upload, from the original to the entry.
+// It runs without the request's context (storing), so it needs a limit of
+// its own. 30 s as for deleting (deleteTimeout): a file of 10 MB then needs
+// about 3 Mbit/s to the database. A synchronous upload that has used all its
+// time for reading (about 85 s, SyncCrossCheckLimit) still answers within
+// the server's WriteTimeout (150 s, cmd/server), also if cleaning up takes
+// all of cleanupTimeout: 125 s.
+const storeTimeout = 30 * time.Second
+
 // cleanupTimeout: time for removing half-stored parts. Runs with a context
-// of its own, because the request's context has often already expired or
-// been canceled by then.
+// of its own, because the time for storing may be over by then.
 const cleanupTimeout = 10 * time.Second
 
 // Upload uploads the user's file, has it read and stores everything.
@@ -277,7 +287,8 @@ const cleanupTimeout = 10 * time.Second
 //     values against what the second reader read (core.Verify).
 //  7. Store file → chunks → words → entry, each with the owner. The entry
 //     comes last; if a step fails, the parts already stored are removed
-//     again. This way no half entry is left behind.
+//     again. This way no half entry is left behind. Once begun, storing
+//     runs to its end even if the app drops the connection (storing).
 //
 // With up.Background, steps 4 to 7 do not run in the request: after step 3
 // the file and an entry with status processing are stored (accept), and the
@@ -476,6 +487,11 @@ func (u *Uploader) newEntry(in input, hash string, now time.Time) core.Entry {
 // the original. If the unique index reports a duplicate (the same file at
 // the same time), the file is removed again and the existing entry named.
 func (u *Uploader) accept(ctx context.Context, e core.Entry, data []byte) (core.Entry, error) {
+	ctx, cancel, err := u.storing(ctx)
+	if err != nil {
+		return core.Entry{}, err
+	}
+	defer cancel()
 	e.Status = core.EntryProcessing
 	e.Verification = core.Unchecked(core.ReasonNotRun)
 	if err := u.store.SaveFile(ctx, e.UserID, e.File.ID, e.File.FileName, e.File.MimeType, data); err != nil {
@@ -490,6 +506,23 @@ func (u *Uploader) accept(ctx context.Context, e core.Entry, data []byte) (core.
 	slog.Info("upload accepted", "entry", e.ID, "user", e.UserID)
 	u.wakeWorker()
 	return e, nil
+}
+
+// storing returns the context in which an upload is stored, from SaveFile to
+// SaveEntry: from now on only storeTimeout ends it, no longer the client's
+// connection (context.WithoutCancel, as in Deleter.Delete). Otherwise a
+// client that goes away after the database stored the entry, but before it
+// answered, would make SaveEntry fail, and the original of a stored entry
+// would be removed.
+//
+// If the request is already over, storing returns its error and nothing is
+// stored.
+func (u *Uploader) storing(ctx context.Context) (context.Context, context.CancelFunc, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), u.storeTimeout)
+	return ctx, cancel, nil
 }
 
 // wakeWorker signals the worker without ever blocking.
@@ -805,7 +838,14 @@ func verificationFrom(e core.Entry, r core.OCRResult, err error, now time.Time) 
 	return v, &r
 }
 
+// save is step 7 of a synchronous upload: it stores the original, the
+// chunks, the words (if any) and the entry, in this order.
 func (u *Uploader) save(ctx context.Context, e core.Entry, chunks []core.Chunk, words *core.OCRResult, data []byte) error {
+	ctx, cancel, err := u.storing(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
 	if err := u.store.SaveFile(ctx, e.UserID, e.File.ID, e.File.FileName, e.File.MimeType, data); err != nil {
 		u.cleanup(ctx, e, false)
 		return err
@@ -820,7 +860,7 @@ func (u *Uploader) save(ctx context.Context, e core.Entry, chunks []core.Chunk, 
 			return err
 		}
 	}
-	err := u.store.SaveEntry(ctx, e.UserID, e)
+	err = u.store.SaveEntry(ctx, e.UserID, e)
 	if err == nil {
 		return nil
 	}
