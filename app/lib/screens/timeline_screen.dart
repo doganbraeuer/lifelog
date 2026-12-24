@@ -533,17 +533,7 @@ const _sortLineBar = 4.0;
 /// At normal font size that is [_sortLineMinHeight], as before; with large
 /// text or in a long language the line grows instead of overflowing.
 double _sortLineHeight(BuildContext context, String text, TextStyle? style) {
-  var effective = DefaultTextStyle.of(context).style.merge(style);
-  if (MediaQuery.boldTextOf(context)) {
-    effective = effective.merge(const TextStyle(fontWeight: FontWeight.bold));
-  }
-  final painter = TextPainter(
-    text: TextSpan(text: text, style: effective),
-    textAlign: TextAlign.center,
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-    locale: Localizations.maybeLocaleOf(context),
-  );
+  final painter = _textPainter(context, text, style);
   // The app bar keeps clear of a notch at the sides.
   painter.layout(
     maxWidth:
@@ -553,6 +543,21 @@ double _sortLineHeight(BuildContext context, String text, TextStyle? style) {
   final height = painter.height;
   painter.dispose();
   return max(_sortLineMinHeight, height + _sortLineGap + _sortLineBar + 2);
+}
+
+/// Measures [text] in [style] as a [Text] at this place lays it out: at the
+/// phone's font size and with its bold text.
+TextPainter _textPainter(BuildContext context, String text, TextStyle? style) {
+  var effective = DefaultTextStyle.of(context).style.merge(style);
+  if (MediaQuery.boldTextOf(context)) {
+    effective = effective.merge(const TextStyle(fontWeight: FontWeight.bold));
+  }
+  return TextPainter(
+    text: TextSpan(text: text, style: effective),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    locale: Localizations.maybeLocaleOf(context),
+  );
 }
 
 /// Width of the left column with line and dots.
@@ -693,8 +698,9 @@ class _MonthHeader extends StatelessWidget {
 /// A row of the timeline. Its own layout instead of a `ListTile`: the
 /// first line holds the dot on the axis and title and date beside it, both
 /// centered in the same box, so the middle of the dot is on the middle of
-/// the title line at every text size. Below it the source (or the status)
-/// and the status icon.
+/// the title line at every text size (also when the date is below the
+/// title, see [_TitleLine]). Below it the source (or the status) and the
+/// status icon.
 class _EntryRow extends StatelessWidget {
   const _EntryRow({
     super.key,
@@ -832,59 +838,130 @@ class _EntryRow extends StatelessWidget {
   }
 }
 
-/// Title and date of a row. Each gets at most half the width and wraps if
-/// it needs more (narrow phone, large text); the date stays flush right.
+/// Title and date of a row next to each other, the date flush right. Each
+/// gets at most half the width and wraps if it needs more (narrow phone,
+/// large text).
+///
+/// A date never breaks inside, only between the date and the time after it.
+/// If it needs more than its half, it takes what the title leaves; if that
+/// is not enough either, it stands below the title. The name of a type does
+/// not wrap to make room for the date, a file name does.
 class _TitleLine extends StatelessWidget {
   const _TitleLine({required this.entry});
 
   final EntrySummary entry;
 
+  /// Between title and date.
+  static const _gap = 12.0;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final locale = context.appLocale;
-    final date = entry.documentDate;
+    final titleStyle = theme.textTheme.bodyLarge;
     final dateStyle = theme.textTheme.titleMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
     final italic = dateStyle?.copyWith(fontStyle: FontStyle.italic);
-    final Widget dateText;
-    if (entry.type == null && date == null) {
-      // Not read yet (or failed): when it was uploaded, in italics.
-      dateText = Text(
-        formatDateTime(entry.importedAt, locale),
-        style: italic,
-        textAlign: TextAlign.end,
-      );
-    } else if (date != null) {
+    final (text, style) = switch (entry.documentDate) {
       // A date set from the import day shows the time of the import too,
       // so it is clear that it is not from the document.
-      dateText = Text(
+      final date? => (
         entry.hasImportDate
             ? formatDateAndTime(date, entry.importedAt, locale)
             : formatDate(date, locale),
-        style: dateStyle,
-        textAlign: TextAlign.end,
-      );
-    } else {
-      dateText = Text(
-        context.l10n.timelineNoDate,
-        style: italic,
-        textAlign: TextAlign.end,
-      );
-    }
-    // Centered, not on a common baseline: if the title wraps, the date
-    // stays on the middle, where the dot is.
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Flexible(
-          child: EntryTitleText(entry, style: theme.textTheme.bodyLarge),
-        ),
-        const SizedBox(width: 12),
-        Flexible(child: dateText),
-      ],
+        dateStyle,
+      ),
+      // Not read yet (or failed): when it was uploaded, in italics.
+      null when entry.type == null => (
+        formatDateTime(entry.importedAt, locale),
+        italic,
+      ),
+      null => (context.l10n.timelineNoDate, italic),
+    };
+
+    final title = EntryTitleText(entry, style: titleStyle);
+    final titleNeeds = _titleWidth(context, titleStyle);
+    final dateWidth = _dateWidth(context, text, style);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final half = (width - _gap) / 2;
+        // A file name can be one long word and may break inside. So it never
+        // needs more than its half.
+        final titleWidth = entry.type == null
+            ? min(titleNeeds, half)
+            : titleNeeds;
+        // What the date leaves of the line.
+        final titleSpace = width - _gap - dateWidth;
+        if (titleWidth > titleSpace) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              // On a line of its own a date is only too long with the
+              // largest text on a narrow phone: then smaller, not broken.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: max(width, dateWidth)),
+                  child: Text(text, style: style),
+                ),
+              ),
+            ],
+          );
+        }
+        final titleMax = half.clamp(titleWidth, titleSpace);
+        // Centered, not on a common baseline: if the title wraps, the date
+        // stays on the middle, where the dot is.
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: titleMax),
+              child: title,
+            ),
+            const SizedBox(width: _gap),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: width - _gap - titleMax),
+              child: Text(text, style: style, textAlign: TextAlign.end),
+            ),
+          ],
+        );
+      },
     );
+  }
+
+  /// The least width of the title next to the date: the name of a type on
+  /// one line, the longest part of a file name.
+  double _titleWidth(BuildContext context, TextStyle? style) {
+    final title = entryTitle(context.l10n, ModuleCatalog.of(context), entry);
+    final painter = _textPainter(
+      context,
+      entry.type == null ? breakableFileName(title) : title,
+      style,
+    )..layout();
+    final width = entry.type == null
+        ? painter.minIntrinsicWidth
+        : painter.maxIntrinsicWidth;
+    painter.dispose();
+    return width.ceilToDouble();
+  }
+
+  /// The least width at which the date [text] does not break inside: that of
+  /// the date or of the time after it.
+  double _dateWidth(BuildContext context, String text, TextStyle? style) {
+    final time = ' ${formatTime(entry.importedAt, context.appLocale)}';
+    final parts = text.endsWith(time)
+        ? [text.substring(0, text.length - time.length), time.trim()]
+        : [text];
+    var width = 0.0;
+    for (final part in parts) {
+      final painter = _textPainter(context, part, style)..layout();
+      width = max(width, painter.width.ceilToDouble());
+      painter.dispose();
+    }
+    return width;
   }
 }
 
