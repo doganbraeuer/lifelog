@@ -442,6 +442,9 @@ opens:
   speech recognition not reachable, unexpected answer): the message plus
   „Erneut versuchen“, which sends the same recording again without speaking
   again, and „Verwerfen“.
+- Daily limit (`LIMIT_REACHED`): „Du hast dein Tageslimit erreicht. Morgen
+  geht es weiter.“ with the same two buttons. The recording waits only as
+  long as the view is open.
 - The phone cannot start or save the recording (`RECORDING_FAILED`): „Die
   Aufnahme konnte nicht gestartet werden. Bitte noch einmal versuchen.“ or
   „Die Aufnahme konnte nicht gespeichert werden. Bitte noch einmal

@@ -71,7 +71,9 @@ void main() {
     expect(find.text(limitMessage), findsOneWidget);
   });
 
-  testWidgets('voice note: the limit message', (tester) async {
+  testWidgets('voice note: the limit message, the recording waits', (
+    tester,
+  ) async {
     final recorder = FakeVoiceRecorder()..fileName = 'limitreached.m4a';
     await goTo(tester, 'Upload', recorder: recorder);
     await tester.tap(find.text('Text eingeben'));
@@ -84,6 +86,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(limitMessage), findsOneWidget);
-    expect(recorder.hasFile, isFalse);
+    expect(recorder.hasFile, isTrue);
+    expect(find.text('Erneut versuchen'), findsOneWidget);
   });
 }
