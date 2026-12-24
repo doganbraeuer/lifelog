@@ -91,6 +91,7 @@ String errorText(AppLocalizations l, ApiException error) {
     ErrorCode.internalError => l.errorInternal,
     ErrorCode.extractionFailed => l.errorExtractionFailed,
     ErrorCode.modelUnavailable => server(l.errorModelUnavailable),
+    ErrorCode.uploadTimeout => l.errorUploadTimeout,
     ErrorCode.entryNotReady =>
       error.entryStatus == EntryStatus.failed
           ? l.errorEntryNotReadyFailed

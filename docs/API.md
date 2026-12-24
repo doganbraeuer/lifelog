@@ -1358,8 +1358,8 @@ second model, not the whole request: the upload then normally ends within
 about 85 seconds of receiving the form if the database answers quickly.
 Sending the form may take up to 5 minutes (since 2026-12-17, otherwise
 `503 UPLOAD_TIMEOUT`); every other request must arrive within 60 seconds.
-The app's timeout covers sending and reading. (Proposal, background
-uploads: with
+For a file the app counts its timeout from the end of sending; for a text
+it covers sending and reading. (Proposal, background uploads: with
 `mode=background` it answers at once, see
 [below](#in-the-background-proposal-background-uploads).)
 

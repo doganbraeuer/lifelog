@@ -657,9 +657,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get routinesNothingSoon => 'kein Termin in den nächsten 7 Tagen';
-
-  @override
   String reminderText(String time) {
     return '$time – erledigt?';
   }
@@ -786,6 +783,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get errorModelUnavailable =>
       'Der Dienst ist gerade nicht erreichbar. Bitte versuche es später noch einmal.';
+
+  @override
+  String get errorUploadTimeout =>
+      'Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen.';
 
   @override
   String get errorEntryUnreadable =>
@@ -2125,6 +2126,18 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String uploadNoticeDuplicateFailed(String fileName) {
     return '$fileName: schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen';
+  }
+
+  @override
+  String uploadNoticeListLost(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Die Liste der wartenden Dateien war beschädigt. $count Dateien wurden nicht gesendet. Bitte noch einmal auswählen.',
+      one: 'Die Liste der wartenden Dateien war beschädigt. 1 Datei wurde nicht gesendet. Bitte noch einmal auswählen.',
+    );
+    return '$_temp0';
   }
 
   @override

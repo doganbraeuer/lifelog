@@ -75,11 +75,14 @@ class _ModuleShellState extends State<ModuleShell> {
     }
   }
 
-  /// A tap on a reminder of this module while it is open: to the tab
-  /// „Routinen“, which shows the occurrence.
+  /// A tap on a reminder of this module while it is open: closes what lies
+  /// on top of it (e.g. an entry) and goes to the tab „Routinen“, which
+  /// shows the occurrence. An open dialog, sheet or routine form stays, also
+  /// a page that is saving, and the pages below it with it.
   void _reminderTapped() {
     final tap = _sync?.pendingTap.value;
     if (tap == null || tap.module != widget.module.id || !mounted) return;
+    closePagesAbove(context);
     _showPage(ModulePage.routines.index, haptics: false);
   }
 

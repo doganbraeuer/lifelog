@@ -9,6 +9,7 @@ import '../model/entry.dart';
 import '../reminders/routine_sync.dart';
 import '../session/session_controller.dart';
 import '../settings/display_settings.dart';
+import '../widgets/navigation.dart';
 import '../widgets/status_icon.dart';
 import 'change_password_screen.dart';
 import 'consent_screen.dart';
@@ -68,7 +69,7 @@ class SettingsScreen extends StatelessWidget {
     final l10n = context.l10n;
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settingsTitle)),
+      appBar: AppBar(title: FixedTitle(l10n.settingsTitle)),
       body: ListView(
         children: [
           if (user != null)

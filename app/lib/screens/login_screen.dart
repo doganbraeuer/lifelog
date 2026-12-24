@@ -6,6 +6,7 @@ import '../l10n/error_texts.dart';
 import '../l10n/l10n.dart';
 import '../session/session_controller.dart';
 import '../widgets/mock_banner.dart';
+import '../widgets/navigation.dart';
 import '../widgets/password_field.dart';
 
 /// Login with username and password (docs/API.md 3.10).
@@ -71,7 +72,7 @@ class _LoginScreenState extends State<LoginScreen> {
     };
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.loginLogIn),
+        title: FixedTitle(l10n.loginLogIn),
         actions: [MockBanner(visible: session.api.isMock)],
       ),
       body: SafeArea(

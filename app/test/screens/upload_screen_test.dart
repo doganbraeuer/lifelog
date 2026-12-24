@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock/mock_data.dart' show sampleCount;
@@ -18,10 +19,13 @@ import '../helpers.dart';
 Future<void> goToUpload(
   WidgetTester tester,
   MockApiClient mock,
-  FakeFileChooser chooser,
-) async {
+  FakeFileChooser chooser, {
+  MemoryQueueStorage? queueStorage,
+}) async {
   useLargeScreen(tester);
-  await tester.pumpWidget(testApp(mock, chooser: chooser));
+  await tester.pumpWidget(
+    testApp(mock, chooser: chooser, queueStorage: queueStorage),
+  );
   await tester.pumpAndSettle();
   await openHealth(tester);
   await tester.tap(
@@ -337,6 +341,21 @@ void main() {
       await tester.tap(uploadSelectionButton(3));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('0 von 3 gesendet'), findsOneWidget);
+      // A screen reader reads the line, not the bare number of the bar.
+      final semantics = tester.ensureSemantics();
+      final values = <String>[];
+      void collect(SemanticsNode node) {
+        values.add(node.value);
+        node.visitChildren((child) {
+          collect(child);
+          return true;
+        });
+      }
+
+      collect(tester.getSemantics(queueCard()));
+      expect(values, everyElement(isEmpty));
+      expect(find.bySemanticsLabel('0 von 3 gesendet'), findsOneWidget);
+      semantics.dispose();
 
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('1 von 3 gesendet'), findsOneWidget);
@@ -428,6 +447,33 @@ void main() {
         find.textContaining('nicht möglich: kaputt.pdf – '),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a damaged list of waiting files: a line with their number, '
+        'gone with the next upload', (tester) async {
+      final storage = MemoryQueueStorage()..index = '{not json';
+      await storage.writeFile('1_0', testPdf('a.pdf').bytes);
+      await storage.writeFile('2_0', testPdf('b.pdf').bytes);
+      final chooser = FakeFileChooser()..pdfs = [testPdf('a.pdf')];
+      await goToUpload(tester, fastMock(), chooser, queueStorage: storage);
+
+      final line = find.text(
+        'Die Liste der wartenden Dateien war beschädigt. 2 Dateien wurden '
+        'nicht gesendet. Bitte noch einmal auswählen.',
+      );
+      expect(line, findsOneWidget);
+      expect(find.ancestor(of: line, matching: queueCard()), findsOneWidget);
+      expect(find.textContaining('nicht möglich'), findsNothing);
+      expect(find.textContaining('schon vorhanden'), findsNothing);
+      // The line ends the card, with the usual space below it.
+      expect(
+        tester.getBottomLeft(queueCard()).dy - tester.getBottomLeft(line).dy,
+        greaterThanOrEqualTo(16),
+      );
+
+      await uploadPdfs(tester, 1);
+      expect(line, findsNothing);
+      expect(find.textContaining('1 Datei gesendet.'), findsOneWidget);
     });
 
     group('duplicates (D)', () {

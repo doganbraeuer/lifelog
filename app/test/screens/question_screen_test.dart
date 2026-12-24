@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
+import 'package:lifelog/l10n/app_language.dart';
+import 'package:lifelog/l10n/app_localizations.dart';
 import 'package:lifelog/model/answer.dart';
 import 'package:lifelog/screens/original_location_screen.dart';
 import 'package:lifelog/screens/question_screen.dart' show maxQuestionLength;
 
 import '../helpers.dart';
+import 'frame_overflow_test.dart' show useSmallPhone;
+import 'routine_overflow_test.dart' show loadRoboto;
+import 'upload_overflow_test.dart' show showTab;
 
 const hit = 'Welchen Hämoglobinwert hatte ich im Oktober?';
 
@@ -336,6 +342,37 @@ void main() {
 
     expect(find.text('Quellen'), findsNothing);
     expect(find.text('„$hit“'), findsNothing);
+  });
+
+  group('why a question is too long, in full', () {
+    setUpAll(loadRoboto);
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l = appLocalizationsFor(locale);
+      for (final width in [360.0, 320.0]) {
+        for (final scale in [1.0, 2.0, 3.0]) {
+          testWidgets('${l.localeName}, $width dp, font size $scale', (
+            tester,
+          ) async {
+            useSmallPhone(tester, scale, width: width);
+            await showTab(tester, l, l.navAsk);
+            // As dictation does it: past the limiter of the field.
+            tester.widget<TextField>(find.byType(TextField)).controller!.text =
+                'a' * (maxQuestionLength + 1);
+            await tester.pumpAndSettle();
+            final reason = tester.renderObject<RenderParagraph>(
+              find.text(l.errorQuestionTooLong),
+            );
+            expect(reason.didExceedMaxLines, isFalse);
+            expect(
+              reason.size.height,
+              reason.getMaxIntrinsicHeight(reason.size.width),
+            );
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
+    }
   });
 }
 

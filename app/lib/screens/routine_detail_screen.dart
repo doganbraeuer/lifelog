@@ -47,7 +47,15 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   OccurrenceList? _occurrences;
   List<RoutineLog>? _logs;
   ApiException? _error;
-  var _busy = false;
+
+  /// A change of the routine is on its way. A tap on a reminder leaves the
+  /// page open until its answer is here.
+  bool get _busy => _busyNow;
+  var _busyNow = false;
+  set _busy(bool busy) {
+    _busyNow = busy;
+    setPageSaving(context, busy);
+  }
 
   @override
   void initState() {
@@ -187,6 +195,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         today: _today,
         routine: routine,
       ),
+      holdsInput: true,
     );
     if (saved == null || !mounted) return;
     widget.onChanged?.call();
@@ -205,7 +214,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     try {
       await widget.api.deleteRoutine(routine.id);
       widget.onChanged?.call();
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) closePage(context, true);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -331,7 +340,9 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     final logs = _logs ?? const <RoutineLog>[];
     final progress = routine.progress;
     // A range without an occurrence is left out: before the start and after
-    // the end, or a day that is not due.
+    // the end, or a day that is not due. The day of the period counts on when
+    // the whole period is paused, only without „0 von 0“; before the start
+    // that would leave just „Tag 0 von 14“, so it is left out as well.
     final ranges = [
       if (!progress.today.isEmpty)
         (
@@ -347,7 +358,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         ),
     ];
     final period = switch (progress.period) {
-      final p? when !p.isEmpty => p,
+      final p? when (p.day ?? 0) > 0 || !p.isEmpty => p,
       _ => null,
     };
     final pause = routine.shownPause(today);
@@ -450,19 +461,20 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                         periodDayText(l10n, period),
                         style: theme.textTheme.titleMedium,
                       ),
-                      Text(
-                        period.skipped > 0
-                            ? l10n.routineProgressCountSkipped(
-                                period.done,
-                                period.due,
-                                period.skipped,
-                              )
-                            : l10n.routineProgressCount(
-                                period.done,
-                                period.due,
-                              ),
-                        style: theme.textTheme.bodyLarge,
-                      ),
+                      if (!period.isEmpty)
+                        Text(
+                          period.skipped > 0
+                              ? l10n.routineProgressCountSkipped(
+                                  period.done,
+                                  period.due,
+                                  period.skipped,
+                                )
+                              : l10n.routineProgressCount(
+                                  period.done,
+                                  period.due,
+                                ),
+                          style: theme.textTheme.bodyLarge,
+                        ),
                     ],
                   ],
                 ),

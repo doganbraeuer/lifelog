@@ -132,6 +132,7 @@ class _UploadScreenState extends State<UploadScreen> {
     ErrorCode.internalError,
     ErrorCode.extractionFailed,
     ErrorCode.modelUnavailable,
+    ErrorCode.uploadTimeout,
     ErrorCode.unexpectedResponse,
   };
 
@@ -871,8 +872,8 @@ class _Preparing extends StatelessWidget {
 }
 
 /// The batch in the queue: „3 von 12 gesendet“ with a bar, a pause with
-/// „Erneut versuchen“, or what came of it, with the lines for duplicates
-/// and files that were not possible.
+/// „Erneut versuchen“, or what came of it, with the lines for duplicates,
+/// files that were not possible and a damaged list of waiting files.
 class _QueueCard extends StatelessWidget {
   const _QueueCard({
     required this.queue,
@@ -900,10 +901,15 @@ class _QueueCard extends StatelessWidget {
       for (final notice in queue.notices)
         if (notice.kind == QueueNoticeKind.duplicate) notice,
     ];
+    final listLost = [
+      for (final notice in queue.notices)
+        if (notice.kind == QueueNoticeKind.listLost) notice,
+    ];
     // „Erneut versuchen“ or „Zur Zeitleiste“ is the last line.
     final endsWithButton =
         duplicates.isEmpty &&
         notPossible.isEmpty &&
+        listLost.isEmpty &&
         (pause != null || (queue.isDone && queue.sent > 0));
 
     return Card(
@@ -924,7 +930,13 @@ class _QueueCard extends StatelessWidget {
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              LinearProgressIndicator(value: total == 0 ? 0 : finished / total),
+              // The line above says the same in words; a screen reader would
+              // add the bare number of the bar.
+              ExcludeSemantics(
+                child: LinearProgressIndicator(
+                  value: total == 0 ? 0 : finished / total,
+                ),
+              ),
             ] else ...[
               Text(
                 l10n.uploadDone(queue.sent),
@@ -975,6 +987,10 @@ class _QueueCard extends StatelessWidget {
                 style: theme.textTheme.titleSmall,
               ),
               for (final notice in notPossible) _noticeLine(context, notice),
+            ],
+            if (listLost.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              for (final notice in listLost) _noticeLine(context, notice),
             ],
           ],
         ),

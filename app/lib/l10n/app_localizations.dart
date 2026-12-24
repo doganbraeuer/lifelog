@@ -602,7 +602,7 @@ abstract class AppLocalizations {
   /// **'Coming up'**
   String get routineComingUp;
 
-  /// Text below routineComingUp if there are none.
+  /// Text below routineComingUp if there are none. Also in the routines list, below the name of a routine that is active but not due soon.
   ///
   /// In en, this message translates to:
   /// **'Nothing else is due up to {date}.'**
@@ -1064,12 +1064,6 @@ abstract class AppLocalizations {
   /// **'Ended on {date}'**
   String routinesEndedOn(String date);
 
-  /// Routines list, below the name of a routine that is active but not due soon.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing due in the next 7 days'**
-  String get routinesNothingSoon;
-
   /// Notification that reminds of a routine: the text below the routine's name. The buttons routineYes and routineNo answer the question. Short, one line.
   ///
   /// In en, this message translates to:
@@ -1273,6 +1267,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This service isn\'t available right now. Please try again later.'**
   String get errorModelUnavailable;
+
+  /// Error message when a file, a text or a recording did not reach the server in time because the connection is slow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending took too long. Please try again.'**
+  String get errorUploadTimeout;
 
   /// Reason of a failed entry in the timeline and the entry view: no readable document on the photo or in the file.
   ///
@@ -3325,6 +3325,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{fileName}: already uploaded, failed – try again in the timeline'**
   String uploadNoticeDuplicateFailed(String fileName);
+
+  /// Upload page, a line on the card of the files being sent: files were waiting on the phone to be sent, but the list that names them cannot be read any more, so they were deleted without being sent. Their names are not known.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The list of waiting files was damaged. 1 file wasn\'t sent. Please choose it again.} other{The list of waiting files was damaged. {count} files weren\'t sent. Please choose them again.}}'**
+  String uploadNoticeListLost(int count);
 
   /// Upload page, voice note: one line below the running time while the microphone records. The 5 is the fixed limit of a recording (maxRecordingSeconds in the code); a test checks it. Keep the middle dot or use the separator usual in your language.
   ///

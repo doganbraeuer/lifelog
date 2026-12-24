@@ -262,6 +262,42 @@ void main() {
       });
     });
 
+    for (final width in [360.0, 320.0]) {
+      for (final scale in [1.0, 1.3, 2.0, 3.0]) {
+        testWidgets('${l.localeName}, $width dp, font size $scale: '
+            '„Verwerfen“ and „Speichern“ in full, as wide as each other', (
+          tester,
+        ) async {
+          useSmallPhone(tester, scale, width: width);
+          await showEntry(tester, l, labReportId, review: true);
+          expect(tester.takeException(), isNull);
+
+          final discard = tester.getRect(
+            find.byKey(const Key('reviewDiscard')),
+          );
+          final save = tester.getRect(find.byKey(const Key('reviewSave')));
+          expect(save.width, discard.width);
+          for (final label in [l.entryDiscard, l.commonSave]) {
+            final text = tester.renderObject<RenderParagraph>(find.text(label));
+            expect(text.didExceedMaxLines, isFalse, reason: label);
+            expect(
+              text.size.height,
+              text.getMaxIntrinsicHeight(double.infinity),
+              reason: '$label on one line',
+            );
+          }
+          if (scale == 1.0) {
+            expect(save.top, discard.top, reason: 'side by side');
+            expect(save.left, greaterThan(discard.right));
+          }
+          if (scale == 3.0) {
+            expect(save.top, greaterThan(discard.bottom), reason: 'below');
+            expect(save.left, discard.left);
+          }
+        });
+      }
+    }
+
     for (final scale in [1.0, 1.3, 2.0, 3.0]) {
       testWidgets('${l.localeName}, font size $scale: both buttons of „Alle '
           'prüfen“ in full, as wide as each other', (tester) async {

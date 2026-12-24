@@ -247,8 +247,10 @@ verwenden.“; the consent allows real documents.)
   and `file_picker` (only `.pdf`). Files over 10 MB are rejected before
   uploading. Like the backend, the app recognizes the type from the first
   bytes (`api/mime_type.dart`): JPEG, PNG, HEIC, WebP (`RIFF` … `WEBP`) and
-  PDF. `POST /api/v1/entries` as multipart with `file` and `module`, HTTP
-  timeout 90 s.
+  PDF. `POST /api/v1/entries` as multipart with `file` and `module`. On a
+  slow connection the app goes on as long as something goes out; when it
+  gives up, it ends the request before it sends the file again
+  ([time limits](#time-limits)).
 - **Backend** ([API.md 3.1](API.md#31-upload-and-extract-a-file-or-text)):
   1. Check size (10 MB) and type from the content, not the file name: JPEG,
      PNG, HEIC, WebP, PDF.
@@ -436,9 +438,10 @@ opens:
   länger als 5 Minuten. Bitte kürzer sprechen oder aufteilen.“ The
   recording is deleted, as a second try would fail the same way, and the
   field comes back.
-- Temporary errors (no connection, server error, speech recognition not
-  reachable, unexpected answer): the message plus „Erneut versuchen“, which
-  sends the same recording again without speaking again, and „Verwerfen“.
+- Temporary errors (no connection, sending took too long, server error,
+  speech recognition not reachable, unexpected answer): the message plus
+  „Erneut versuchen“, which sends the same recording again without speaking
+  again, and „Verwerfen“.
 - The phone cannot start or save the recording (`RECORDING_FAILED`): „Die
   Aufnahme konnte nicht gestartet werden. Bitte noch einmal versuchen.“ or
   „Die Aufnahme konnte nicht gespeichert werden. Bitte noch einmal
@@ -459,8 +462,9 @@ after about 3 seconds; what was said is not evaluated.
   The answer is only the text (`text`, `durationSeconds`, `language` `de`,
   `engine`). **Nothing is stored**: no entry, no recording, no duplicate
   check. The app then sends the (edited) text with `POST /entries` and
-  `text`, and deletes the local recording. The app needs an HTTP timeout of
-  at least 130 s for this call.
+  `text`, and deletes the local recording. The app waits at least 130 s for
+  the answer, counted from the end of sending
+  ([time limits](#time-limits)).
 - **Formats:** M4A/MP4 (AAC, what iOS and the Flutter package `record`
   produce), 3GP, AMR, WAV, OGG, WebM, MP3, FLAC, recognized from the
   content. Recommended for the app: `record` with AAC-LC, mono, 16 kHz,
@@ -884,7 +888,8 @@ Tab „Zeitleiste“ (first tab of a module).
   the date in larger type („ohne Datum“ if none; a date from the import
   day with the time of the import). Tap a row to open the
   [entry](#11-entry).
-- The title bars of the module's pages have the light module color.
+- The title bars of the module's pages have the light module color. A fixed
+  title gets smaller instead of being cut off, here and on every other page.
 - Sort menu: „Nach Dokumentdatum“ or „Nach Importdatum“. With the import
   date, the row also shows „Importiert: …“.
 - The order button switches between „Neueste zuerst“ and „Älteste zuerst“.
@@ -1629,7 +1634,12 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
   heute erledigt“.
 - In the reminder: „Ja“ and „Nein“ send the log without opening the app;
   the reminder disappears once it worked. „Andere Menge“, or a tap on the
-  reminder itself, opens the app at the occurrence.
+  reminder itself, opens the app at the occurrence. An entry, an original
+  or a detail that is open closes for it; a dialog, a sheet and the form of
+  a routine stay open, because something typed could be lost, and the
+  occurrence is there after closing them. An entry or a routine that is
+  just being saved stays open too, so that its message appears and the
+  lists show the change.
 - If the occurrence was logged already (e.g. on another device): „Dieser
   Termin ist schon eingetragen.“ as information, not as an error.
 
@@ -1640,10 +1650,12 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
   05.01.2027“).
 - „Fortschritt“ for „heute“, „Woche“ and, with an end date, the day of the
   period („Tag 6 von 14“). A line without an occurrence and without anything
-  done is left out, and the whole section if no line is left.
+  done is left out, and the whole section if no line is left. From the
+  start on, the day of the period stays, also when the whole period is
+  paused.
 - „Termine heute“ with „Eintragen“ or „Zurücknehmen“; „Nächste Termine“ (up
   to 3 on the six days after today; if there are none: „Bis 10.11.2026
-  gibt es keinen weiteren Termin.“).
+  gibt es keinen weiteren Termin.“, also in the list).
 - „Zusätzlich eintragen“ (routines with an amount): an extra amount
   without an occurrence, e.g. an extra glass; it counts for the amount,
   not as an occurrence.
@@ -1994,13 +2006,21 @@ reports `speech` separately, without any model call.
 | Where | Limit |
 |---|---|
 | Server: reading a request / writing a response | 60 s / 150 s |
+| Server: receiving the form of an upload, a text import or a transcription | 5 min |
 | Reading with Gemini (incl. fallback reserve) | 50 s |
 | Answering a question | 45 s |
 | OCR of the original | 30 s |
 | Transcription | 120 s |
 | Delete | 30 s |
-| App: list, entry, correction / question, file / upload | 20 s / 60 s / 90 s |
-| App: transcription (required by API.md) | at least 130 s |
+| App: list, entry, correction / question, file | 20 s / 60 s |
+| App: text import, sending and answer together | 90 s |
+| App: sending an upload or a recording | 90 s without progress |
+| App: answer to an upload / a transcription, after sending | 150 s / 190 s |
+| App: upload / transcription in all | 5 min for sending plus the time for the answer |
+
+The API asks the app to wait at least 90 s for an upload and 130 s for a
+transcription. The app adds 60 s, because the phone takes the last part of
+a file before it has sent it.
 
 ### In the app
 

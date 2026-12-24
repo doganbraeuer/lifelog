@@ -728,7 +728,7 @@
   },
   "routineComingUpNone": "Nothing else is due up to {date}.",
   "@routineComingUpNone": {
-    "description": "Text below routineComingUp if there are none.",
+    "description": "Text below routineComingUp if there are none. Also in the routines list, below the name of a routine that is active but not due soon.",
     "placeholders": {
       "date": {
         "type": "String",
@@ -1159,10 +1159,6 @@
       }
     }
   },
-  "routinesNothingSoon": "Nothing due in the next 7 days",
-  "@routinesNothingSoon": {
-    "description": "Routines list, below the name of a routine that is active but not due soon."
-  },
   "reminderText": "{time} – done?",
   "@reminderText": {
     "description": "Notification that reminds of a routine: the text below the routine's name. The buttons routineYes and routineNo answer the question. Short, one line.",
@@ -1366,6 +1362,10 @@
   "errorModelUnavailable": "This service isn't available right now. Please try again later.",
   "@errorModelUnavailable": {
     "description": "Error message when text recognition, search or speech recognition of the server is not available for the moment."
+  },
+  "errorUploadTimeout": "Sending took too long. Please try again.",
+  "@errorUploadTimeout": {
+    "description": "Error message when a file, a text or a recording did not reach the server in time because the connection is slow."
   },
   "errorEntryUnreadable": "No readable document found. Try a sharper photo.",
   "@errorEntryUnreadable": {
@@ -3211,6 +3211,17 @@
         "type": "String",
         "description": "The name of the file as on the phone, never translated.",
         "example": "lab_report.pdf"
+      }
+    }
+  },
+  "uploadNoticeListLost": "{count, plural, =1{The list of waiting files was damaged. 1 file wasn't sent. Please choose it again.} other{The list of waiting files was damaged. {count} files weren't sent. Please choose them again.}}",
+  "@uploadNoticeListLost": {
+    "description": "Upload page, a line on the card of the files being sent: files were waiting on the phone to be sent, but the list that names them cannot be read any more, so they were deleted without being sent. Their names are not known.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "How many files were waiting, 1 or more.",
+        "example": "2"
       }
     }
   },

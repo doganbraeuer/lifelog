@@ -5,6 +5,7 @@ import '../l10n/error_texts.dart';
 import '../l10n/l10n.dart';
 import '../session/consent_text.dart';
 import '../session/session_controller.dart';
+import '../widgets/navigation.dart';
 
 /// The consent notice (version [consentVersion]).
 ///
@@ -47,7 +48,7 @@ class _ConsentScreenState extends State<ConsentScreen> {
     final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: Text(
+        title: FixedTitle(
           widget.readOnly ? l10n.consentPrivacyNotice : l10n.consentTitle,
         ),
         automaticallyImplyLeading: widget.readOnly,

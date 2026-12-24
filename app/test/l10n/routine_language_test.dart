@@ -222,7 +222,7 @@ void main() {
       });
       await createRoutine(mock, 'Fridays', weekly(1, 'fri'));
       await createRoutine(mock, 'Tomorrow', weekly(1, 'thu'));
-      // Every 4 weeks from Monday, October 26: not in the next 7 days.
+      // Every 4 weeks from Monday, October 26: not up to November 10.
       await createRoutine(mock, 'Rarely', {
         ...weekly(4, 'mon'),
         'startDate': '2026-10-26',
@@ -238,7 +238,8 @@ void main() {
         'Ended on Oct 10, 2026\nDaily at 08:00',
         'Next: Fri, Nov 6, 07:00\nWeekly on Fri at 07:00',
         'Next: tomorrow, 07:00\nWeekly on Thu at 07:00',
-        'Nothing due in the next 7 days\nEvery 4 weeks on Mon at 07:00',
+        'Nothing else is due up to Nov 10, 2026.\n'
+            'Every 4 weeks on Mon at 07:00',
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }

@@ -95,7 +95,15 @@ class EntryScreen extends StatefulWidget {
 class _EntryScreenState extends State<EntryScreen> {
   Entry? _entry;
   ApiException? _error;
-  var _saving = false;
+
+  /// A change of the entry is on its way. A tap on a reminder leaves the
+  /// page open until its answer is here.
+  bool get _saving => _savingNow;
+  var _savingNow = false;
+  set _saving(bool saving) {
+    _savingNow = saving;
+    setPageSaving(context, saving);
+  }
 
   /// Original file (only loaded for images). Created once, so that the
   /// image is not loaded again on every correction.
@@ -372,7 +380,6 @@ class _EntryScreenState extends State<EntryScreen> {
     );
     if (confirmed != true || !mounted) return;
 
-    final navigator = Navigator.of(context);
     final message = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     setState(() => _saving = true);
@@ -380,7 +387,7 @@ class _EntryScreenState extends State<EntryScreen> {
       await widget.api.deleteEntry(widget.entryId);
       if (!mounted) return;
       widget.onChanged?.call();
-      navigator.pop();
+      closePage(context);
       HapticFeedback.lightImpact();
       message.showSnackBar(SnackBar(content: Text(l10n.entryMessageDeleted)));
     } on ApiException catch (error) {
@@ -399,7 +406,6 @@ class _EntryScreenState extends State<EntryScreen> {
   /// user has just seen the values. If that fails, it is saved anyway and a
   /// message says so.
   Future<void> _keep() async {
-    final navigator = Navigator.of(context);
     final message = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     String? reviewFailed;
@@ -414,7 +420,7 @@ class _EntryScreenState extends State<EntryScreen> {
       }
       if (!mounted) return;
     }
-    navigator.pop();
+    closePage(context);
     HapticFeedback.lightImpact();
     message.showSnackBar(
       SnackBar(
@@ -431,7 +437,6 @@ class _EntryScreenState extends State<EntryScreen> {
   /// without asking again (the button says what it does, and the entry
   /// was created a moment ago).
   Future<void> _discard() async {
-    final navigator = Navigator.of(context);
     final message = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
     setState(() => _saving = true);
@@ -439,7 +444,7 @@ class _EntryScreenState extends State<EntryScreen> {
       await widget.api.deleteEntry(widget.entryId);
       if (!mounted) return;
       widget.onChanged?.call();
-      navigator.pop();
+      closePage(context);
       HapticFeedback.lightImpact();
       message.showSnackBar(SnackBar(content: Text(l10n.entryMessageDiscarded)));
     } on ApiException catch (error) {
@@ -636,49 +641,27 @@ class _EntryScreenState extends State<EntryScreen> {
     ),
   );
 
-  /// Fixed bar of the review: „Verwerfen“ and „Speichern“.
-  Widget _reviewBar(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const Key('reviewDiscard'),
-                  onPressed: _saving ? null : _discard,
-                  icon: const Icon(Icons.delete_outline),
-                  label: Text(
-                    context.l10n.entryDiscard,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Same width for both: with 1:2 „Verwerfen“ was cut off on
-              // a Pixel 9 (2026-11-22).
-              Expanded(
-                child: FilledButton.icon(
-                  key: const Key('reviewSave'),
-                  onPressed: _saving ? null : _keep,
-                  icon: const Icon(Icons.check),
-                  label: Text(
-                    context.l10n.commonSave,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ],
-          ),
+  /// Fixed bar of the review: „Verwerfen“ and „Speichern“, like the bar of
+  /// „Alle prüfen“.
+  Widget _reviewBar(BuildContext context) => _bottomBar(
+    context,
+    EqualButtons(
+      children: [
+        OutlinedButton.icon(
+          key: const Key('reviewDiscard'),
+          onPressed: _saving ? null : _discard,
+          icon: const Icon(Icons.delete_outline),
+          label: Text(context.l10n.entryDiscard),
         ),
-      ),
-    );
-  }
+        FilledButton.icon(
+          key: const Key('reviewSave'),
+          onPressed: _saving ? null : _keep,
+          icon: const Icon(Icons.check),
+          label: Text(context.l10n.commonSave),
+        ),
+      ],
+    ),
+  );
 
   Widget _content(BuildContext context) {
     final error = _error;

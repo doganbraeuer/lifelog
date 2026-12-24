@@ -19,6 +19,10 @@ abstract final class ErrorCode {
   static const extractionFailed = 'EXTRACTION_FAILED';
   static const modelUnavailable = 'MODEL_UNAVAILABLE';
 
+  /// Upload and transcription (3.1, 3.9): the form did not arrive within
+  /// 5 minutes. Nothing was stored; sending it again can work.
+  static const uploadTimeout = 'UPLOAD_TIMEOUT';
+
   // Background uploads (section 2 "Processing status and review"):
   /// The entry is still being read or reading it failed, so it cannot be
   /// corrected or marked as reviewed; see [ApiException.entryStatus].

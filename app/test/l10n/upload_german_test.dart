@@ -175,6 +175,19 @@ void main() {
         'erneut versuchen',
       );
     });
+
+    test('a damaged list of waiting files, with their number', () {
+      expect(
+        const QueueNotice.listLost(1).textIn(de),
+        'Die Liste der wartenden Dateien war beschädigt. 1 Datei wurde nicht '
+        'gesendet. Bitte noch einmal auswählen.',
+      );
+      expect(
+        const QueueNotice.listLost(3).textIn(de),
+        'Die Liste der wartenden Dateien war beschädigt. 3 Dateien wurden '
+        'nicht gesendet. Bitte noch einmal auswählen.',
+      );
+    });
   });
 
   group('voice note', () {

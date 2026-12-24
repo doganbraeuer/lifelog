@@ -94,6 +94,7 @@ const _namedFor = {
 /// of a notification channel and the title of a notification button.
 const _positionalFor = {
   'Text': {0},
+  'FixedTitle': {0},
   'SelectableText': {0},
   'SemanticsService.announce': {0},
   'AndroidNotificationChannel': {1},
