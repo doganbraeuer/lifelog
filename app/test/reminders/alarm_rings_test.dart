@@ -3,9 +3,11 @@
 // one reminder to answer, and nothing lost if the phone may not ring. With
 // the real `PluginReminders`; test/android_notifications.dart plays Android.
 import 'dart:async';
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifelog/api/mock_api_client.dart';
 import 'package:lifelog/model/plain_date.dart';
@@ -14,17 +16,27 @@ import 'package:lifelog/platform/reminders.dart';
 import 'package:lifelog/reminders/reminder_action.dart';
 import 'package:lifelog/reminders/reminder_plan.dart';
 import 'package:lifelog/reminders/replan_reminders.dart';
+import 'package:lifelog/reminders/routine_sync.dart';
+import 'package:lifelog/session/session_controller.dart';
 import 'package:lifelog/session/session_store.dart';
 
 import '../android_notifications.dart';
 import '../helpers.dart';
 
-/// The occurrences wait for [list], as on a slow network.
+/// A log waits for [gate], and the occurrences for [list], as on a slow
+/// network.
 class _Backend extends MockApiClient {
   _Backend(DateTime Function() clock)
     : super(withSampleData: false, delay: Duration.zero, clock: clock);
 
+  Completer<void>? gate;
   Completer<void>? list;
+
+  @override
+  Future<RoutineLog> addRoutineLog(String id, NewRoutineLog log) async {
+    await gate?.future;
+    return super.addRoutineLog(id, log);
+  }
 
   @override
   Future<OccurrenceList> listOccurrences({
@@ -34,6 +46,13 @@ class _Backend extends MockApiClient {
   }) async {
     await list?.future;
     return super.listOccurrences(module: module, from: from, to: to);
+  }
+}
+
+/// The app's code runs on until it waits for something from outside.
+Future<void> settle() async {
+  for (var i = 0; i < 60; i++) {
+    await Future<void>.delayed(Duration.zero);
   }
 }
 
@@ -971,5 +990,158 @@ void main() {
       expect(android.pending, isEmpty);
       expect(android.shown, hasLength(1));
     });
+  });
+
+  group('at the same moment', () {
+    NotificationResponse response(int id, String? payload, [String? action]) =>
+        NotificationResponse(
+          notificationResponseType: action == null
+              ? NotificationResponseType.notificationDismissed
+              : NotificationResponseType.selectedNotificationAction,
+          id: id,
+          actionId: action,
+          payload: payload,
+        );
+
+    /// The ring of 08:00 ends in the moment in which [action] was tapped on
+    /// it, in 40 orders of what happens on the phone.
+    Future<void> eachOrder(
+      String action,
+      void Function(int seed) check, {
+      bool online = false,
+    }) async {
+      final inBackground = android.inBackground;
+      for (var seed = 0; seed < 40; seed++) {
+        final random = Random(seed);
+        android = AndroidNotifications()..inBackground = inBackground;
+        now = start;
+        final vitamin = await routine();
+        await replan();
+        await passTo(eight(0, 59));
+        final id = android.shown.single;
+        final payload = android.payloadOf(id);
+        await reminders.cancel(id);
+        mock.simulateError = !online;
+        android.turns = () => random.nextInt(6);
+        final both = [response(id, payload), response(id, payload, action)];
+        if (seed.isOdd) both.insert(0, both.removeLast());
+        await Future.wait([for (final r in both) inBackground!(r)]);
+        android.turns = null;
+        mock.simulateError = false;
+        check(seed);
+        await mock.deleteRoutine(vitamin.id);
+      }
+    }
+
+    test('a ring ends and „Ja“ without network: one silent reminder', () async {
+      await eachOrder(reminderActionDone, (seed) {
+        expect(android.shownTexts, [text], reason: 'order $seed');
+        expect(android.pending, hasLength(1), reason: 'the planned silent one');
+      });
+    });
+
+    test('a ring ends and „Ja“: nothing stays', () async {
+      await eachOrder(online: true, reminderActionDone, (seed) {
+        expect(android.shown, isEmpty, reason: 'order $seed');
+        expect(android.pending, isEmpty, reason: 'order $seed');
+      });
+    });
+
+    test('a ring ends and „In 10 Minuten“: the alarm starts again', () async {
+      await eachOrder(reminderActionSnooze, (seed) {
+        expect(android.shown, isEmpty, reason: 'order $seed');
+        expect(android.pending, hasLength(4), reason: 'order $seed');
+      });
+    });
+
+    test('an answer that waits for the network holds nothing up', () async {
+      await routine();
+      final iron = await routine(name: 'Eisen');
+      await replan();
+      await passTo(eight(0, 30));
+      expect(android.shown, hasLength(2));
+      final gate = mock.gate = Completer();
+      final answer = android.tapButton(idsOf(iron).first, reminderActionDone);
+      await settle();
+      await passTo(eight(1));
+      expect(android.ringing, isFalse);
+      expect(android.shown, hasLength(2), reason: 'both silent now');
+      gate.complete();
+      await answer;
+      expect(android.shownTexts, [text]);
+    });
+
+    test('a ring ends and the logout in the app, which does not wait for the '
+        'background: nothing stays', () async {
+      final inBackground = android.inBackground;
+      for (var seed = 0; seed < 60; seed++) {
+        final random = Random(seed);
+        android = AndroidNotifications()..inBackground = inBackground;
+        now = start;
+        final vitamin = await routine();
+        await replan();
+        await passTo(eight(0, 59));
+        final id = android.shown.single;
+        final payload = android.payloadOf(id);
+        android.turns = () => random.nextInt(4);
+        final ended = inBackground!(response(id, payload));
+        for (var i = random.nextInt(12); i > 0; i--) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        await Future.wait([ended, reminders.clear()]);
+        android.turns = null;
+        expect(android.shown, isEmpty, reason: 'order $seed');
+        expect(android.pending, isEmpty, reason: 'order $seed');
+        await mock.deleteRoutine(vitamin.id);
+      }
+    });
+
+    test(
+      'a tap on a ring and the logout: nothing stays, in any order',
+      () async {
+        for (var seed = 0; seed < 60; seed++) {
+          final random = Random(seed);
+          android = AndroidNotifications()..inBackground = android.inBackground;
+          now = start;
+          final vitamin = await routine();
+          await replan();
+          await passTo(eight(0, 30));
+          final sync = RoutineSync(
+            session: SessionController(
+              api: mock,
+              store: FakeSessionStore(),
+              localData: FakeLocalData(),
+            ),
+            deviceTimeZone: FakeDeviceTimeZone(),
+            reminders: reminders,
+            texts: () => de,
+            modules: const ['health'],
+          );
+          final response = android.tap(android.shown.single);
+          android.turns = () => random.nextInt(4);
+          void tap() => sync.handleTap(
+            ReminderTap.fromPayload(
+              response.payload,
+              notificationId: response.id,
+            )!,
+          );
+          if (seed.isEven) tap();
+          for (var i = random.nextInt(12); i > 0; i--) {
+            await Future<void>.delayed(Duration.zero);
+          }
+          final logout = sync.clear();
+          if (seed.isOdd) tap();
+          await logout;
+          final before = android.history.length;
+          await settle();
+          android.turns = null;
+          expect(android.history, hasLength(before), reason: 'order $seed');
+          expect(android.shown, isEmpty, reason: 'order $seed');
+          expect(android.pending, isEmpty, reason: 'order $seed');
+          await mock.deleteRoutine(vitamin.id);
+          sync.dispose();
+        }
+      },
+    );
   });
 }

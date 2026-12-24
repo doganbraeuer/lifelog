@@ -216,7 +216,7 @@ class RoutineSync extends ChangeNotifier {
   /// alarm keeps a silent one until it is answered.
   Future<void> _keepOne(ReminderTap tap) async {
     try {
-      await keepOneReminder(reminders, tap);
+      await reminders.inTurn(() => keepOneReminder(reminders, tap));
     } on Exception {
       // The next one still planned comes.
     }
@@ -224,11 +224,12 @@ class RoutineSync extends ChangeNotifier {
 
   /// The reminders of an occurrence that was just logged in the app, also
   /// the rings still to come.
-  Future<void> cancelReminderOf(String routineId, DateTime dueAt) async {
-    for (final id in reminderIdsOf(occurrenceKey(routineId, dueAt))) {
-      await reminders.cancel(id);
-    }
-  }
+  Future<void> cancelReminderOf(String routineId, DateTime dueAt) =>
+      reminders.inTurn(() async {
+        for (final id in reminderIdsOf(occurrenceKey(routineId, dueAt))) {
+          await reminders.cancel(id);
+        }
+      });
 
   /// Shows the reminder of an open occurrence of today at once (debug only,
   /// see [reminderForToday]). Loads the occurrences itself, so the day is
@@ -264,7 +265,8 @@ class RoutineSync extends ChangeNotifier {
   /// A refresh under way is waited for first: otherwise its plan could go
   /// on after the reminders were removed, and the previous user's reminders
   /// would stay. A run queued after it plans nothing, because the session
-  /// is no longer ready.
+  /// is no longer ready. A reminder that is just being shown is waited for
+  /// too ([Reminders.inTurn]).
   Future<void> clear() async {
     pendingTap.value = null;
     if (_running case final running?) {
@@ -279,7 +281,7 @@ class RoutineSync extends ChangeNotifier {
     _permission = null;
     _alarmState = null;
     pendingTap.value = null;
-    await reminders.clear();
+    await reminders.inTurn(reminders.clear);
   }
 
   @override

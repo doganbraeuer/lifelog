@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:collection';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -24,6 +27,16 @@ enum AlarmState {
 /// Local reminders on the phone (docs/API.md 3.16, "Reminders in the app").
 /// Behind an interface so that tests can use a fake.
 abstract interface class Reminders {
+  /// Runs [steps] when those given before have finished. Whatever reads what
+  /// is planned or shown and then changes it goes through here: a ring that
+  /// ends, a button, a new plan and the logout can come at the same moment.
+  ///
+  /// Never the network in [steps], which would hold up the others, and never
+  /// [inTurn] again, which would wait for itself. It holds for one isolate:
+  /// the buttons in the background and the app do not wait for each other,
+  /// but the app plans anew after them.
+  Future<T> inTurn<T>(Future<T> Function() steps);
+
   /// Registers what happens when the user taps a reminder or a button.
   Future<void> initialize({required void Function(ReminderTap) onTap});
 
@@ -135,6 +148,16 @@ class PluginReminders implements Reminders {
   }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
+
+  /// Static: the background creates a [PluginReminders] for every button.
+  static var _turns = _Turns();
+
+  /// A test can end in the middle of a turn, which then never does.
+  @visibleForTesting
+  static void resetTurns() => _turns = _Turns();
+
+  @override
+  Future<T> inTurn<T>(Future<T> Function() steps) => _turns.run(steps);
 
   /// The app's texts in the language it uses right now.
   final AppLocalizations Function() texts;
@@ -421,6 +444,31 @@ class PluginReminders implements Reminders {
       notificationDetails: _details(l, reminder),
       payload: reminder.payload,
     );
+  }
+}
+
+/// See [Reminders.inTurn]. With a flag instead of a chain of futures: after a
+/// widget test its fake clock would hold back every later one.
+class _Turns {
+  var _busy = false;
+  final _waiting = Queue<Completer<void>>();
+
+  Future<T> run<T>(Future<T> Function() steps) async {
+    if (_busy) {
+      final turn = Completer<void>();
+      _waiting.add(turn);
+      await turn.future;
+    }
+    _busy = true;
+    try {
+      return await steps();
+    } finally {
+      if (_waiting.isEmpty) {
+        _busy = false;
+      } else {
+        _waiting.removeFirst().complete();
+      }
+    }
   }
 }
 

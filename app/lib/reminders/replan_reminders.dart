@@ -137,25 +137,29 @@ Future<Map<int, String>?> replanReminders({
     return true;
   }
 
-  if (proceed != null && !proceed()) return null;
-  final now = clock();
-  final canRing =
-      withAlarm.isNotEmpty &&
-      !isIOS &&
-      await reminders.alarmState() == AlarmState.ready;
-  if (!await replan(now, canRing: canRing)) await replan(now, canRing: false);
-  await reminders.planOpenApp(
-    lastDay == null
-        ? null
-        : openAppAt(
-            occurrences: occurrences,
-            routines: routines,
-            lastDay: lastDay,
-            now: now,
-          ),
-  );
-  return {
-    for (final o in occurrences)
-      for (final id in idsOf(o)) id: o.routineId,
-  };
+  return reminders.inTurn(() async {
+    if (proceed != null && !proceed()) return null;
+    final now = clock();
+    final canRing =
+        withAlarm.isNotEmpty &&
+        !isIOS &&
+        await reminders.alarmState() == AlarmState.ready;
+    if (!await replan(now, canRing: canRing)) {
+      await replan(now, canRing: false);
+    }
+    await reminders.planOpenApp(
+      lastDay == null
+          ? null
+          : openAppAt(
+              occurrences: occurrences,
+              routines: routines,
+              lastDay: lastDay,
+              now: now,
+            ),
+    );
+    return {
+      for (final o in occurrences)
+        for (final id in idsOf(o)) id: o.routineId,
+    };
+  });
 }

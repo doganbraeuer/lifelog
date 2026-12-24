@@ -11,6 +11,9 @@ import 'reminder_plan.dart';
 // place, and after the last ring the ID of the planned silent one. (Two
 // reminders at once would become a group, whose buttons Android hides on the
 // lock screen until the group is opened.)
+//
+// Each of these functions reads the phone's list and then changes it, so
+// they run in turn with everything else that does ([Reminders.inTurn]).
 
 /// Shows the silent reminder of an alarm's occurrence, unless one of its
 /// reminders is shown already. Nothing is planned for it any more once it
@@ -25,6 +28,10 @@ Future<void> keepOneReminder(Reminders reminders, ReminderTap tap) async {
   final next = await _nextAfter(reminders, tap);
   if (next == null || next.tap?.snoozedTo != tap.snoozedTo) return;
   await reminders.showNow(_silent(tap, next.id, next.title, next.body));
+  // A logout or an answer in the app does not wait for the background.
+  if (await _nextAfter(reminders, tap) == null) {
+    await reminders.cancel(next.id);
+  }
 }
 
 /// The planned reminder of the same occurrence that comes next after [tap].

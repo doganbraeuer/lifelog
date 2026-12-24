@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lifelog/platform/reminders.dart';
 import 'package:lifelog/reminders/reminder_plan.dart';
 
 /// Android's side of the package flutter_local_notifications: the list of
@@ -16,6 +17,7 @@ import 'package:lifelog/reminders/reminder_plan.dart';
 class AndroidNotifications {
   AndroidNotifications() {
     AndroidFlutterLocalNotificationsPlugin.registerWith();
+    PluginReminders.resetTurns();
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(_channel, _answer);

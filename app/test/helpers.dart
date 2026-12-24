@@ -131,6 +131,9 @@ class FakeReminders implements Reminders {
   /// which [permissionAnswer] follows it.
   ReminderPermission? requestAnswer;
 
+  @override
+  Future<T> inTurn<T>(Future<T> Function() steps) => steps();
+
   void Function(ReminderTap)? onTap;
   ReminderTap? launchedBy;
 

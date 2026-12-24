@@ -65,7 +65,7 @@ Future<bool> logFromReminderButton(
   if (status == null) return false;
   if (tap.kind != ReminderKind.normal) {
     try {
-      await stopRinging(reminders, tap);
+      await reminders.inTurn(() => stopRinging(reminders, tap));
     } on Exception {
       // Sending the answer matters more.
     }
@@ -86,12 +86,14 @@ Future<bool> logFromReminderButton(
       // Only the code would be worth logging; nothing of the routine.
       return false;
     }
-    for (final id in {
-      ?tap.notificationId,
-      if (tap.kind != ReminderKind.normal) ...reminderIdsOf(tap.key),
-    }) {
-      await reminders.cancel(id);
-    }
+    await reminders.inTurn(() async {
+      for (final id in {
+        ?tap.notificationId,
+        if (tap.kind != ReminderKind.normal) ...reminderIdsOf(tap.key),
+      }) {
+        await reminders.cancel(id);
+      }
+    });
     try {
       await replanReminders(
         api: api,
@@ -167,7 +169,8 @@ Future<void> ringEnded(
     store: displayStore,
     deviceLocales: deviceLocales,
   );
-  await keepOneReminder(createReminders(appLocalizationsFor(locale)), tap);
+  final reminders = createReminders(appLocalizationsFor(locale));
+  await reminders.inTurn(() => keepOneReminder(reminders, tap));
 }
 
 /// „In 10 Minuten“ on the reminder of an alarm ([snoozeAlarm]), in the
@@ -183,11 +186,8 @@ Future<void> snoozeInBackground(
     store: displayStore,
     deviceLocales: deviceLocales,
   );
-  await snoozeAlarm(
-    createReminders(appLocalizationsFor(locale)),
-    tap,
-    now: now,
-  );
+  final reminders = createReminders(appLocalizationsFor(locale));
+  await reminders.inTurn(() => snoozeAlarm(reminders, tap, now: now));
 }
 
 /// Entry point of the reminder buttons in the background, and of a ring that
