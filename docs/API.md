@@ -72,9 +72,9 @@ account has a start password and `mustChangePassword: true`.
   the two public ones can therefore also answer `401` and `403`; the error
   tables of the endpoints do not repeat this.
 - The token is an opaque string of 43 characters; the app does not
-  interpret it. It is valid for 30 days from the login (`expiresAt`) and is
-  not extended by using it. After that, or after any `401`, the app asks
-  for a new login.
+  interpret it. It is valid for 180 days from the login (`expiresAt`; since
+  2026-12-25, before 30 days) and is not extended by using it. After that,
+  or after any `401`, the app asks for a new login.
 - The client gets the token exactly once, in the login response. The
   backend stores only its SHA-256 hash, never the token itself. The app
   keeps the token like a password. On the server on the internet, requests
@@ -278,7 +278,7 @@ language:
 | 404 | `ROUTINE_LOG_NOT_FOUND` | (since 2026-11-23) No log with this ID in this routine, or it belongs to another user. `message`: „Diesen Verlaufseintrag gibt es nicht.“ |
 | 404 | `ROUTINE_SUGGESTION_NOT_FOUND` | (proposal, stage 2) No suggestion with this ID on the entry, e.g. already confirmed or rejected; `details.suggestionId`. `message`: „Diesen Vorschlag gibt es nicht mehr.“ |
 | 405 | `METHOD_NOT_ALLOWED` | (since 2026-12-22) The path exists, but not with this method; the header `Allow` names the possible ones. `message`: „Diese Methode ist hier nicht möglich.“ |
-| 409 | `DUPLICATE` | Exactly this file (or exactly this text) was already uploaded by the same user |
+| 409 | `DUPLICATE` | Exactly this file (or, on the same day, exactly this text) was already uploaded by the same user |
 | 409 | `ROUTINE_LOG_EXISTS` | (since 2026-11-23) The occurrence already has a log; `details.logId`. `message`: „Dieser Termin ist schon eingetragen.“ |
 | 409 | `ROUTINE_NAME_TAKEN` | (since 2026-11-23) The user already has a routine with this name in the module; `details.routineId`. `message`: „Eine Routine mit diesem Namen gibt es schon.“ |
 | 409 | `ROUTINE_LIMIT_REACHED` | (since 2026-11-23) Too many routines, pauses or logs (3.16); `details.limit` (`routines`, `pauses`, `logs`) and `details.max`. `message` e.g.: „Du hast schon 50 Routinen. Lösche eine, bevor du eine neue anlegst.“ |
@@ -455,7 +455,7 @@ return an entry:
 |---|---|---|
 | `id` | String | Stable ID within the entry (`f1`, `f2`, …). Assigned by the backend on upload, without gaps even if it drops incomplete facts (see 3.1). Facts are corrected via this ID. |
 | `name` | String | Label, e.g. `"Hämoglobin"` |
-| `value` | String | Always a string, exactly as on the document (`"14,2"`, `"<0,5"`, `"positiv"`). Nothing is lost by converting to numbers. |
+| `value` | String | Always a string, exactly as on the document (`"14,2"`, `"<0,5"`, `"positiv"`). Nothing is lost by converting to numbers. Since 2026-12-25 it can be `""`: the model named the fact but read no value for it. The app then shows „nicht erkannt“; the user can enter the value ([3.5](#35-correct-recognized-values)). |
 | `unit` | String, optional | Missing if the document names no unit |
 | `flag` | String, optional | The lab's own mark next to the value for "outside the reference range", exactly as printed (`"H"`, `"L"`, `"+"`, `"*"`, `"↑"`; at most 3 characters). Missing if none is printed. Never computed by the backend or the model (no assessment of values). The app shows it as „vom Labor als außerhalb des Referenzbereichs markiert“ with the fixed sentence „Besprich markierte Werte mit deiner Ärztin oder deinem Arzt.“ (since 2026-12-03, plan of 30.11., point H) |
 | `reference` | String, optional | Reference range as printed (`"12,0 - 16,0"`, `"< 35"`). Missing if none is printed. |
@@ -468,7 +468,7 @@ return an entry:
 | `fileName` | String | Name at upload. For a text import `text.txt`. |
 | `mimeType` | String | Detected by the backend from the content, not from the file extension. For a text import `text/plain; charset=utf-8`. |
 | `size` | Number | Size in bytes |
-| `sha256` | String | SHA-256 hash of the file content as a hex string (64 characters). Used for duplicate detection. |
+| `sha256` | String | SHA-256 hash as a hex string (64 characters), used only to find duplicates: of the file content; for a text import (since 2026-12-25) of the day of the import and the text ([3.1](#31-upload-and-extract-a-file-or-text), step 2), so it is not the hash of the file `text.txt`. |
 
 The file itself is not part of the JSON. The app loads it via
 `GET /entries/{id}/file`.
@@ -587,7 +587,8 @@ Which fields are checked:
   item in `fields` and does not count in `total`, so the app never shows it
   as "not found".
 - Every fact: its `value`, and its `unit` if it has one. A fact with a unit
-  only counts as `confirmed` if value and unit are both found.
+  only counts as `confirmed` if value and unit are both found. A fact whose
+  `value` is `""` (since 2026-12-25) is always `unconfirmed`.
 
 How the backend compares (deterministic, covered by tests; the same for
 all three sources):
@@ -704,17 +705,36 @@ all three sources):
    A number is the result as printed, compared after normalizing (case,
    a decimal comma counts as a point): `9 4 - 15` shows 9, so `94` is not
    confirmed there, nor `9470` in `94 70 - 100`; a value written
-   together with its unit counts (`Kalium 4,1mmol/l`). The `unit` (or a
-   common other spelling: `µg/l` = `ng/ml`, `G/l` = `x10^9/l` …) must be
-   in that row, before or after the value, not after a reference label;
-   if that part of the row holds several different units
-   (`HbA1c 5,4 % 36 mmol/mol`), right next to the value.
+   together with its unit counts (`Kalium 4,1mmol/l`).
+
+   A number counts as a whole (since 2026-12-25), never one part of it:
+   with its groups of three digits (`245 000`), a fraction (`1 1/2`,
+   `1 ½`), factors (`3 x 2`, `3 × 2`) and the second part of a ratio
+   (`1 : 160`), as long as these parts stand in one table cell, that is
+   with gaps of at most about two characters. `245 000 /µl` confirms
+   `245 000`, not `245`. The number of the next cell is another one, and so
+   is the lower bound of a range right after the result (`139 136 - 145`
+   shows 139).
+   Known limits: the right value stays unconfirmed if it is written in
+   another way than printed (`1:160` for `1 : 160`), or if two numbers of
+   three digits stand as close together as the parts of one. And because a
+   decimal comma counts as a point, `245.000` and `245,000` are the same
+   number here: each confirms the other, although the sign differs.
+
+   The `unit` (or a common other spelling: `µg/l` = `ng/ml`, `G/l` =
+   `x10^9/l` …) must be in that row, before or after the value, not after a
+   reference label; if that part of the row holds several different units
+   (`HbA1c 5,4 % 36 mmol/mol`), right next to the value. If another unit
+   stands right after the value, the value has that unit (since
+   2026-12-25): `Albumin 12 mg/l 18 mg/24h` does not confirm `12 mg/24h`.
 
    The lab's mark must fit too: a `flag` the model read must stand in the
    row after the name, and a letter mark (`H`, `L`, `*`, `!`, arrows) right
    after the value or its unit must have been read; otherwise the fact is
-   not confirmed. This does not count for a fact whose `value` or `unit`
-   the user corrected (since 2026-12-23): `flag` cannot be corrected
+   not confirmed. A small `l` or `h` that is the fact's `unit` is no mark
+   (since 2026-12-25: `1,8 l`, `24 h`); a capital letter is one (`5,4 L`).
+   The mark does not count for a fact whose `value` or `unit` the user
+   corrected (since 2026-12-23): `flag` cannot be corrected
    ([3.5](#35-correct-recognized-values)), so it would keep the right value
    unconfirmed. Everything else of this rule stays.
 
@@ -754,6 +774,12 @@ all three sources):
      The same result in several rows is no conflict (`Kalium 4,1mmol/l`
      and `Kalium 4,1 mmol/l`). Only then is the result compared with the
      fact's `value`.
+   - A heading or a comment is no row with a result (since 2026-12-25): if
+     the fact's `value` has a digit and the number of one of these rows
+     stands in a table cell of its own, a place where only words follow the
+     name in running text does not count: `Eisen und Vitamine` above
+     `Eisen   52 µg/dl`, `Ferritin erniedrigt` below the table. A word in a
+     cell of its own does (`HBs-Antigen   negativ`, see above).
 
    Name words are compared after normalizing (case, Unicode forms), and
    a hyphenated word in the document matches them (`LDL-Cholesterin` for
@@ -769,11 +795,14 @@ all three sources):
    decided from the positions: lines that overlap vertically and have a
    similar height form one row, read from left to right. Text layer and OCR
    often read a table column by column; this way `Hämoglobin`, `14,2` and
-   `g/dl` in one table row still count as one line. A short value without a unit (at
-   most 3 characters, e.g. `98`) only counts if the first word of the fact's
-   `name` is in the same line, so that an unrelated number elsewhere does
-   not confirm it. If a value appears several times, the match in the line
-   of the name comes first.
+   `g/dl` in one table row still count as one line. On a tilted photo or
+   scan the lines are compared as if the page stood straight (since
+   2026-12-25; the tilt is the middle one of the page's longer lines, and
+   needs at least three of them); `locations` stay as they are in the
+   photo. A short value without a unit (at most 3 characters, e.g. `98`)
+   only counts if the first word of the fact's `name` is in the same line,
+   so that an unrelated number elsewhere does not confirm it. If a value
+   appears several times, the match in the line of the name comes first.
 
 `unchecked` means: the entry could not be checked. The upload still
 succeeds; a failed check is never an HTTP error. `reason`:
@@ -1083,7 +1112,10 @@ value before it. Nor does it hold for a number whose sign the row leaves
 open (since 2026-12-23, `Basenüberschuss - 2 mmol/l` under
 [verification](#verification), rule 4): both models look at the same
 unclear dash, so the field stays `unconfirmed` and the entry needs a review
-(`not_found`), whether they read `2` or `-2`.
+(`not_found`), whether they read `2` or `-2`. And two models that both read
+no value for a fact have not read the same (since 2026-12-25): it stays
+`unconfirmed`. A fact that only the second model names, without a value, is
+no reason `more_values`.
 
 The second model reads only for users whose consent version
 (`consentVersion`, [3.15](#315-record-the-consent)) is a valid calendar date
@@ -1270,9 +1302,10 @@ For `text`:
   import (steps 4 and 5). This also applies to voice notes, which the app
   sends as text.
 - The backend stores the text as the original file: `fileName` `text.txt`,
-  `mimeType` `text/plain; charset=utf-8`, `size` and `sha256` over the UTF-8
-  bytes. Fetching (`GET …/file`), duplicate detection and deleting therefore
-  work exactly as for a file.
+  `mimeType` `text/plain; charset=utf-8`, `size` over the UTF-8 bytes.
+  Fetching (`GET …/file`) and deleting therefore work exactly as for a
+  file. Only the duplicate check differs (step 2): the same text is a
+  duplicate on the same day, not on another one.
 
 ```http
 ------lifelog
@@ -1287,8 +1320,11 @@ Hausarztpraxis Beispiel
 **Processing in the backend**
 
 1. Check size and type, or check the text; check `module`.
-2. Compute the SHA-256 hash over the file content (or the UTF-8 bytes of the
-   text) and look up `file.sha256` among the user's own entries. If the hash
+2. Compute the SHA-256 hash over the file content and look up `file.sha256`
+   among the user's own entries. For a text the hash is over the day of the
+   import in Europe/Vienna, a line break and the UTF-8 bytes of the text
+   (since 2026-12-25): the same short note („Blutdruck 130/85“) on another
+   day is a new entry, on the same day it is a duplicate. If the hash
    already exists there, the backend stops with `409 DUPLICATE`. This check
    comes **before** the model call, so a duplicate costs no model call. A
    unique index on `(userId, file.sha256)` also catches the case where the
@@ -1309,11 +1345,14 @@ Hausarztpraxis Beispiel
    If the text names no date at all, the model answers `null`. The
    instruction for files is unchanged (a document on paper has its own
    date, and the file prompt is calibrated).
-5. Check the JSON (required fields, date format, allowed `type` of the
-   module) and set `module`. The backend **drops** a single fact without
-   `name` or without `value` instead of rejecting the whole upload. It only
-   logs which field was missing (e.g. `facts[2].value`), **never** a value.
-   The remaining facts are numbered without gaps (`f1`, `f2`, …).
+5. Check the JSON (required fields, allowed `type` of the module) and set
+   `module`. What is missing in one place does not cost the whole upload
+   (since 2026-12-25 also for a value and the date): a fact without `name`
+   is **dropped**; a fact without a value **stays** with the `value` `""`,
+   so the user sees that something is missing; a `documentDate` that is no
+   valid day in the form `YYYY-MM-DD` (`2026-02-31`, `14.10.2026`) counts as
+   none. The backend only logs which field it was (e.g. `facts[2].value`),
+   **never** a value. The facts are numbered without gaps (`f1`, `f2`, …).
    `documentDateSource` is `document`. Only for a text import without a
    date: `documentDate` becomes the day of `importedAt` in Europe/Vienna
    and `documentDateSource` becomes `import` (e.g. imported at
@@ -1345,17 +1384,20 @@ never causes an error code.
 The call is **synchronous** and normally takes up to about 60 seconds, with
 a second reading model up to about 85 seconds. The app shows a loading
 indicator meanwhile and sets its HTTP timeout for this call to at least 90
-seconds. With a second reading model (see "Second reading model" under
+seconds. The backend limits how long a synchronous upload waits for the
+models (since 2026-12-17), counted from when the form has been received.
+The first model has 50 seconds; then it counts as unavailable: the answer
+is `503 MODEL_UNAVAILABLE`, and the upload is given back. With a second
+reading model (see "Second reading model" under
 [processing status and review](#processing-status-and-review-proposal-background-uploads))
-the backend limits how long a synchronous upload waits for that model
-(since 2026-12-17), counted from when the form has been received: a
-cross-check still reading after 80 seconds is canceled and left out, and
-the entry then needs a review; a stand-in still reading after 60 seconds is
-canceled, the answer is `503 MODEL_UNAVAILABLE`, and the upload is given
-back. The limits cancel a call that is still running; an answer that has
-arrived completely by then may still be decoded and kept. They bound the
-second model, not the whole request: the upload then normally ends within
-about 85 seconds of receiving the form if the database answers quickly.
+that model stands in first; still reading after 60 seconds, it is canceled
+too, with the same answer. A cross-check still reading after 80 seconds is
+canceled and left out, and the entry then needs a review. The limits cancel
+a call that is still running; an answer that has arrived completely by then
+may still be decoded and kept. They bound the reading, not the whole
+request: the upload then normally ends within about 85 seconds of receiving
+the form if the database answers quickly. In the background a long document
+has more time, see [below](#in-the-background-proposal-background-uploads).
 Sending the form may take up to 5 minutes (since 2026-12-17, otherwise
 `503 UPLOAD_TIMEOUT`); every other request must arrive within 60 seconds.
 For a file the app counts its timeout from the end of sending; for a text
@@ -1434,7 +1476,7 @@ If the original could not be read, `verification` looks like this:
 |---|---|---|
 | 400 | `FILE_MISSING` | Neither `file` nor `text`, or the content is empty or only whitespace |
 | 400 | `INVALID_REQUEST` | `file` and `text` together, more than one file or more than one `text` field, `text` not valid UTF-8 (`details.field`: `text`), or unknown `module` (`details.field`, `details.value`) |
-| 409 | `DUPLICATE` | The same user already has a file or text with the same SHA-256 hash. `details.entryId` names the existing entry. (Proposal, background uploads) `details.status` names its status; a `processing` or `failed` entry counts as uploaded too. |
+| 409 | `DUPLICATE` | The same user already has a file with the same content, or has imported the same text on the same day (step 2). `details.entryId` names the existing entry. (Proposal, background uploads) `details.status` names its status; a `processing` or `failed` entry counts as uploaded too. |
 | 413 | `FILE_TOO_LARGE` | File over 10 MB or text over 100,000 characters (then `details.maxChars`: `100000`) |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Not JPEG, PNG, HEIC, WebP or PDF |
 | 422 | `UNREADABLE` | No document recognizable, e.g. blurry photo (only for `file`) |
@@ -1485,11 +1527,13 @@ This also works for `text`.
    transfer of the file.
 3. A single worker in the backend reads the accepted entries one after
    another, in the order they were accepted, for all users together: steps
-   4 to 7 as above, with the same rules and time limits. At the end it
-   stores the chunks, the words read from the original and the read values,
-   and sets `status: ready` last. Its chunks can exist a moment before that
-   (and after a crash until the next attempt), but a question only names
-   `ready` entries as sources, so it never finds an entry that is not read
+   4 to 7 as above, with the same rules but more time (since 2026-12-25):
+   the first model may read for 110 seconds and the second one for 120, one
+   entry may take 5 minutes in all. At the end it stores the chunks, the
+   words read from the original and the read values, and sets
+   `status: ready` last. Its chunks can exist a moment before that (and
+   after a crash until the next attempt), but a question only names `ready`
+   entries as sources, so it never finds an entry that is not read
    ([3.6](#36-ask-a-question)).
 4. If a step fails, the worker stores nothing of what it read, keeps the
    original file and sets `status: failed` with `error`. As before, the
@@ -1505,18 +1549,19 @@ This also works for `text`.
    unavailable attempt. „Erneut versuchen“ (3.30) starts the pauses anew.
 5. After a restart of the backend, entries still `processing` are read again
    from the start, in the same order. The worker reserves the entry it reads
-   for 5 minutes, so a second backend on the same database never reads it
-   too; the entry that was being read when the backend stopped is therefore
-   read again at the latest 5 minutes after it was taken, while the other
-   waiting entries go on at once. An entry that was started three times
-   without finishing becomes `failed` with `INTERNAL_ERROR`, so no entry
-   stays `processing` forever.
+   for 7 minutes (until 2026-12-25: 5), so a second backend on the same
+   database never reads it too; the entry that was being read when the
+   backend stopped is therefore read again at the latest 7 minutes after it
+   was taken, while the other waiting entries go on at once. An entry that
+   was started three times without finishing becomes `failed` with
+   `INTERNAL_ERROR`, so no entry stays `processing` forever.
 
-Reading takes about 20 to 60 seconds per document; with one worker, 50
-documents take about 15 to 50 minutes. The app does not have to stay open:
-the backend reads on. While the app is in the foreground and has entries in
-`processing`, it asks for their state with `GET /entries?status=all` (3.2)
-or `GET /entries/{id}` (3.3), at most every 5 seconds.
+Reading takes about 20 to 60 seconds per document, a long one longer; with
+one worker, 50 documents take about 15 to 50 minutes. The app does not have
+to stay open: the backend reads on. While the app is in the foreground and
+has entries in `processing`, it asks for their state with
+`GET /entries?status=all` (3.2) or `GET /entries/{id}` (3.3), at most every
+5 seconds.
 
 **Response `202 Accepted`**
 
@@ -2350,7 +2395,7 @@ Cache-Control: no-store
 | Field | Type | Note |
 |---|---|---|
 | `token` | String | Opaque, 43 characters. Sent as `Authorization: Bearer <token>` with every further request. Only in this response; the backend cannot show it again. |
-| `expiresAt` | String | RFC 3339, UTC. 30 days after the login. |
+| `expiresAt` | String | RFC 3339, UTC. 180 days after the login (since 2026-12-25; a login from before keeps its date). |
 | `mustChangePassword` | Boolean | `true` for a start password. The app then asks for a new password ([3.14](#314-change-the-password)) before anything else. |
 | `user` | Object | `id` (ObjectId), `username`, `displayName`, `consentVersion` (since 2026-11-18), as in [3.12](#312-get-the-logged-in-user) |
 
@@ -4128,7 +4173,10 @@ builds the series from the entries on every request.
   `confirmed` includes a value two models read the same (`source: model`,
   "Second reading model" under [processing status and review](#processing-status-and-review-proposal-background-uploads));
   decided so for the test weeks (2026-12-16).
-  An unconfirmed value of an entry that was not reviewed is left out.
+  An unconfirmed value of an entry that was not reviewed is left out, and
+  so is a `confirmed` one that the second model read differently
+  (`read_differently` in `reviewReasons`, since 2026-12-25).
+- A fact whose `value` is `""` is never a point.
 - Only entries with a `documentDate` (the chart needs a date).
 - The current value counts: after a correction ([3.5](#35-correct-recognized-values)) the corrected one.
 - One entry gives at most one point per series. If two of its values fall
@@ -4325,7 +4373,7 @@ Planned behaviour:
   `module` becomes correctable.
 - **Duplicates only for identical bytes:** a new photo of the same document
   has a different hash and is not detected as a duplicate. For a text
-  import, one extra space is enough for a new hash.
+  import, one extra space or another day is enough for a new hash.
 - **Recalibrate the threshold:** re-measured on 2026-11-08 with the
   synthetic demo data (45 questions, 12 entries): relevant 0.830–0.902 (for
   two entries 0.850–0.866), near 0.823–0.861, unrelated 0.758–0.808.
@@ -4587,6 +4635,38 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-25: Small repairs to reading, checking and uploading
+
+No field, code or path is new or different. Stored verifications change
+only when an entry is corrected or checked again.
+
+1. **A login lasts 180 days** (3.10), before 30. A login from before the
+   change keeps its date.
+2. **A fact without a value stays** in the entry with the `value` `""`
+   (3.1, step 5); before, it was dropped without a word. It is
+   `unconfirmed`, so the entry needs a review (`not_found`). An older app
+   shows the name with nothing but the unit.
+3. **A date that is no valid day is left out** (3.1, step 5); before, the
+   whole upload failed with `502 EXTRACTION_FAILED`.
+4. **The same text on another day is a new entry** (3.1, step 2); on the
+   same day it is `409 DUPLICATE` as before. `file.sha256` of a text import
+   therefore also covers the day. Texts stored before do not count as
+   duplicates of a new text.
+5. **More time in the background** (3.1): 110 s for the first model, 120 s
+   for the second, 5 minutes for one entry, 7 minutes for its lock. The
+   limits of a synchronous upload stay.
+6. **Values over time** (3.32): a value that the second model read
+   differently is a point only after the review.
+7. **Facts in a file** ([verification](#verification), rule 4):
+   - Confirmed now: a value whose name also stands in a heading or a
+     comment; `1,8 l` and `24 h`; values on a tilted photo or scan, whose
+     rows were mixed up before.
+   - No longer confirmed: one part of a number (`245` of `245 000`, `1` of
+     `1 1/2`, `3` of `3 x 2`), and a value with the unit of another value
+     (`12 mg/24h` in `Albumin 12 mg/l 18 mg/24h`).
+
+Nothing has to be migrated.
 
 ### 2026-12-24: An alarm for a routine
 

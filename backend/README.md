@@ -48,7 +48,7 @@ How it works:
   and at most 72 bytes.
 - A login returns a token (32 random bytes) exactly once. The database
   keeps only its SHA-256 hash in the collection `sessions`; a TTL index
-  deletes sessions 30 days after the login.
+  deletes sessions 180 days after the login.
 - The middleware (`internal/api/auth.go`) checks every request: token
   hash, expiry, account exists and is not disabled, session belongs to the
   current password. It locks by default: a new route needs a token unless
@@ -201,8 +201,10 @@ entry with `status: processing` and answers `202 Accepted` at once. Without
 - **One worker per process** (`service.UploadWorker`, started in
   `cmd/server`) reads the accepted entries one after another, in the order
   they were accepted (`queuedAt`), for all users together, with the same
-  steps and time limits as a synchronous upload. An accept or a retry wakes
-  it; otherwise it looks every 30 s. At most 3 minutes per entry.
+  steps as a synchronous upload. An accept or a retry wakes it; otherwise
+  it looks every 30 s. Nobody waits for it, so a long document has more
+  time: 110 s for the first model (synchronous: 50 s), 120 s for the
+  second one, at most 5 minutes per entry.
 - It stores the chunks, the words read from the original and then the
   entry with `status: ready`, last and only if the entry still exists and
   is still `processing`. If it was deleted meanwhile, the worker removes
@@ -212,11 +214,11 @@ entry with `status: processing` and answers `202 Accepted` at once. Without
   `POST /entries/{id}/retry` puts it back into the queue. After
   `MODEL_UNAVAILABLE` the upload is given back to the daily limit (if one
   is set).
-- **Lock:** taking an entry sets `lockedUntil` to now + 5 minutes, so a
+- **Lock:** taking an entry sets `lockedUntil` to now + 7 minutes, so a
   second backend on the same database never reads the same entry.
 - **Restart:** the entry being read when the backend stops stays
   `processing`. After the restart the worker reads it again from the start,
-  **at the latest 5 minutes later** (when its lock ends); other waiting
+  **at the latest 7 minutes later** (when its lock ends); other waiting
   entries go on at once. An entry that was started 3 times without
   finishing becomes `failed` with `INTERNAL_ERROR`.
 - **Logs** name only the entry ID, the step (`claim`, `load`, `read`,
@@ -332,8 +334,9 @@ allows: waits of 1, 2, 4, then at most 8 s, each randomized between half and
 the full wait (jitter, so that clients do not all retry at the same moment),
 and only while 5 s remain for another attempt; at most 10 attempts. With
 `GEMINI_FALLBACK_MODEL` it then tries another model, with the same retries.
-For that, 20 s of the read time limit (50 s) are reserved by default
-(`GEMINI_FALLBACK_RESERVE_SECONDS`); the main model gets 30 s.
+For that, 20 s of the read time limit (110 s, in a synchronous upload 50 s)
+are reserved by default (`GEMINI_FALLBACK_RESERVE_SECONDS`); the main model
+gets 90 s or 30 s.
 
 ## Verification (text layer and OCR)
 
@@ -382,7 +385,9 @@ It reads each entry again right before its check, so an entry corrected
 since the run started is checked with its current values. With `-write`
 it stores the words and the verification together, and only if the entry
 did not change during its check; otherwise it stores nothing for it and
-counts it as skipped. An entry whose original is missing is looked at
+counts it as skipped. If an original cannot be read this time (e.g. the
+limit of 30 s), an earlier check of its entry stays and is counted as kept.
+An entry whose original is missing is looked at
 again at the end of the run, after the report on stored words without an
 entry and the measurement: deleted in the meantime, it is not mentioned;
 otherwise it is reported, and `ocrcheck` ends with an error. So `-write`

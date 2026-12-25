@@ -63,13 +63,17 @@ import (
 //       not count for the row.
 //     A number is the result as printed, after normalizing (normalizeWord:
 //     "4,1" is "4.1"): "9 4 - 15" shows 9, so 94 is not confirmed there,
-//     nor 9470 in "94 70 - 100".
+//     nor 9470 in "94 70 - 100". It counts whole, as far as its parts stand
+//     in one table cell (wholeNumber): "245 000" shows no 245, "1 1/2" and
+//     "1 : 160" no 1, "3 x 2" no 3.
 //  2. The unit (or a common other spelling, unitSynonymGroups) is
 //     somewhere in that line, before or after the value, or written
 //     together with it ("14,2g/dl"). If the line holds two or more
 //     different known units ("HbA1c 5,4 % 36 mmol/mol"), the unit must
 //     stand right next to the value (flags may be in between); otherwise
-//     "5,4 mmol/mol" would be confirmed by the other unit.
+//     "5,4 mmol/mol" would be confirmed by the other unit. A unit right
+//     after the value that is not the fact's, known or not, is the unit of
+//     the value: "Albumin 12 mg/l 18 mg/24h" shows no 12 mg/24h.
 //  3. The name words stand in the row, in order, on consecutive words,
 //     from the first on; a lone dash between two of them is skipped
 //     ("LDL-Cholesterin – direkt"), no other mark ("Eiweiß ++ Urin").
@@ -104,13 +108,16 @@ import (
 //     "Glukose 94" and "Glukose 110" for "Glukose", "Nitrit positiv" and
 //     "Nitrit negativ" for "Nitrit Urin", "HBs-Antigen negativ" and
 //     "HBs-Antigen 2 IU/l" for "HBs Antigen". The same result in several
-//     rows is no conflict ("4,1mmol/l" and "4,1 mmol/l"). Only then is the
+//     rows is no conflict ("4,1mmol/l" and "4,1 mmol/l"). A heading or a
+//     comment is no second result for a fact with a number: "Eisen und
+//     Vitamine" above "Eisen  52 µg/dl" (namePlaces). Only then is the
 //     result compared with the fact's value.
 //  4. The lab's mark (Fact.Flag, plan item H): a flag the model read must
 //     be in the row of the name, or the value stays unconfirmed (no "vom
 //     Labor markiert" that nobody printed). And if the model read no flag
 //     but a letter mark ("H", "L", "*", "↑") stands right after the value
-//     or its unit, the model missed it: unconfirmed too. "+" and "-" are
+//     or its unit, the model missed it: unconfirmed too. A small "l" or "h"
+//     that is the fact's unit is no mark ("1,8 l", "24 h"). "+" and "-" are
 //     not checked here (on a urine strip they are the values). Skipped for a
 //     fact whose value or unit the user corrected: the user cannot correct
 //     the mark, so a mark the model read wrong would keep the fact

@@ -31,7 +31,7 @@ demo/upload.sh
 ```
 
 Without `LIFELOG_TOKEN` the script stops before the seed entries. The token
-is valid for 30 days; on a `401` log in again.
+is valid for 180 days; on a `401` log in again.
 
 The script checks `GET /api/v1/status`, asks `GET /api/v1/me` which account
 the token belongs to, runs `go run ./cmd/seed --username <that account>`
