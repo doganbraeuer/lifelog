@@ -419,7 +419,7 @@ func (u *Uploader) inputOf(e core.Entry, data []byte) input {
 func (u *Uploader) process(ctx context.Context, in input, background bool, now time.Time) (core.Entry, error) {
 	// The real clock, not u.now: the limits become context deadlines.
 	start := time.Now()
-	hash, err := u.admit(ctx, in)
+	hash, err := u.admit(ctx, in, now)
 	if err != nil {
 		return core.Entry{}, err
 	}
@@ -438,11 +438,17 @@ func (u *Uploader) process(ctx context.Context, in input, background bool, now t
 	return r.entry, nil
 }
 
-// admit runs steps 2 and 3 and returns the hash of the data.
-func (u *Uploader) admit(ctx context.Context, in input) (hash string, err error) {
+// admit runs steps 2 and 3 and returns the hash of the data. For a text the
+// hash also covers the day of its import (core.LocalDay): the same short note
+// on another day ("Blutdruck 130/85") is a new one.
+func (u *Uploader) admit(ctx context.Context, in input, now time.Time) (hash string, err error) {
 	// 2. Check for a duplicate before a model call costs anything. Only the
 	// user's own entries count: another user's file is never a duplicate.
-	sum := sha256.Sum256(in.data)
+	data := in.data
+	if in.text {
+		data = append([]byte(core.LocalDay(now)+"\n"), data...)
+	}
+	sum := sha256.Sum256(data)
 	hash = hex.EncodeToString(sum[:])
 	if id, status, found, err := u.store.EntryByHash(ctx, in.userID, hash); err != nil {
 		return "", err

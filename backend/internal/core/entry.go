@@ -114,7 +114,7 @@ type File struct {
 	FileName string
 	MimeType string
 	Size     int64
-	Sha256   string
+	Sha256   string // finds duplicates: over the content, for a text import over its day and the text
 }
 
 // Correction records the originally recognized and the corrected value.
