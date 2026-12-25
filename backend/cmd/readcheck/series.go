@@ -41,11 +41,11 @@ func seriesReport(rs []result) string {
 		}
 		files := rs[:n]
 		rs = rs[n:]
-		fmt.Fprintf(&b, "\n### %s\n\nExtracted fact names\n\n", files[0].model)
+		fmt.Fprintf(&b, "\n### %s\n\nExtracted fact names [context]\n\n", files[0].model)
 		for _, r := range files {
 			var names []string
 			for _, f := range r.entry.Facts {
-				names = append(names, f.Name)
+				names = append(names, f.Name+" ["+f.Context+"]")
 			}
 			fmt.Fprintf(&b, "- %s: %s\n", r.file, strings.Join(names, ", "))
 		}

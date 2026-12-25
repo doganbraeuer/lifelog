@@ -6,67 +6,78 @@
    "name": "Kreatinin",
    "value": "0,92",
    "unit": "mg/dl",
-   "flag": "H"
+   "flag": "H",
+   "context": "blood"
   },
   {
    "name": "Glukose",
    "value": "94",
    "unit": "mg/dl",
-   "flag": ""
+   "flag": "",
+   "context": "blood"
   },
   {
    "name": "Natrium",
    "value": "139",
    "unit": "mmol/l",
-   "flag": ""
+   "flag": "",
+   "context": "blood"
   },
   {
    "name": "Kalium",
    "value": "4,3",
    "unit": "mmol/l",
-   "flag": ""
+   "flag": "",
+   "context": "blood"
   },
   {
    "name": "Gesamteiweiß",
    "value": "7,1",
    "unit": "g/dl",
-   "flag": ""
+   "flag": "",
+   "context": "blood"
   },
   {
    "name": "Kreatinin",
    "value": "98",
    "unit": "mg/dl",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Glukose",
    "value": "12",
    "unit": "mg/dl",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Natrium",
    "value": "120",
    "unit": "mmol/l",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Kalium",
    "value": "45",
    "unit": "mmol/l",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Albumin",
    "value": "18",
    "unit": "mg/l",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Albumin/Kreatinin-Quotient",
    "value": "18",
    "unit": "mg/g",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   }
  ]
 }

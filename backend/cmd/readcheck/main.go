@@ -10,9 +10,10 @@
 //	go run ./cmd/readcheck -models gemini-3.1-flash-lite,gemini-3.8-flash -out ../docs/ocr/2026-12-02-models.md
 //
 // Per model and file: values read correctly, wrong value, wrong unit,
-// missing, additional (not in the truth file), wrong lab mark (H/L), and
-// the time. A reading is checked as the upload checks it
-// (core.CheckExtraction): one the upload would refuse counts as an error.
+// missing, additional (not in the truth file), wrong lab mark (H/L), wrong
+// context (blood or urine), and the time. A reading is checked as the
+// upload checks it (core.CheckExtraction): one the upload would refuse
+// counts as an error.
 //
 // Models starting with "claude-" are read by Claude (ANTHROPIC_API_KEY in
 // .env), all others by Gemini; "claude-sonnet-5-5+values" reads without the
@@ -55,6 +56,9 @@ type truthFact struct {
 	Value string `json:"value"`
 	Unit  string `json:"unit"`
 	Flag  string `json:"flag"` // the lab's mark (H/L), "" if none
+	// Context: what the document says the value refers to, an ID from
+	// core.ReadRules.Contexts; "" if it does not say.
+	Context string `json:"context"`
 }
 
 type truth struct {
@@ -66,7 +70,8 @@ type truth struct {
 type result struct {
 	model, file                           string
 	total, correct, wrongValue, wrongUnit int
-	missing, invented, wrongFlag          int
+	missing, invented                     int
+	wrongFlag, wrongContext               int
 	dateOK                                bool
 	took                                  time.Duration
 	err                                   error
@@ -414,7 +419,7 @@ func check(ctx context.Context, g reader, model, file string) result {
 	}
 	r.dateOK = r.entry.DocumentDate != nil && *r.entry.DocumentDate == t.DocumentDate
 	for _, f := range t.Facts {
-		r.facts = append(r.facts, core.Fact{Name: f.Name, Value: f.Value, Unit: &f.Unit, Flag: &f.Flag})
+		r.facts = append(r.facts, core.Fact{Name: f.Name, Value: f.Value, Unit: &f.Unit, Flag: &f.Flag, Context: f.Context})
 	}
 	r.count()
 	return r
@@ -445,6 +450,10 @@ func (r *result) count() {
 			r.wrongFlag++
 			r.note("wrong mark: %s %q, printed %q", w.Name, text(g.Flag), text(w.Flag))
 		}
+		if !rightContext(w.Context, g.Context) {
+			r.wrongContext++
+			r.note("wrong context: %s %s %q, the document says %q", w.Name, w.Value, g.Context, w.Context)
+		}
 	}
 	for i, g := range r.entry.Facts {
 		if !slices.Contains(r.read, i) {
@@ -452,6 +461,15 @@ func (r *result) count() {
 			r.note("additional: %s", label(g))
 		}
 	}
+}
+
+// rightContext: of a document that does not say what its values refer to,
+// blood and none are both read right.
+func rightContext(want, got string) bool {
+	if want == "" {
+		return got == "blood" || got == "none"
+	}
+	return got == want
 }
 
 // pairFacts finds for every true value the one the model read for it: the
@@ -532,8 +550,8 @@ func line(r result) string {
 	if r.err != nil {
 		return fmt.Sprintf("%-24s %-44s ERROR after %.0f s: %v", r.model, r.file, r.took.Seconds(), r.err)
 	}
-	return fmt.Sprintf("%-24s %-44s correct %2d/%d · wrong value %d · other unit %d · missing %d · additional %d · wrong mark %d · date %s · %.0f s",
-		r.model, r.file, r.correct, r.total, r.wrongValue, r.wrongUnit, r.missing, r.invented, r.wrongFlag, yes(r.dateOK), r.took.Seconds())
+	return fmt.Sprintf("%-24s %-44s correct %2d/%d · wrong value %d · other unit %d · missing %d · additional %d · wrong mark %d · wrong context %d · date %s · %.0f s",
+		r.model, r.file, r.correct, r.total, r.wrongValue, r.wrongUnit, r.missing, r.invented, r.wrongFlag, r.wrongContext, yes(r.dateOK), r.took.Seconds())
 }
 
 func yes(b bool) string {
@@ -545,14 +563,14 @@ func yes(b bool) string {
 
 func markdown(rs []result) string {
 	var b strings.Builder
-	b.WriteString("| Model | Document | correct | wrong value | other unit | missing | additional | wrong mark | Date | Time |\n|---|---|---|---|---|---|---|---|---|---|\n")
+	b.WriteString("| Model | Document | correct | wrong value | other unit | missing | additional | wrong mark | wrong context | Date | Time |\n|---|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, r := range rs {
 		if r.err != nil {
-			fmt.Fprintf(&b, "| %s | %s | Error: %v | | | | | | | %.0f s |\n", r.model, r.file, r.err, r.took.Seconds())
+			fmt.Fprintf(&b, "| %s | %s | Error: %v | | | | | | | | %.0f s |\n", r.model, r.file, r.err, r.took.Seconds())
 			continue
 		}
-		fmt.Fprintf(&b, "| %s | %s | %d/%d | %d | %d | %d | %d | %d | %s | %.0f s |\n",
-			r.model, r.file, r.correct, r.total, r.wrongValue, r.wrongUnit, r.missing, r.invented, r.wrongFlag, yes(r.dateOK), r.took.Seconds())
+		fmt.Fprintf(&b, "| %s | %s | %d/%d | %d | %d | %d | %d | %d | %d | %s | %.0f s |\n",
+			r.model, r.file, r.correct, r.total, r.wrongValue, r.wrongUnit, r.missing, r.invented, r.wrongFlag, r.wrongContext, yes(r.dateOK), r.took.Seconds())
 	}
 	return b.String()
 }

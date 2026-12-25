@@ -6,55 +6,64 @@
    "name": "Kreatinin",
    "value": "110",
    "unit": "mg/dl",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Glukose",
    "value": "9",
    "unit": "mg/dl",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Natrium",
    "value": "95",
    "unit": "mmol/l",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Kalium",
    "value": "40",
    "unit": "mmol/l",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Albumin",
    "value": "24",
    "unit": "mg/l",
-   "flag": "H"
+   "flag": "H",
+   "context": "urine"
   },
   {
    "name": "pH",
    "value": "6,0",
    "unit": "",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Eiweiß",
    "value": "negativ",
    "unit": "",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Nitrit",
    "value": "negativ",
    "unit": "",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   },
   {
    "name": "Leukozyten",
    "value": "+",
    "unit": "",
-   "flag": ""
+   "flag": "",
+   "context": "urine"
   }
  ]
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -55,12 +56,13 @@ func fact(name, value, unit, flag string) truthFact {
 	return truthFact{Name: name, Value: value, Unit: unit, Flag: flag}
 }
 
-// readingOf: a model's reading with these facts.
+// readingOf: a model's reading with these facts; without a context it
+// answers "none".
 func readingOf(facts ...truthFact) core.Extraction {
 	date := "2026-11-03"
 	x := core.Extraction{Readable: true, DocumentDate: &date, Type: "lab_report", FullText: "synthetic"}
 	for _, f := range facts {
-		x.Facts = append(x.Facts, core.ExtractedFact{Name: f.Name, Value: f.Value, Unit: &f.Unit, Flag: &f.Flag})
+		x.Facts = append(x.Facts, core.ExtractedFact{Name: f.Name, Value: f.Value, Unit: &f.Unit, Flag: &f.Flag, Context: cmp.Or(f.Context, "none")})
 	}
 	return x
 }
@@ -225,6 +227,35 @@ func TestCheck_CountsPerModel(t *testing.T) {
 	}
 }
 
+// The context counts for every value of its own, also if a report has blood
+// and urine values of one name.
+func TestCheck_Context(t *testing.T) {
+	kreatinin := func(value, context string) truthFact {
+		f := fact("Kreatinin", value, "mg/dl", "")
+		f.Context = context
+		return f
+	}
+	for _, tc := range []struct {
+		name          string
+		printed, read []truthFact
+		wrong         int
+	}{
+		{"both right", []truthFact{kreatinin("0,92", "blood"), kreatinin("98", "urine")}, []truthFact{kreatinin("0,92", "blood"), kreatinin("98", "urine")}, 0},
+		{"urine read as blood", []truthFact{kreatinin("0,92", "blood"), kreatinin("98", "urine")}, []truthFact{kreatinin("0,92", "blood"), kreatinin("98", "blood")}, 1},
+		{"swapped", []truthFact{kreatinin("0,92", "blood"), kreatinin("98", "urine")}, []truthFact{kreatinin("0,92", "urine"), kreatinin("98", "blood")}, 2},
+		{"not said, but the document says it", []truthFact{kreatinin("0,92", "blood")}, []truthFact{kreatinin("0,92", "none")}, 1},
+		{"document does not say, read as blood", []truthFact{kreatinin("0,92", "")}, []truthFact{kreatinin("0,92", "blood")}, 0},
+		{"document does not say, read as none", []truthFact{kreatinin("0,92", "")}, []truthFact{kreatinin("0,92", "none")}, 0},
+		{"document does not say, read as urine", []truthFact{kreatinin("0,92", "")}, []truthFact{kreatinin("0,92", "urine")}, 1},
+		{"answer outside the list", []truthFact{kreatinin("0,92", "")}, []truthFact{kreatinin("0,92", "plasma")}, 1},
+	} {
+		r := check(t.Context(), fixedReader{readingOf(tc.read...)}, "m", document(t, tc.printed...))
+		if r.err != nil || r.correct != len(tc.printed) || r.wrongContext != tc.wrong {
+			t.Errorf("%s: correct %d, wrong context %d, error %v; want %d, %d (%q)", tc.name, r.correct, r.wrongContext, r.err, len(tc.printed), tc.wrong, r.examples)
+		}
+	}
+}
+
 // A reading the upload would refuse is an error, not a list of missing
 // values. A model that reads the values only returns no full text, as in
 // the upload's cross-check; that is no error.
@@ -334,8 +365,8 @@ func TestRun_Report(t *testing.T) {
 
 	got := report(options{models: "a,b,fails", pair: "a,b"})
 	for _, want := range []string{
-		"| Model | Document | correct | wrong value | other unit | missing | additional | wrong mark | Date | Time |",
-		"| a | report.pdf | 0/1 | 1 | 0 | 0 | 0 | 0 | ok |",
+		"| Model | Document | correct | wrong value | other unit | missing | additional | wrong mark | wrong context | Date | Time |",
+		"| a | report.pdf | 0/1 | 1 | 0 | 0 | 0 | 0 | 0 | ok |",
 		"| fails | report.pdf | Error: synthetic failure |",
 		"Cross-check a + b",
 		"| Document | same and right | same and WRONG | different (!) | missing in one (!) |",
