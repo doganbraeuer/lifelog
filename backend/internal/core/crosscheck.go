@@ -127,10 +127,16 @@ func strictText(s string) string {
 	return string(r)
 }
 
-// sameValue: strictly equal (strictText). A qualitative value, one without
-// any digit ("negativ", "Negativ"), is also equal regardless of case.
+// noSpaceAfterSign takes strictText's single space away after a comparison
+// sign.
+var noSpaceAfterSign = strings.NewReplacer("< ", "<", "> ", ">", "≤ ", "≤", "≥ ", "≥")
+
+// sameValue: strictly equal (strictText), except that a space after a
+// comparison sign does not count ("< 0,5" = "<0,5"): it never changes the
+// value. A qualitative value, one without any digit ("negativ", "Negativ"),
+// is also equal regardless of case.
 func sameValue(a, b string) bool {
-	x, y := strictText(a), strictText(b)
+	x, y := noSpaceAfterSign.Replace(strictText(a)), noSpaceAfterSign.Replace(strictText(b))
 	if x == y {
 		return true
 	}

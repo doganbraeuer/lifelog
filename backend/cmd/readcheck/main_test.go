@@ -200,6 +200,7 @@ func TestCheck_CountsPerModel(t *testing.T) {
 	}{
 		{"unit in another case", []truthFact{fact("Leukozyten", "11,2", "G/l", "H")}, []truthFact{fact("Leukozyten", "11,2", "g/l", "H")}, 0, 0, 1, 0, 0, 0},
 		{"space inside a number", []truthFact{fact("Ferritin", "12", "", "")}, []truthFact{fact("Ferritin", "1 2", "", "")}, 0, 1, 0, 0, 0, 0},
+		{"space after a comparison sign", []truthFact{fact("CRP", "<0,5", "mg/dl", "")}, []truthFact{fact("CRP", "< 0,5", "mg/dl", "")}, 1, 0, 0, 0, 0, 0},
 		{"sections in the other order", []truthFact{blood, urine}, []truthFact{urine, blood}, 2, 0, 0, 0, 0, 0},
 		{"specimen kept in the name", []truthFact{blood, urine},
 			[]truthFact{fact("Kreatinin (Harn)", "98", "mg/dl", ""), fact("Kreatinin (Serum)", "0,92", "mg/dl", "H")}, 2, 0, 0, 0, 0, 0},

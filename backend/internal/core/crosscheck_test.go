@@ -58,9 +58,10 @@ func TestCompareReadings(t *testing.T) {
 
 // Value, unit and lab mark are compared strictly: only edge whitespace,
 // runs of inner whitespace, NFKC and a decimal comma are evened out, and
-// the case of a unit's volume and of a value without digits. A point, a
-// sign, a comparison sign, a space between digits or a mark more or less
-// is a different reading, so the value needs a review.
+// the case of a unit's volume and of a value without digits, and in a value
+// a space after a comparison sign. A point, a sign, a comparison sign, a
+// space between digits or a mark more or less is a different reading, so
+// the value needs a review.
 func TestCompareReadings_Strict(t *testing.T) {
 	type reading struct{ value, unit, flag string }
 	tests := []struct {
@@ -83,6 +84,18 @@ func TestCompareReadings_Strict(t *testing.T) {
 		{"decimal places", reading{"5,0", "", ""}, reading{"5", "", ""}, false},
 		{"mark case", reading{"6,3", "", "H"}, reading{"6,3", "", "h"}, false},
 		{"number case is not qualitative", reading{"1E3", "", ""}, reading{"1e3", "", ""}, false},
+		{"space after <", reading{"< 0,5", "mg/l", ""}, reading{"<0.5", "mg/l", ""}, true},
+		{"space after >", reading{">90", "", ""}, reading{">  90", "", ""}, true},
+		{"space after ≤", reading{"≤ 5", "", ""}, reading{"≤5", "", ""}, true},
+		{"space after ≥", reading{"≥5", "", ""}, reading{"≥\u00a05", "", ""}, true},
+		{"space, no comparison sign", reading{"< 0,5", "mg/l", ""}, reading{"0,5", "mg/l", ""}, false},
+		{"space, other comparison sign", reading{"< 0,5", "mg/l", ""}, reading{"> 0,5", "mg/l", ""}, false},
+		{"space, other number", reading{"< 0,5", "mg/l", ""}, reading{"<0,6", "mg/l", ""}, false},
+		{"space after < and between digits", reading{"< 1 2", "", ""}, reading{"<12", "", ""}, false},
+		{"space before <", reading{"5 <10", "", ""}, reading{"5<10", "", ""}, false},
+		{"space in a ratio", reading{"1 : 160", "", ""}, reading{"1:160", "", ""}, false},
+		{"space after < in a mark", reading{"5", "", "< H"}, reading{"5", "", "<H"}, false},
+		{"space after <, other unit", reading{"< 0,5", "mg/l", ""}, reading{"<0,5", "mg/dl", ""}, false},
 	}
 	for _, tt := range tests {
 		first := Entry{Facts: []Fact{crossFact("f1", "Wert", tt.first.value, tt.first.unit, tt.first.flag)}}
