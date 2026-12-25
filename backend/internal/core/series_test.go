@@ -184,6 +184,35 @@ func TestBuildSeries_WhichValuesCount(t *testing.T) {
 	}
 }
 
+// A value in the original that the second model read differently waits for its
+// review; one that both read the same, or that the user corrected, does not.
+func TestBuildSeries_ReadDifferently(t *testing.T) {
+	photo := func(id, date, value string, agreed ...string) Entry {
+		e := seriesLabEntry(id, date, fact("f1", "CRP", value, "mg/dl", ""))
+		e.Verification.Source = SourceOCR
+		e.Verification.CrossCheck = &CrossCheck{Agreed: agreed}
+		return e
+	}
+	same := photo("same", "2026-01-01", "0,8", "facts.f1")
+	differs := photo("differs", "2026-02-01", "13,1")
+	corrected := photo("corrected", "2026-03-01", "1,2")
+	corrected.Verification.Fields[0].Status = FieldCorrectedConfirmed
+
+	points := func(entries ...Entry) (ids []string) {
+		for _, p := range find(t, BuildSeries(entries), "=crp|mg/dl").Points {
+			ids = append(ids, p.EntryID)
+		}
+		return ids
+	}
+	if got := points(same, differs, corrected); !slices.Equal(got, []string{"same", "corrected"}) {
+		t.Errorf("before the review: points from %v, want same and corrected", got)
+	}
+	differs.ReviewedAt = &checkTime
+	if got := points(same, differs, corrected); !slices.Equal(got, []string{"same", "differs", "corrected"}) {
+		t.Errorf("after the review: points from %v, want all three", got)
+	}
+}
+
 func TestBuildSeries_OnePointAndTexts(t *testing.T) {
 	got := BuildSeries([]Entry{
 		seriesLabEntry("a", "2026-01-01", fact("f1", "CRP", "<0,5", "mg/dl", "< 0,5"), fact("f2", "Ferritin", "80", "ng/ml", "")),
