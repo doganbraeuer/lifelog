@@ -106,6 +106,10 @@ type Fact struct {
 	// Reference: the reference range as printed ("12,0 - 16,0", "< 35");
 	// nil if none.
 	Reference *string
+	// Context: what the value refers to, an ID from ReadRules.Contexts; "" if
+	// the model was not asked or gave no answer of the list. Internal, not part
+	// of the API: there the label behind the name shows it (inContext).
+	Context string
 }
 
 // File refers to the stored original file.

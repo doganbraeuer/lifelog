@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 	"sort"
+	"strings"
+	"unicode"
 )
 
 // DefaultModule applies when a request names no module.
@@ -77,14 +79,57 @@ func AllowedTypes(module string) []string {
 	return slices.Clone(moduleTypes[module])
 }
 
+// Context is one answer to the question what a value refers to: blood or
+// urine, per 100 g or per portion. Values with the same name and unit but
+// another context are not the same measurement.
+type Context struct {
+	ID    string
+	Hint  string   // explains the ID to the reading model, in English
+	Label string   // stands behind the name ("Kreatinin (Urin)"); "" leaves the name as printed
+	Words []string // lower case; a name with one of these words says it already
+}
+
+// moduleContexts: the contexts of a module. For a module without an entry the
+// model is not asked, and the names stay as printed.
+var moduleContexts = map[string][]Context{
+	"health": {
+		{ID: "blood", Hint: "blood, serum or plasma"},
+		{ID: "urine", Hint: "urine, also a urine test strip", Label: "Urin",
+			Words: []string{"urin", "harn", "urine", "spontanurin", "spontanharn", "sammelurin", "sammelharn", "morgenurin", "morgenharn"}},
+		{ID: "other", Hint: "any other specimen", Label: "anderes Material",
+			Words: []string{"stuhl", "liquor", "speichel", "sputum", "punktat"}},
+		{ID: "none", Hint: "the document does not say, or it is no laboratory value"},
+	},
+}
+
 // ReadRules is what a reading model has to know about a module.
 type ReadRules struct {
-	Types []string // the allowed types
+	Types    []string  // the allowed types
+	Contexts []Context // empty: the module has none
 }
 
 // RulesFor returns the read rules of a module.
 func RulesFor(module string) ReadRules {
-	return ReadRules{Types: AllowedTypes(module)}
+	return ReadRules{Types: AllowedTypes(module), Contexts: slices.Clone(moduleContexts[module])}
+}
+
+// inContext returns the name and the context to store for a value the model
+// read. The label of the context goes behind the name, unless a word of the
+// name says it already ("Kreatinin im Harn"; "Harnstoff" does not). So
+// everything that goes by the name keeps such values apart: the charts, the
+// comparison of two models, the lists in the app. An answer that is not in the
+// list of the module counts as none given.
+func inContext(module, name, id string) (string, string) {
+	i := slices.IndexFunc(moduleContexts[module], func(c Context) bool { return c.ID == id })
+	if i < 0 {
+		return name, ""
+	}
+	c := moduleContexts[module][i]
+	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) })
+	if c.Label == "" || slices.ContainsFunc(words, func(w string) bool { return slices.Contains(c.Words, w) }) {
+		return name, id
+	}
+	return name + " (" + c.Label + ")", id
 }
 
 // TypeAllowed checks whether typ exists in the module.

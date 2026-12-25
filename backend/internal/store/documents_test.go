@@ -136,6 +136,7 @@ func TestOCRDoc_RoundTrip(t *testing.T) {
 // There and back through real BSON, without database: nothing may be lost.
 func TestEntryDoc_RoundTrip(t *testing.T) {
 	original := sampleEntry()
+	original.Facts = append(original.Facts, core.Fact{ID: "f3", Name: "Kreatinin (Urin)", Value: "98", Unit: ptr("mg/dl"), Context: "urine"})
 
 	doc, err := toEntryDoc(original)
 	if err != nil {
@@ -152,6 +153,13 @@ func TestEntryDoc_RoundTrip(t *testing.T) {
 
 	if got := read.toCore(); !reflect.DeepEqual(got, original) {
 		t.Errorf("after BSON:\n%+v\nwant:\n%+v", got, original)
+	}
+	// Stored as "context", and only with a value that has one.
+	if v, err := bson.Raw(raw).LookupErr("facts", "2", "context"); err != nil || v.StringValue() != "urine" {
+		t.Errorf("context of f3 = %v, %v; want urine", v, err)
+	}
+	if _, err := bson.Raw(raw).LookupErr("facts", "0", "context"); err == nil {
+		t.Error("f1 has a context, but none was given")
 	}
 }
 

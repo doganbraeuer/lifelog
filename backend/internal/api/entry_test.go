@@ -191,3 +191,15 @@ func TestLocationToJSON_TextRange(t *testing.T) {
 		t.Errorf("got %s", b)
 	}
 }
+
+// What a value refers to is in its name; the stored ID is internal.
+func TestEntry_ContextIsNotInTheAPI(t *testing.T) {
+	s := storeWithEntry()
+	e := s.entries[testID]
+	e.Facts = []core.Fact{{ID: "f1", Name: "Kreatinin (Urin)", Value: "98", Context: "urine"}}
+	s.entries[testID] = e
+	body := get(t, s, "/api/v1/entries/"+testID).Body.String()
+	if !strings.Contains(body, `"facts":[{"id":"f1","name":"Kreatinin (Urin)","value":"98"}]`) {
+		t.Errorf("facts with another field than id, name and value: %s", body)
+	}
+}

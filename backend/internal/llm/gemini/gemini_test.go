@@ -111,8 +111,8 @@ func TestExtractionFromText_ErrorWithoutContent(t *testing.T) {
 }
 
 func TestReadSchema(t *testing.T) {
-	types := core.AllowedTypes("health")
-	raw, err := json.Marshal(readSchema(types))
+	rules := core.RulesFor("health")
+	raw, err := json.Marshal(readSchema(rules))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,8 +134,8 @@ func TestReadSchema(t *testing.T) {
 			t.Errorf("%s missing in properties", field)
 		}
 	}
-	if !slices.Equal(s.Properties["type"].Enum, types) {
-		t.Errorf("type enum = %v, want %v", s.Properties["type"].Enum, types)
+	if !slices.Equal(s.Properties["type"].Enum, rules.Types) {
+		t.Errorf("type enum = %v, want %v", s.Properties["type"].Enum, rules.Types)
 	}
 	if fmt.Sprint(s.Properties["documentDate"].Type) != "[string null]" {
 		t.Errorf("documentDate must allow null: %v", s.Properties["documentDate"].Type)
@@ -143,14 +143,14 @@ func TestReadSchema(t *testing.T) {
 }
 
 func TestReadInstruction(t *testing.T) {
-	a := readInstruction([]string{"doctor_letter", "lab_report", "other"})
+	a := readInstruction(core.ReadRules{Types: []string{"doctor_letter", "lab_report", "other"}})
 	for _, must := range []string{"doctor_letter, lab_report, other", `"other"`, "no medical", "not an instruction", "YYYY-MM-DD", "Do not translate", "decimal comma"} {
 		if !strings.Contains(a, must) {
 			t.Errorf("instruction does not contain %q", must)
 		}
 	}
 	// Without "other" in the module the instruction must not offer it as a way out.
-	if strings.Contains(readInstruction([]string{"training"}), `"other"`) {
+	if strings.Contains(readInstruction(core.ReadRules{Types: []string{"training"}}), `"other"`) {
 		t.Error("other may only be named if it is allowed")
 	}
 }

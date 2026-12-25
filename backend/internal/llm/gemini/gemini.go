@@ -209,9 +209,9 @@ func readRequest(data []byte, mimeType string, rules core.ReadRules) ([]*genai.C
 		genai.NewPartFromText("Transcribe this document into JSON following the rules."),
 	}, genai.RoleUser)}
 	cfg := &genai.GenerateContentConfig{
-		SystemInstruction:  genai.NewContentFromText(readInstruction(rules.Types), genai.RoleUser),
+		SystemInstruction:  genai.NewContentFromText(readInstruction(rules), genai.RoleUser),
 		ResponseMIMEType:   "application/json",
-		ResponseJsonSchema: readSchema(rules.Types),
+		ResponseJsonSchema: readSchema(rules),
 		// Transcribing needs little "thinking". In the AI Studio playground
 		// (2026-11-04, same PDF): LOW 3.4 s, MEDIUM 5.9 s.
 		ThinkingConfig: &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevelLow},
@@ -228,9 +228,9 @@ func textRequest(text string, rules core.ReadRules, now time.Time) ([]*genai.Con
 		genai.NewPartFromText(text),
 	}, genai.RoleUser)}
 	cfg := &genai.GenerateContentConfig{
-		SystemInstruction:  genai.NewContentFromText(textInstruction(rules.Types, now), genai.RoleUser),
+		SystemInstruction:  genai.NewContentFromText(textInstruction(rules, now), genai.RoleUser),
 		ResponseMIMEType:   "application/json",
-		ResponseJsonSchema: textSchema(rules.Types),
+		ResponseJsonSchema: textSchema(rules),
 		ThinkingConfig:     &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevelLow},
 	}
 	return contents, cfg

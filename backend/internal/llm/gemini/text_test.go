@@ -16,8 +16,8 @@ import (
 )
 
 func TestTextSchema_WithoutLesbarAndVolltext(t *testing.T) {
-	types := core.AllowedTypes("health")
-	raw, err := json.Marshal(textSchema(types))
+	rules := core.RulesFor("health")
+	raw, err := json.Marshal(textSchema(rules))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,14 +37,14 @@ func TestTextSchema_WithoutLesbarAndVolltext(t *testing.T) {
 		}
 	}
 	// readSchema builds on textSchema but must not change it.
-	_ = readSchema(types)
-	if _, ok := textSchema(types)["properties"].(map[string]any)["fullText"]; ok {
+	_ = readSchema(rules)
+	if _, ok := textSchema(rules)["properties"].(map[string]any)["fullText"]; ok {
 		t.Error("readSchema changed textSchema")
 	}
 }
 
 func TestTextInstruction(t *testing.T) {
-	a := textInstruction([]string{"doctor_letter", "lab_report", "other"}, testNow)
+	a := textInstruction(core.ReadRules{Types: []string{"doctor_letter", "lab_report", "other"}}, testNow)
 	for _, must := range []string{"entered", "doctor_letter, lab_report, other", `"other"`,
 		"no medical", "not an instruction", "YYYY-MM-DD", "date of birth", "Do not translate"} {
 		if !strings.Contains(a, must) {
@@ -80,7 +80,7 @@ func TestTextInstruction_NamesTodayInVienna(t *testing.T) {
 			[]string{"Today is Wednesday, 2026-07-01", `"gestern" is 2026-06-30`}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			a := textInstruction(core.AllowedTypes("health"), c.now)
+			a := textInstruction(core.RulesFor("health"), c.now)
 			for _, must := range append(c.want, "relative", "null", "Do not use today's date just because") {
 				if !strings.Contains(a, must) {
 					t.Errorf("instruction does not contain %q:\n%s", must, a)
@@ -93,7 +93,7 @@ func TestTextInstruction_NamesTodayInVienna(t *testing.T) {
 // The prompt for photos and PDFs gets no date: a document has its own date,
 // and its prompt is calibrated (see also TestReadPrompt_Unchanged).
 func TestReadInstruction_WithoutToday(t *testing.T) {
-	a := readInstruction(core.AllowedTypes("health"))
+	a := readInstruction(core.RulesFor("health"))
 	for _, not := range []string{"Today", "2026-11-23", "relative", "Europe/Vienna"} {
 		if strings.Contains(a, not) {
 			t.Errorf("read instruction for files mentions %q", not)
