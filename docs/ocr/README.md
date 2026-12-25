@@ -278,7 +278,9 @@ cd backend && go run ./cmd/readcheck -models <model>,<model> -pair <model>,<mode
 The large lab report has 52 values as a PDF and 40 on the photo of its
 first page. The cross-check table holds two models against each other. The
 number that must stay at zero is "same and wrong" („gleich & FALSCH“):
-such a value would pass the upload unmarked.
+such a value would pass the upload unmarked. The truth files also say what
+a value refers to (`context`: blood or urine), if the document does; "wrong
+context" counts the values for which the model said something else.
 
 The tables up to 2026-12-12 are in German. The four reports of 2026-12-02 to
 2026-12-12 and the one of 2026-12-16 were made with a looser comparison: it
@@ -326,3 +328,10 @@ just as well.
 Result: [2026-12-16-material.md](2026-12-16-material.md), with
 `readcheck -series`. Flash-Lite returned the bare names for blood and urine
 values, so both appeared together in five series.
+
+### 2026-12-26: blood and urine apart
+
+Result: [2026-12-26-blood-urine.md](2026-12-26-blood-urine.md). The
+instruction now asks for every value what it refers to. Flash-Lite said it
+right for all 25 values of the three small reports, and no series mixes
+blood and urine. It read the large lab report as well as before.
