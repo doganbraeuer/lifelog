@@ -34,11 +34,12 @@
 //     only if the entry did not change during its check (a correction,
 //     another run); an entry changed or deleted during its check is skipped
 //     and counted, and nothing is stored for it. Without -write a change
-//     during a check is not noticed. An entry whose original is missing is
-//     looked at again at the end of the run, after parts 2 and 3: deleted
-//     in the meantime, it is not mentioned; otherwise it is reported, and
-//     ocrcheck ends with an error. So -write may run while the server is
-//     in use.
+//     during a check is not noticed. If an original cannot be read this
+//     time (e.g. the time limit), an earlier check of its entry stays and
+//     is counted. An entry whose original is missing is looked at again at
+//     the end of the run, after parts 2 and 3: deleted in the meantime, it
+//     is not mentioned; otherwise it is reported, and ocrcheck ends with
+//     an error. So -write may run while the server is in use.
 //  2. Words without an entry: lists stored words whose entry no longer
 //     exists (deleting should remove them). An entry uploaded during the
 //     run is not one of them. Only reports, deletes nothing.
@@ -303,7 +304,7 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 	} else {
 		fmt.Fprintf(w, "Fill in: %d of %d entries were never checked (not_run).\n", len(todo), len(entries))
 	}
-	changed, stored, skippedChanged, skippedDeleted := 0, 0, 0, 0
+	changed, stored, kept, skippedChanged, skippedDeleted := 0, 0, 0, 0, 0
 	for _, start := range todo {
 		e, found, err := db.GetEntry(ctx, start.UserID, start.ID)
 		if err != nil {
@@ -355,6 +356,12 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 				fmt.Fprintf(w, "      not confirmed: %2d × %s\n", r.n, r.reason)
 			}
 		}
+		if e.Verification.Status == core.VerificationChecked && ver.Status != core.VerificationChecked {
+			// This says nothing about the values: the earlier check stays.
+			kept++
+			fmt.Fprintln(w, "      not stored: the original could not be read this time, the earlier check stays")
+			continue
+		}
 		if !write {
 			if before != after {
 				changed++
@@ -383,6 +390,9 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 		fmt.Fprintf(w, "Stored for %d entries (%d changed).\n", stored, changed)
 	default:
 		fmt.Fprintf(w, "Dry run: nothing was written (%d would change). Run with -write to store these results.\n", changed)
+	}
+	if kept > 0 {
+		fmt.Fprintf(w, "Kept: the earlier check of %d entries whose original could not be read this time.\n", kept)
 	}
 	if skippedChanged+skippedDeleted > 0 {
 		fmt.Fprintf(w, "Skipped: %d changed and %d deleted since the run started; nothing stored for them.\n",
