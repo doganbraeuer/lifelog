@@ -1034,6 +1034,35 @@ void main() {
       expect(android.shown, hasLength(2), reason: 'one of each');
     });
 
+    test('made at 08:05 for 08:00: like an alarm clock it starts '
+        'tomorrow', () async {
+      await passTo(eight(5));
+      await routine(endDate: PlainDate(2090, 11, 23));
+      await replan();
+      await passTo(DateTime.utc(2090, 11, 23, 6, 59));
+      expect(android.history, isEmpty);
+      final tomorrow = DateTime.utc(2090, 11, 23, 7);
+      await passTo(tomorrow);
+      expect(android.history, [(tomorrow, 'ring')]);
+    });
+
+    test('made at 07:50 on another phone, this app is opened at 08:05: it '
+        'rings on', () async {
+      await passTo(eight(-10));
+      await routine();
+      await passTo(eight(5));
+      await replan();
+      await passTo(eight(60));
+      expect(
+        [
+          for (final (at, what) in android.history)
+            if (what == 'ring') at,
+        ],
+        [eight(10), eight(20)],
+      );
+      expect(android.shownTexts, [text]);
+    });
+
     test('a routine without an alarm: nothing is added', () async {
       await routine(alarm: false);
       await replan();

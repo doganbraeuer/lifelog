@@ -402,7 +402,8 @@ List<PlannedReminder> planReminders({
 /// These are the open [occurrences] with an alarm that may ring, and those
 /// of which [pending] still names something of an alarm: the phone's list,
 /// only what [staysPlanned]. One from before today is only there; its text
-/// is taken from there too.
+/// is taken from there too. An occurrence from before its routine was made
+/// is left out.
 ///
 /// Two things go on as the user has chosen: a snoozed alarm from its new
 /// start ([ReminderTap.snoozedTo]), and one answered without network with
@@ -442,6 +443,8 @@ List<PlannedReminder> planDueAlarms({
   for (final o in occurrences) {
     final routine = byId[o.routineId];
     if (routine == null || !o.isOpen || o.dueAt.isAfter(now)) continue;
+    // Made after that time: like an alarm clock, it starts with the next one.
+    if (routine.createdAt.isAfter(o.dueAt)) continue;
     final reminder = _reminder(l10n, o, routine, false);
     due[reminder.key] = reminder;
   }
