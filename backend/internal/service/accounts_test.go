@@ -230,7 +230,7 @@ func TestLogin_Success(t *testing.T) {
 	if res.User.ID != f.user.ID || !res.User.MustChangePassword {
 		t.Errorf("user = %+v", res.User)
 	}
-	if want := f.clock.Add(30 * 24 * time.Hour); !res.ExpiresAt.Equal(want) {
+	if want := f.clock.Add(180 * 24 * time.Hour); !res.ExpiresAt.Equal(want) {
 		t.Errorf("expiresAt = %v, want %v", res.ExpiresAt, want)
 	}
 	if len(f.store.sessions) != 1 {
@@ -411,7 +411,7 @@ func TestAuthenticate_Expired(t *testing.T) {
 	f := newAccountsFixture(t)
 	res, _ := f.login(t, "tester01", startPassword)
 
-	*f.clock = f.clock.Add(30*24*time.Hour - time.Second)
+	*f.clock = f.clock.Add(180*24*time.Hour - time.Second)
 	if _, _, err := f.accounts.Authenticate(context.Background(), res.Token); err != nil {
 		t.Errorf("one second before expiry: %v", err)
 	}

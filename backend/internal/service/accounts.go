@@ -77,9 +77,10 @@ func NewAccounts(s AccountStore, l *auth.Limiter, newID func() string) *Accounts
 //  4. Compare the password. A disabled account also gets the real
 //     comparison first and then the same error, so neither the answer nor
 //     its timing tells it apart from a wrong password.
-//  5. Create a token and a session valid for 30 days. Only the token's hash
-//     is stored, with the password version read in step 2: if the password
-//     is replaced while this login runs, its token is not accepted.
+//  5. Create a token and a session valid for core.SessionLifetime. Only the
+//     token's hash is stored, with the password version read in step 2: if
+//     the password is replaced while this login runs, its token is not
+//     accepted.
 //
 // Errors: core.ErrInvalidCredentials, *core.TooManyAttemptsError or an
 // internal error.

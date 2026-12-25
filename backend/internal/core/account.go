@@ -109,9 +109,9 @@ const (
 	AuditAssignOrphans     = "assign_orphans"
 )
 
-// SessionLifetime: a token is valid for 30 days from the login and is not
+// SessionLifetime: a token is valid for 180 days from the login and is not
 // extended by using it (API.md, section 1).
-const SessionLifetime = 30 * 24 * time.Hour
+const SessionLifetime = 180 * 24 * time.Hour
 
 // Limits (API.md 3.10, 3.12–3.14).
 const (

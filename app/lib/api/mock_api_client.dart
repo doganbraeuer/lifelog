@@ -1523,7 +1523,7 @@ class MockApiClient implements ApiClient {
     _token = token;
     return LoginResult(
       token: token,
-      expiresAt: _clock().add(const Duration(days: 30)),
+      expiresAt: _clock().add(const Duration(days: 180)),
       user: user.toUser(withTimeZone: false),
     );
   }
