@@ -73,7 +73,7 @@ type result struct {
 	examples                              []string
 	facts                                 []core.Fact // the true values
 	// entry is the reading as the upload would store it, dropped the
-	// fields it would leave out (core.CheckExtraction).
+	// fields it has no content for (core.CheckExtraction).
 	entry   core.Entry
 	dropped []string
 	// read: per true value the index of its value in entry.Facts, -1 if

@@ -213,6 +213,18 @@ func TestBuildSeries_ReadDifferently(t *testing.T) {
 	}
 }
 
+// A fact read without a value is no point, not even in a reviewed entry, and
+// does not make another one ambiguous.
+func TestBuildSeries_FactWithoutValue(t *testing.T) {
+	a := seriesLabEntry("a", "2026-01-01", fact("f1", "Glukose", "", "mg/dl", ""), fact("f2", "Glukose", "92", "mg/dl", ""))
+	b := seriesLabEntry("b", "2026-02-01", fact("f1", "Glukose", "95", "mg/dl", ""))
+	c := seriesLabEntry("c", "2026-03-01", fact("f1", "Glukose", "", "mg/dl", ""))
+	a.ReviewedAt, c.ReviewedAt = &checkTime, &checkTime
+	if got := numbers(find(t, BuildSeries([]Entry{a, b, c}), "=glucose|mg/dl")); !slices.Equal(got, []any{92.0, 95.0}) {
+		t.Errorf("points %v, want 92 and 95", got)
+	}
+}
+
 func TestBuildSeries_OnePointAndTexts(t *testing.T) {
 	got := BuildSeries([]Entry{
 		seriesLabEntry("a", "2026-01-01", fact("f1", "CRP", "<0,5", "mg/dl", "< 0,5"), fact("f2", "Ferritin", "80", "ng/ml", "")),

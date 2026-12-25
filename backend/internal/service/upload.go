@@ -635,9 +635,9 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	}
 
 	// 5. Check. Only field names go into the log, never values (health data).
-	entry, dropped, err := core.CheckExtraction(extraction, module)
-	if len(dropped) > 0 {
-		slog.Warn("incomplete facts dropped", "fields", dropped)
+	entry, missing, err := core.CheckExtraction(extraction, module)
+	if len(missing) > 0 {
+		slog.Warn("fields missing in the extraction", "fields", missing)
 	}
 	if err != nil {
 		var xe *core.ExtractionError

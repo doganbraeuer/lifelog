@@ -51,7 +51,8 @@ func (c *CrossCheck) agreed(field string) bool {
 // second model has a fact of the same name with the same value, unit and
 // lab mark, compared strictly (sameReading). Names are paired as for the
 // verification (normalizeKey). Every fact of the second model is used at
-// most once, so two values of the same name stay apart.
+// most once, so two values of the same name stay apart. A fact that only the
+// second model has and read without a value is none the first one missed.
 func CompareReadings(first, second Entry, model string) CrossCheck {
 	c := CrossCheck{Model: model, Agreed: []string{}}
 	if first.DocumentDate != nil && second.DocumentDate != nil && *first.DocumentDate == *second.DocumentDate {
@@ -90,8 +91,8 @@ func CompareReadings(first, second Entry, model string) CrossCheck {
 			c.Agreed = append(c.Agreed, "facts."+f.ID)
 		}
 	}
-	for _, u := range used {
-		if !u {
+	for i, u := range used {
+		if !u && second.Facts[i].Value != "" {
 			c.Extra++
 		}
 	}

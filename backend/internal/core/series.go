@@ -88,11 +88,13 @@ func BuildSeries(entries []Entry) []Series {
 		for i, f := range e.Facts {
 			unitGroup, factor := unitGroupOf(f.Unit)
 			keys[i], factors[i] = seriesName(f.Name)+"|"+unitGroup, factor
-			perKey[keys[i]]++
+			if f.Value != "" { // read without a value: no second one
+				perKey[keys[i]]++
+			}
 		}
 		confirmed := confirmedFacts(e)
 		for i, f := range e.Facts {
-			if perKey[keys[i]] > 1 || e.ReviewedAt == nil && !confirmed[f.ID] {
+			if f.Value == "" || perKey[keys[i]] > 1 || e.ReviewedAt == nil && !confirmed[f.ID] {
 				continue
 			}
 			key, factor := keys[i], factors[i]

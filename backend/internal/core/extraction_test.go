@@ -142,14 +142,14 @@ func TestCheckExtraction_ErrorContainsNoValues(t *testing.T) {
 	}
 }
 
-func TestCheckExtraction_IncompleteFactsAreDropped(t *testing.T) {
+func TestCheckExtraction_IncompleteFacts(t *testing.T) {
 	x := valid()
 	x.Facts = []ExtractedFact{
-		{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, // 0: kept → i1
-		{Name: " ", Value: "geheim-ohne-name"},                 // 1: without name
-		{Name: "Leukozyten", Value: "", Unit: ptr("G/l")},      // 2: without value
-		{Name: "", Value: "  "},                                // 3: without both
-		{Name: "CRP", Value: "<0,5", Unit: ptr("mg/dl")},       // 4: kept → i2
+		{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, // 0: kept → f1
+		{Name: " ", Value: "geheim-ohne-name"},                 // 1: without name, dropped
+		{Name: "Leukozyten", Value: " ", Unit: ptr("G/l")},     // 2: without value, kept → f2
+		{Name: "", Value: "  "},                                // 3: without both, dropped
+		{Name: "CRP", Value: "<0,5", Unit: ptr("mg/dl")},       // 4: kept → f3
 	}
 
 	e, dropped, err := CheckExtraction(x, "health")
@@ -157,12 +157,13 @@ func TestCheckExtraction_IncompleteFactsAreDropped(t *testing.T) {
 		t.Fatalf("an incomplete fact must not reject the upload: %v", err)
 	}
 
-	// The complete facts remain, numbered without gaps.
-	if len(e.Facts) != 2 {
-		t.Fatalf("facts = %+v, want 2", e.Facts)
+	// Every fact with a name remains, numbered without gaps.
+	if len(e.Facts) != 3 {
+		t.Fatalf("facts = %+v, want 3", e.Facts)
 	}
 	if e.Facts[0].ID != "f1" || e.Facts[0].Name != "Hämoglobin" ||
-		e.Facts[1].ID != "f2" || e.Facts[1].Name != "CRP" {
+		e.Facts[1].ID != "f2" || e.Facts[1].Name != "Leukozyten" || e.Facts[1].Value != "" ||
+		e.Facts[2].ID != "f3" || e.Facts[2].Name != "CRP" {
 		t.Errorf("facts = %+v", e.Facts)
 	}
 

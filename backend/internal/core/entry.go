@@ -91,7 +91,8 @@ type Entry struct {
 }
 
 // Fact is an extracted fact. Value always stays a string, exactly as on the
-// document ("14,2", "<0,5"), so nothing is lost by conversion.
+// document ("14,2", "<0,5"), so nothing is lost by conversion. It is "" if the
+// model named the fact but read no value for it.
 type Fact struct {
 	ID    string // "f1", "f2", …
 	Name  string

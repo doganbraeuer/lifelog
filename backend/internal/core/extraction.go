@@ -104,30 +104,31 @@ func isDateFormat(s string) bool {
 //   - The full text must not be empty. It is not changed.
 //   - Document date: empty means "not recognized" (nil), otherwise CheckDate.
 //   - Issuer and unit: empty means nil.
-//   - A fact without name or value is dropped, not rejected (API.md 3.1,
-//     step 4). The remaining ones get IDs without gaps. Whitespace at the
-//     edges is removed; otherwise the value stays exactly as on the document
-//     ("<0,5" stays "<0,5").
+//   - A fact without a name is dropped, not rejected (API.md 3.1, step 5).
+//     One without a value stays, with the value "": it is never confirmed, so
+//     the entry asks for a review and the user can enter the value. The facts
+//     get IDs without gaps. Whitespace at the edges is removed; otherwise the
+//     value stays exactly as on the document ("<0,5" stays "<0,5").
 //
-// dropped names the missing fields of the dropped facts, e.g.
-// "facts[2].value". The index refers to the model's list. The list never
-// contains values, so the caller may log it. It is never nil.
-func CheckExtraction(x Extraction, module string) (entry Entry, dropped []string, err error) {
-	dropped = []string{}
+// missing names the missing fields of the facts, e.g. "facts[2].value". The
+// index refers to the model's list. The list never contains values, so the
+// caller may log it. It is never nil.
+func CheckExtraction(x Extraction, module string) (entry Entry, missing []string, err error) {
+	missing = []string{}
 	if !x.Readable {
-		return Entry{}, dropped, ErrUnreadable
+		return Entry{}, missing, ErrUnreadable
 	}
 	if !TypeAllowed(module, x.Type) {
-		return Entry{}, dropped, &ExtractionError{Field: "type", Reason: "not allowed in module " + module}
+		return Entry{}, missing, &ExtractionError{Field: "type", Reason: "not allowed in module " + module}
 	}
 	if strings.TrimSpace(x.FullText) == "" {
-		return Entry{}, dropped, &ExtractionError{Field: "fullText", Reason: "empty"}
+		return Entry{}, missing, &ExtractionError{Field: "fullText", Reason: "empty"}
 	}
 
 	date := trimmedOrNil(x.DocumentDate)
 	if date != nil {
 		if err := CheckDate(*date); err != nil {
-			return Entry{}, dropped, &ExtractionError{Field: "documentDate", Reason: "not a valid date in the format YYYY-MM-DD"}
+			return Entry{}, missing, &ExtractionError{Field: "documentDate", Reason: "not a valid date in the format YYYY-MM-DD"}
 		}
 	}
 
@@ -135,13 +136,13 @@ func CheckExtraction(x Extraction, module string) (entry Entry, dropped []string
 	for i, xf := range x.Facts {
 		name := strings.TrimSpace(xf.Name)
 		value := strings.TrimSpace(xf.Value)
-		if name == "" || value == "" {
-			if name == "" {
-				dropped = append(dropped, fmt.Sprintf("facts[%d].name", i))
-			}
-			if value == "" {
-				dropped = append(dropped, fmt.Sprintf("facts[%d].value", i))
-			}
+		if name == "" {
+			missing = append(missing, fmt.Sprintf("facts[%d].name", i))
+		}
+		if value == "" {
+			missing = append(missing, fmt.Sprintf("facts[%d].value", i))
+		}
+		if name == "" {
 			continue
 		}
 		facts = append(facts, Fact{
@@ -165,7 +166,7 @@ func CheckExtraction(x Extraction, module string) (entry Entry, dropped []string
 		FullText:           x.FullText,
 		Facts:              facts,
 		Corrections:        []Correction{},
-	}, dropped, nil
+	}, missing, nil
 }
 
 // maxFlagChars: the longest lab mark we accept ("H", "LL", "+++", "↑↑").
