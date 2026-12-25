@@ -142,3 +142,79 @@ func TestRowTexts(t *testing.T) {
 		t.Errorf("no words: %#v", got)
 	}
 }
+
+// ocrLine is one program line of four words from x = 0.05 to 0.55 or of two
+// from x = 0.65 to 0.9, tilted by slope.
+func ocrLine(page, line int, y, slope float64, words string) []OCRWord {
+	xs := map[int][]float64{4: {0.05, 0.2, 0.35, 0.5}, 2: {0.65, 0.85}}
+	var out []OCRWord
+	texts := strings.Fields(words)
+	for i, w := range texts {
+		x := xs[len(texts)][i]
+		out = append(out, OCRWord{Text: w, Source: SourceOCR, Page: page, Line: line, Box: Box{X: x, Y: y + slope*x, W: 0.05, H: 0.012}})
+	}
+	return out
+}
+
+// tiltedTable is a table of five rows, each read as two program lines.
+func tiltedTable(page int, slope float64) (words []OCRWord, want []string) {
+	for i, r := range []string{"alba", "brunt", "corvo", "delph", "elster"} {
+		y := 0.1 + 0.02*float64(i)
+		left, right := r+" ta ko ri", "1"+r+" um"
+		words = append(words, ocrLine(page, 2*i, y, slope, left)...)
+		words = append(words, ocrLine(page, 2*i+1, y, slope, right)...)
+		want = append(want, left+" "+right)
+	}
+	return words, want
+}
+
+// On a tilted photo the box of a long line reaches into the rows above and
+// below; the rows stay apart all the same.
+func TestArrangeRows_TiltedPhoto(t *testing.T) {
+	up, rows := tiltedTable(1, -0.06)
+	down, _ := tiltedTable(1, 0.06)
+	second, _ := tiltedTable(2, 0.06)
+	twoPages := append(slices.Clone(up), second...)
+	// One line of the page is crooked, the page is straight.
+	crooked, _ := tiltedTable(1, 0)
+	crooked = append(crooked, ocrLine(1, 20, 0.3, 0.1, "ein schiefer Stempel hier")...)
+	for name, c := range map[string]struct {
+		words []OCRWord
+		want  []string
+	}{
+		"right end higher":                {up, rows},
+		"right end lower":                 {down, rows},
+		"two pages with a different tilt": {twoPages, append(slices.Clone(rows), rows...)},
+		"one crooked line":                {crooked, append(slices.Clone(rows), "ein schiefer Stempel hier")},
+	} {
+		got := arrangeRows(c.words)
+		if lines := lineTexts(got); !slices.Equal(lines, c.want) {
+			t.Errorf("%s: rows %q, want %q", name, lines, c.want)
+		}
+		// Only the comparison is straightened: a location still marks the
+		// place in the photo.
+		for _, w := range got {
+			if i := slices.IndexFunc(c.words, func(v OCRWord) bool { return v.Page == w.Page && v.Text == w.Text && v.Box == w.Box }); i < 0 {
+				t.Errorf("%s: the box of %q moved to %+v", name, w.Text, w.Box)
+			}
+		}
+	}
+}
+
+// Two crooked lines say nothing about the page, and a text layer has no tilt:
+// the two ends of a straight row stay together, as before.
+func TestArrangeRows_NoTiltAssumed(t *testing.T) {
+	row := []OCRWord{cell("links", 0, 0.05, 0.5, 0.012), cell("rechts", 1, 0.9, 0.5, 0.012)}
+	for source, lines := range map[string]int{SourceOCR: 2, SourcePDFText: 5} {
+		words := slices.Clone(row)
+		for i := range lines {
+			words = append(words, ocrLine(1, 2+i, 0.1+0.05*float64(i), 0.06, "ta ko ri um")...)
+		}
+		for i := range words {
+			words[i].Source = source
+		}
+		if got := lineTexts(arrangeRows(words)); !slices.Contains(got, "links rechts") {
+			t.Errorf("%s, %d crooked lines: rows %q, want the straight row in one", source, lines, got)
+		}
+	}
+}

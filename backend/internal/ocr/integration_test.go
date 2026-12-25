@@ -3,6 +3,7 @@ package ocr_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -175,6 +176,46 @@ func TestPipeline_JPEG_EXIFOrientation(t *testing.T) {
 		t.Errorf("page %v × %v, want portrait", pg.Width, pg.Height)
 	}
 	checkAllByOCR(t, core.Verify(photoEntry(), r, time.Now()))
+}
+
+// A tilted photo of a table: every value is found in the row of its name, and
+// none of another row. Names and values only: whether OCR reads the small
+// print of a unit ("mg/dl" as "mg/d!") depends on its version.
+func TestPipeline_TiltedPhoto_KeepsRows(t *testing.T) {
+	p := pipelineOrSkip(t)
+	const photo = "readcheck/large_lab_report_2026-10-14_p1_tilted"
+	var truth struct {
+		Facts []struct {
+			Name, Value, Unit string
+			Flag              *string
+		}
+	}
+	if err := json.Unmarshal(read(t, photo+".truth.json"), &truth); err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.Recognize(context.Background(), read(t, photo+".jpg"), core.MimeJPEG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirmed := func(name, value string, flag *string) bool {
+		e := core.Entry{Facts: []core.Fact{{ID: "f1", Name: name, Value: value, Flag: flag}}}
+		return core.Verify(e, r, time.Now()).Confirmed == 1
+	}
+	right := 0
+	for _, a := range truth.Facts {
+		if confirmed(a.Name, a.Value, a.Flag) {
+			right++
+		}
+		for _, b := range truth.Facts {
+			if b.Name != a.Name && b.Value != a.Value && b.Unit == a.Unit && confirmed(a.Name, b.Value, b.Flag) {
+				t.Errorf("%s: %s of the row %s confirmed", a.Name, b.Value, b.Name)
+			}
+		}
+	}
+	if right < 20 {
+		t.Errorf("%d of %d values found, want at least 20", right, len(truth.Facts))
+	}
+	t.Logf("%d of %d values found", right, len(truth.Facts))
 }
 
 // The demo photo as WebP (made with `cwebp -q 90`, with alpha channel).
