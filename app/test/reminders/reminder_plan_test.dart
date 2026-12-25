@@ -32,9 +32,28 @@ Occurrence occurrence(
   logId: status == OccurrenceStatus.done ? 'log' : null,
 );
 
+extension on Map<String, dynamic> {
+  String get withAlarm => jsonEncode({...this, 'alarm': true});
+}
+
 final now = DateTime.utc(2026, 11, 23, 9, 30);
 
 void main() {
+  test('an ID that another reminder has already is not used twice', () {
+    List<PlannedReminder> plan(Set<int> taken) => planReminders(
+      l10n: de,
+      occurrences: [
+        occurrence(pressure, DateTime.utc(2026, 11, 23, 19), '20:00'),
+      ],
+      routines: [pressure],
+      now: now,
+      isIOS: false,
+      taken: taken,
+    );
+    final id = plan(const {}).single.id;
+    expect(plan({id, id + 1}).single.id, id + 2);
+  });
+
   test('only open occurrences in the future, nearest first', () {
     final plan = planReminders(
       l10n: de,
@@ -204,6 +223,153 @@ void main() {
     );
     expect({for (final r in plan) r.id}, hasLength(plan.length));
     expect(plan.first.id, reminderId(key));
+  });
+
+  group('a routine with an alarm', () {
+    final alarm = routine(
+      (jsonDecode(bloodPressureJson) as Map<String, dynamic>).withAlarm,
+    );
+    final at = DateTime.utc(2026, 11, 23, 19);
+    List<PlannedReminder> plan(
+      List<Occurrence> occurrences, {
+      List<Routine>? routines,
+      bool canRing = true,
+    }) => planReminders(
+      l10n: de,
+      occurrences: occurrences,
+      routines: routines ?? [alarm],
+      now: now,
+      isIOS: false,
+      canRing: canRing,
+    );
+    List<(ReminderKind, int)> times(List<PlannedReminder> plan) => [
+      for (final r in plan) (r.kind, r.at.difference(r.dueAt).inMinutes),
+    ];
+    const ring = ReminderKind.ring;
+    const silent = ReminderKind.silent;
+
+    test('three rings and the silent reminder, each with its own ID', () {
+      final reminders = plan([occurrence(alarm, at, '20:00')]);
+      expect(times(reminders), [
+        (ring, 0),
+        (ring, 10),
+        (ring, 20),
+        (silent, 22),
+      ]);
+      final ids = reminderIdsOf(occurrenceKey(alarm.id, at));
+      expect([for (final r in reminders) r.id], ids);
+      expect(ids.toSet(), hasLength(4));
+      expect(ids.first, reminderId(occurrenceKey(alarm.id, at)));
+      for (final r in reminders) {
+        expect(
+          (r.dueAt, r.title, r.body),
+          (at, 'Blutdruck messen', '20:00 – erledigt?'),
+        );
+        expect(r.withAmountButton, isFalse);
+        final tap = ReminderTap.fromPayload(r.payload)!;
+        expect((tap.key, tap.kind), (occurrenceKey(alarm.id, at), r.kind));
+      }
+    });
+
+    test('if the phone may not ring: a normal one', () {
+      final reminder = plan([
+        occurrence(alarm, at, '20:00'),
+      ], canRing: false).single;
+      expect(reminder.kind, ReminderKind.normal);
+      expect(reminder.id, reminderId(occurrenceKey(alarm.id, at)));
+      expect(jsonDecode(reminder.payload), {
+        'm': 'health',
+        'r': alarm.id,
+        'd': '2026-11-23T19:00:00Z',
+      });
+    });
+
+    for (final (minutes, expected) in [
+      (5, [(ring, 0), (silent, 22)]),
+      (10, [(ring, 0), (silent, 22)]),
+      (15, [(ring, 0), (ring, 10), (silent, 22)]),
+      (20, [(ring, 0), (ring, 10), (silent, 22)]),
+      (60, [(ring, 0), (ring, 10), (ring, 20), (silent, 22)]),
+    ]) {
+      test('no ring at or after the next occurrence, $minutes minutes '
+          'later', () {
+        final next = at.add(Duration(minutes: minutes));
+        final first = occurrence(alarm, at, '20:00');
+        expect(
+          times(plan([first, occurrence(alarm, next, 'later')]))
+              .take(expected.length),
+          expected,
+        );
+        // One that is done already, or of another routine, does not count.
+        for (final other in [
+          occurrence(alarm, next, 'later', status: OccurrenceStatus.done),
+          occurrence(water, next, 'later'),
+        ]) {
+          expect(
+            times(plan([first, other], routines: [alarm, water])).take(4),
+            [(ring, 0), (ring, 10), (ring, 20), (silent, 22)],
+          );
+        }
+      });
+    }
+
+    /// Per day of a week from [now]: with an alarm at [alarms], without one
+    /// at [normal] hours (UTC).
+    List<PlannedReminder> week(List<int> alarms, List<int> normal) => plan(
+      [
+        for (var day = 24; day <= 30; day++) ...[
+          for (final hour in alarms)
+            occurrence(alarm, DateTime.utc(2026, 11, day, hour), 'a'),
+          for (final hour in normal)
+            occurrence(water, DateTime.utc(2026, 11, day, hour), 'n'),
+        ],
+      ],
+      routines: [alarm, water],
+    );
+
+    for (final (title, alarms, normal, occurrences, reminders) in [
+      ('one alarm and three without a day', [7], [8, 12, 18], 28, 49),
+      ('three alarms and three without', [7, 13, 19], [8, 12, 18], 42, 105),
+      (
+        'an hourly alarm and three without',
+        [for (var h = 7; h <= 19; h++) h],
+        [7, 19, 21],
+        60,
+        152,
+      ),
+      (
+        'only alarms, the most possible',
+        [for (var h = 7; h <= 19; h++) h],
+        <int>[],
+        60,
+        162,
+      ),
+    ]) {
+      test('$title: $reminders planned reminders', () {
+        final planned = week(alarms, normal);
+        expect({
+          for (final r in planned) (r.routineId, r.dueAt),
+        }, hasLength(occurrences));
+        expect(planned, hasLength(reminders));
+        expect({for (final r in planned) r.id}, hasLength(reminders));
+        // Every occurrence with an alarm rings and leaves a silent one.
+        final withAlarm = {
+          for (final r in planned)
+            if (r.routineId == alarm.id) r.dueAt,
+        };
+        for (final kind in [ring, silent]) {
+          expect({
+            for (final r in planned)
+              if (r.kind == kind) r.dueAt,
+          }, withAlarm);
+        }
+        // Only the nearest 21 ring again.
+        expect(
+          planned.where((r) => r.kind == ring && r.at != r.dueAt).length,
+          2 * (withAlarm.length < 21 ? withAlarm.length : 21),
+        );
+      });
+    }
   });
 
   test('no occurrences, no reminders', () {

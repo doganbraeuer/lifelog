@@ -52,12 +52,13 @@ class _HeldReminders extends FakeReminders {
   Completer<void>? gate;
 
   @override
-  Future<void> apply(
+  Future<bool> apply(
     List<PlannedReminder> plan, {
+    required Set<int> cancel,
     required Set<int> remove,
   }) async {
     await gate?.future;
-    await super.apply(plan, remove: remove);
+    return super.apply(plan, cancel: cancel, remove: remove);
   }
 }
 
@@ -371,7 +372,7 @@ void main() {
           return reminders;
         },
         modules: const ['health'],
-        now: now,
+        clock: () => now,
         isIOS: false,
         displayStore: MemoryDisplaySettingsStore(
           stored == null ? null : jsonEncode({'language': stored}),

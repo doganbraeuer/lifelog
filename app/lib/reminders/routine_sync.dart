@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -8,6 +10,7 @@ import '../model/routine.dart';
 import '../platform/device_time_zone.dart';
 import '../platform/reminders.dart';
 import '../session/session_controller.dart';
+import 'alarm_rings.dart';
 import 'reminder_plan.dart';
 import 'replan_reminders.dart';
 
@@ -62,12 +65,17 @@ class RoutineSync extends ChangeNotifier {
   ReminderPermission? get permission => _permission;
   ReminderPermission? _permission;
 
+  /// Whether the alarm of a routine may ring; `null` until known, and on
+  /// iOS, where the app has no alarm.
+  AlarmState? get alarmState => _alarmState;
+  AlarmState? _alarmState;
+
   /// A tap on a reminder that is not handled yet.
   final pendingTap = ValueNotifier<ReminderTap?>(null);
 
-  /// Counts changes made outside the screens (a log by a reminder button in
-  /// the background, a new time zone): the routines tab reloads when it
-  /// changes.
+  /// Counts the changes of routines and logs, wherever they were made (on a
+  /// screen, by a reminder button in the background, a new time zone): the
+  /// routines tab reloads when it changes.
   final dataChanged = ValueNotifier<int>(0);
 
   /// Modules whose shell is open, with how often (a shell registers
@@ -88,13 +96,16 @@ class RoutineSync extends ChangeNotifier {
 
   bool isModuleOpen(String module) => _openModules.containsKey(module);
 
-  /// A reminder button logged an occurrence in the background (path A),
-  /// while the app runs: the screens reload, the reminders are planned
-  /// again.
-  void loggedInBackground() {
+  /// A routine or a log has changed: the lists that are open load again, and
+  /// the reminders are planned again. Not left to the page that made the
+  /// change: it can be closed before the server answers.
+  void changed() {
+    if (_disposed) return;
     dataChanged.value++;
     refresh();
   }
+
+  var _disposed = false;
 
   /// Brings everything up to date. Errors (no network, …) are swallowed:
   /// the next refresh tries again.
@@ -143,8 +154,10 @@ class RoutineSync extends ChangeNotifier {
 
   Future<void> _updatePermission() async {
     final now = await reminders.permission();
-    if (now != _permission) {
+    final alarms = _isIOS ? null : await reminders.alarmState();
+    if (now != _permission || alarms != _alarmState) {
       _permission = now;
+      _alarmState = alarms;
       notifyListeners();
     }
   }
@@ -155,11 +168,12 @@ class RoutineSync extends ChangeNotifier {
       modules: modules,
       reminders: reminders,
       l10n: texts(),
-      now: _clock(),
+      clock: _clock,
       isIOS: _isIOS,
       lastKnown: _lastKnown,
-      // A session that ended while loading plans nothing more.
-      proceed: () => session.phase == SessionPhase.ready,
+      // A session that ended while loading plans nothing more, and what was
+      // loaded before a change is out of date: the next run loads again.
+      proceed: () => session.phase == SessionPhase.ready && !_again,
     );
     if (known != null) _lastKnown = known;
   }
@@ -184,12 +198,38 @@ class RoutineSync extends ChangeNotifier {
     return result;
   }
 
-  /// A tap on a reminder (also the one that started the app).
-  void handleTap(ReminderTap tap) => pendingTap.value = tap;
+  /// Opens the system page on which the user allows alarms, and plans anew
+  /// when the user is back.
+  Future<AlarmState> requestAlarms() async {
+    final result = await reminders.requestAlarms();
+    await refresh();
+    return result;
+  }
 
-  /// The reminder of an occurrence that was just logged in the app.
+  /// A tap on a reminder (also the one that started the app).
+  void handleTap(ReminderTap tap) {
+    if (tap.kind == ReminderKind.ring) unawaited(_keepOne(tap));
+    pendingTap.value = tap;
+  }
+
+  /// The phone removes a ring with the tap on it. The occurrence of an alarm
+  /// keeps a silent reminder until it is answered.
+  Future<void> _keepOne(ReminderTap tap) async {
+    try {
+      await reminders.inTurn(() => keepOneReminder(reminders, tap));
+    } on Exception {
+      // The next one still planned comes.
+    }
+  }
+
+  /// The reminders of an occurrence that was just logged in the app or that
+  /// has nothing to answer any more, also the rings still to come.
   Future<void> cancelReminderOf(String routineId, DateTime dueAt) =>
-      reminders.cancel(reminderId(occurrenceKey(routineId, dueAt)));
+      reminders.inTurn(() async {
+        for (final id in reminderIdsOf(occurrenceKey(routineId, dueAt))) {
+          await reminders.cancel(id);
+        }
+      });
 
   /// Shows the reminder of an open occurrence of today at once (debug only,
   /// see [reminderForToday]). Loads the occurrences itself, so the day is
@@ -225,7 +265,8 @@ class RoutineSync extends ChangeNotifier {
   /// A refresh under way is waited for first: otherwise its plan could go
   /// on after the reminders were removed, and the previous user's reminders
   /// would stay. A run queued after it plans nothing, because the session
-  /// is no longer ready.
+  /// is no longer ready. A reminder that is just being shown is waited for
+  /// too ([Reminders.inTurn]).
   Future<void> clear() async {
     pendingTap.value = null;
     if (_running case final running?) {
@@ -238,12 +279,14 @@ class RoutineSync extends ChangeNotifier {
     _refused.clear();
     _lastKnown = {};
     _permission = null;
+    _alarmState = null;
     pendingTap.value = null;
-    await reminders.clear();
+    await reminders.inTurn(reminders.clear);
   }
 
   @override
   void dispose() {
+    _disposed = true;
     pendingTap.dispose();
     dataChanged.dispose();
     super.dispose();

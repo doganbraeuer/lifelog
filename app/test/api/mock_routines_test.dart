@@ -687,6 +687,30 @@ void main() {
             '2100-01-01',
             {'reason': 'out_of_range', 'min': 2000, 'max': 2099},
           ),
+          (
+            'an alarm that is a text',
+            body(extra: {'alarm': 'true'}),
+            'alarm',
+            'Der Wecker muss an oder aus sein.',
+            'true',
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'an alarm that is a number, before the order of the dates',
+            body(extra: {'alarm': 1, 'endDate': '2026-01-01'}),
+            'alarm',
+            'Der Wecker muss an oder aus sein.',
+            1,
+            {'reason': 'wrong_type'},
+          ),
+          (
+            'the end date before the alarm',
+            body(extra: {'alarm': 1, 'endDate': '2100-01-01'}),
+            'endDate',
+            'Das Datum muss zwischen 2000 und 2099 liegen.',
+            '2100-01-01',
+            {'reason': 'out_of_range', 'min': 2000, 'max': 2099},
+          ),
         ]) {
       test(title, () async {
         final error = await errorOf(emptyMock().createRoutineFromJson(request));
@@ -760,6 +784,25 @@ void main() {
       expect(noAmount.progress.today.amountTarget, isNull);
     });
 
+    test('the alarm: off unless asked for, stays without the field', () async {
+      final mock = emptyMock();
+      final without = await mock.createRoutineFromJson(body(name: 'A'));
+      final off = await mock.createRoutineFromJson(
+        body(name: 'B', extra: {'alarm': null}),
+      );
+      final on = await mock.createRoutineFromJson(
+        body(name: 'C', extra: {'alarm': true}),
+      );
+      expect([without.alarm, off.alarm, on.alarm], [false, false, true]);
+
+      final renamed = await mock.updateRoutineFromJson(on.id, {'name': 'D'});
+      expect(renamed.alarm, isTrue);
+      expect((await mock.getRoutine(on.id)).alarm, isTrue);
+      final changed = await mock.updateRoutineFromJson(on.id, {'alarm': false});
+      expect(changed.alarm, isFalse);
+      expect((await mock.listRoutines(module: 'health')).last.alarm, isFalse);
+    });
+
     test('values that already apply: 200, unchanged', () async {
       final mock = emptyMock();
       final r = await mock.createRoutineFromJson(body());
@@ -819,6 +862,20 @@ void main() {
             'unit',
             'Eine Einheit braucht eine Menge.',
             'requires_amount',
+          ),
+          (
+            'null for the alarm',
+            {'alarm': null},
+            'alarm',
+            'Der Wecker muss an oder aus sein.',
+            'required',
+          ),
+          (
+            'an alarm that is a text, before the order of the dates',
+            {'alarm': 'an', 'endDate': '2026-11-01'},
+            'alarm',
+            'Der Wecker muss an oder aus sein.',
+            'wrong_type',
           ),
         ]) {
       test(title, () async {

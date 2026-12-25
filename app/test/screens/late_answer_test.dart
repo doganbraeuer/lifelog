@@ -12,12 +12,15 @@ import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/routine.dart';
 import 'package:lifelog/model/series.dart';
 import 'package:lifelog/model/user.dart';
+import 'package:lifelog/platform/reminders.dart';
 import 'package:lifelog/reminders/reminder_plan.dart';
 import 'package:lifelog/screens/change_password_screen.dart';
 import 'package:lifelog/screens/module_shell.dart';
 import 'package:lifelog/screens/modules_screen.dart';
 import 'package:lifelog/screens/occurrence_sheet.dart';
 import 'package:lifelog/screens/routine_detail_screen.dart';
+import 'package:lifelog/screens/routine_form_screen.dart';
+import 'package:lifelog/screens/routines_screen.dart';
 import 'package:lifelog/screens/settings_screen.dart';
 import 'package:lifelog/screens/timeline_screen.dart';
 
@@ -62,6 +65,18 @@ class LateMock extends HeldMock {
   Future<void> deleteRoutineLog(String id, String logId) async {
     await answer();
     await super.deleteRoutineLog(id, logId);
+  }
+
+  @override
+  Future<Routine> createRoutine(NewRoutine routine) async {
+    await answer();
+    return super.createRoutine(routine);
+  }
+
+  @override
+  Future<Routine> updateRoutine(String id, RoutinePatch patch) async {
+    await answer();
+    return super.updateRoutine(id, patch);
   }
 
   @override
@@ -268,6 +283,153 @@ void main() {
         );
       });
     }
+  });
+
+  group('the answer to the form of a routine after it was closed', () {
+    final save = find.widgetWithText(FilledButton, 'Speichern');
+    final name = find.byKey(const ValueKey('routine-name'));
+
+    Future<void> saveAndGoBack(
+      WidgetTester tester,
+      int ms, {
+      void Function()? before,
+    }) async {
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await answerAfterClosing(
+        tester,
+        api,
+        save,
+        close: () => tester.tap(find.byTooltip('Zurück')),
+        ms: ms,
+        before: before,
+      );
+      expect(find.byType(RoutineFormScreen), findsNothing);
+    }
+
+    for (final ms in delays) {
+      testWidgets('$ms ms, a new routine: the list shows it, its reminders '
+          'are planned', (tester) async {
+        await open(tester, tab: 'Routinen');
+        await tapAndSettle(tester, find.byType(FloatingActionButton));
+        await tester.enterText(name, 'Spazieren');
+        await saveAndGoBack(tester, ms);
+        expect(find.byType(ModuleShell), findsOneWidget);
+        expect(find.text('„Spazieren“ angelegt.'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Spazieren'),
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byType(RoutinesScreen),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect({
+          for (final r in reminders.planned) r.title,
+        }, contains('Spazieren'));
+      });
+
+      testWidgets('$ms ms, a changed routine: the detail shows it', (
+        tester,
+      ) async {
+        await open(tester, tab: 'Routinen');
+        await tapAndSettle(tester, find.text('Blutdruck messen'));
+        await tapAndSettle(tester, find.text('Bearbeiten'));
+        await tester.enterText(name, 'Blutdruck');
+        await saveAndGoBack(tester, ms);
+        expect(find.byType(RoutineDetailScreen), findsOneWidget);
+        expect(find.text('Änderungen gespeichert.'), findsOneWidget);
+        expect(find.text('Blutdruck'), findsOneWidget);
+        expect({
+          for (final r in reminders.planned) r.title,
+        }, contains('Blutdruck'));
+      });
+
+      testWidgets('$ms ms, an error: its message on the page below', (
+        tester,
+      ) async {
+        await open(tester, tab: 'Routinen');
+        await tapAndSettle(tester, find.byType(FloatingActionButton));
+        await tester.enterText(name, 'Spazieren');
+        await saveAndGoBack(tester, ms, before: () => api.error = offline);
+        expect(find.byType(ModuleShell), findsOneWidget);
+        expect(find.text('offline'), findsOneWidget);
+        expect(find.text('Spazieren'), findsNothing);
+      });
+    }
+
+    testWidgets('the detail is closed too: the list shows the change', (
+      tester,
+    ) async {
+      await open(tester, tab: 'Routinen');
+      await tapAndSettle(tester, find.text('Blutdruck messen'));
+      await tapAndSettle(tester, find.text('Bearbeiten'));
+      await tester.enterText(name, 'Blutdruck');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await answerAfterClosing(
+        tester,
+        api,
+        save,
+        close: () async {
+          await tapBack(tester);
+          await tapBack(tester);
+        },
+        ms: 0,
+      );
+      expect(find.byType(RoutineDetailScreen), findsNothing);
+      expect(find.text('Änderungen gespeichert.'), findsOneWidget);
+      expect(find.text('Blutdruck'), findsOneWidget);
+    });
+
+    testWidgets('the module is closed too: the reminders are planned', (
+      tester,
+    ) async {
+      await open(tester, tab: 'Routinen');
+      await tapAndSettle(tester, find.byType(FloatingActionButton));
+      await tester.enterText(name, 'Spazieren');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await answerAfterClosing(
+        tester,
+        api,
+        save,
+        close: () async {
+          await tapBack(tester);
+          await tapAndSettle(tester, find.text('Übersicht'));
+        },
+        ms: 0,
+      );
+      expect(find.byType(ModulesScreen), findsOneWidget);
+      expect({
+        for (final r in reminders.planned) r.title,
+      }, contains('Spazieren'));
+    });
+
+    testWidgets('the first routine: the question about reminders comes', (
+      tester,
+    ) async {
+      api = LateMock();
+      for (final routine in await api.listRoutines(module: 'health')) {
+        await api.deleteRoutine(routine.id);
+      }
+      useLargeScreen(tester);
+      await tester.pumpWidget(
+        testApp(
+          api,
+          reminders: FakeReminders(permissionAnswer: ReminderPermission.denied),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openHealth(tester);
+      await tapAndSettle(tester, navItem('Routinen'));
+      await tapAndSettle(tester, find.byType(FloatingActionButton));
+      await tester.enterText(name, 'Spazieren');
+      await saveAndGoBack(tester, 200);
+      expect(find.text(de.routinesPermissionTitle), findsOneWidget);
+    });
   });
 
   group('the answer in the settings after the page was closed', () {

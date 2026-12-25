@@ -466,9 +466,14 @@ Tight places: tab labels about 10 characters, the large button
 | Termine heute / Nächste Termine | Due today / Coming up | routine detail |
 | Eintragen / Zurücknehmen | Record / Undo | a scheduled time in the routine detail; „Schon eingetragen“ → „Already recorded“ |
 | Erinnerung / Erinnerungen | Reminder / Reminders | notifications |
+| Wecker | Alarm | setting of a routine: the phone rings when it is due; „Wecker: an“ → „Alarm: on“ |
+| In 10 Minuten | In 10 minutes | button on the reminder of a routine with an alarm; very short |
+| Probealarm | Test alarm | routine form; its button „Stopp“ → „Stop“ |
+| Nicht stören | Do Not Disturb | Android's name |
 | 08:00 · 250 ml – erledigt? | 08:00 · 250 ml – done? | text of a reminder; the title is the routine's name |
 | Lifelog: Erinnerung | Lifelog: Reminder | title of a reminder on the iPhone, with „Zeit für deine Routine · 08:00“ → „Time for your routine · 08:00“; never the routine's name |
-| Erinnerungen an Routinen | Routine reminders | the app's kind of notification in Android's settings |
+| Erinnerungen an Routinen | Routine reminders | the kind of notification in Android's settings for every reminder except the rings of an alarm |
+| Deine Erinnerungen hören bald auf | Your reminders will stop soon | title of the reminder on the sixth day without opening the app |
 | Erinnerungen sind ausgeschaltet / Einschalten | Reminders are off / Turn on | routines list without the permission |
 | offen / erledigt / ausgelassen / pausiert | to do / done / skipped / paused | occurrence status |
 | geplant / aktiv / beendet | planned / active / ended | routine status („pausiert“ as above) |
@@ -921,7 +926,10 @@ else below is stage 1.
 | Wochentage | weekdays: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` | `weekdays` | „Mo“, „Di“, „Mi“, „Do“, „Fr“, „Sa“, „So“ |
 | Zeitfenster (stündlich) | window start, window end | `windowStart`, `windowEnd` | „von 08:00 bis 20:00“ |
 | Startdatum, Enddatum | start date, end date | `startDate`, `endDate` | „Beginn“, „Ende“ |
-| Wecker (einer Routine) | alarm | `alarm` (Boolean; since 2026-12-24) | |
+| Wecker (einer Routine) | alarm | `alarm` (Boolean; since 2026-12-24) | „Wecker“, „Mit Wecker“ |
+| klingeln, ein Klingeln (höchstens 1 Minute) | ring | app only | |
+| in 10 Minuten noch einmal | snooze | app only | „In 10 Minuten“ |
+| Probealarm | test alarm | app only | „Probealarm“ |
 | Zielmenge pro Termin, Einheit | amount, unit | `amount`, `unit` | „Menge“, „Einheit“ |
 | Termin (geplanter Zeitpunkt) | occurrence | `core.Occurrence`; Dart `Occurrence` | „Termin“ |
 | fällig um | due at | `dueAt` (RFC 3339, UTC) | |
@@ -992,19 +1000,26 @@ app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 | Zahlen und Wochentage in der Sprache der App | formats | `formatLocalizedAmount` („1.250“, „0,5“; before: `formatAmount`), `formatPlainAmount` (without a thousands separator), `parseLocalizedAmount` (before: `parseAmount`), `formatWeekdayShort` („Mo“; before: `weekdayLabels`), `formatDateAndTime` (a plain date with the time of a timestamp, „23.11.2026, 09:46“: a text without a date in the timeline), `formatPercent` („83 %“ with a no-break space, en „83%“: the verification); `l10n/formats.dart` |
 | Feld für eine Menge | amount field | `AmountField`, `AmountController` (`amount`, `problem`, `reading`: „= 1500 ml“), `AmountProblem` (`notANumber`, `outOfRange`), `maxAmount` (100,000); `widgets/amount_field.dart` |
 | Zeitzone des Handys | device time zone | `DeviceTimeZone`, `PluginDeviceTimeZone` (flutter_timezone; other names for UTC such as `GMT`, which the backend refuses, become `UTC` via `normalizeUtcAlias`); `platform/device_time_zone.dart`; `SessionController.updateTimeZone` |
-| Abgleich von Zeitzone und Erinnerungen | routine sync | `RoutineSync`, `RoutineSyncScope`; `reminders/routine_sync.dart`; `refresh`, `clear`, `pendingTap` (a tap on a reminder not yet handled), `dataChanged` (the tab reloads), `texts` (the app's texts in the language of now) |
-| Erinnerungen (Schnittstelle zum Paket) | reminders | `Reminders`, `PluginReminders`, `ReminderPermission` (`granted`, `denied`); `platform/reminders.dart` |
-| Erinnerungsplan | reminder plan | `planReminders`, `PlannedReminder`, `maxPlannedReminders` (60); `reminders/reminder_plan.dart` |
+| Abgleich von Zeitzone und Erinnerungen | routine sync | `RoutineSync`, `RoutineSyncScope`; `reminders/routine_sync.dart`; `refresh`, `changed` (a routine or a log has changed), `clear`, `pendingTap` (a tap on a reminder not yet handled), `dataChanged` (the tab reloads), `texts` (the app's texts in the language of now) |
+| Erinnerungen (Schnittstelle zum Paket) | reminders | `Reminders`, `PluginReminders`, `ReminderPermission` (`granted`, `denied`), `inTurn` (steps on the phone one after the other); `platform/reminders.dart` |
+| Erinnerungsplan | reminder plan | `planReminders`, `PlannedReminder`, `maxPlannedReminders` (60 occurrences), `staysPlanned` (one that is due but held back by Android stays), `ringLateAtMost` (1 hour), `reminderLateAtMost` (12 hours); `reminders/reminder_plan.dart` |
+| Erinnerungen nach einem Neustart oder Update der App | boot receiver | `ReminderBootReceiver` (Android, Kotlin; in place of the one of the package), `withoutOldReminders` |
+| Klingeln und stille Erinnerung eines Weckers | rings and silent reminder of an alarm | `ReminderKind` (`normal`, `ring`, `silent`), `alarmReminders`, `ringTimes`, `ringDuration`, `silentAfter`, `maxRepeatedAlarms` (21), `snoozeDuration`; `planDueAlarms` (what is still to come of an alarm that is due); `keepOneReminder`, `makeWayForNext`, `stopRinging`, `snoozeAlarm` in `reminders/alarm_rings.dart`; `ringEnded` (background) |
+| Darf der Wecker klingeln? | alarm state | `AlarmState` (`ready`, `notAllowed`, `channelOff`), `Reminders.alarmState`, `requestAlarms` |
+| Weckton und Kanal des Weckers | alarm tone, alarm channel | `alarmTone` (`routine_alarm` and `content://settings/system/alarm_alert`, only changed together), `alarmChannel`, `ringDetails`, `silentDetails` |
+| Probealarm | test alarm | `testAlarm`, `testAlarmId` (2), `testAlarmDelay` |
+| Erinnerung am 6. Tag, die App zu öffnen | reminder to open the app | `openAppAt`, `planOpenApp`, `openAppReminderId` (3), `openAppAfter`, `openAppWithin`, `openAppDetails` |
+| geplante, angezeigte Erinnerung | pending, shown reminder | `PendingReminder`, `ShownReminder` |
 | neu planen vom Server | replan reminders | `replanReminders` (loads, plans, applies; used by `RoutineSync` and the reminder buttons in the background); `reminders/replan_reminders.dart`; `ModuleCatalog.activeIds` |
 | Erinnerung für heute (nur Debug) | reminder for today | `reminderForToday`, `RoutineSync.showNextNow`; „Nächste Erinnerung jetzt zeigen“, „Heute ist kein Termin mehr offen.“ |
-| ID und Inhalt einer Erinnerung | reminder ID, occurrence key, payload | `reminderId` (31-bit FNV-1a), `occurrenceKey` (`"<routineId>\|<dueAt>"`), `reminderPayload` (`{"m": module, "r": routineId, "d": dueAt}`, no name) |
+| ID und Inhalt einer Erinnerung | reminder ID, occurrence key, payload | `reminderId` (31-bit FNV-1a), `occurrenceKey` (`"<routineId>\|<dueAt>"`), `reminderIdsOf` (the four IDs of an occurrence), `reminderPayload` (`{"m": module, "r": routineId, "d": dueAt}`, no name; for an alarm also `"k"`: `ring` or `silent`, `"t"`: when it is planned for if not `dueAt`, `"s"`: `snoozedTo`, the new start after „In 10 Minuten“, `"q"`: `quiet`, answered without network) |
 | Antippen einer Erinnerung oder eines Knopfs | reminder tap | `ReminderTap` |
-| Knöpfe der Erinnerung | reminder actions | `reminderActionDone` (`done`, „Ja“), `reminderActionSkipped` (`skipped`, „Nein“), `reminderActionAmount` (`amount`, „Andere Menge“) |
+| Knöpfe der Erinnerung | reminder actions | `reminderActionDone` (`done`, „Ja“), `reminderActionSkipped` (`skipped`, „Nein“), `reminderActionAmount` (`amount`, „Andere Menge“), `reminderActionSnooze` (`snooze`, „In 10 Minuten“) |
 | Knöpfe im Hintergrund | reminder button in the background | `reminderButtonInBackground` (entry point of the isolate), `logInBackground` (with the app's language), `logFromReminderButton`, `reminderPortName` (`lifelog_reminder_logged`); `reminders/reminder_action.dart` |
 | Kanal der Erinnerungen (Android) | notification channel | `reminderChannel`, `reminderChannelId` (`routine_reminders`, never changes), „Erinnerungen an Routinen“ (in the app's language); icon `ic_stat_lifelog`; `platform/reminders.dart` |
 | Aussehen und Knöpfe einer Erinnerung | reminder details | `reminderDetails`; `platform/reminders.dart` |
 | Kategorien der Knöpfe (iOS) | notification categories | `reminderCategories`: `routine_reminder` („Ja“, „Nein“), `routine_reminder_amount` (also „Andere Menge“) |
-| Hinweis ohne Erlaubnis | reminders off notice | „Erinnerungen sind ausgeschaltet. Du kannst Routinen trotzdem eintragen.“, „Einschalten“ |
+| Hinweis ohne Erlaubnis | reminders off notice, alarm notice | `ReminderNotice` (`screens/reminder_notice.dart`): „Erinnerungen sind ausgeschaltet. Du kannst Routinen trotzdem eintragen.“, „Einschalten“; „Der Wecker darf nicht klingeln. …“, „Erlauben“; „Der Wecker ist in den Einstellungen des Handys ausgeschaltet. …“, „Einstellungen öffnen“ |
 | Frage nach der Erlaubnis | permission question | „Erinnerungen“, „Damit Lifelog dich an deine Routinen erinnern kann, braucht es die Erlaubnis für Mitteilungen.“, „Später“, „Weiter“ |
 | Routinen im Mock | mock routines | `MockRoutines`, `expandSchedule`, `addSamples` („Vitamin D“, „Blutdruck messen“, „Wasser“); `api/mock/mock_routines.dart`; `ensureTimeZones`, `isAcceptedTimeZone`, `locationOrNull`; `api/mock/mock_time_zones.dart` |
 

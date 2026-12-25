@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -17,6 +18,7 @@ import '../widgets/error_view.dart';
 import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 import 'occurrence_sheet.dart';
+import 'reminder_notice.dart';
 import 'routine_actions.dart';
 import 'routine_detail_screen.dart';
 import 'routine_form_screen.dart';
@@ -74,12 +76,12 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     final sync = RoutineSyncScope.maybeOf(context);
     if (sync != _sync) {
       _sync?.pendingTap.removeListener(_handlePendingTap);
-      _sync?.dataChanged.removeListener(reload);
+      _sync?.dataChanged.removeListener(_reloadIfOpen);
       _sync = sync;
       sync?.pendingTap.addListener(_handlePendingTap);
-      // A reminder button logged in the background while the app is open
+      // Also a reminder button in the background while the app is open
       // (pulling the notifications down does not leave the app).
-      sync?.dataChanged.addListener(reload);
+      sync?.dataChanged.addListener(_reloadIfOpen);
     }
   }
 
@@ -87,8 +89,13 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   void dispose() {
     _lifecycle.dispose();
     _sync?.pendingTap.removeListener(_handlePendingTap);
-    _sync?.dataChanged.removeListener(reload);
+    _sync?.dataChanged.removeListener(_reloadIfOpen);
     super.dispose();
+  }
+
+  /// Not for the short time in which the module is closing.
+  void _reloadIfOpen() {
+    if (isPageOpen(context)) reload();
   }
 
   /// Loads routines and occurrences (today and six days). Public, so that
@@ -124,10 +131,15 @@ class RoutinesScreenState extends State<RoutinesScreen> {
 
   PlainDate get _today => _occurrences!.from;
 
-  /// After every change: reload, and plan the reminders again.
+  /// After every change: the reminders are planned again, and every open
+  /// list loads again. That can be the list of a module that was opened
+  /// again after this page was left.
   void _changed() {
-    _sync?.refresh();
-    reload();
+    if (_sync case final sync?) {
+      sync.changed();
+    } else if (mounted) {
+      reload();
+    }
   }
 
   /// A tap on a reminder of this module, once the routines are loaded. The
@@ -147,7 +159,11 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   /// path B). Logs from here have `source: notification` (3.16 "Logs").
   Future<void> _openReminder(ReminderTap tap) async {
     final routine = _routines!.where((r) => r.id == tap.routineId).firstOrNull;
+    // The reminder of an alarm stays after a tap: it goes here if there is
+    // nothing to answer.
+    void removeReminder() => _sync?.cancelReminderOf(tap.routineId, tap.dueAt);
     if (routine == null) {
+      removeReminder();
       _show(context.l10n.routinesGone);
       return;
     }
@@ -175,6 +191,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         return;
       }
     }
+    if (occurrence == null || !occurrence.isOpen) removeReminder();
     if (!mounted) return;
     if (occurrence == null) {
       _show(context.l10n.routinesOccurrenceGone);
@@ -197,8 +214,8 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     );
   }
 
-  /// The occurrence in its sheet. The answer counts also after the sheet was
-  /// closed, as long as the module is open.
+  /// The occurrence in its sheet. The answer counts also after the sheet or
+  /// the module was closed; it is told only as long as the module is open.
   Future<void> _openSheet(
     Routine routine,
     Occurrence occurrence, {
@@ -213,14 +230,13 @@ class RoutinesScreenState extends State<RoutinesScreen> {
     source: source,
     focusAmount: focusAmount,
     onLogged: (result) {
-      if (!mounted || !isPageOpen(context)) return;
-      _report(routine, result);
       _changed();
+      if (mounted && isPageOpen(context)) _report(routine, result);
     },
     onLateError: (error) {
+      _changed();
       if (!mounted || !isPageOpen(context)) return;
       _show(errorText(context.l10n, error));
-      _changed();
     },
   );
 
@@ -267,7 +283,8 @@ class RoutinesScreenState extends State<RoutinesScreen> {
   void _show(String message, {SnackBarAction? action}) =>
       showRoutineSnackBar(context, message, action: action);
 
-  /// „Ja“ or „Nein“ on a card, or on a reminder.
+  /// „Ja“ or „Nein“ on a card, or on a reminder. The answer counts also after
+  /// the module was closed: an alarm must not ring on.
   Future<void> _log(
     Routine routine,
     Occurrence occurrence,
@@ -283,16 +300,15 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         status: status,
         source: source,
       );
-      if (!mounted) return;
       // Done now (or already): its reminder must not come any more.
       _sync?.cancelReminderOf(routine.id, occurrence.dueAt);
-      _report(routine, result);
+      if (mounted) _report(routine, result);
     } on ApiException catch (e) {
       if (mounted) _show(errorText(context.l10n, e));
     } finally {
       if (mounted) setState(() => _busy.remove(routine.id));
     }
-    if (mounted) _changed();
+    _changed();
   }
 
   /// „Andere Menge“: the occurrence in the sheet with the amount field.
@@ -328,7 +344,7 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         api: widget.api,
         routineId: routine.id,
         moduleId: widget.moduleId,
-        onChanged: _sync?.refresh,
+        onChanged: _changed,
         onLateAnswer: (message) {
           if (!mounted || !isPageOpen(context)) return;
           if (message != null) _show(message);
@@ -352,22 +368,36 @@ class RoutinesScreenState extends State<RoutinesScreen> {
         api: widget.api,
         moduleId: widget.moduleId,
         today: _occurrences?.from ?? PlainDate.fromDateTime(DateTime.now()),
+        onLateAnswer: (saved, error) {
+          // Its reminders are planned also if the module was closed too.
+          if (saved != null) _changed();
+          if (!mounted || !isPageOpen(context)) return;
+          if (saved != null) _created(saved, first: first);
+          if (error != null) _show(error);
+        },
       ),
       holdsInput: true,
     );
-    if (created == null || !mounted) return;
-    _show(context.l10n.routineMessageCreated(created.name));
+    if (created == null) return;
     _changed();
-    if (first) await _askForReminders();
+    if (mounted) await _created(created, first: first);
   }
 
+  Future<void> _created(Routine routine, {required bool first}) async {
+    _show(context.l10n.routineMessageCreated(routine.name));
+    // The switch of an alarm has already asked.
+    if (first && !routine.alarm) await _askForReminders();
+  }
+
+  /// „Rückgängig“ can still be tapped after the module was closed: the
+  /// message stays for some seconds.
   Future<void> _undo(Routine routine, RoutineLog log) async {
     try {
       await widget.api.deleteRoutineLog(routine.id, log.id);
     } on ApiException catch (e) {
       if (mounted) _show(errorText(context.l10n, e));
     }
-    if (mounted) _changed();
+    _changed();
   }
 
   @override
@@ -441,6 +471,24 @@ class RoutinesScreenState extends State<RoutinesScreen> {
 
     final theme = Theme.of(context);
     final l10n = context.l10n;
+    final notice = _sync?.permission == ReminderPermission.denied
+        ? ReminderNotice(
+            key: const ValueKey('reminders-off'),
+            icon: Icons.notifications_off_outlined,
+            text: l10n.routinesRemindersOff,
+            action: l10n.routinesTurnOn,
+            onPressed: _enableReminders,
+          )
+        // Only where an alarm is waiting to ring.
+        : routines.any((r) => r.alarm && r.status != RoutineStatus.ended)
+        ? ReminderNotice.forAlarm(
+            l10n,
+            _sync?.alarmState,
+            key: const ValueKey('alarm-off'),
+            onAllow: _sync?.requestAlarms,
+            onOpenSettings: _sync?.reminders.openSettings,
+          )
+        : null;
     return RefreshIndicator(
       onRefresh: reload,
       child: ListView(
@@ -462,41 +510,8 @@ class RoutinesScreenState extends State<RoutinesScreen> {
                 ),
               ),
             ),
-          if (_sync?.permission == ReminderPermission.denied)
-            Card(
-              key: const ValueKey('reminders-off'),
-              margin: const EdgeInsets.only(bottom: 16),
-              color: theme.colorScheme.secondaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.notifications_off_outlined),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            l10n.routinesRemindersOff,
-                            style: theme.textTheme.bodyLarge,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.tonal(
-                      style: FilledButton.styleFrom(
-                        minimumSize: largeButtonSize,
-                        textStyle: theme.textTheme.titleMedium,
-                      ),
-                      onPressed: _enableReminders,
-                      child: Text(l10n.routinesTurnOn),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          if (notice != null)
+            Padding(padding: const EdgeInsets.only(bottom: 16), child: notice),
           if (todays.isNotEmpty) ...[
             Text(l10n.routinesToday, style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -568,6 +583,32 @@ class _EmptyRoutines extends StatelessWidget {
   }
 }
 
+/// The name, and beside it whether the routine has an alarm (not on the
+/// iPhone, where it does not ring).
+class _RoutineName extends StatelessWidget {
+  const _RoutineName(this.routine);
+
+  final Routine routine;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = Text(
+      routine.name,
+      style: Theme.of(context).textTheme.titleLarge,
+    );
+    if (!routine.alarm || defaultTargetPlatform == TargetPlatform.iOS) {
+      return name;
+    }
+    return Row(
+      children: [
+        Flexible(child: name),
+        const SizedBox(width: 8),
+        Icon(Icons.alarm, semanticLabel: context.l10n.routineWithAlarm),
+      ],
+    );
+  }
+}
+
 /// A routine with occurrences today: progress, the next open occurrence and
 /// the buttons.
 class _TodayCard extends StatelessWidget {
@@ -616,12 +657,7 @@ class _TodayCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      routine.name,
-                      style: theme.textTheme.titleLarge,
-                    ),
-                  ),
+                  Expanded(child: _RoutineName(routine)),
                   const Icon(Icons.chevron_right),
                 ],
               ),
@@ -770,7 +806,7 @@ class _OtherRoutineTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        title: Text(routine.name, style: theme.textTheme.titleLarge),
+        title: _RoutineName(routine),
         subtitle: Text(
           '${_state(context)}\n'
           '${capitalize(describeSchedule(context.l10n, routine.schedule))}',

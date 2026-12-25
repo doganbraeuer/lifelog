@@ -176,6 +176,18 @@ void main() {
       expect(list.occurrences.first.isOverdue(DateTime.utc(2027)), isFalse);
     });
 
+    test('the alarm; a server that does not know it sends nothing', () {
+      final json = _json(waterJson);
+      expect(json.containsKey('alarm'), isFalse);
+      expect(Routine.fromJson(json).alarm, isFalse);
+      expect(Routine.fromJson(json..['alarm'] = true).alarm, isTrue);
+      expect(Routine.fromJson(json..['alarm'] = false).alarm, isFalse);
+      expect(
+        () => Routine.fromJson(json..['alarm'] = 'true'),
+        throwsFormatException,
+      );
+    });
+
     test('a log, also without an occurrence', () {
       final log = RoutineLog.fromJson(_json(logJson));
       expect(log.dueAt, DateTime.utc(2026, 11, 23, 7));
@@ -411,6 +423,39 @@ void main() {
       expect(RoutinePatch.between(routine, edited(unit: null)).toJson(), {
         'unit': null,
       });
+    });
+
+    test('the alarm is sent only when it is on or was changed', () {
+      // A server that does not know the field refuses it, so without an
+      // alarm the app never sends it.
+      NewRoutine routine({required bool alarm}) => NewRoutine(
+        module: 'health',
+        name: 'Wasser',
+        amount: 250,
+        unit: 'ml',
+        schedule: const RoutineSchedule.hourly(
+          interval: 1,
+          windowStart: '08:00',
+          windowEnd: '20:00',
+        ),
+        startDate: PlainDate(2026, 11, 23),
+        alarm: alarm,
+      );
+      expect(routine(alarm: false).toJson().containsKey('alarm'), isFalse);
+      expect(routine(alarm: true).toJson()['alarm'], true);
+
+      final off = Routine.fromJson(_json(waterJson));
+      final on = Routine.fromJson(_json(waterJson)..['alarm'] = true);
+      for (final (stored, alarm, sent) in [
+        (off, false, <String, dynamic>{}),
+        (off, true, {'alarm': true}),
+        (on, true, <String, dynamic>{}),
+        (on, false, {'alarm': false}),
+      ]) {
+        final patch = RoutinePatch.between(stored, routine(alarm: alarm));
+        expect(patch.toJson(), sent);
+        expect(patch.isEmpty, sent.isEmpty);
+      }
     });
 
     test('a new log never sends takenAt', () {

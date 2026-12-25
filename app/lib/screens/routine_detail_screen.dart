@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -211,6 +212,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   );
 
   Future<void> _edit(Routine routine) async {
+    final l10n = context.l10n;
     final saved = await openPage<Routine>(
       context,
       RoutineFormScreen(
@@ -218,12 +220,16 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
         moduleId: widget.moduleId,
         today: _today,
         routine: routine,
+        onLateAnswer: (saved, error) {
+          if (saved != null) widget.onChanged?.call();
+          _answered(error ?? l10n.routineMessageSaved);
+        },
       ),
       holdsInput: true,
     );
     if (saved == null || !mounted) return;
     widget.onChanged?.call();
-    _show(context.l10n.routineMessageSaved);
+    _show(l10n.routineMessageSaved);
     await _load();
   }
 
@@ -471,6 +477,10 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
                           ),
                     style: theme.textTheme.bodyLarge,
                   ),
+                  // The iPhone does not ring.
+                  if (routine.alarm &&
+                      defaultTargetPlatform != TargetPlatform.iOS)
+                    Text(l10n.routineAlarmOn, style: theme.textTheme.bodyLarge),
                 ],
               ),
             ),

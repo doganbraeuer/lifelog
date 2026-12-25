@@ -8,6 +8,7 @@ import '../l10n/routine_labels.dart';
 import '../l10n/routine_texts.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
+import '../reminders/routine_sync.dart';
 import '../routines/log_occurrence.dart';
 import '../widgets/amount_field.dart';
 import '../widgets/navigation.dart';
@@ -96,6 +97,7 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
   }
 
   Future<void> _send(LogStatus status, {double? amount}) async {
+    final sync = RoutineSyncScope.maybeOf(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -109,6 +111,8 @@ class _OccurrenceSheetState extends State<OccurrenceSheet> {
         source: widget.source,
         amount: amount,
       );
+      // At once, not only with the next plan: an alarm may be ringing.
+      sync?.cancelReminderOf(widget.routine.id, widget.occurrence.dueAt);
       if (mounted) closePage(context);
       widget.onLogged(result);
     } on ApiException catch (e) {

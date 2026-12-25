@@ -675,11 +675,80 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get reminderOpenAppTitle => 'Deine Erinnerungen hören bald auf';
+
+  @override
+  String get reminderOpenAppText =>
+      'Öffne Lifelog einmal, damit Erinnerungen und Wecker weiterlaufen. Die App plant höchstens 7 Tage voraus.';
+
+  @override
   String get reminderChannelName => 'Erinnerungen an Routinen';
 
   @override
   String get reminderChannelDescription =>
       'Erinnert an die Termine deiner Routinen.';
+
+  @override
+  String get routineAlarm => 'Wecker';
+
+  @override
+  String get routineAlarmHint =>
+      'Klingelt zum Termin bis zu 1 Minute, auch wenn das Handy stumm ist. Ohne Antwort noch einmal nach 10 und 20 Minuten.';
+
+  @override
+  String get routineAlarmOn => 'Wecker: an';
+
+  @override
+  String get routineWithAlarm => 'Mit Wecker';
+
+  @override
+  String get alarmDoNotDisturb =>
+      'Bei „Nicht stören“ klingelt er nur, wenn dort Wecker erlaubt sind.';
+
+  @override
+  String get alarmBattery =>
+      'Klingelt der Probealarm nicht, erlaube Lifelog in den Akku-Einstellungen des Handys die Aktivität im Hintergrund.';
+
+  @override
+  String get alarmPermissionText =>
+      'Damit der Wecker pünktlich klingelt, erlaube Lifelog auf der nächsten Seite, Wecker zu stellen.';
+
+  @override
+  String get alarmNotAllowed =>
+      'Der Wecker darf nicht klingeln. Stattdessen kommt eine normale Erinnerung, oft etwas später.';
+
+  @override
+  String get alarmAllow => 'Erlauben';
+
+  @override
+  String get alarmChannelOff =>
+      'Der Wecker ist in den Einstellungen des Handys ausgeschaltet. Stattdessen kommt eine normale Erinnerung.';
+
+  @override
+  String get alarmOpenSettings => 'Einstellungen öffnen';
+
+  @override
+  String get alarmTest => 'Probealarm';
+
+  @override
+  String get alarmTestStarted =>
+      'Der Probealarm klingelt in etwa 10 Sekunden. Du kannst das Handy jetzt sperren.';
+
+  @override
+  String get alarmTestText => 'So klingelt der Wecker.';
+
+  @override
+  String get alarmTestStop => 'Stopp';
+
+  @override
+  String get alarmSnooze => 'In 10 Minuten';
+
+  @override
+  String get alarmChannelName => 'Wecker für Routinen';
+
+  @override
+  String get alarmChannelDescription =>
+      'Klingelt zu den Terminen von Routinen mit Wecker.';
 
   @override
   String occurrenceDue(String when) {
@@ -1108,6 +1177,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get errorFieldStartAfterEnd =>
       'Das Startdatum darf nicht nach dem Enddatum liegen.';
+
+  @override
+  String get errorFieldAlarm => 'Der Wecker muss an oder aus sein.';
 
   @override
   String get errorFieldPauseUntil =>

@@ -131,6 +131,9 @@ class FakeReminders implements Reminders {
   /// which [permissionAnswer] follows it.
   ReminderPermission? requestAnswer;
 
+  @override
+  Future<T> inTurn<T>(Future<T> Function() steps) => steps();
+
   void Function(ReminderTap)? onTap;
   ReminderTap? launchedBy;
 
@@ -168,14 +171,52 @@ class FakeReminders implements Reminders {
   /// The [Reminders.apply] `remove` of every call.
   final removes = <Set<int>>[];
 
+  AlarmState alarmAnswer = AlarmState.ready;
+
   @override
-  Future<void> apply(
+  Future<AlarmState> alarmState() async => alarmAnswer;
+
+  /// What the user chooses on the system page for alarms; `null`: nothing.
+  AlarmState? alarmRequestAnswer;
+  var alarmRequests = 0;
+  var alarmTests = 0;
+
+  @override
+  Future<AlarmState> requestAlarms() async {
+    alarmRequests++;
+    return alarmAnswer = alarmRequestAnswer ?? alarmAnswer;
+  }
+
+  @override
+  Future<void> testAlarm() async => alarmTests++;
+
+  /// What the phone answers in [pending] and [shown]; a plan or a shown
+  /// reminder does not change them.
+  List<PendingReminder> pendingAnswer = const [];
+  List<ShownReminder> shownAnswer = const [];
+
+  @override
+  Future<List<PendingReminder>> pending() async => pendingAnswer;
+
+  @override
+  Future<List<ShownReminder>> shown() async => shownAnswer;
+
+  @override
+  Future<bool> apply(
     List<PlannedReminder> plan, {
+    required Set<int> cancel,
     required Set<int> remove,
   }) async {
     plans.add(plan);
     removes.add(remove);
+    return true;
   }
+
+  /// The last time given to [planOpenApp].
+  DateTime? openAppAt;
+
+  @override
+  Future<void> planOpenApp(DateTime? at) async => openAppAt = at;
 
   @override
   Future<void> cancel(int id) async => cancelled.add(id);
