@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -199,7 +200,7 @@ func (d *document) findFactNameRow(f Fact, corrected bool) []match {
 	}
 	units := factUnits(f)
 
-	places, ambiguous := d.namePlaces(f.Name, units)
+	places, ambiguous := d.namePlaces(f.Name, hasDigit(value), units)
 	if ambiguous {
 		return nil
 	}
@@ -336,7 +337,12 @@ type rowResult struct {
 //
 // A place whose number has an open sign (signOpen) counts like any other, so
 // a second row cannot settle it, but it confirms nothing (resultSpells).
-func (d *document) namePlaces(name string, units []string) (places []namePlace, ambiguous bool) {
+//
+// number: the fact proposes a number. Then the name in running text with only
+// words behind it, a heading ("Eisen und Vitamine") or a comment ("Ferritin
+// erniedrigt"), is no second result next to a table row whose number has a
+// cell of its own.
+func (d *document) namePlaces(name string, number bool, units []string) (places []namePlace, ambiguous bool) {
 	var words []string
 	for _, w := range strings.Fields(name) {
 		if k := normalizeWord(w); k != "" {
@@ -367,6 +373,12 @@ func (d *document) namePlaces(name string, units []string) (places []namePlace, 
 			best = []namePlace{p}
 		case p.matched == best[0].matched:
 			best = append(best, p)
+		}
+	}
+	if number {
+		text := func(p namePlace) bool { return d.sameCell(p.end, p.result.first) }
+		if slices.ContainsFunc(complete, func(p namePlace) bool { return p.result.kind != resultWord && !text(p) }) {
+			complete = slices.DeleteFunc(complete, func(p namePlace) bool { return p.result.kind == resultWord && text(p) })
 		}
 	}
 	switch {
@@ -857,6 +869,34 @@ func (d *document) numberResult(first, last int, units []string) rowResult {
 	return rowResult{kind: resultNumber, first: first, last: last, key: key, stop: d.stopAfter(last, units)}
 }
 
+// cellGap: the widest gap between two words of one table cell, in characters.
+// Measured on the documents in testdata: up to 1.5 within a cell, at least 3
+// between two columns.
+const cellGap = 1.8
+
+// sameCell: do tokens a and b (a before b) stand in one table cell of a row?
+// The width of a character is the mean of the row: single words like "1" or ":"
+// are much narrower.
+func (d *document) sameCell(a, b int) bool {
+	if !d.tokensOnSameLine(a, b) {
+		return false
+	}
+	first, last := d.tokens[a].word, d.tokens[b].word
+	width, chars := 0.0, 0
+	for _, w := range d.words {
+		if sameLine(w, d.words[first]) {
+			width += w.Box.W
+			chars += utf8.RuneCountInString(w.Text)
+		}
+	}
+	for i := first; i < last; i++ {
+		if v, w := d.words[i].Box, d.words[i+1].Box; w.X-v.X-v.W > cellGap*width/float64(chars) {
+			return false
+		}
+	}
+	return true
+}
+
 // stopAfter: the first reference label after token k in its row, or the
 // first token of the next row. A unit from there on does not count for
 // the result at k ("LDL-Cholesterin 3,5 g/100ml Ref. 70 mg/dl").
@@ -1123,7 +1163,7 @@ func FactMissReasons(e Entry, r OCRResult) map[string]int {
 func (d *document) missReason(f Fact) string {
 	value := normalizeKey(f.Value)
 	units := factUnits(f)
-	places, ambiguous := d.namePlaces(f.Name, units)
+	places, ambiguous := d.namePlaces(f.Name, hasDigit(value), units)
 	if ambiguous {
 		return MissAmbiguousName
 	}
