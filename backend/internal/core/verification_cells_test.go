@@ -115,3 +115,31 @@ func TestNameRowRule_WholeNumbers(t *testing.T) {
 		{"Einnahme  3 x täglich", "Einnahme", "3", "x täglich", true},
 	})
 }
+
+// The unit beside the value is the value's unit; "l" and "h" are units if the
+// fact says so and they are printed in lower case.
+func TestNameRowRule_UnitBesideTheValue(t *testing.T) {
+	checkCells(t, []cellCase{
+		{"Albumin  12 mg/l  18 mg/24h", "Albumin", "12", "mg/24h", false},
+		{"Albumin  12 mg/l  18 mg/24h", "Albumin", "12", "mg/l", true},
+		{"Albumin  12  mg/l  18  mg/24h", "Albumin", "12", "mg/24h", false},
+		{"Quick  95 % 12,1 sek", "Quick", "95", "sek", false},
+		{"Atemfluss  0,5 l/min 24 h", "Atemfluss", "0,5", "h", false},
+		{"Temperatur  37,2 °C  98,9 °F", "Temperatur", "37,2", "°F", false},
+
+		// Nothing that looks like a unit stands beside the value.
+		{"Kalium  4,1  3,5 - 5,1  mmol/l", "Kalium", "4,1", "mmol/l", true},
+		{"Kalium  4,1 +/- 0,2 mmol/l", "Kalium", "4,1", "mmol/l", true},
+		{"Kalium  4,1 (3,5 - 5,1) mmol/l", "Kalium", "4,1", "mmol/l", true},
+
+		{"Urinvolumen  1,8 l", "Urinvolumen", "1,8", "l", true},
+		{"Urinvolumen  1,8  l", "Urinvolumen", "1,8", "L", true},
+		{"Sammelzeit  24 h", "Sammelzeit", "24", "h", true},
+		{"FEV1  3,2 l  95 %", "FEV1", "3,2", "l", true},
+		{"FEV1  3,2 l  95 %", "FEV1", "3,2", "%", false},
+		// A capital L or H is the lab's mark, and it was not read.
+		{"Kalium  5,4 L  mmol/l", "Kalium", "5,4", "mmol/l", false},
+		{"Kalium  5,4 L", "Kalium", "5,4", "l", false},
+		{"Kalium  5,4  mmol/l H", "Kalium", "5,4", "mmol/l", false},
+	})
+}

@@ -213,7 +213,7 @@ func (d *document) findFactNameRow(f Fact, corrected bool) []match {
 		case !ok:
 		case together || len(units) == 0:
 			// Written together ("14,2g/dl"), or no unit to look for.
-			if corrected || d.flagFits(p.end, m, m, f.Flag) {
+			if corrected || d.flagFits(p.end, m, m, f.Flag, units) {
 				out = append(out, m)
 			}
 		case d.unitFits(m, units, r.stop):
@@ -223,7 +223,7 @@ func (d *document) findFactNameRow(f Fact, corrected bool) []match {
 			if u, ok := d.unitAfter(m, units, r.stop); ok {
 				full.last = u.last
 			}
-			if corrected || d.flagFits(p.end, m, full, f.Flag) {
+			if corrected || d.flagFits(p.end, m, full, f.Flag, units) {
 				out = append(out, full)
 			}
 		}
@@ -257,7 +257,7 @@ func (d *document) resultSpells(r rowResult, value string, units []string) (m ma
 
 // flagFits checks rule 4. end is the last token of the name, value the
 // tokens of the value, full the value with a unit that follows it.
-func (d *document) flagFits(end int, value, full match, flag *string) bool {
+func (d *document) flagFits(end int, value, full match, flag *string, units []string) bool {
 	if flag != nil {
 		key := normalizeWord(*flag)
 		if key == "" {
@@ -276,7 +276,7 @@ func (d *document) flagFits(end int, value, full match, flag *string) bool {
 	// No flag read: is there a letter mark right after the value or its unit?
 	for _, last := range []int{value.last, full.last} {
 		t := last + 1
-		if t < len(d.tokens) && d.tokensOnSameLine(t, last) && isLetterFlag(d.tokens[t].key) {
+		if t < len(d.tokens) && d.tokensOnSameLine(t, last) && isLetterFlag(d.tokens[t].key) && !d.printedUnit(t, units) {
 			return false
 		}
 	}
@@ -291,6 +291,13 @@ func isLetterFlag(key string) bool {
 		return true
 	}
 	return false
+}
+
+// printedUnit: is token t the fact's unit "l" or "h", not the mark L or H? A
+// mark is printed as a capital.
+func (d *document) printedUnit(t int, units []string) bool {
+	key := d.tokens[t].key
+	return (key == "l" || key == "h") && slices.Contains(units, key) && strings.Contains(d.printed(t, t), key)
 }
 
 // factUnits: the search keys of the fact's unit (unitKeys), nil without one.
@@ -1011,8 +1018,12 @@ func (d *document) placeholderBefore(k int) bool {
 // unitFits: is the unit in the line of m in a place that confirms it?
 // Anywhere in the line before stop (a reference label after the result,
 // rowResult.stop), unless that part of the line holds several different
-// known units: then right next to the value (rule 2).
+// known units: then right next to the value (rule 2). Never if another unit
+// stands beside the value (otherUnitAfter).
 func (d *document) unitFits(m match, units []string, stop int) bool {
+	if d.otherUnitAfter(m, units, stop) {
+		return false
+	}
 	if d.unitsInLine(m, stop) >= 2 {
 		return d.unitNextTo(m, units, stop)
 	}
@@ -1032,16 +1043,38 @@ func (d *document) unitFits(m match, units []string, stop int) bool {
 // unitAfter: the unit directly after the value and before stop, flags in
 // between allowed.
 func (d *document) unitAfter(m match, units []string, stop int) (match, bool) {
-	t := m.last + 1
-	for t < stop && d.tokensOnSameLine(t, m.last) && isFlag(d.tokens[t].key) {
-		t++
-	}
-	if t < stop && d.tokensOnSameLine(t, m.last) {
+	if t, ok := d.afterFlags(m, units, stop); ok {
 		if u, ok := d.matchAnyAt(t, units); ok && u.last < stop && d.tokensOnSameLine(t, u.last) {
 			return u, true
 		}
 	}
 	return match{}, false
+}
+
+// otherUnitAfter: does a unit that is not the fact's stand directly after the
+// value, flags in between allowed? Then the value has that unit: "Albumin 12
+// mg/l 18 mg/24h" shows no 12 mg/24h. Decided by the look of the word ("%", or
+// letters with "/" or "°"), so a unit that is in no list counts too.
+func (d *document) otherUnitAfter(m match, units []string, stop int) bool {
+	t, ok := d.afterFlags(m, units, stop)
+	if !ok {
+		return false
+	}
+	if _, own := d.matchAnyAt(t, units); own {
+		return false
+	}
+	key := d.tokens[t].key
+	return key == "%" || !numberStart(key) && hasLetter(key) && strings.ContainsAny(key, "/°")
+}
+
+// afterFlags: the first token after the value that is no flag, before stop
+// and in its row.
+func (d *document) afterFlags(m match, units []string, stop int) (t int, ok bool) {
+	t = m.last + 1
+	for t < stop && d.tokensOnSameLine(t, m.last) && isFlag(d.tokens[t].key) && !d.printedUnit(t, units) {
+		t++
+	}
+	return t, t < stop && d.tokensOnSameLine(t, m.last)
 }
 
 // unitNextTo: the unit directly after the value (flags in between are
