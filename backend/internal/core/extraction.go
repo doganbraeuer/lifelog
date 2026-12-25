@@ -40,7 +40,7 @@ var ErrInvalidExtraction = errors.New("invalid extraction")
 // contains the value itself, because it ends up in the log and values can be
 // health data.
 type ExtractionError struct {
-	Field  string // e.g. "documentDate" or "facts[2].name"
+	Field  string // "type" or "fullText"
 	Reason string
 }
 
@@ -102,7 +102,9 @@ func isDateFormat(s string) bool {
 //   - Readable=false gives ErrUnreadable.
 //   - The type must be allowed in the module.
 //   - The full text must not be empty. It is not changed.
-//   - Document date: empty means "not recognized" (nil), otherwise CheckDate.
+//   - Document date: empty, or no valid day in the form YYYY-MM-DD
+//     (CheckDate), means "not recognized" (nil). A document without its date
+//     is better than none.
 //   - Issuer and unit: empty means nil.
 //   - A fact without a name is dropped, not rejected (API.md 3.1, step 5).
 //     One without a value stays, with the value "": it is never confirmed, so
@@ -110,9 +112,9 @@ func isDateFormat(s string) bool {
 //     get IDs without gaps. Whitespace at the edges is removed; otherwise the
 //     value stays exactly as on the document ("<0,5" stays "<0,5").
 //
-// missing names the missing fields of the facts, e.g. "facts[2].value". The
-// index refers to the model's list. The list never contains values, so the
-// caller may log it. It is never nil.
+// missing names the fields that are missing or, for the date, not usable, e.g.
+// "facts[2].value" or "documentDate". The index refers to the model's list. The
+// list never contains values, so the caller may log it. It is never nil.
 func CheckExtraction(x Extraction, module string) (entry Entry, missing []string, err error) {
 	missing = []string{}
 	if !x.Readable {
@@ -126,10 +128,8 @@ func CheckExtraction(x Extraction, module string) (entry Entry, missing []string
 	}
 
 	date := trimmedOrNil(x.DocumentDate)
-	if date != nil {
-		if err := CheckDate(*date); err != nil {
-			return Entry{}, missing, &ExtractionError{Field: "documentDate", Reason: "not a valid date in the format YYYY-MM-DD"}
-		}
+	if date != nil && CheckDate(*date) != nil {
+		missing, date = append(missing, "documentDate"), nil
 	}
 
 	facts := make([]Fact, 0, len(x.Facts))
