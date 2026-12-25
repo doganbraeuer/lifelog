@@ -1,6 +1,7 @@
 package core
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -530,7 +531,7 @@ func (d *document) resultAfter(end int, units []string) (r rowResult, further bo
 			}
 			return d.numberResult(k, k+1, units), further
 		case numberStart(key):
-			if d.rangeStarts(k) || isBound(key) && !clean {
+			if d.rangeStarts(k, units) || isBound(key) && !clean {
 				return rowResult{}, further
 			}
 			if !unit && d.timeQualified(k, units) {
@@ -723,7 +724,7 @@ func (d *document) dashSeparates(k int, units []string) bool {
 	key := d.tokens[j].key
 	switch {
 	case numberStart(key):
-		return !isBound(key) && !d.rangeStarts(j)
+		return !isBound(key) && !d.rangeStarts(j, units)
 	case d.isWord(j, units):
 		return d.numberAhead(j, units) || d.isWordAt(d.skipMarks(j+1, j, units), units)
 	}
@@ -765,7 +766,7 @@ func (d *document) numberAhead(k int, units []string) bool {
 			return false
 		}
 		if numberStart(key) {
-			return !d.rangeStarts(j)
+			return !d.rangeStarts(j, units)
 		}
 	}
 	return false
@@ -775,11 +776,13 @@ func (d *document) numberAhead(k int, units []string) bool {
 // dash and a number ("0,27 - 4,20"), or one token ("0,27-4,20")? A range
 // is the reference, never a result: it ends the scan like a reference
 // label (resultAfter, numberAhead, dashSeparates), so "nicht bestimmbar"
-// is the result of "TSH-basal nicht bestimmbar 0,27 - 4,20".
-func (d *document) rangeStarts(k int) bool {
+// is the result of "TSH-basal nicht bestimmbar 0,27 - 4,20". Its bounds count
+// whole ("150 000 - 400 000").
+func (d *document) rangeStarts(k int, units []string) bool {
 	if isRangeToken(d.tokens[k].key) {
 		return true
 	}
+	k = d.wholeNumber(k, units)
 	return k+2 < len(d.tokens) && d.tokens[k+1].key == "-" && d.tokensOnSameLine(k, k+2) && numberStart(d.tokens[k+2].key)
 }
 
@@ -845,10 +848,12 @@ func (d *document) wordResult(k int, units []string) rowResult {
 	return rowResult{kind: resultWord, first: k, last: last, key: strings.Join(keys, " "), stop: d.stopAfter(k, units)}
 }
 
-// numberResult: the number result from token first to last ("<", "0,5"),
-// also "133 / 85" written apart. Its key is the number without a unit
-// written together with it, so "4,1mmol/l" and "4,1" are the same.
+// numberResult: the number result that starts with the tokens first to last
+// ("<", "0,5"): the whole number (wholeNumber), also "133 / 85" written apart.
+// Its key is the number without a unit written together with it, so
+// "4,1mmol/l" and "4,1" are the same.
 func (d *document) numberResult(first, last int, units []string) rowResult {
+	last = d.wholeNumber(last, units)
 	if n := last + 1; n < len(d.tokens) && d.tokensOnSameLine(last, n) {
 		switch key := d.tokens[n].key; {
 		case key == "/" && n+1 < len(d.tokens) && d.tokensOnSameLine(n, n+1) && numberStart(d.tokens[n+1].key):
@@ -858,15 +863,86 @@ func (d *document) numberResult(first, last int, units []string) rowResult {
 		}
 	}
 	var b strings.Builder
-	for t := first; t <= last; t++ {
+	for t := first; t < last; t++ {
 		b.WriteString(d.tokens[t].key)
 	}
-	key := b.String()
-	if i := strings.IndexFunc(key, unicode.IsLetter); i >= 0 {
-		key = key[:i]
+	end := d.tokens[last].key
+	if i := strings.IndexFunc(end, unicode.IsLetter); i >= 0 {
+		end = end[:i]
 	}
-	key = strings.TrimRightFunc(key, func(r rune) bool { return !unicode.IsDigit(r) })
+	key := strings.TrimRightFunc(b.String()+end, func(r rune) bool { return !unicode.IsDigit(r) })
 	return rowResult{kind: resultNumber, first: first, last: last, key: key, stop: d.stopAfter(last, units)}
+}
+
+// Parts of a number that is printed in several words (numberGoesOn).
+var (
+	shortNumber = regexp.MustCompile(`^[<>=≤≥+-]*\d{1,3}$`)         // "245" of "245 000", "1" of "1 1/2" and "1 : 160"
+	digitGroup  = regexp.MustCompile(`^\d{3}(/?\pL.*|[.,;:)*!]*)$`) // as printed: "000", "000,", "000/µl", not "(136"
+	fraction    = regexp.MustCompile(`^\d/\d$`)                     // "1/2"
+	factor      = regexp.MustCompile(`^(\d+(\.\d+)?|\d/\d)$`)
+	ratio       = regexp.MustCompile(`^\D*\d+:\d+\D*$`) // as printed without the spaces: "1:160"
+	numberEnds  = regexp.MustCompile(`[.,;)]$`)         // as printed: "94;" of "94; 110"
+)
+
+// wholeNumber returns the last token of the number at token t. A number counts
+// as a whole, never one part of it: with its groups of three digits ("245
+// 000"), a fraction ("1 1/2"), factors ("4,2 x 1,5 x 1,8") and the second part
+// of a ratio ("1 : 160"), as long as they stand in the same table cell. The
+// number of the next cell is another one.
+func (d *document) wholeNumber(t int, units []string) int {
+	for next := d.numberGoesOn(t, units); next > t; next = d.numberGoesOn(t, units) {
+		t = next
+	}
+	return t
+}
+
+// numberGoesOn returns the last token of the next part of the number that ends
+// at token t so far; t if there is none.
+func (d *document) numberGoesOn(t int, units []string) int {
+	n := t + 1
+	if n >= len(d.tokens) || !d.sameCell(t, n) || numberEnds.MatchString(d.printed(t, t)) {
+		return t
+	}
+	isUnit := func(k int) bool {
+		_, own := d.matchAnyAt(k, units)
+		return own || d.knownUnitAt(k)
+	}
+	key, next := d.tokens[t].key, d.tokens[n].key
+	switch {
+	case isUnit(n) || next == "x" && isUnit(n+1): // "6,8 x 10^9/l"
+		return t
+	case next == "x" && n+1 < len(d.tokens) && d.sameCell(n, n+1) && factor.MatchString(d.tokens[n+1].key):
+		return n + 1
+	case !shortNumber.MatchString(key):
+		return t
+	case digitGroup.MatchString(d.printed(n, n)) && !d.lowerBound(n, units),
+		fraction.MatchString(next) && len(key) <= 2, // not in "Ibuprofen 400 1/2 Tablette"
+		ratio.MatchString(d.printed(t, n)):
+		return n
+	}
+	return t
+}
+
+// lowerBound: does the number at token n, right after the result, start the
+// reference range ("139 136 - 145", "139 136 -145", "139 136 bis 145")? "000"
+// starts none.
+func (d *document) lowerBound(n int, units []string) bool {
+	k := d.wholeNumber(n, units) + 1
+	if strings.HasPrefix(d.tokens[n].key, "0") || k >= len(d.tokens) || !d.tokensOnSameLine(n, k) {
+		return false
+	}
+	return strings.HasPrefix(d.tokens[k].key, "-") ||
+		k+1 < len(d.tokens) && d.tokensOnSameLine(n, k+1) && d.isWord(k, units) && numberStart(d.tokens[k+1].key)
+}
+
+// printed: the words from token a to token b as they stand in the document,
+// without spaces, also those that are no token (":").
+func (d *document) printed(a, b int) string {
+	var s strings.Builder
+	for _, w := range d.words[d.tokens[a].word : d.tokens[b].word+1] {
+		s.WriteString(w.Text)
+	}
+	return s.String()
 }
 
 // cellGap: the widest gap between two words of one table cell, in characters.

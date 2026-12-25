@@ -63,3 +63,55 @@ func TestNameRowRule_HeadingsAndComments(t *testing.T) {
 		{"HBs-Antigen negativ|HBs-Antigen  2  IU/l", "HBs-Antigen", "negativ", "", false},
 	})
 }
+
+// A number printed in several words counts as a whole, never one part of it.
+// The number of the next cell is another one.
+func TestNameRowRule_WholeNumbers(t *testing.T) {
+	checkCells(t, []cellCase{
+		// Groups of three digits.
+		{"Thrombozyten  245 000 /µl", "Thrombozyten", "245 000", "/µl", true},
+		{"Thrombozyten  245 000 /µl", "Thrombozyten", "245", "/µl", false},
+		{"Thrombozyten  245 000/µl", "Thrombozyten", "245000", "/µl", true},
+		{"Erythrozyten  4 500 000 /µl", "Erythrozyten", "4 500 000", "/µl", true},
+		{"Erythrozyten  4 500 000 /µl", "Erythrozyten", "4 500", "/µl", false},
+		{"Keimzahl  <10 000 KBE/ml", "Keimzahl", "<10 000", "KBE/ml", true},
+		{"Keimzahl  < 10 000 KBE/ml", "Keimzahl", "<10", "KBE/ml", false},
+		{"Thrombozyten 245 000, Leukozyten 6,8", "Thrombozyten", "245 000", "", true},
+		{"Thrombozyten 245 000, Leukozyten 6,8", "Thrombozyten", "245", "", false},
+		{"Thrombozyten  245 000 150 000 - 400 000 /µl", "Thrombozyten", "245 000", "/µl", true},
+		{"Thrombozyten  150 000 - 400 000 /µl", "Thrombozyten", "150", "/µl", false},
+		{"Thrombozyten  150 000 - 400 000 /µl", "Thrombozyten", "150 000", "/µl", false},
+
+		// Fractions, factors and ratios.
+		{"Marcumar  1 1/2 Tabletten", "Marcumar", "1 1/2", "Tabletten", true},
+		{"Marcumar  1 1/2 Tabletten", "Marcumar", "1", "Tabletten", false},
+		{"Marcumar  1 ½ Tabletten", "Marcumar", "1 1/2", "Tabletten", true},
+		{"Marcumar  1 ½ Tabletten", "Marcumar", "1", "Tabletten", false},
+		{"Einnahme  3 x 2 Tabletten", "Einnahme", "3 x 2", "Tabletten", true},
+		{"Einnahme  3 × 2 Tabletten", "Einnahme", "3 x 2", "Tabletten", true},
+		{"Einnahme  3 x 2 Tabletten", "Einnahme", "3", "Tabletten", false},
+		{"Einnahme  3 x 2 Tabletten|Einnahme  3 x 1 Tabletten", "Einnahme", "3 x 2", "Tabletten", false},
+		{"Schilddrüse  4,2 x 1,5 x 1,8 cm", "Schilddrüse", "4,2 x 1,5 x 1,8", "cm", true},
+		{"Schilddrüse  4,2 x 1,5 x 1,8 cm", "Schilddrüse", "4,2", "cm", false},
+		{"ANA  1 : 160", "ANA", "1 : 160", "", true},
+		{"ANA  1 : 160", "ANA", "1", "", false},
+		{"ANA  1 :160", "ANA", "1", "", false},
+
+		// Another number stands next to it: the next cell, a reference range,
+		// a strength, a decimal.
+		{"Natrium  139  136 - 145  mmol/l", "Natrium", "139", "mmol/l", true},
+		{"Natrium  139 136 - 145 mmol/l", "Natrium", "139", "mmol/l", true},
+		{"Natrium  139 136 -145 mmol/l", "Natrium", "139", "mmol/l", true},
+		{"Natrium  139 136 bis 145 mmol/l", "Natrium", "139", "mmol/l", true},
+		{"Natrium  139 (136 - 145) mmol/l", "Natrium", "139", "mmol/l", true},
+		{"MCV  88  100  fl", "MCV", "88", "fl", true},
+		{"Kalium  4,1 350", "Kalium", "4,1", "", true},
+		{"Ibuprofen 400 1/2 Tablette", "Ibuprofen", "400", "", true},
+
+		// "x" and digits that belong to the unit.
+		{"Leukozyten  6,8 x 10^9/l", "Leukozyten", "6,8", "G/l", true},
+		{"Leukozyten  6,8 × 10 9/l", "Leukozyten", "6,8", "G/l", true},
+		{"Erythrozyten  4,5 x 10 6/µl", "Erythrozyten", "4,5", "10⁶/µl", true},
+		{"Einnahme  3 x täglich", "Einnahme", "3", "x täglich", true},
+	})
+}

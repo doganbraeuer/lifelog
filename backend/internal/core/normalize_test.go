@@ -24,6 +24,8 @@ func TestNormalizeWord(t *testing.T) {
 		"Jän.":             "jän",
 		"LDL-Cholesterin:": "ldl-cholesterin",
 		"100%":             "100%",
+		"½":                "1/2",
+		"×":                "x",
 	}
 	for in, want := range tests {
 		if got := normalizeWord(in); got != want {
