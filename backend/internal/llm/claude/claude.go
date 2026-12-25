@@ -64,7 +64,7 @@ func (c *Claude) Accepts(data []byte, mimeType string) bool {
 type Settings struct {
 	APIKey  string
 	Model   string        // e.g. "claude-haiku-5-5"
-	Timeout time.Duration // per call; 0 means 60 s
+	Timeout time.Duration // per call; 0 means 120 s
 	// Endpoint only for tests; "" means the real API.
 	Endpoint string
 	// ValuesOnly: ReadDocument leaves out the full text, like ReadValues
@@ -88,7 +88,7 @@ func New(s Settings) (*Claude, error) {
 		return nil, errors.New("claude: model missing")
 	}
 	if s.Timeout == 0 {
-		s.Timeout = 60 * time.Second
+		s.Timeout = 120 * time.Second
 	}
 	if s.Endpoint == "" {
 		s.Endpoint = endpoint

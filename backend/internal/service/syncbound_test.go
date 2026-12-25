@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -13,17 +14,18 @@ import (
 )
 
 // How long a synchronous upload with a second reading model takes, with
-// model calls that use up their time: reading 50 s, embedding 20 s, the
-// second model 60 s, the limits of the real clients. The tests run in a
-// synctest bubble: its clock moves only while every goroutine waits, so the
-// real delays and limits cost no time and every duration is exact.
+// slow model calls: reading 49 s (just within SyncReadLimit), embedding
+// 20 s, the second model 60 s. The tests run in a synctest bubble: its
+// clock moves only while every goroutine waits, so the real delays and
+// limits cost no time and every duration is exact.
 const (
-	slowReading   = 50 * time.Second
+	slowReading   = 49 * time.Second
 	slowEmbedding = 20 * time.Second
 	slowSecond    = 60 * time.Second
 )
 
-// slowReader answers like its fake after delay, or ends with ctx.
+// slowReader answers like its fake after delay. If ctx ends first, the
+// model is unavailable, as the real clients say it.
 type slowReader struct {
 	*fake.Reader
 	delay time.Duration
@@ -31,7 +33,7 @@ type slowReader struct {
 
 func (r slowReader) ReadDocument(ctx context.Context, data []byte, mime string, types []string) (core.Extraction, error) {
 	if err := sleepCtx(ctx, r.delay); err != nil {
-		return core.Extraction{}, err
+		return core.Extraction{}, fmt.Errorf("%w: %w", err, llm.ErrUnavailable)
 	}
 	return r.Reader.ReadDocument(ctx, data, mime, types)
 }
@@ -96,7 +98,7 @@ func TestSyncBound_Photo(t *testing.T) {
 }
 
 // A scanned PDF: the second model starts only after reading and embedding
-// (70 s) and would end at 130 s. In the synchronous upload its call is
+// (69 s) and would end at 129 s. In the synchronous upload its call is
 // canceled at SyncCrossCheckLimit: stored without the cross-check, needs
 // review.
 func TestSyncBound_ScannedPDFLateCrossCheck(t *testing.T) {
@@ -115,8 +117,8 @@ func TestSyncBound_ScannedPDFLateCrossCheck(t *testing.T) {
 	})
 }
 
-// Stand-in: the first model is unavailable after 50 s; the second one would
-// need 60 s more, and the embedding 20 s after that (130 s). In the
+// Stand-in: the first model is unavailable after 49 s; the second one would
+// need 60 s more, and the embedding 20 s after that (129 s). In the
 // synchronous upload its call is canceled at SyncStandInLimit: the first
 // model's error stays, and the upload is given back.
 func TestSyncBound_LateStandIn(t *testing.T) {
@@ -187,6 +189,46 @@ func TestSyncBound_WorkerNotCapped(t *testing.T) {
 			t.Errorf("worker entry %+v, want ready with a cross-check", got.e)
 		}
 	})
+}
+
+// A long document takes the first model 80 s. The synchronous upload gives
+// up at SyncReadLimit: 503, and the upload is given back.
+func TestSyncBound_LongDocument(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newSetup()
+		s.uploader.reader = slowReader{s.reader, 80 * time.Second}
+		_, err := upload(t, s, pdf, "befund.pdf", SyncReadLimit)
+		if !errors.Is(err, llm.ErrUnavailable) {
+			t.Errorf("err %v, want llm.ErrUnavailable", err)
+		}
+		if s.usage.refunds[core.LimitUploads] != 1 {
+			t.Errorf("refunds %d, want 1", s.usage.refunds[core.LimitUploads])
+		}
+	})
+}
+
+// The slowest scanned PDF in the background: every model call takes as long
+// as its client lets it (reading 110 s, embedding 20 s, the second model
+// 120 s). It is still read and cross-checked within entryTimeout, and the
+// lock of the entry lasts longer than that and cleaning up.
+func TestSyncBound_WorkerHasTimeForAll(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := slowSetup(110*time.Second, nil, 120*time.Second)
+		q := newQueueStore()
+		s.uploader.store = q
+		e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf), FileName: "scan.pdf", Background: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		NewUploadWorker(q, s.uploader).next(context.Background())
+		got, _ := q.snapshot(e.ID)
+		if got.e.Status != core.EntryReady || got.e.Verification.CrossCheck == nil {
+			t.Errorf("status %s, error %+v, cross-check %+v: want ready with a cross-check", got.e.Status, got.e.Error, got.e.Verification.CrossCheck)
+		}
+	})
+	if entryLock <= entryTimeout+cleanupTimeout {
+		t.Errorf("entryLock %v is not longer than entryTimeout %v and cleanupTimeout %v", entryLock, entryTimeout, cleanupTimeout)
+	}
 }
 
 // Storing has a limit of its own, because the client's connection no longer

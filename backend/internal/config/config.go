@@ -57,8 +57,9 @@ const (
 	DefaultSecondModelConsent = "2026-12-12"
 
 	// DefaultFallbackReserveSeconds: this many seconds of the time limit are
-	// reserved for the fallback model, when reading (50 s → main model 30 s)
-	// and when answering (45 s → main model 25 s). Allowed are 0 to 35
+	// reserved for the fallback model, when reading (110 s → main model
+	// 90 s, in a synchronous upload 50 s → 30 s) and when answering (45 s →
+	// main model 25 s). Allowed are 0 to 35
 	// (checked by gemini.Neu). Without a fallback model there is no reserve.
 	// Reason: if the main model hangs until the deadline, there would be no
 	// time left for the fallback (observed on 2026-11-04).
