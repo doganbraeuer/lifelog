@@ -791,7 +791,10 @@ class _EntryScreenState extends State<EntryScreen> {
         for (final fact in entry.facts)
           _FieldRow(
             label: fact.name,
-            value: [fact.value, ?fact.unit].join(' '),
+            // "" if no value was read: not the unit alone.
+            value: fact.value.isEmpty
+                ? l.entryNotDetected
+                : [fact.value, ?fact.unit].join(' '),
             correction: [
               ?_correctionHint(
                 l,
@@ -844,7 +847,9 @@ class _EntryScreenState extends State<EntryScreen> {
   }) {
     if (correction == null) return null;
     final recognized = correction.recognized;
-    if (recognized == null) return l.entryCorrectedNothing(field.name);
+    if (recognized == null || recognized.isEmpty) {
+      return l.entryCorrectedNothing(field.name);
+    }
     return l.entryCorrected(
       field.name,
       display == null ? recognized : display(recognized),
