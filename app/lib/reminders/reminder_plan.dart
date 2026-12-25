@@ -450,15 +450,7 @@ List<PlannedReminder> planDueAlarms({
       ..._stillToCome(
         reminder,
         left: left[key] ?? const [],
-        next: occurrences
-            .where(
-              (o) =>
-                  o.isOpen &&
-                  o.routineId == reminder.routineId &&
-                  o.dueAt.isAfter(reminder.dueAt),
-            )
-            .map((o) => o.dueAt)
-            .fold(null, (a, b) => a == null || b.isBefore(a) ? b : a),
+        occurrences: occurrences,
         now: now,
         mayRing: canRing && (byId[reminder.routineId]?.alarm ?? false),
       ),
@@ -470,13 +462,13 @@ List<PlannedReminder> planDueAlarms({
 List<PlannedReminder> _stillToCome(
   PlannedReminder reminder, {
   required List<ReminderTap> left,
-  required DateTime? next,
+  required List<Occurrence> occurrences,
   required DateTime now,
   required bool mayRing,
 }) {
   if (!mayRing && left.isEmpty) return const []; // never was an alarm
-  final start =
-      left.map((tap) => tap.snoozedTo).nonNulls.firstOrNull ?? reminder.dueAt;
+  final snoozedTo = left.map((tap) => tap.snoozedTo).nonNulls.firstOrNull;
+  final start = snoozedTo ?? reminder.dueAt;
   if (!mayRing && start.isAfter(now)) {
     return [
       reminder._as(
@@ -491,12 +483,32 @@ List<PlannedReminder> _stillToCome(
     for (final r in alarmReminders(
       reminder,
       start: start,
-      next: next,
+      next: _nextOpenAfter(
+        snoozedTo?.subtract(snoozeDuration) ?? reminder.dueAt,
+        reminder.routineId,
+        occurrences,
+      ),
       quiet: left.any((tap) => tap.quiet),
     ))
       if (r.at.isAfter(now) && (mayRing || r.kind == ReminderKind.silent)) r,
   ];
 }
+
+/// When the first open occurrence of the routine after [time] is due: from
+/// then on that one rings, and an earlier one no longer does.
+///
+/// For a snoozed alarm [time] is the tap on „In 10 Minuten“, not its
+/// `dueAt`. At 13:30 the user can put off the reminder of 08:00 while that
+/// of 13:00 is unanswered too: 13:00 has rung by then and must not end the
+/// rings from 13:40 on.
+DateTime? _nextOpenAfter(
+  DateTime time,
+  String routineId,
+  List<Occurrence> occurrences,
+) => occurrences
+    .where((o) => o.isOpen && o.routineId == routineId && o.dueAt.isAfter(time))
+    .map((o) => o.dueAt)
+    .fold(null, (a, b) => a == null || b.isBefore(a) ? b : a);
 
 /// When the reminder to open the app should come, or `null` if no routine
 /// goes on after [lastDay], the last day of [occurrences]. Without it the

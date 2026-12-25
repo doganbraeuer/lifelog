@@ -834,6 +834,58 @@ void main() {
       expect(android.shownTexts, [text]);
     });
 
+    for (final (hour, minute) in [(13, 30), (14, 30)]) {
+      test('„In 10 Minuten“ at $hour:$minute on the reminder of 08:00, while '
+          '13:00 is open too: after a new plan every ring comes', () async {
+        final vitamin = await routine(times: ['08:00', '13:00', '20:00']);
+        await replan();
+        final tapped = DateTime.utc(2090, 11, 22, hour - 1, minute);
+        await passTo(tapped);
+        await android.tapButton(idsOf(vitamin).last, reminderActionSnooze);
+        final before = android.history.length;
+        await replan();
+        expect(android.shownTexts, [text.replaceFirst('08:00', '13:00')]);
+        await passTo(tapped.add(const Duration(hours: 1)));
+        expect(
+          [
+            for (final (at, what) in android.history.skip(before))
+              (at.difference(tapped).inMinutes, what),
+          ],
+          [
+            (10, 'ring'),
+            (11, 'silent'),
+            (20, 'ring'),
+            (21, 'silent'),
+            (30, 'ring'),
+            (31, 'silent'),
+            (32, 'silent'),
+          ],
+        );
+        expect(android.shown, hasLength(2), reason: 'one of each');
+      });
+    }
+
+    test('the same with an occurrence before the second ring: 08:00 rings '
+        'only until then', () async {
+      final vitamin = await routine(times: ['08:00', '13:00', '13:45']);
+      await replan();
+      DateTime one(int minutes) => DateTime.utc(2090, 11, 22, 12, minutes);
+      await passTo(one(30));
+      await android.tapButton(idsOf(vitamin).last, reminderActionSnooze);
+      final before = android.history.length;
+      await replan();
+      await passTo(one(120));
+      expect(
+        [
+          for (final (at, what) in android.history.skip(before))
+            if (what == 'ring') at,
+        ],
+        [one(40), one(45), one(55), one(65)],
+        reason: '13:40 is the ring of 08:00, the others are those of 13:45',
+      );
+      expect(android.shown, hasLength(3), reason: 'one of each');
+    });
+
     test('„In 10 Minuten“, then „Ja“ without network when it rings again: '
         'the silent reminder stays, also after new plans', () async {
       await routine();
