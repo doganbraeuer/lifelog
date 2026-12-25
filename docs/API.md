@@ -3156,7 +3156,8 @@ The app plans reminders as local notifications on the phone, e.g. with
    reminder at most 12 hours. An older one never comes: its text names only
    a time, so it would look like one of today. The same limits hold after a
    forced stop and after the permission for alarms was taken away and
-   given back.
+   given back. Before Android 15, what became due during a forced stop does
+   not come when the app is opened.
 4. iOS keeps at most 64 planned notifications per app, so the app plans
    the nearest ones first. Android 13 and later needs the permission
    `POST_NOTIFICATIONS`. Battery savers (e.g. on the OnePlus test phone)
@@ -3179,10 +3180,12 @@ The app plans reminders as local notifications on the phone, e.g. with
    again 10 and 20 minutes later as long as the app knows of no answer. A
    ring at or after the routine's next occurrence is left out. Between the
    rings and after them one silent notification stays until the occurrence
-   is answered, also after a tap on it. Every new plan (point 2) plans the
-   rings still to come of an occurrence that is due and `open`, also after
-   an answer was taken back, after a pause, or after `alarm` was switched
-   off and on. After „Ja“ or „Nein“ without network it does not ring again,
+   is answered, also after a tap on it. If it is gone and „Rückgängig“ comes
+   only after the last ring, it does not come back. Every new plan (point 2)
+   plans the rings still to come of an occurrence that is due and `open`,
+   also after an answer was taken back, after a pause, or after `alarm` was
+   switched off and on, but not if the routine was created after its
+   `dueAt`. After „Ja“ or „Nein“ without network it does not ring again,
    although the occurrence is still `open`; the silent notification stays.
    To ring, the app asks for `SCHEDULE_EXACT_ALARM` when the user switches
    the alarm on. Without the permission, and on iOS, the routine gets a

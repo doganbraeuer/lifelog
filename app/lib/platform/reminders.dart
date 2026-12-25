@@ -33,8 +33,9 @@ abstract interface class Reminders {
   ///
   /// Never the network in [steps], which would hold up the others, and never
   /// [inTurn] again, which would wait for itself. It holds for one isolate:
-  /// the buttons in the background and the app do not wait for each other,
-  /// but the app plans anew after them.
+  /// the buttons in the background and the app do not wait for each other.
+  /// The app plans anew after an answer that was stored, but not after one
+  /// without network.
   Future<T> inTurn<T>(Future<T> Function() steps);
 
   /// Registers what happens when the user taps a reminder or a button.

@@ -1906,7 +1906,10 @@ einmal, damit Erinnerungen und Wecker weiterlaufen. Die App plant höchstens
   them, and no notice says so.
 - If the phone was off at the time of an alarm, its rings of the last hour
   come together right after unlocking, for up to a minute. After more than
-  12 hours nothing comes; the occurrence stays open in the app.
+  12 hours nothing comes; the occurrence stays open in the app. An alarm
+  that Android itself delivers late is not held back.
+- An alarm made after its time starts with the next one, but one whose time
+  is changed to one of the last 20 minutes still rings for it.
 - An update of the app removes the reminders that are shown (Android does);
   only what is planned comes again.
 - For a phone in Doze Android names a limit of one exact alarm per app
