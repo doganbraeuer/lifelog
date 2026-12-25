@@ -28,7 +28,7 @@ type Reader struct {
 
 var _ llm.Reader = (*Reader)(nil)
 
-func (r *Reader) ReadDocument(_ context.Context, _ []byte, _ string, _ []string) (core.Extraction, error) {
+func (r *Reader) ReadDocument(_ context.Context, _ []byte, _ string, _ core.ReadRules) (core.Extraction, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls++
@@ -37,7 +37,7 @@ func (r *Reader) ReadDocument(_ context.Context, _ []byte, _ string, _ []string)
 
 // ReadText returns the same extraction or error as ReadDocument, but counts
 // separately.
-func (r *Reader) ReadText(_ context.Context, text string, _ []string, now time.Time) (core.Extraction, error) {
+func (r *Reader) ReadText(_ context.Context, text string, _ core.ReadRules, now time.Time) (core.Extraction, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.textCalls++

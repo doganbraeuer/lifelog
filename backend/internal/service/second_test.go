@@ -326,7 +326,7 @@ type valuesReader struct {
 	values int
 }
 
-func (r *valuesReader) ReadValues(ctx context.Context, data []byte, mime string, types []string) (core.Extraction, error) {
+func (r *valuesReader) ReadValues(ctx context.Context, data []byte, mime string, rules core.ReadRules) (core.Extraction, error) {
 	r.values++
 	x := r.Extraction
 	x.FullText = ""

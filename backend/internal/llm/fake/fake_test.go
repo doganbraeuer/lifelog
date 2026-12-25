@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
 )
 
@@ -37,7 +38,7 @@ func TestEmbedder(t *testing.T) {
 
 func TestReader(t *testing.T) {
 	r := &Reader{Err: llm.ErrInvalidResponse}
-	if _, err := r.ReadDocument(context.Background(), nil, "", nil); !errors.Is(err, llm.ErrInvalidResponse) {
+	if _, err := r.ReadDocument(context.Background(), nil, "", core.ReadRules{}); !errors.Is(err, llm.ErrInvalidResponse) {
 		t.Errorf("err = %v", err)
 	}
 	if r.Calls() != 1 {

@@ -77,6 +77,16 @@ func AllowedTypes(module string) []string {
 	return slices.Clone(moduleTypes[module])
 }
 
+// ReadRules is what a reading model has to know about a module.
+type ReadRules struct {
+	Types []string // the allowed types
+}
+
+// RulesFor returns the read rules of a module.
+func RulesFor(module string) ReadRules {
+	return ReadRules{Types: AllowedTypes(module)}
+}
+
 // TypeAllowed checks whether typ exists in the module.
 func TypeAllowed(module, typ string) bool {
 	return slices.Contains(moduleTypes[module], typ)

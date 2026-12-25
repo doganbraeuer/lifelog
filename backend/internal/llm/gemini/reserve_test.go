@@ -13,6 +13,7 @@ import (
 
 	"google.golang.org/genai"
 
+	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
 )
 
@@ -63,7 +64,7 @@ func TestReserve_HangingMainModelLeavesTimeForFallback(t *testing.T) {
 	g := shortGemini(hangingMainModel(ct), "fallback", 1200*time.Millisecond, 480*time.Millisecond)
 
 	start := time.Now()
-	x, err := g.ReadDocument(context.Background(), []byte("%PDF-"), "application/pdf", []string{"lab_report"})
+	x, err := g.ReadDocument(context.Background(), []byte("%PDF-"), "application/pdf", core.ReadRules{Types: []string{"lab_report"}})
 	duration := time.Since(start)
 
 	if err != nil || x.Type != "lab_report" {
@@ -95,7 +96,7 @@ func TestReserve_OfTheTimeTheCallerGives(t *testing.T) {
 			g := shortGemini(hangingMainModel(ct), "fallback", readTimeout, 20*time.Second)
 			ctx, cancel := context.WithTimeout(context.Background(), c.caller)
 			defer cancel()
-			if _, err := g.ReadDocument(ctx, []byte("%PDF-"), "application/pdf", []string{"lab_report"}); err != nil {
+			if _, err := g.ReadDocument(ctx, []byte("%PDF-"), "application/pdf", core.ReadRules{Types: []string{"lab_report"}}); err != nil {
 				t.Errorf("caller %v: %v", c.caller, err)
 			}
 			if ct.remaining["main"] != c.wantMain || ct.remaining["fallback"] != 20*time.Second {
@@ -109,7 +110,7 @@ func TestReserve_WithoutFallbackMainModelGetsTheWholeLimit(t *testing.T) {
 	ct := &callTimes{remaining: map[string]time.Duration{}}
 	g := shortGemini(hangingMainModel(ct), "", 300*time.Millisecond, 120*time.Millisecond)
 
-	_, err := g.ReadDocument(context.Background(), []byte("%PDF-"), "application/pdf", []string{"lab_report"})
+	_, err := g.ReadDocument(context.Background(), []byte("%PDF-"), "application/pdf", core.ReadRules{Types: []string{"lab_report"}})
 
 	if !errors.Is(err, llm.ErrUnavailable) {
 		t.Errorf("err = %v", err)
@@ -128,7 +129,7 @@ func TestReserve_ZeroMeansNoFallbackWhenHanging(t *testing.T) {
 	ct := &callTimes{remaining: map[string]time.Duration{}}
 	g := shortGemini(hangingMainModel(ct), "fallback", 200*time.Millisecond, 0)
 
-	_, err := g.ReadDocument(context.Background(), []byte("%PDF-"), "application/pdf", []string{"lab_report"})
+	_, err := g.ReadDocument(context.Background(), []byte("%PDF-"), "application/pdf", core.ReadRules{Types: []string{"lab_report"}})
 
 	if !errors.Is(err, llm.ErrUnavailable) {
 		t.Errorf("err = %v", err)
@@ -146,7 +147,7 @@ func TestReserve_MainModelErrorInLog(t *testing.T) {
 
 	n := &fakeNetwork{errs: map[string][]error{"main": {e503, e503, e503}}}
 	g := testGemini(n, "fallback")
-	if _, err := g.ReadDocument(context.Background(), []byte("%PDF-"), "application/pdf", []string{"lab_report"}); err != nil {
+	if _, err := g.ReadDocument(context.Background(), []byte("%PDF-"), "application/pdf", core.ReadRules{Types: []string{"lab_report"}}); err != nil {
 		t.Fatal(err)
 	}
 

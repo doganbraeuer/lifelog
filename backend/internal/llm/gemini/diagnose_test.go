@@ -82,7 +82,7 @@ func TestDiagnose_Read(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	contents, cfg := readRequest(data, mimeType, core.AllowedTypes("health"))
+	contents, cfg := readRequest(data, mimeType, core.RulesFor("health"))
 	thinking := string(cfg.ThinkingConfig.ThinkingLevel)
 	if os.Getenv("LIFELOG_DIAGNOSE_THINKING") == "off" {
 		cfg.ThinkingConfig, thinking = nil, "off"

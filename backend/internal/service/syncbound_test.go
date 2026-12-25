@@ -31,11 +31,11 @@ type slowReader struct {
 	delay time.Duration
 }
 
-func (r slowReader) ReadDocument(ctx context.Context, data []byte, mime string, types []string) (core.Extraction, error) {
+func (r slowReader) ReadDocument(ctx context.Context, data []byte, mime string, rules core.ReadRules) (core.Extraction, error) {
 	if err := sleepCtx(ctx, r.delay); err != nil {
 		return core.Extraction{}, fmt.Errorf("%w: %w", err, llm.ErrUnavailable)
 	}
-	return r.Reader.ReadDocument(ctx, data, mime, types)
+	return r.Reader.ReadDocument(ctx, data, mime, rules)
 }
 
 // slowEmbedder embeds like its fake after slowEmbedding, or ends with ctx.

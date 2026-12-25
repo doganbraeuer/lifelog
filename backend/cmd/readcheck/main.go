@@ -378,7 +378,7 @@ func mimeOf(name string) string {
 }
 
 type reader interface {
-	ReadDocument(ctx context.Context, data []byte, mimeType string, allowedTypes []string) (core.Extraction, error)
+	ReadDocument(ctx context.Context, data []byte, mimeType string, rules core.ReadRules) (core.Extraction, error)
 }
 
 func check(ctx context.Context, g reader, model, file string) result {
@@ -398,7 +398,7 @@ func check(ctx context.Context, g reader, model, file string) result {
 		return r
 	}
 	start := time.Now()
-	x, err := g.ReadDocument(ctx, data, mimeOf(file), core.AllowedTypes(core.DefaultModule))
+	x, err := g.ReadDocument(ctx, data, mimeOf(file), core.RulesFor(core.DefaultModule))
 	r.took = time.Since(start)
 	if err != nil {
 		r.err = err

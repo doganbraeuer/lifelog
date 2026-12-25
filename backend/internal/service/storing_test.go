@@ -305,20 +305,20 @@ type leavingReader struct {
 	err   error
 }
 
-func (r leavingReader) ReadDocument(ctx context.Context, data []byte, mime string, types []string) (core.Extraction, error) {
+func (r leavingReader) ReadDocument(ctx context.Context, data []byte, mime string, rules core.ReadRules) (core.Extraction, error) {
 	r.leave()
 	if r.err != nil {
 		return core.Extraction{}, r.err
 	}
-	return r.Reader.ReadDocument(ctx, data, mime, types)
+	return r.Reader.ReadDocument(ctx, data, mime, rules)
 }
 
-func (r leavingReader) ReadText(ctx context.Context, text string, types []string, now time.Time) (core.Extraction, error) {
+func (r leavingReader) ReadText(ctx context.Context, text string, rules core.ReadRules, now time.Time) (core.Extraction, error) {
 	r.leave()
 	if r.err != nil {
 		return core.Extraction{}, r.err
 	}
-	return r.Reader.ReadText(ctx, text, types, now)
+	return r.Reader.ReadText(ctx, text, rules, now)
 }
 
 // The client is gone before storing begins: nothing is stored, and nothing

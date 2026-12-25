@@ -66,7 +66,7 @@ func testFile(t *testing.T, name string) []byte {
 
 func TestLive_ReadDocument(t *testing.T) {
 	g := liveGemini(t)
-	types := core.AllowedTypes("health")
+	rules := core.RulesFor("health")
 
 	for _, name := range []string{"lab_report.pdf", "lab_report.png"} {
 		t.Run(name, func(t *testing.T) {
@@ -77,7 +77,7 @@ func TestLive_ReadDocument(t *testing.T) {
 			}
 
 			start := time.Now()
-			x, err := g.ReadDocument(context.Background(), data, mime, types)
+			x, err := g.ReadDocument(context.Background(), data, mime, rules)
 			duration := time.Since(start)
 			if err != nil {
 				t.Fatalf("after %v: %v", duration.Round(time.Millisecond), err)
@@ -142,7 +142,7 @@ func TestLive_ReadText(t *testing.T) {
 	text := string(testFile(t, "lab_report.txt"))
 
 	start := time.Now()
-	x, err := g.ReadText(context.Background(), text, core.AllowedTypes("health"), time.Now())
+	x, err := g.ReadText(context.Background(), text, core.RulesFor("health"), time.Now())
 	duration := time.Since(start).Round(time.Millisecond)
 	if err != nil {
 		t.Fatalf("after %v: %v", duration, err)
@@ -273,7 +273,7 @@ func TestLive_BlankPageIsUnreadable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	x, err := g.ReadDocument(context.Background(), buf.Bytes(), core.MimePNG, core.AllowedTypes("health"))
+	x, err := g.ReadDocument(context.Background(), buf.Bytes(), core.MimePNG, core.RulesFor("health"))
 	if err != nil {
 		t.Fatal(err)
 	}

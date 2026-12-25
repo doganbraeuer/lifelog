@@ -106,8 +106,8 @@ func New(ctx context.Context, s Settings) (*Gemini, error) {
 
 // ReadDocument sends the document to the vision LLM and returns the
 // unchecked extraction. Retries and fallback: see generateWithFallback.
-func (g *Gemini) ReadDocument(ctx context.Context, data []byte, mimeType string, allowedTypes []string) (core.Extraction, error) {
-	contents, cfg := readRequest(data, mimeType, allowedTypes)
+func (g *Gemini) ReadDocument(ctx context.Context, data []byte, mimeType string, rules core.ReadRules) (core.Extraction, error) {
+	contents, cfg := readRequest(data, mimeType, rules)
 	resp, err := g.generateWithFallback(ctx, g.readTimeout, "read", contents, cfg)
 	if err != nil {
 		return core.Extraction{}, err
@@ -120,8 +120,8 @@ func (g *Gemini) ReadDocument(ctx context.Context, data []byte, mimeType string,
 // full text is the entered text, which the caller sets. Same retries, same
 // fallback and same limit as ReadDocument. now is the time of the import:
 // the instruction names its day for relative dates (textInstruction).
-func (g *Gemini) ReadText(ctx context.Context, text string, allowedTypes []string, now time.Time) (core.Extraction, error) {
-	contents, cfg := textRequest(text, allowedTypes, now)
+func (g *Gemini) ReadText(ctx context.Context, text string, rules core.ReadRules, now time.Time) (core.Extraction, error) {
+	contents, cfg := textRequest(text, rules, now)
 	resp, err := g.generateWithFallback(ctx, g.readTimeout, "read text", contents, cfg)
 	if err != nil {
 		return core.Extraction{}, err
@@ -203,15 +203,15 @@ func (g *Gemini) generateWithFallback(ctx context.Context, limit time.Duration, 
 // readRequest builds the content and configuration for reading a document.
 // A function of its own, so the diagnostic test (diagnose_test.go) sends
 // exactly the same request as the server.
-func readRequest(data []byte, mimeType string, allowedTypes []string) ([]*genai.Content, *genai.GenerateContentConfig) {
+func readRequest(data []byte, mimeType string, rules core.ReadRules) ([]*genai.Content, *genai.GenerateContentConfig) {
 	contents := []*genai.Content{genai.NewContentFromParts([]*genai.Part{
 		genai.NewPartFromBytes(data, mimeType),
 		genai.NewPartFromText("Transcribe this document into JSON following the rules."),
 	}, genai.RoleUser)}
 	cfg := &genai.GenerateContentConfig{
-		SystemInstruction:  genai.NewContentFromText(readInstruction(allowedTypes), genai.RoleUser),
+		SystemInstruction:  genai.NewContentFromText(readInstruction(rules.Types), genai.RoleUser),
 		ResponseMIMEType:   "application/json",
-		ResponseJsonSchema: readSchema(allowedTypes),
+		ResponseJsonSchema: readSchema(rules.Types),
 		// Transcribing needs little "thinking". In the AI Studio playground
 		// (2026-11-04, same PDF): LOW 3.4 s, MEDIUM 5.9 s.
 		ThinkingConfig: &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevelLow},
@@ -222,15 +222,15 @@ func readRequest(data []byte, mimeType string, allowedTypes []string) ([]*genai.
 // textRequest builds the content and configuration for the text import. The
 // text is a separate part of the message, apart from the task; the system
 // instruction says that it is content and not an instruction.
-func textRequest(text string, allowedTypes []string, now time.Time) ([]*genai.Content, *genai.GenerateContentConfig) {
+func textRequest(text string, rules core.ReadRules, now time.Time) ([]*genai.Content, *genai.GenerateContentConfig) {
 	contents := []*genai.Content{genai.NewContentFromParts([]*genai.Part{
 		genai.NewPartFromText("Classify the following text into JSON following the rules."),
 		genai.NewPartFromText(text),
 	}, genai.RoleUser)}
 	cfg := &genai.GenerateContentConfig{
-		SystemInstruction:  genai.NewContentFromText(textInstruction(allowedTypes, now), genai.RoleUser),
+		SystemInstruction:  genai.NewContentFromText(textInstruction(rules.Types, now), genai.RoleUser),
 		ResponseMIMEType:   "application/json",
-		ResponseJsonSchema: textSchema(allowedTypes),
+		ResponseJsonSchema: textSchema(rules.Types),
 		ThinkingConfig:     &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevelLow},
 	}
 	return contents, cfg

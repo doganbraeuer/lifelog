@@ -509,11 +509,11 @@ func newBlockingReader(r *fake.Reader) *blockingReader {
 	return &blockingReader{Reader: r, started: make(chan struct{}, 8), release: make(chan struct{})}
 }
 
-func (r *blockingReader) ReadDocument(ctx context.Context, data []byte, mime string, types []string) (core.Extraction, error) {
+func (r *blockingReader) ReadDocument(ctx context.Context, data []byte, mime string, rules core.ReadRules) (core.Extraction, error) {
 	r.started <- struct{}{}
 	select {
 	case <-r.release:
-		return r.Reader.ReadDocument(ctx, data, mime, types)
+		return r.Reader.ReadDocument(ctx, data, mime, rules)
 	case <-ctx.Done():
 		return core.Extraction{}, ctx.Err()
 	}

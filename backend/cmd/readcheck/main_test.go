@@ -16,7 +16,7 @@ import (
 
 type countingReader struct{ calls int }
 
-func (r *countingReader) ReadDocument(context.Context, []byte, string, []string) (core.Extraction, error) {
+func (r *countingReader) ReadDocument(context.Context, []byte, string, core.ReadRules) (core.Extraction, error) {
 	r.calls++
 	return core.Extraction{}, nil
 }
@@ -46,7 +46,7 @@ func TestCheckModelsStartsAllReadersBeforeReading(t *testing.T) {
 // fixedReader returns the same reading for every document.
 type fixedReader struct{ x core.Extraction }
 
-func (r fixedReader) ReadDocument(context.Context, []byte, string, []string) (core.Extraction, error) {
+func (r fixedReader) ReadDocument(context.Context, []byte, string, core.ReadRules) (core.Extraction, error) {
 	return r.x, nil
 }
 
@@ -353,7 +353,7 @@ func TestRun_Report(t *testing.T) {
 
 type failingReader struct{}
 
-func (failingReader) ReadDocument(context.Context, []byte, string, []string) (core.Extraction, error) {
+func (failingReader) ReadDocument(context.Context, []byte, string, core.ReadRules) (core.Extraction, error) {
 	return core.Extraction{}, errors.New("synthetic failure")
 }
 

@@ -188,7 +188,7 @@ func (u *Uploader) secondAllowed(ctx context.Context, userID string) bool {
 // DocumentReader is the part of llm.Reader the second model needs: it
 // only reads files, never texts.
 type DocumentReader interface {
-	ReadDocument(ctx context.Context, data []byte, mimeType string, allowedTypes []string) (core.Extraction, error)
+	ReadDocument(ctx context.Context, data []byte, mimeType string, rules core.ReadRules) (core.Extraction, error)
 }
 
 // ValuesReader can read only the values of a file, without its full text
@@ -196,7 +196,7 @@ type DocumentReader interface {
 // the second model has it, the cross-check uses it; standing in for the
 // first model always reads everything.
 type ValuesReader interface {
-	ReadValues(ctx context.Context, data []byte, mimeType string, allowedTypes []string) (core.Extraction, error)
+	ReadValues(ctx context.Context, data []byte, mimeType string, rules core.ReadRules) (core.Extraction, error)
 }
 
 // FileAccepter is a second model that cannot take every file the upload
@@ -367,18 +367,18 @@ func (u *Uploader) fileInput(userID, module string, data []byte, fileName, mimeT
 		fileName: fileName,
 		mimeType: mimeType,
 		read: func(ctx context.Context) (core.Extraction, error) {
-			return u.reader.ReadDocument(ctx, data, mimeType, core.AllowedTypes(module))
+			return u.reader.ReadDocument(ctx, data, mimeType, core.RulesFor(module))
 		},
 	}
 	if u.second != nil && u.secondReads(data, mimeType) {
 		in.second = func(ctx context.Context) (core.Extraction, error) {
-			return u.second.ReadDocument(ctx, data, mimeType, core.AllowedTypes(module))
+			return u.second.ReadDocument(ctx, data, mimeType, core.RulesFor(module))
 		}
 		in.secondValues = in.second
 		if vr, ok := u.second.(ValuesReader); ok {
 			in.secondLean = true
 			in.secondValues = func(ctx context.Context) (core.Extraction, error) {
-				return vr.ReadValues(ctx, data, mimeType, core.AllowedTypes(module))
+				return vr.ReadValues(ctx, data, mimeType, core.RulesFor(module))
 			}
 		}
 	}
@@ -397,7 +397,7 @@ func (u *Uploader) textInput(userID, module, text string, now time.Time) input {
 		mimeType: core.MimeText,
 		text:     true,
 		read: func(ctx context.Context) (core.Extraction, error) {
-			x, err := u.reader.ReadText(ctx, text, core.AllowedTypes(module), now)
+			x, err := u.reader.ReadText(ctx, text, core.RulesFor(module), now)
 			if err != nil {
 				return core.Extraction{}, err
 			}

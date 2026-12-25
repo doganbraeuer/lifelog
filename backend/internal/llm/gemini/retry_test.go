@@ -10,6 +10,7 @@ import (
 
 	"google.golang.org/genai"
 
+	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
 )
 
@@ -293,7 +294,7 @@ func TestReadDocument_RetriesAndFallback(t *testing.T) {
 			n := &fakeNetwork{errs: c.errs}
 			g := testGemini(n, c.fallback)
 
-			x, err := g.ReadDocument(context.Background(), []byte("%PDF-"), "application/pdf", []string{"lab_report"})
+			x, err := g.ReadDocument(context.Background(), []byte("%PDF-"), "application/pdf", core.ReadRules{Types: []string{"lab_report"}})
 
 			if !slices.Equal(n.calls, c.calls) {
 				t.Errorf("calls = %v, want %v", n.calls, c.calls)
