@@ -112,9 +112,6 @@ func TestCheckExtraction_Errors(t *testing.T) {
 		{"empty type", func(x *Extraction) { x.Type = "" }, "health", "type"},
 		{"type in another module", func(x *Extraction) {}, "sport", "type"},
 		{"empty full text", func(x *Extraction) { x.FullText = " \n " }, "health", "fullText"},
-		{"German date format", func(x *Extraction) { x.DocumentDate = ptr("14.10.2026") }, "health", "documentDate"},
-		{"date does not exist", func(x *Extraction) { x.DocumentDate = ptr("2026-02-31") }, "health", "documentDate"},
-		{"date with time", func(x *Extraction) { x.DocumentDate = ptr("2026-10-14T00:00:00Z") }, "health", "documentDate"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -133,23 +130,40 @@ func TestCheckExtraction_Errors(t *testing.T) {
 	}
 }
 
+// A date that is no valid day never costs the document: it is left out. A date
+// in another form is not read either.
+func TestCheckExtraction_UnusableDate(t *testing.T) {
+	for _, date := range []string{"2026-12", "2026-02-31", "14.10.2026", "2026-10-14T08:15:00Z"} {
+		x := valid()
+		x.DocumentDate = ptr(date)
+		e, missing, err := CheckExtraction(x, "health")
+		if err != nil {
+			t.Errorf("%s: the document is lost: %v", date, err)
+			continue
+		}
+		if e.DocumentDate != nil || !slices.Equal(missing, []string{"documentDate"}) {
+			t.Errorf("%s: date %v, missing %q; want no date and documentDate", date, e.DocumentDate, missing)
+		}
+	}
+}
+
 func TestCheckExtraction_ErrorContainsNoValues(t *testing.T) {
 	x := valid()
-	x.DocumentDate = ptr("Hämoglobin 14,2 geheim")
+	x.Type = "Hämoglobin 14,2 geheim"
 	_, _, err := CheckExtraction(x, "health")
 	if err == nil || strings.Contains(err.Error(), "geheim") {
 		t.Errorf("error message must not contain the value: %v", err)
 	}
 }
 
-func TestCheckExtraction_IncompleteFactsAreDropped(t *testing.T) {
+func TestCheckExtraction_IncompleteFacts(t *testing.T) {
 	x := valid()
 	x.Facts = []ExtractedFact{
-		{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, // 0: kept → i1
-		{Name: " ", Value: "geheim-ohne-name"},                 // 1: without name
-		{Name: "Leukozyten", Value: "", Unit: ptr("G/l")},      // 2: without value
-		{Name: "", Value: "  "},                                // 3: without both
-		{Name: "CRP", Value: "<0,5", Unit: ptr("mg/dl")},       // 4: kept → i2
+		{Name: "Hämoglobin", Value: "14,2", Unit: ptr("g/dl")}, // 0: kept → f1
+		{Name: " ", Value: "geheim-ohne-name"},                 // 1: without name, dropped
+		{Name: "Leukozyten", Value: " ", Unit: ptr("G/l")},     // 2: without value, kept → f2
+		{Name: "", Value: "  "},                                // 3: without both, dropped
+		{Name: "CRP", Value: "<0,5", Unit: ptr("mg/dl")},       // 4: kept → f3
 	}
 
 	e, dropped, err := CheckExtraction(x, "health")
@@ -157,12 +171,13 @@ func TestCheckExtraction_IncompleteFactsAreDropped(t *testing.T) {
 		t.Fatalf("an incomplete fact must not reject the upload: %v", err)
 	}
 
-	// The complete facts remain, numbered without gaps.
-	if len(e.Facts) != 2 {
-		t.Fatalf("facts = %+v, want 2", e.Facts)
+	// Every fact with a name remains, numbered without gaps.
+	if len(e.Facts) != 3 {
+		t.Fatalf("facts = %+v, want 3", e.Facts)
 	}
 	if e.Facts[0].ID != "f1" || e.Facts[0].Name != "Hämoglobin" ||
-		e.Facts[1].ID != "f2" || e.Facts[1].Name != "CRP" {
+		e.Facts[1].ID != "f2" || e.Facts[1].Name != "Leukozyten" || e.Facts[1].Value != "" ||
+		e.Facts[2].ID != "f3" || e.Facts[2].Name != "CRP" {
 		t.Errorf("facts = %+v", e.Facts)
 	}
 

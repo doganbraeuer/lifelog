@@ -53,8 +53,8 @@ func TestLogin_Success(t *testing.T) {
 	}
 	exp, err := time.Parse(time.RFC3339, got.ExpiresAt)
 	if err != nil || !strings.HasSuffix(got.ExpiresAt, "Z") ||
-		exp.Before(time.Now().Add(30*24*time.Hour-time.Minute)) || exp.After(time.Now().Add(30*24*time.Hour+time.Minute)) {
-		t.Errorf("expiresAt = %q, want RFC 3339 UTC, 30 days from now", got.ExpiresAt)
+		exp.Before(time.Now().Add(180*24*time.Hour-time.Minute)) || exp.After(time.Now().Add(180*24*time.Hour+time.Minute)) {
+		t.Errorf("expiresAt = %q, want RFC 3339 UTC, 180 days from now", got.ExpiresAt)
 	}
 
 	// The new token works.

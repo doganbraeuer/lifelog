@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"google.golang.org/genai"
@@ -16,7 +17,7 @@ import (
 )
 
 // The tests here work with real but short deadlines (milliseconds instead of
-// 50 s), because they are exactly about how the deadlines interact.
+// 110 s), because they are exactly about how the deadlines interact.
 
 // callTimes remembers per model how much time was left until the deadline
 // when it was called.
@@ -78,6 +79,29 @@ func TestReserve_HangingMainModelLeavesTimeForFallback(t *testing.T) {
 	}
 	if duration > 1200*time.Millisecond {
 		t.Errorf("total duration %v exceeds the limit", duration)
+	}
+}
+
+// The real limits. In the background the main model has 90 s and the
+// fallback 20 s; a caller that gives less time (a synchronous upload: 50 s)
+// still leaves the fallback its 20 s.
+func TestReserve_OfTheTimeTheCallerGives(t *testing.T) {
+	for _, c := range []struct{ caller, wantMain time.Duration }{
+		{time.Hour, 90 * time.Second},
+		{50 * time.Second, 30 * time.Second},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			ct := &callTimes{remaining: map[string]time.Duration{}}
+			g := shortGemini(hangingMainModel(ct), "fallback", readTimeout, 20*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), c.caller)
+			defer cancel()
+			if _, err := g.ReadDocument(ctx, []byte("%PDF-"), "application/pdf", []string{"lab_report"}); err != nil {
+				t.Errorf("caller %v: %v", c.caller, err)
+			}
+			if ct.remaining["main"] != c.wantMain || ct.remaining["fallback"] != 20*time.Second {
+				t.Errorf("caller %v: main model %v, fallback %v, want %v and 20s", c.caller, ct.remaining["main"], ct.remaining["fallback"], c.wantMain)
+			}
+		})
 	}
 }
 

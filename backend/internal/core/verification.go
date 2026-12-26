@@ -197,14 +197,14 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 		NameRowRule: d.nameRow,
 		CrossCheck:  e.Verification.CrossCheck,
 	}
-	add := func(field string, best, all []match, signOpen bool) {
+	add := func(field string, best, all []match, open bool) {
 		fc := d.fieldCheck(field, best, all)
 		// Not found in the original, but the second model read exactly
 		// this value: confirmed by the model. Not for a corrected field:
-		// the models agreed on the value before the correction. Nor for a
-		// number whose sign the row leaves open (signOpen): both models look
-		// at the same unclear dash.
-		if fc.Status == FieldUnconfirmed && !corrected(e, field) && !signOpen && v.CrossCheck.agreed(field) {
+		// the models agreed on the value before the correction. Nor if it is
+		// open what the value is: both models look at the same unclear dash
+		// (signOpen), or both read none.
+		if fc.Status == FieldUnconfirmed && !corrected(e, field) && !open && v.CrossCheck.agreed(field) {
 			fc.Status = FieldConfirmed
 			fc.Source = SourceModel
 		}
@@ -246,7 +246,7 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 		} else {
 			all = d.findFact(f)
 		}
-		add("facts."+f.ID, head(all), all, signOpen)
+		add("facts."+f.ID, head(all), all, signOpen || f.Value == "")
 	}
 	v.count()
 	return v

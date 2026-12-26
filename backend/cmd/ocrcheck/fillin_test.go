@@ -258,6 +258,43 @@ func TestFillIn_EntriesChangedOrDeletedDuringTheRun(t *testing.T) {
 	}
 }
 
+// The program that reads the originals fails or runs out of time during a
+// recheck. That says nothing about the values: an entry checked earlier
+// keeps its check and its words, and the output says so. An entry without
+// a check gets the reason, as before.
+func TestFillIn_OriginalNotReadThisTime(t *testing.T) {
+	for _, write := range []bool{false, true} {
+		s := newMemStore()
+		checked, unchecked := ldlEntry(1), ldlEntry(2)
+		checked.Verification = core.Verify(checked, pdfWords("LDL 154 mg/dl"), time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC))
+		unchecked.Verification = core.Unchecked(core.ReasonNotRun)
+		s.put(checked)
+		s.put(unchecked)
+		s.ocr[checked.ID] = pdfWords("LDL 154 mg/dl")
+
+		var out bytes.Buffer
+		v := service.NewVerifier(s, &ocrfake.Recognizer{Err: context.DeadlineExceeded})
+		if _, err := fillIn(context.Background(), &out, s, v, []core.Entry{checked, unchecked}, true, write); err != nil {
+			t.Fatal(err)
+		}
+		if got := s.entries[checked.ID]; factStatus(got.Verification) != core.FieldConfirmed || got.Revision != 0 || len(s.ocr) != 1 {
+			t.Errorf("write %v: facts.f1 %q, revision %d, words of %d entries; want the earlier check", write, factStatus(got.Verification), got.Revision, len(s.ocr))
+		}
+		summary, reason := "Dry run: nothing was written (1 would change).", core.ReasonNotRun
+		if write {
+			summary, reason = "Stored for 1 entries (1 changed).", core.ReasonOCRFailed
+		}
+		if got := s.entries[unchecked.ID].Verification.Reason; got != reason {
+			t.Errorf("write %v: entry without a check has reason %q, want %q", write, got, reason)
+		}
+		for _, want := range []string{summary, "Kept: the earlier check of 1 entries"} {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("write %v: output without %q:\n%s", write, want, out.String())
+			}
+		}
+	}
+}
+
 // deletingStore lets the real service.Deleter delete in memStore. Its
 // DeleteFile pauses the delete after the original is removed and before
 // the entry is: it reports on fileGone and goes on only after resume, as

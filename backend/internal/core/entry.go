@@ -91,7 +91,8 @@ type Entry struct {
 }
 
 // Fact is an extracted fact. Value always stays a string, exactly as on the
-// document ("14,2", "<0,5"), so nothing is lost by conversion.
+// document ("14,2", "<0,5"), so nothing is lost by conversion. It is "" if the
+// model named the fact but read no value for it.
 type Fact struct {
 	ID    string // "f1", "f2", …
 	Name  string
@@ -113,7 +114,7 @@ type File struct {
 	FileName string
 	MimeType string
 	Size     int64
-	Sha256   string
+	Sha256   string // finds duplicates: over the content, for a text import over its day and the text
 }
 
 // Correction records the originally recognized and the corrected value.

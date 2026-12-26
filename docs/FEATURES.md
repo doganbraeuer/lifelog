@@ -320,9 +320,10 @@ Tab „Hochladen“ → „Text eingeben“.
   and becomes `fullText`. A language model call returns date, issuer, type
   and facts (no `fullText`; the text is the full text). A text is always
   readable: if no type fits, it becomes `other`. It is stored as the
-  original file `text.txt` (`text/plain; charset=utf-8`), so duplicate
-  detection, fetching the original and deleting work as for a file. The
-  values are checked against the text itself (verification source `text`).
+  original file `text.txt` (`text/plain; charset=utf-8`), so fetching the
+  original and deleting work as for a file; the same text is a
+  [duplicate](#6-duplicate-detection) only on the same day. The values are
+  checked against the text itself (verification source `text`).
 - **Date** (since 2026-11-23, also for [voice notes](#5-voice-note)): the
   model gets today's date in Europe/Vienna, so „heute“, „gestern“ or
   „letzten Montag“ in a note become a date. If the text names no date at
@@ -421,9 +422,9 @@ opens:
 7. Dictate again if needed; each text goes in at the cursor.
 8. Correct what is wrong, then tap „Speichern“. From here on it is a
    [text import](#4-text-import): „Text gespeichert.“, then the new entry
-   opens. The same text a second time gives „Diesen Text hast du schon
-   importiert.“ with „Vorhandenen Eintrag öffnen“. „Abbrechen“ throws the
-   text away; nothing is saved.
+   opens. The same text a second time on the same day gives „Diesen Text
+   hast du schon importiert.“ with „Vorhandenen Eintrag öffnen“.
+   „Abbrechen“ throws the text away; nothing is saved.
 
 <img src="features/voice-note-recording.png" width="260" alt="Recording in place of the field: pulsing microphone, running time, buttons „Stopp“ and „Abbrechen“"> <img src="features/voice-note-check.png" width="260" alt="Typed text with the recognized text added at the cursor in the field „Dokumentinhalt“, numbers and units marked, button „Speichern“">
 
@@ -524,8 +525,9 @@ after about 3 seconds; what was said is not evaluated.
 
 ### What it does
 
-Prevents the same file (or the same text) from being stored twice, and
-leads to the existing entry instead.
+Prevents the same file (or the same text on the same day) from being stored
+twice, and leads to the existing entry instead. The same short note on
+another day, e.g. „Blutdruck 130/85“, is a new entry (since 2026-12-25).
 
 ### Where
 
@@ -540,9 +542,9 @@ the timeline.
 
 ### Behind the scenes
 
-- The backend computes the SHA-256 hash of the file content (for a text:
-  of its UTF-8 bytes) and looks it up **before** calling a model, so a
-  duplicate costs no model call.
+- The backend computes the SHA-256 hash of the file content (for a text: of
+  the day of the import in Europe/Vienna and its UTF-8 bytes) and looks it
+  up **before** calling a model, so a duplicate costs no model call.
 - A unique index on `(userId, file.sha256)` in MongoDB also catches the same
   file uploaded twice at the same moment.
 - Answer `409 DUPLICATE` with `details.entryId`; the app uses it for the
@@ -590,20 +592,23 @@ Nothing to do; upload a document.
 - **Rules in the prompt:** read only what is on the document; values exactly
   as written (`„<0,5“` stays a string); **no medical assessments,
   interpretations or recommendations**; the type must be one of the module.
-- **Checks in the backend** (`core.CheckExtraction`): required fields, date
-  format, allowed type. A single fact without name or value is dropped
-  instead of rejecting the upload; the log then names the field, never the
-  value. Facts get IDs `f1`, `f2`, … without gaps. If the model recognizes
-  no document (e.g. a blurry photo), the answer is `422 UNREADABLE`; an
-  answer that does not match the schema gives `502 EXTRACTION_FAILED`.
+- **Checks in the backend** (`core.CheckExtraction`): required fields,
+  allowed type. One gap does not reject the upload: a fact without a name is
+  dropped, and (since 2026-12-25) one without a value stays without it and
+  a date that is no valid day is left out. The log then names the field,
+  never the value. Facts get IDs `f1`, `f2`, … without gaps. If the model
+  recognizes no document (e.g. a blurry photo), the answer is
+  `422 UNREADABLE`; an answer that does not match the schema gives
+  `502 EXTRACTION_FAILED`.
 - **Search preparation:** the full text is split into chunks of at most 500
   characters (paragraphs first, then lines, then words), each embedded with
   `gemini-embedding-2` (768 dimensions) and stored for [questions](#14-questions-with-sources).
 - **Retries and fallback:** on 429 (limit) or 503 (overloaded) up to two
   retries with growing waits; then, if set, a fallback model
-  (`GEMINI_FALLBACK_MODEL`) gets one attempt. Reading has 50 s in total,
-  20 s of which are reserved for the fallback, so a hanging main model
-  cannot use up the time. Embeddings are retried but never switch model
+  (`GEMINI_FALLBACK_MODEL`) gets one attempt. Reading has 110 s in total
+  (since 2026-12-25; 50 s in a synchronous upload), 20 s of which are
+  reserved for the fallback, so a hanging main model cannot use up the
+  time. Embeddings are retried but never switch model
   (vectors of different models are not comparable).
 - **Replaceable:** the backend calls models only through the interfaces in
   `internal/llm` (`Reader`, `Embedder`, `Answerer`); another provider is a
@@ -659,7 +664,9 @@ marked:
   Original gefunden“ under the value, and the card's icon turns red. The
   wording stays careful: the value could not be found in the original,
   which does not mean it is wrong. (Until 2026-11-22: a check mark per
-  found value and a grey line without warning color.)
+  found value and a grey line without warning color.) If the model named a
+  fact but read no value for it (since 2026-12-25), „nicht erkannt“ stands
+  in place of the value, with the same red line; the pencil enters it.
 - **Read differently** (`read_differently` in `reviewReasons`, since
   2026-12-22; only photos and scans): the value was found, but the second
   AI model did not read the same. A red line „Bitte prüfen: von zwei
@@ -777,10 +784,12 @@ The pictures are from November and show the wording of that time.
   `unchecked` with a reason (`ocr_failed`, `too_many_pages`, `no_text`, …).
 - **Comparison** (deterministic, tested): normalized words (case, dashes,
   punctuation at the edges, decimal comma = point), whole words only (`4`
-  is not found inside `14`), the date in all common German forms (also
-  „Jänner“), the issuer as a whole or each comma-separated part, the value
-  with its unit in the same visual line, a short value only in the line of
-  its name.
+  is not found inside `14`), in a file a number as a whole (`245` is not
+  the value of „245 000“; since 2026-12-25), the date in all common German
+  forms (also „Jänner“), the issuer as a whole or each comma-separated
+  part, the value with its unit in the same visual line, a short value only
+  in the line of its name. A tilted photo or scan is compared as if it
+  stood straight (since 2026-12-25).
 - The words with positions are stored (collection `ocr`), so after a
   [correction](#9-correction) the entry is checked again without a new OCR
   run.
@@ -1329,7 +1338,7 @@ App start
 #### What it does
 
 Logs in with username and password and keeps the token on the phone, so the
-user stays logged in for 30 days.
+user stays logged in for 180 days (since 2026-12-25, before 30).
 
 #### Where
 
@@ -1374,7 +1383,7 @@ The first screen while there is no valid token: „Anmelden“.
 
 - No „Passwort vergessen“; a new password comes from us (`cmd/users
   reset-password`).
-- No biometric unlock; the token stays valid for 30 days unless the user
+- No biometric unlock; the token stays valid for 180 days unless the user
   logs out, changes the password on another device, or we revoke it.
 - Mock mode: test accounts `tester01` (start password) and `admin`; the
   login screen names them. Every account sees the same sample data.
@@ -2070,13 +2079,13 @@ and checks that nothing of the account is left.
 
 The backend logs method, path, status, duration, sizes, counts and error
 kinds, **never values or text**: no fact values, no full text, no
-questions or answers, no transcripts. A dropped fact is logged by its field
-name only (`facts[2].value`). whisper-server logs only the fixed file name
-`audio.wav` and the length, never the text (checked). For routines only
-IDs, counts and the names of changed fields, never a routine's name,
-amount, unit or the time of a log (checked by a test, and in the backend
-log of the phone test on 2026-11-27). The app's reminder buttons in the
-background log nothing.
+questions or answers, no transcripts. A field the model did not read is
+logged by its name only (`facts[2].value`). whisper-server logs only the
+fixed file name `audio.wav` and the length, never the text (checked). For
+routines only IDs, counts and the names of changed fields, never a
+routine's name, amount, unit or the time of a log (checked by a test, and
+in the backend log of the phone test on 2026-11-27). The app's reminder
+buttons in the background log nothing.
 
 ### Secrets
 
@@ -2142,7 +2151,8 @@ states.
 
 - Gemini on 429/503: up to two retries with growing waits, then the
   optional fallback model with a reserved share of the time limit
-  (reading 50 s, answering 45 s). If all fail: `503 MODEL_UNAVAILABLE`, and
+  (reading 110 s, in a synchronous upload 50 s; answering 45 s). If all
+  fail: `503 MODEL_UNAVAILABLE`, and
   the app offers „Erneut versuchen“ with the same file or question.
 - An answer of the vision LLM that does not match the schema:
   `502 EXTRACTION_FAILED`; nothing is stored.
@@ -2178,7 +2188,8 @@ reports `speech` separately, without any model call.
 |---|---|
 | Server: reading a request / writing a response | 60 s / 150 s |
 | Server: receiving the form of an upload, a text import or a transcription | 5 min |
-| Reading with Gemini (incl. fallback reserve) | 50 s |
+| Reading with Gemini (incl. fallback reserve), in the background / in a synchronous upload | 110 s / 50 s |
+| Reading in the background, one entry in all | 5 min |
 | Answering a question | 45 s |
 | OCR of the original | 30 s |
 | Transcription | 120 s |

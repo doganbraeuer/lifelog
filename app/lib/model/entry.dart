@@ -329,7 +329,8 @@ class Fact {
   final String id;
   final String name;
 
-  /// Always a string, exactly as on the document (`"14,2"`, `"<0,5"`).
+  /// Always a string, exactly as on the document (`"14,2"`, `"<0,5"`); empty
+  /// if no value was read for it.
   final String value;
   final String? unit;
 }

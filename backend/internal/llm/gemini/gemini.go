@@ -17,10 +17,13 @@ import (
 
 // Total limits per operation, including retries and the fallback model.
 //
-//	upload   (app waits 90 s): read 50 s + embed chunks 20 s
-//	question (app waits 60 s): embed question 10 s + answer 45 s
+//	upload   (in the background): read 110 s + embed chunks 20 s
+//	question (app waits 60 s):    embed question 10 s + answer 45 s
+//
+// An upload the app waits for (90 s) gives reading only 50 s
+// (service.SyncReadLimit).
 const (
-	readTimeout          = 50 * time.Second
+	readTimeout          = 110 * time.Second
 	embedTimeout         = 20 * time.Second
 	embedQuestionTimeout = 10 * time.Second
 	answerTimeout        = 45 * time.Second
@@ -60,7 +63,7 @@ type Gemini struct {
 	generate          generateFunc
 	embedAPI          embedFunc
 	newRetrier        func(label string) retrier
-	readTimeout       time.Duration // fields instead of constants, so tests do not wait 50 s
+	readTimeout       time.Duration // fields instead of constants, so tests do not wait 110 s
 	answerTimeout     time.Duration
 	transcribeTimeout time.Duration
 }
@@ -145,12 +148,14 @@ func (g *Gemini) Answer(ctx context.Context, question string, sources []core.Sou
 // transcribing: the main model, retried on 429/503 as long as its share of
 // the limit allows (see retrier). If it stays unavailable and a fallback
 // model is configured, the fallback is tried in the remaining time, with
-// the same retries. Everything within limit.
+// the same retries. Everything within limit, or within the time ctx has
+// left if that is less.
 //
-// Time split with a fallback model (reading, default 30 s + 20 s):
+// Time split with a fallback model (reading in the background, default
+// 90 s + 20 s; in a synchronous upload 30 s + 20 s):
 //
 //	|---- main model + retries ----|-- reserve: fallback + retries --|
-//	0                             30 s                              50 s
+//	0                             90 s                             110 s
 //
 // Without this split, a hanging main model could use up the whole limit,
 // and the fallback would never get its turn.

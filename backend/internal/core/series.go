@@ -64,7 +64,8 @@ const TypePrescription = "prescription"
 // checked values: the field was found in the original (confirmed or
 // corrected_confirmed), or read the same by two models (confirmed with
 // source model, decided so for the test weeks), or the user reviewed the
-// entry.
+// entry. A value in the original that the second model read differently waits
+// for the review.
 //
 // One entry gives at most one point per series. If two of its facts fall
 // into the same series (a blood count and a urine status both with
@@ -87,11 +88,13 @@ func BuildSeries(entries []Entry) []Series {
 		for i, f := range e.Facts {
 			unitGroup, factor := unitGroupOf(f.Unit)
 			keys[i], factors[i] = seriesName(f.Name)+"|"+unitGroup, factor
-			perKey[keys[i]]++
+			if f.Value != "" { // read without a value: no second one
+				perKey[keys[i]]++
+			}
 		}
 		confirmed := confirmedFacts(e)
 		for i, f := range e.Facts {
-			if perKey[keys[i]] > 1 || e.ReviewedAt == nil && !confirmed[f.ID] {
+			if f.Value == "" || perKey[keys[i]] > 1 || e.ReviewedAt == nil && !confirmed[f.ID] {
 				continue
 			}
 			key, factor := keys[i], factors[i]
@@ -165,7 +168,9 @@ func BuildSeries(entries []Entry) []Series {
 }
 
 // confirmedFacts: the IDs of the facts whose current value was found in the
-// original.
+// original or read the same by two models, without those the entry still asks
+// the user to review (ReviewReasons: the second model read the value
+// differently).
 func confirmedFacts(e Entry) map[string]bool {
 	out := map[string]bool{}
 	for _, fc := range e.Verification.Fields {
@@ -173,6 +178,9 @@ func confirmedFacts(e Entry) map[string]bool {
 		if ok && (fc.Status == FieldConfirmed || fc.Status == FieldCorrectedConfirmed) {
 			out[id] = true
 		}
+	}
+	for _, r := range ReviewReasons(e) {
+		delete(out, strings.TrimPrefix(r.Field, "facts."))
 	}
 	return out
 }

@@ -34,6 +34,13 @@ func textExtraction() core.Extraction {
 	}
 }
 
+// textHash is the stored hash of enteredText imported at t: over the day in
+// Vienna and the text.
+func textHash(t time.Time) string {
+	sum := sha256.Sum256([]byte(core.LocalDay(t) + "\n" + enteredText))
+	return hex.EncodeToString(sum[:])
+}
+
 // deref shows an optional date for messages; "<null>" for nil.
 func deref(s *string) string {
 	if s == nil {
@@ -65,10 +72,9 @@ func TestTextImport_Success(t *testing.T) {
 	if e.FullText != enteredText {
 		t.Errorf("full text = %q", e.FullText)
 	}
-	sum := sha256.Sum256([]byte(enteredText))
 	want := core.File{
 		ID: e.File.ID, FileName: "text.txt", MimeType: "text/plain; charset=utf-8",
-		Size: int64(len(enteredText)), Sha256: hex.EncodeToString(sum[:]),
+		Size: int64(len(enteredText)), Sha256: textHash(e.ImportedAt),
 	}
 	if e.File != want {
 		t.Errorf("file = %+v\nwant %+v", e.File, want)
@@ -195,8 +201,7 @@ func TestUpload_FileWithoutDateStaysNull(t *testing.T) {
 
 func TestTextImport_DuplicateBeforeModelCall(t *testing.T) {
 	s := textSetup()
-	sum := sha256.Sum256([]byte(enteredText))
-	s.store.addExisting(testUser, hex.EncodeToString(sum[:]), "bbbbbbbbbbbbbbbbbbbbbbbb")
+	s.store.addExisting(testUser, textHash(s.uploader.now()), "bbbbbbbbbbbbbbbbbbbbbbbb")
 
 	_, err := s.uploader.UploadText(context.Background(), testUser, TextUpload{Text: enteredText})
 
@@ -209,11 +214,41 @@ func TestTextImport_DuplicateBeforeModelCall(t *testing.T) {
 	}
 }
 
+// The same short note is a duplicate on the same day in Vienna and a new entry
+// on the next one; a file stays a duplicate on every day.
+func TestTextImport_SameTextOnAnotherDay(t *testing.T) {
+	b := newBG()
+	var at string
+	b.uploader.now = func() time.Time {
+		now, err := time.Parse(time.RFC3339, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return now
+	}
+	for _, c := range []struct {
+		at         string
+		text, file error
+	}{
+		{"2026-12-01T12:00:00+01:00", nil, nil},
+		{"2026-12-01T23:30:00+01:00", core.ErrDuplicate, core.ErrDuplicate},
+		{"2026-12-02T00:30:00+01:00", nil, core.ErrDuplicate}, // in UTC still 1 December
+		{"2026-12-02T08:00:00+01:00", core.ErrDuplicate, core.ErrDuplicate},
+	} {
+		at = c.at
+		if _, err := b.uploader.UploadText(context.Background(), testUser, TextUpload{Text: "Blutdruck 130/85", Background: true}); !errors.Is(err, c.text) {
+			t.Errorf("text at %s: %v, want %v", at, err, c.text)
+		}
+		if _, err := b.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf), FileName: "befund.pdf", Background: true}); !errors.Is(err, c.file) {
+			t.Errorf("file at %s: %v, want %v", at, err, c.file)
+		}
+	}
+}
+
 // One extra space already gives a different hash (API.md 4).
 func TestTextImport_SpaceIsNoDuplicate(t *testing.T) {
 	s := textSetup()
-	sum := sha256.Sum256([]byte(enteredText))
-	s.store.addExisting(testUser, hex.EncodeToString(sum[:]), "bbbbbbbbbbbbbbbbbbbbbbbb")
+	s.store.addExisting(testUser, textHash(s.uploader.now()), "bbbbbbbbbbbbbbbbbbbbbbbb")
 	if _, err := s.uploader.UploadText(context.Background(), testUser, TextUpload{Text: enteredText + " "}); err != nil {
 		t.Errorf("err = %v", err)
 	}

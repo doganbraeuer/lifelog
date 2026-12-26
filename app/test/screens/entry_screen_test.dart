@@ -12,6 +12,69 @@ import '../helpers.dart';
 const labIssuer = 'Labor Muster GmbH, Salzburg';
 const doctorIssuer = 'Dr. Erika Beispiel, Allgemeinmedizin';
 
+/// The lab report of October as the backend returns it when no value was read
+/// for its hemoglobin: the fact has the value "" and is not found; once the
+/// user entered one, its correction says that "" was recognized.
+class _ValueNotReadMock extends MockApiClient {
+  _ValueNotReadMock()
+    : super(
+        delay: Duration.zero,
+        uploadDelay: Duration.zero,
+        clock: () => mockNow,
+      ) {
+    useToken(signInForTest('admin'));
+  }
+
+  @override
+  Future<Entry> getEntry(String id) async =>
+      _withoutValue(await super.getEntry(id));
+
+  @override
+  Future<Entry> correct(String id, EntryPatch patch) async =>
+      _withoutValue(await super.correct(id, patch));
+
+  Entry _withoutValue(Entry entry) {
+    final index = entry.facts.indexWhere((f) => f.name == 'Hämoglobin');
+    if (entry.issuer != labIssuer || index < 0) return entry;
+    final id = entry.facts[index].id;
+    final corrected = entry.correctionFor('facts.$id.value') != null;
+    return Entry(
+      id: entry.id,
+      module: entry.module,
+      type: entry.type,
+      documentDate: entry.documentDate,
+      documentDateSource: entry.documentDateSource,
+      importedAt: entry.importedAt,
+      issuer: entry.issuer,
+      status: entry.status,
+      statusKnown: entry.statusKnown,
+      needsReview: entry.needsReview,
+      reviewReasons: entry.reviewReasons,
+      fileName: entry.fileName,
+      fullText: entry.fullText,
+      facts: [
+        for (final f in entry.facts)
+          f.id == id && !corrected
+              ? Fact(id: f.id, name: f.name, value: '', unit: f.unit)
+              : f,
+      ],
+      file: entry.file,
+      corrections: [
+        for (final c in entry.corrections)
+          c.field == 'facts.$id.value'
+              ? Correction(
+                  field: c.field,
+                  recognized: '',
+                  corrected: c.corrected,
+                  correctedAt: c.correctedAt,
+                )
+              : c,
+      ],
+      verification: entry.verification,
+    );
+  }
+}
+
 /// Starts the app and opens the entry with this issuer.
 Future<void> openEntryNamed(
   WidgetTester tester,
@@ -52,6 +115,30 @@ void main() {
     expect(find.textContaining('nicht korrigiert werden'), findsOneWidget);
     // The import date has no pencil button.
     expect(find.byTooltip('Importiert korrigieren'), findsNothing);
+  });
+
+  testWidgets('a fact without a value: not detected, can be entered', (
+    tester,
+  ) async {
+    await openEntryNamed(tester, _ValueNotReadMock(), labIssuer);
+
+    // Not „ g/dl“, a unit without a value.
+    expect(find.text('nicht erkannt'), findsOneWidget);
+
+    await tapAndSettle(tester, find.byTooltip('Hämoglobin korrigieren'));
+    await tester.enterText(textField('Wert'), '13,9');
+    await tapAndSettle(tester, saveButton());
+
+    expect(find.text('nicht erkannt'), findsNothing);
+    expect(find.text('13,9 g/dl'), findsOneWidget);
+    expect(
+      find.textContaining('Wert korrigiert, erkannt: nichts'),
+      findsOneWidget,
+    );
+
+    // There is no detected value to go back to.
+    await tapAndSettle(tester, find.byTooltip('Hämoglobin korrigieren'));
+    expect(find.textContaining('Erkannten Wert übernehmen'), findsNothing);
   });
 
   testWidgets('image as original file is shown', (tester) async {

@@ -17,7 +17,8 @@ const edgePunctuation = `.,:;!?()[]{}"'`
 //  1. Unicode NFKC: ligatures like "ﬁ" (frequent in OCR) become "fi",
 //     composed and decomposed umlauts become the same.
 //  2. Lowercase.
-//  3. Typographic dashes and quotation marks become plain ones.
+//  3. Typographic dashes and quotation marks become plain ones, "½" becomes
+//     "1/2" and "×" becomes "x".
 //  4. Punctuation at the edges is removed (edgePunctuation).
 //  5. A decimal comma between two digits becomes a point: "14,2" = "14.2".
 //
@@ -45,6 +46,10 @@ func foldWord(w string) string {
 			return '"'
 		case '‚', '‘', '’', '‹', '›':
 			return '\''
+		case '⁄': // "½" is "1⁄2" after NFKC
+			return '/'
+		case '×':
+			return 'x'
 		}
 		return r
 	}, w)

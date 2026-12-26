@@ -14,6 +14,11 @@ const (
 	// higher one's height. Keeps a tall box (e.g. two rows read as one)
 	// from joining two real rows.
 	rowMinHeightRatio = 0.5
+	// longLine: a line shows the tilt of its page if its first and its last
+	// word are at least this share of the page width apart.
+	longLine = 0.1
+	// minLongLines: with fewer long lines the tilt of a page is not known.
+	minLongLines = 3
 )
 
 // arrangeRows puts the words of a file into visual rows: reading order is
@@ -30,6 +35,11 @@ const (
 // if they overlap vertically (rowMinOverlap) and have a similar height
 // (rowMinHeightRatio). Joining is transitive, so the cells of a slightly
 // tilted table row join through their neighbours.
+//
+// On a tilted photo the box of a long line reaches into the rows above and
+// below. So on a page read by OCR the lines are compared as if the page stood
+// straight: moved by the median slope of its long lines (pageTilt). Only for
+// the comparison: the boxes of the words stay as they are.
 //
 // Words of a text import (Page 0) are returned unchanged. The input is not
 // changed.
@@ -50,12 +60,29 @@ func arrangeRows(words []OCRWord) []OCRWord {
 		k := lineKey{w.Page, w.Line}
 		l, ok := byKey[k]
 		if !ok {
-			l = &line{key: k, box: w.Box}
+			l = &line{key: k}
 			byKey[k] = l
 			lines = append(lines, l)
 		}
-		l.box = l.box.union(w.Box)
 		l.words = append(l.words, w)
+	}
+	slopes := map[int][]float64{} // per page, of its long lines
+	for _, l := range lines {
+		a, b := l.words[0].Box, l.words[len(l.words)-1].Box
+		if dx := b.X + b.W/2 - a.X - a.W/2; l.words[0].Source == SourceOCR && dx >= longLine {
+			slopes[l.key.page] = append(slopes[l.key.page], (b.Y+b.H/2-a.Y-a.H/2)/dx)
+		}
+	}
+	for _, l := range lines {
+		tilt := pageTilt(slopes[l.key.page])
+		for i, w := range l.words {
+			b := w.Box
+			b.Y -= tilt * (b.X + b.W/2)
+			if i == 0 {
+				l.box = b
+			}
+			l.box = l.box.union(b)
+		}
 	}
 
 	// Union-find over the lines.
@@ -117,6 +144,16 @@ func arrangeRows(words []OCRWord) []OCRWord {
 		}
 	}
 	return out
+}
+
+// pageTilt: the median of the slopes of a page's long lines, so a few crooked
+// ones do not count; 0 (straight) for fewer than minLongLines.
+func pageTilt(slopes []float64) float64 {
+	if len(slopes) < minLongLines {
+		return 0
+	}
+	slices.Sort(slopes)
+	return slopes[len(slopes)/2]
 }
 
 // sameRow: do two line boxes lie in one visual row?

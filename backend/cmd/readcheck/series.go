@@ -22,7 +22,7 @@ func buildSeries(rs []result) ([]core.Series, []string) {
 		}
 		e := r.entry
 		if len(r.dropped) > 0 {
-			warnings = append(warnings, fmt.Sprintf("%s dropped fields: %v", r.file, r.dropped))
+			warnings = append(warnings, fmt.Sprintf("%s missing fields: %v", r.file, r.dropped))
 		}
 		e.ID, e.Status, e.ReviewedAt = r.file, core.EntryReady, &now
 		entries = append(entries, e)

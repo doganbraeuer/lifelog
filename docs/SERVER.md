@@ -256,7 +256,7 @@ one stores sessions without a password version.
 docs/API.md 3.1): one worker in `lifelog-server` reads the uploads one
 after another. A restart (deploy, `systemctl restart`, a crash) interrupts
 the document it is reading; nothing is lost. After the restart that
-document is read again from the start at the latest 5 minutes later (when
+document is read again from the start at the latest 7 minutes later (when
 its lock ends); the other waiting documents go on at once. A document that
 was interrupted 3 times becomes „Fehlgeschlagen“ (`INTERNAL_ERROR`) and can
 be retried in the app. So restart when no large batch is running, if you

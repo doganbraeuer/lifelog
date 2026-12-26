@@ -80,7 +80,7 @@ class LoginResult {
 
   final String token;
 
-  /// 30 days after the login, UTC. Using the token does not extend it.
+  /// 180 days after the login, UTC. Using the token does not extend it.
   final DateTime expiresAt;
   final User user;
 

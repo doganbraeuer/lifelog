@@ -236,12 +236,15 @@ func (u *Uploader) secondReads(data []byte, mimeType string) bool {
 // never fails because of it.
 const OCRTimeout = 30 * time.Second
 
-// Limits of the second reading model in a synchronous upload, from the
-// start of the upload (API.md 3.1: a client waits at least 90 seconds).
-// Reading takes up to 50 s and the embedding up to 20 s; a second model
-// that starts only after them (the cross-check of a scanned PDF) or after a
-// first model that gave up (stand-in) would take the upload past 90 s.
+// Limits of reading in a synchronous upload, from the start of the upload
+// (API.md 3.1: a client waits at least 90 seconds). The models' own limits
+// are longer (worker.go, entryTimeout) and would take the upload past 90 s,
+// above all a second model that starts only after reading and embedding
+// (the cross-check of a scanned PDF) or after a first model that gave up
+// (stand-in).
 //
+//   - SyncReadLimit: the first model has its call canceled then, as if it
+//     were unavailable. The embedding after it takes up to 20 s.
 //   - SyncStandInLimit: a stand-in still reading has its call canceled
 //     then, so the embedding still fits. The first model's error stays (503
 //     MODEL_UNAVAILABLE, the upload is given back).
@@ -251,12 +254,13 @@ const OCRTimeout = 30 * time.Second
 //
 // They end the model call, not the use of its answer: an answer that has
 // arrived completely by then may still be decoded and kept. And they bound
-// the second model, not the whole request: with them an upload normally
+// the reading, not the whole request: with them an upload normally
 // ends within about 85 seconds of receiving the form if the database
 // answers quickly.
 //
 // The worker (mode=background) has no client waiting and no such limit.
 const (
+	SyncReadLimit       = 50 * time.Second
 	SyncStandInLimit    = 60 * time.Second
 	SyncCrossCheckLimit = 80 * time.Second
 )
@@ -419,7 +423,7 @@ func (u *Uploader) inputOf(e core.Entry, data []byte) input {
 func (u *Uploader) process(ctx context.Context, in input, background bool, now time.Time) (core.Entry, error) {
 	// The real clock, not u.now: the limits become context deadlines.
 	start := time.Now()
-	hash, err := u.admit(ctx, in)
+	hash, err := u.admit(ctx, in, now)
 	if err != nil {
 		return core.Entry{}, err
 	}
@@ -438,11 +442,17 @@ func (u *Uploader) process(ctx context.Context, in input, background bool, now t
 	return r.entry, nil
 }
 
-// admit runs steps 2 and 3 and returns the hash of the data.
-func (u *Uploader) admit(ctx context.Context, in input) (hash string, err error) {
+// admit runs steps 2 and 3 and returns the hash of the data. For a text the
+// hash also covers the day of its import (core.LocalDay): the same short note
+// on another day ("Blutdruck 130/85") is a new one.
+func (u *Uploader) admit(ctx context.Context, in input, now time.Time) (hash string, err error) {
 	// 2. Check for a duplicate before a model call costs anything. Only the
 	// user's own entries count: another user's file is never a duplicate.
-	sum := sha256.Sum256(in.data)
+	data := in.data
+	if in.text {
+		data = append([]byte(core.LocalDay(now)+"\n"), data...)
+	}
+	sum := sha256.Sum256(data)
 	hash = hex.EncodeToString(sum[:])
 	if id, status, found, err := u.store.EntryByHash(ctx, in.userID, hash); err != nil {
 		return "", err
@@ -544,16 +554,17 @@ type readResult struct {
 	words  *core.OCRResult
 }
 
-// readLimits: when a call of the second model is canceled
-// (SyncStandInLimit). The zero value has no limits (the worker).
+// readLimits: when a model call is canceled (SyncReadLimit). The zero
+// value has no limits (the worker).
 type readLimits struct {
+	first      time.Time
 	standIn    time.Time
 	crossCheck time.Time
 }
 
 // syncLimits: the limits of a synchronous upload that started at start.
 func syncLimits(start time.Time) readLimits {
-	return readLimits{standIn: start.Add(SyncStandInLimit), crossCheck: start.Add(SyncCrossCheckLimit)}
+	return readLimits{first: start.Add(SyncReadLimit), standIn: start.Add(SyncStandInLimit), crossCheck: start.Add(SyncCrossCheckLimit)}
 }
 
 // until returns ctx ending at deadline, or ctx with only a cancel if
@@ -578,8 +589,8 @@ func (u *Uploader) refundUpload(ctx context.Context, in input, err error) error 
 // time and file of base. checkedAt is the time of the verification. The
 // synchronous upload and the worker use exactly this function, with the
 // same time limits for every model call; only the synchronous upload also
-// cancels the second model at a time counted from its start (lim,
-// SyncStandInLimit). If the model is unavailable, the upload is given back
+// cancels them earlier, at a time counted from its start (lim,
+// SyncReadLimit). If the model is unavailable, the upload is given back
 // to the daily limit (refundIfUnavailable). Nothing is stored here.
 func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedAt time.Time, lim readLimits) (readResult, error) {
 	module := in.module
@@ -599,7 +610,9 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	defer cancelSecond()
 	secondDone := u.startSecond(secondCtx, in)
 
-	extraction, err := in.read(ctx)
+	firstCtx, cancelFirst := until(ctx, lim.first)
+	defer cancelFirst()
+	extraction, err := in.read(firstCtx)
 	readBySecond := false
 	if errors.Is(err, llm.ErrUnavailable) && in.second != nil {
 		// Stand-in: the first model is overloaded, the second one reads
@@ -635,9 +648,9 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	}
 
 	// 5. Check. Only field names go into the log, never values (health data).
-	entry, dropped, err := core.CheckExtraction(extraction, module)
-	if len(dropped) > 0 {
-		slog.Warn("incomplete facts dropped", "fields", dropped)
+	entry, missing, err := core.CheckExtraction(extraction, module)
+	if len(missing) > 0 {
+		slog.Warn("fields missing in the extraction", "fields", missing)
 	}
 	if err != nil {
 		var xe *core.ExtractionError

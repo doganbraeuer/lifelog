@@ -102,6 +102,33 @@ func TestCompareReadings_NullsDoNotAgree(t *testing.T) {
 	}
 }
 
+// A fact read without a value asks for a review, also if both models read none;
+// the user can enter the value then.
+func TestFactWithoutValue_AsksForAReview(t *testing.T) {
+	first := Entry{Status: EntryReady, Facts: []Fact{crossFact("f1", "Kalium", "4,1", "mmol/l", ""), crossFact("f2", "Natrium", "", "mmol/l", "")}}
+	second := Entry{Facts: append(slices.Clone(first.Facts), crossFact("f3", "Chlorid", "", "mmol/l", ""))}
+	c := CompareReadings(first, second, "m")
+	if c.Extra != 0 {
+		t.Errorf("extra %d, want 0: the second model read no value for Chlorid", c.Extra)
+	}
+
+	page := ocrPage("Kalium 4,1 mmol/l", "Natrium 139 mmol/l")
+	first.Verification.CrossCheck = &c
+	first.Verification = Verify(first, page, checkTime)
+	want := []ReviewReason{{Reason: ReviewNotFound, Field: "facts.f2"}}
+	if got := ReviewReasons(first); !slices.Equal(got, want) {
+		t.Errorf("reasons %+v, want %+v", got, want)
+	}
+
+	corrected, _, err := Correct(first, Change{Facts: []FactChange{{ID: "f2", Value: ptr("139")}}}, checkTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := field(t, Verify(corrected, page, checkTime), "facts.f2").Status; got != FieldCorrectedConfirmed {
+		t.Errorf("after the correction: %s, want %s", got, FieldCorrectedConfirmed)
+	}
+}
+
 // photoEntry: a ready photo, checked by OCR, with the given field
 // statuses.
 func photoEntry(c *CrossCheck, fields ...FieldCheck) Entry {

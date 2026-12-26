@@ -1,6 +1,8 @@
 package core
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -61,13 +63,17 @@ import (
 //       not count for the row.
 //     A number is the result as printed, after normalizing (normalizeWord:
 //     "4,1" is "4.1"): "9 4 - 15" shows 9, so 94 is not confirmed there,
-//     nor 9470 in "94 70 - 100".
+//     nor 9470 in "94 70 - 100". It counts whole, as far as its parts stand
+//     in one table cell (wholeNumber): "245 000" shows no 245, "1 1/2" and
+//     "1 : 160" no 1, "3 x 2" no 3.
 //  2. The unit (or a common other spelling, unitSynonymGroups) is
 //     somewhere in that line, before or after the value, or written
 //     together with it ("14,2g/dl"). If the line holds two or more
 //     different known units ("HbA1c 5,4 % 36 mmol/mol"), the unit must
 //     stand right next to the value (flags may be in between); otherwise
-//     "5,4 mmol/mol" would be confirmed by the other unit.
+//     "5,4 mmol/mol" would be confirmed by the other unit. A unit right
+//     after the value that is not the fact's, known or not, is the unit of
+//     the value: "Albumin 12 mg/l 18 mg/24h" shows no 12 mg/24h.
 //  3. The name words stand in the row, in order, on consecutive words,
 //     from the first on; a lone dash between two of them is skipped
 //     ("LDL-Cholesterin – direkt"), no other mark ("Eiweiß ++ Urin").
@@ -102,13 +108,16 @@ import (
 //     "Glukose 94" and "Glukose 110" for "Glukose", "Nitrit positiv" and
 //     "Nitrit negativ" for "Nitrit Urin", "HBs-Antigen negativ" and
 //     "HBs-Antigen 2 IU/l" for "HBs Antigen". The same result in several
-//     rows is no conflict ("4,1mmol/l" and "4,1 mmol/l"). Only then is the
+//     rows is no conflict ("4,1mmol/l" and "4,1 mmol/l"). A heading or a
+//     comment is no second result for a fact with a number: "Eisen und
+//     Vitamine" above "Eisen  52 µg/dl" (namePlaces). Only then is the
 //     result compared with the fact's value.
 //  4. The lab's mark (Fact.Flag, plan item H): a flag the model read must
 //     be in the row of the name, or the value stays unconfirmed (no "vom
 //     Labor markiert" that nobody printed). And if the model read no flag
 //     but a letter mark ("H", "L", "*", "↑") stands right after the value
-//     or its unit, the model missed it: unconfirmed too. "+" and "-" are
+//     or its unit, the model missed it: unconfirmed too. A small "l" or "h"
+//     that is the fact's unit is no mark ("1,8 l", "24 h"). "+" and "-" are
 //     not checked here (on a urine strip they are the values). Skipped for a
 //     fact whose value or unit the user corrected: the user cannot correct
 //     the mark, so a mark the model read wrong would keep the fact
@@ -199,7 +208,7 @@ func (d *document) findFactNameRow(f Fact, corrected bool) []match {
 	}
 	units := factUnits(f)
 
-	places, ambiguous := d.namePlaces(f.Name, units)
+	places, ambiguous := d.namePlaces(f.Name, hasDigit(value), units)
 	if ambiguous {
 		return nil
 	}
@@ -211,7 +220,7 @@ func (d *document) findFactNameRow(f Fact, corrected bool) []match {
 		case !ok:
 		case together || len(units) == 0:
 			// Written together ("14,2g/dl"), or no unit to look for.
-			if corrected || d.flagFits(p.end, m, m, f.Flag) {
+			if corrected || d.flagFits(p.end, m, m, f.Flag, units) {
 				out = append(out, m)
 			}
 		case d.unitFits(m, units, r.stop):
@@ -221,7 +230,7 @@ func (d *document) findFactNameRow(f Fact, corrected bool) []match {
 			if u, ok := d.unitAfter(m, units, r.stop); ok {
 				full.last = u.last
 			}
-			if corrected || d.flagFits(p.end, m, full, f.Flag) {
+			if corrected || d.flagFits(p.end, m, full, f.Flag, units) {
 				out = append(out, full)
 			}
 		}
@@ -255,7 +264,7 @@ func (d *document) resultSpells(r rowResult, value string, units []string) (m ma
 
 // flagFits checks rule 4. end is the last token of the name, value the
 // tokens of the value, full the value with a unit that follows it.
-func (d *document) flagFits(end int, value, full match, flag *string) bool {
+func (d *document) flagFits(end int, value, full match, flag *string, units []string) bool {
 	if flag != nil {
 		key := normalizeWord(*flag)
 		if key == "" {
@@ -274,7 +283,7 @@ func (d *document) flagFits(end int, value, full match, flag *string) bool {
 	// No flag read: is there a letter mark right after the value or its unit?
 	for _, last := range []int{value.last, full.last} {
 		t := last + 1
-		if t < len(d.tokens) && d.tokensOnSameLine(t, last) && isLetterFlag(d.tokens[t].key) {
+		if t < len(d.tokens) && d.tokensOnSameLine(t, last) && isLetterFlag(d.tokens[t].key) && !d.printedUnit(t, units) {
 			return false
 		}
 	}
@@ -289,6 +298,13 @@ func isLetterFlag(key string) bool {
 		return true
 	}
 	return false
+}
+
+// printedUnit: is token t the fact's unit "l" or "h", not the mark L or H? A
+// mark is printed as a capital.
+func (d *document) printedUnit(t int, units []string) bool {
+	key := d.tokens[t].key
+	return (key == "l" || key == "h") && slices.Contains(units, key) && strings.Contains(d.printed(t, t), key)
 }
 
 // factUnits: the search keys of the fact's unit (unitKeys), nil without one.
@@ -336,7 +352,12 @@ type rowResult struct {
 //
 // A place whose number has an open sign (signOpen) counts like any other, so
 // a second row cannot settle it, but it confirms nothing (resultSpells).
-func (d *document) namePlaces(name string, units []string) (places []namePlace, ambiguous bool) {
+//
+// number: the fact proposes a number. Then the name in running text with only
+// words behind it, a heading ("Eisen und Vitamine") or a comment ("Ferritin
+// erniedrigt"), is no second result next to a table row whose number has a
+// cell of its own.
+func (d *document) namePlaces(name string, number bool, units []string) (places []namePlace, ambiguous bool) {
 	var words []string
 	for _, w := range strings.Fields(name) {
 		if k := normalizeWord(w); k != "" {
@@ -367,6 +388,12 @@ func (d *document) namePlaces(name string, units []string) (places []namePlace, 
 			best = []namePlace{p}
 		case p.matched == best[0].matched:
 			best = append(best, p)
+		}
+	}
+	if number {
+		text := func(p namePlace) bool { return d.sameCell(p.end, p.result.first) }
+		if slices.ContainsFunc(complete, func(p namePlace) bool { return p.result.kind != resultWord && !text(p) }) {
+			complete = slices.DeleteFunc(complete, func(p namePlace) bool { return p.result.kind == resultWord && text(p) })
 		}
 	}
 	switch {
@@ -518,7 +545,7 @@ func (d *document) resultAfter(end int, units []string) (r rowResult, further bo
 			}
 			return d.numberResult(k, k+1, units), further
 		case numberStart(key):
-			if d.rangeStarts(k) || isBound(key) && !clean {
+			if d.rangeStarts(k, units) || isBound(key) && !clean {
 				return rowResult{}, further
 			}
 			if !unit && d.timeQualified(k, units) {
@@ -711,7 +738,7 @@ func (d *document) dashSeparates(k int, units []string) bool {
 	key := d.tokens[j].key
 	switch {
 	case numberStart(key):
-		return !isBound(key) && !d.rangeStarts(j)
+		return !isBound(key) && !d.rangeStarts(j, units)
 	case d.isWord(j, units):
 		return d.numberAhead(j, units) || d.isWordAt(d.skipMarks(j+1, j, units), units)
 	}
@@ -753,7 +780,7 @@ func (d *document) numberAhead(k int, units []string) bool {
 			return false
 		}
 		if numberStart(key) {
-			return !d.rangeStarts(j)
+			return !d.rangeStarts(j, units)
 		}
 	}
 	return false
@@ -763,11 +790,13 @@ func (d *document) numberAhead(k int, units []string) bool {
 // dash and a number ("0,27 - 4,20"), or one token ("0,27-4,20")? A range
 // is the reference, never a result: it ends the scan like a reference
 // label (resultAfter, numberAhead, dashSeparates), so "nicht bestimmbar"
-// is the result of "TSH-basal nicht bestimmbar 0,27 - 4,20".
-func (d *document) rangeStarts(k int) bool {
+// is the result of "TSH-basal nicht bestimmbar 0,27 - 4,20". Its bounds count
+// whole ("150 000 - 400 000").
+func (d *document) rangeStarts(k int, units []string) bool {
 	if isRangeToken(d.tokens[k].key) {
 		return true
 	}
+	k = d.wholeNumber(k, units)
 	return k+2 < len(d.tokens) && d.tokens[k+1].key == "-" && d.tokensOnSameLine(k, k+2) && numberStart(d.tokens[k+2].key)
 }
 
@@ -833,10 +862,12 @@ func (d *document) wordResult(k int, units []string) rowResult {
 	return rowResult{kind: resultWord, first: k, last: last, key: strings.Join(keys, " "), stop: d.stopAfter(k, units)}
 }
 
-// numberResult: the number result from token first to last ("<", "0,5"),
-// also "133 / 85" written apart. Its key is the number without a unit
-// written together with it, so "4,1mmol/l" and "4,1" are the same.
+// numberResult: the number result that starts with the tokens first to last
+// ("<", "0,5"): the whole number (wholeNumber), also "133 / 85" written apart.
+// Its key is the number without a unit written together with it, so
+// "4,1mmol/l" and "4,1" are the same.
 func (d *document) numberResult(first, last int, units []string) rowResult {
+	last = d.wholeNumber(last, units)
 	if n := last + 1; n < len(d.tokens) && d.tokensOnSameLine(last, n) {
 		switch key := d.tokens[n].key; {
 		case key == "/" && n+1 < len(d.tokens) && d.tokensOnSameLine(n, n+1) && numberStart(d.tokens[n+1].key):
@@ -846,15 +877,114 @@ func (d *document) numberResult(first, last int, units []string) rowResult {
 		}
 	}
 	var b strings.Builder
-	for t := first; t <= last; t++ {
+	for t := first; t < last; t++ {
 		b.WriteString(d.tokens[t].key)
 	}
-	key := b.String()
-	if i := strings.IndexFunc(key, unicode.IsLetter); i >= 0 {
-		key = key[:i]
+	end := d.tokens[last].key
+	if i := strings.IndexFunc(end, unicode.IsLetter); i >= 0 {
+		end = end[:i]
 	}
-	key = strings.TrimRightFunc(key, func(r rune) bool { return !unicode.IsDigit(r) })
+	key := strings.TrimRightFunc(b.String()+end, func(r rune) bool { return !unicode.IsDigit(r) })
 	return rowResult{kind: resultNumber, first: first, last: last, key: key, stop: d.stopAfter(last, units)}
+}
+
+// Parts of a number that is printed in several words (numberGoesOn).
+var (
+	shortNumber = regexp.MustCompile(`^[<>=≤≥+-]*\d{1,3}$`)         // "245" of "245 000", "1" of "1 1/2" and "1 : 160"
+	digitGroup  = regexp.MustCompile(`^\d{3}(/?\pL.*|[.,;:)*!]*)$`) // as printed: "000", "000,", "000/µl", not "(136"
+	fraction    = regexp.MustCompile(`^\d/\d$`)                     // "1/2"
+	factor      = regexp.MustCompile(`^(\d+(\.\d+)?|\d/\d)$`)
+	ratio       = regexp.MustCompile(`^\D*\d+:\d+\D*$`) // as printed without the spaces: "1:160"
+	numberEnds  = regexp.MustCompile(`[.,;)]$`)         // as printed: "94;" of "94; 110"
+)
+
+// wholeNumber returns the last token of the number at token t. A number counts
+// as a whole, never one part of it: with its groups of three digits ("245
+// 000"), a fraction ("1 1/2"), factors ("4,2 x 1,5 x 1,8") and the second part
+// of a ratio ("1 : 160"), as long as they stand in the same table cell. The
+// number of the next cell is another one.
+func (d *document) wholeNumber(t int, units []string) int {
+	for next := d.numberGoesOn(t, units); next > t; next = d.numberGoesOn(t, units) {
+		t = next
+	}
+	return t
+}
+
+// numberGoesOn returns the last token of the next part of the number that ends
+// at token t so far; t if there is none.
+func (d *document) numberGoesOn(t int, units []string) int {
+	n := t + 1
+	if n >= len(d.tokens) || !d.sameCell(t, n) || numberEnds.MatchString(d.printed(t, t)) {
+		return t
+	}
+	isUnit := func(k int) bool {
+		_, own := d.matchAnyAt(k, units)
+		return own || d.knownUnitAt(k)
+	}
+	key, next := d.tokens[t].key, d.tokens[n].key
+	switch {
+	case isUnit(n) || next == "x" && isUnit(n+1): // "6,8 x 10^9/l"
+		return t
+	case next == "x" && n+1 < len(d.tokens) && d.sameCell(n, n+1) && factor.MatchString(d.tokens[n+1].key):
+		return n + 1
+	case !shortNumber.MatchString(key):
+		return t
+	case digitGroup.MatchString(d.printed(n, n)) && !d.lowerBound(n, units),
+		fraction.MatchString(next) && len(key) <= 2, // not in "Ibuprofen 400 1/2 Tablette"
+		ratio.MatchString(d.printed(t, n)):
+		return n
+	}
+	return t
+}
+
+// lowerBound: does the number at token n, right after the result, start the
+// reference range ("139 136 - 145", "139 136 -145", "139 136 bis 145")? "000"
+// starts none.
+func (d *document) lowerBound(n int, units []string) bool {
+	k := d.wholeNumber(n, units) + 1
+	if strings.HasPrefix(d.tokens[n].key, "0") || k >= len(d.tokens) || !d.tokensOnSameLine(n, k) {
+		return false
+	}
+	return strings.HasPrefix(d.tokens[k].key, "-") ||
+		k+1 < len(d.tokens) && d.tokensOnSameLine(n, k+1) && d.isWord(k, units) && numberStart(d.tokens[k+1].key)
+}
+
+// printed: the words from token a to token b as they stand in the document,
+// without spaces, also those that are no token (":").
+func (d *document) printed(a, b int) string {
+	var s strings.Builder
+	for _, w := range d.words[d.tokens[a].word : d.tokens[b].word+1] {
+		s.WriteString(w.Text)
+	}
+	return s.String()
+}
+
+// cellGap: the widest gap between two words of one table cell, in characters.
+// Measured on the documents in testdata: up to 1.5 within a cell, at least 3
+// between two columns.
+const cellGap = 1.8
+
+// sameCell: do tokens a and b (a before b) stand in one table cell of a row?
+// The width of a character is the mean of the row: single words like "1" or ":"
+// are much narrower.
+func (d *document) sameCell(a, b int) bool {
+	if !d.tokensOnSameLine(a, b) {
+		return false
+	}
+	first, last := d.tokens[a].word, d.tokens[b].word
+	width, chars := 0.0, 0
+	for _, w := range d.words {
+		if sameLine(w, d.words[first]) {
+			width += w.Box.W
+			chars += utf8.RuneCountInString(w.Text)
+		}
+	}
+	for i := first; i < last; i++ {
+		if v, w := d.words[i].Box, d.words[i+1].Box; w.X-v.X-v.W > cellGap*width/float64(chars) {
+			return false
+		}
+	}
+	return true
 }
 
 // stopAfter: the first reference label after token k in its row, or the
@@ -895,8 +1025,12 @@ func (d *document) placeholderBefore(k int) bool {
 // unitFits: is the unit in the line of m in a place that confirms it?
 // Anywhere in the line before stop (a reference label after the result,
 // rowResult.stop), unless that part of the line holds several different
-// known units: then right next to the value (rule 2).
+// known units: then right next to the value (rule 2). Never if another unit
+// stands beside the value (otherUnitAfter).
 func (d *document) unitFits(m match, units []string, stop int) bool {
+	if d.otherUnitAfter(m, units, stop) {
+		return false
+	}
 	if d.unitsInLine(m, stop) >= 2 {
 		return d.unitNextTo(m, units, stop)
 	}
@@ -916,16 +1050,38 @@ func (d *document) unitFits(m match, units []string, stop int) bool {
 // unitAfter: the unit directly after the value and before stop, flags in
 // between allowed.
 func (d *document) unitAfter(m match, units []string, stop int) (match, bool) {
-	t := m.last + 1
-	for t < stop && d.tokensOnSameLine(t, m.last) && isFlag(d.tokens[t].key) {
-		t++
-	}
-	if t < stop && d.tokensOnSameLine(t, m.last) {
+	if t, ok := d.afterFlags(m, units, stop); ok {
 		if u, ok := d.matchAnyAt(t, units); ok && u.last < stop && d.tokensOnSameLine(t, u.last) {
 			return u, true
 		}
 	}
 	return match{}, false
+}
+
+// otherUnitAfter: does a unit that is not the fact's stand directly after the
+// value, flags in between allowed? Then the value has that unit: "Albumin 12
+// mg/l 18 mg/24h" shows no 12 mg/24h. Decided by the look of the word ("%", or
+// letters with "/" or "°"), so a unit that is in no list counts too.
+func (d *document) otherUnitAfter(m match, units []string, stop int) bool {
+	t, ok := d.afterFlags(m, units, stop)
+	if !ok {
+		return false
+	}
+	if _, own := d.matchAnyAt(t, units); own {
+		return false
+	}
+	key := d.tokens[t].key
+	return key == "%" || !numberStart(key) && hasLetter(key) && strings.ContainsAny(key, "/°")
+}
+
+// afterFlags: the first token after the value that is no flag, before stop
+// and in its row.
+func (d *document) afterFlags(m match, units []string, stop int) (t int, ok bool) {
+	t = m.last + 1
+	for t < stop && d.tokensOnSameLine(t, m.last) && isFlag(d.tokens[t].key) && !d.printedUnit(t, units) {
+		t++
+	}
+	return t, t < stop && d.tokensOnSameLine(t, m.last)
 }
 
 // unitNextTo: the unit directly after the value (flags in between are
@@ -1123,7 +1279,7 @@ func FactMissReasons(e Entry, r OCRResult) map[string]int {
 func (d *document) missReason(f Fact) string {
 	value := normalizeKey(f.Value)
 	units := factUnits(f)
-	places, ambiguous := d.namePlaces(f.Name, units)
+	places, ambiguous := d.namePlaces(f.Name, hasDigit(value), units)
 	if ambiguous {
 		return MissAmbiguousName
 	}

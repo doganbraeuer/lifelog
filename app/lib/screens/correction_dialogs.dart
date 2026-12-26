@@ -365,10 +365,12 @@ class _FactDialogState extends State<_FactDialog> {
               help: l.correctionValueHelp,
               clearTooltip: l.correctionClearValue,
             ),
-            if (valueCorrection != null)
+            // Not if no value was recognized: a fact cannot be set to "".
+            if (valueCorrection?.recognized case final recognized?
+                when recognized.isNotEmpty)
               _UseRecognized(
-                recognized: valueCorrection.recognized,
-                accept: () => _value.text = valueCorrection.recognized ?? '',
+                recognized: recognized,
+                accept: () => _value.text = recognized,
               ),
             const SizedBox(height: 16),
             _DialogTextField(
