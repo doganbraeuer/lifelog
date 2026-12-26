@@ -19,15 +19,19 @@ import (
 // instruction for fullText is unchanged. Checked with cmd/readcheck
 // (52/52 values, all lab marks right). cmd/calibrate still to run on the
 // server (Atlas only accepts its IP).
-const readPromptSHA256 = "7c98cafb17373475194af709725689e03207cc60eefda8373d0cd9b76580cda0"
+//
+// 2026-12-26 (context per fact): the instruction for fullText is unchanged
+// again, so cmd/calibrate was not run. What the change does to the values is
+// measured with cmd/readcheck (docs/ocr/README.md).
+const readPromptSHA256 = "e36f1794db4f427e1023b0ebadb180ffdd4ed3964ebd67e909f131ca8fdca78a"
 
 func TestReadPrompt_Unchanged(t *testing.T) {
-	types := core.AllowedTypes("health")
-	schema, err := json.Marshal(readSchema(types))
+	rules := core.RulesFor("health")
+	schema, err := json.Marshal(readSchema(rules))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sum := sha256.Sum256(append([]byte(readInstruction(types)+"\n"), schema...))
+	sum := sha256.Sum256(append([]byte(readInstruction(rules)+"\n"), schema...))
 	if got := hex.EncodeToString(sum[:]); got != readPromptSHA256 {
 		t.Errorf("the read prompt for files changed (SHA-256 %s).\n"+
 			"Run cmd/calibrate again before changing it, then update readPromptSHA256.", got)

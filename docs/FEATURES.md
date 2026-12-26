@@ -592,6 +592,16 @@ Nothing to do; upload a document.
 - **Rules in the prompt:** read only what is on the document; values exactly
   as written (`„<0,5“` stays a string); **no medical assessments,
   interpretations or recommendations**; the type must be one of the module.
+- **Blood or urine** (since 2026-12-26): in „Gesundheit“ the model also says
+  for every value what it refers to, from a fixed list: blood, urine,
+  another material, or that the document does not say it. The backend puts
+  the answer behind the name: „Kreatinin (Urin)“, „Kreatinin (anderes
+  Material)“. A blood value keeps the bare name, and so does a name that
+  says it already („Kreatinin im Harn“). So the two values of one report
+  can be told apart in the entry, and they are two series in the
+  [values over time](API.md#332-values-over-time-proposal-statistics-g-2026-12-09).
+  The list belongs to the settings of the module (`core.RulesFor`); for a
+  module without one the model is not asked.
 - **Checks in the backend** (`core.CheckExtraction`): required fields,
   allowed type. One gap does not reject the upload: a fact without a name is
   dropped, and (since 2026-12-25) one without a value stays without it and
@@ -619,6 +629,10 @@ Nothing to do; upload a document.
 - The vision LLM can misread or invent a value. That is why the values are
   [checked against the original](#8-checking-values-with-ocr-verification)
   and can be [corrected](#9-correction).
+- The label behind a name („Urin“, „anderes Material“) is German, also in an
+  English document. If the model chose the wrong one, it cannot be
+  corrected: names are not correctable. An entry from before 2026-12-26 has
+  no labels, so its urine values stay in the series of the blood values.
 - Local development uses the free tier of Gemini: Google may use the inputs
   to improve its products, so there **only synthetic documents** may be
   uploaded. The free tier has request limits and is often overloaded (503).
@@ -807,6 +821,9 @@ The pictures are from November and show the wording of that time.
   paper 86 % with every value right (one unit misread).
 - „Confirmed“ means the value is on the document, not that the vision LLM
   assigned it to the right name in every case.
+- A report with blood and urine: if it prints a name twice („Kreatinin“ in
+  both parts) with two results, the check confirms neither, although the
+  model's name has the label „(Urin)“.
 - Only the first 10 pages of a PDF; images up to 50 megapixels.
 - A text layer made by a scanner's own OCR counts as `pdf_text`. Rotated PDF
   pages are not tested.

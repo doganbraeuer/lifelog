@@ -27,6 +27,7 @@ type ExtractedFact struct {
 	Unit      *string
 	Flag      *string
 	Reference *string
+	Context   string // should be an ID from ReadRules.Contexts
 }
 
 // ErrUnreadable: the model recognizes no document (→ 422 UNREADABLE).
@@ -111,6 +112,8 @@ func isDateFormat(s string) bool {
 //     the entry asks for a review and the user can enter the value. The facts
 //     get IDs without gaps. Whitespace at the edges is removed; otherwise the
 //     value stays exactly as on the document ("<0,5" stays "<0,5").
+//   - The name says what the value refers to, if the module has contexts
+//     (inContext): "Kreatinin (Urin)".
 //
 // missing names the fields that are missing or, for the date, not usable, e.g.
 // "facts[2].value" or "documentDate". The index refers to the model's list. The
@@ -145,6 +148,7 @@ func CheckExtraction(x Extraction, module string) (entry Entry, missing []string
 		if name == "" {
 			continue
 		}
+		name, context := inContext(module, name, xf.Context)
 		facts = append(facts, Fact{
 			ID:    fmt.Sprintf("f%d", len(facts)+1), // without gaps, even after dropped facts
 			Name:  name,
@@ -154,6 +158,7 @@ func CheckExtraction(x Extraction, module string) (entry Entry, missing []string
 			// comment the model put there) and is dropped.
 			Flag:      shortOrNil(trimmedOrNil(xf.Flag), maxFlagChars),
 			Reference: trimmedOrNil(xf.Reference),
+			Context:   context,
 		})
 	}
 

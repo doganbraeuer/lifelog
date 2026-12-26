@@ -218,6 +218,31 @@ func TestPipeline_TiltedPhoto_KeepsRows(t *testing.T) {
 	t.Logf("%d of %d values found", right, len(truth.Facts))
 }
 
+// The label behind the name ("Kreatinin (Urin)") is not printed in the row:
+// every value of a urine report is found all the same.
+func TestPipeline_NamesWithALabel(t *testing.T) {
+	p := pipelineOrSkip(t)
+	const report = "readcheck-material/urine_report_2026-11-17"
+	var truth struct{ Facts []core.ExtractedFact }
+	if err := json.Unmarshal(read(t, report+".truth.json"), &truth); err != nil {
+		t.Fatal(err)
+	}
+	for i := range truth.Facts {
+		truth.Facts[i].Context = "urine"
+	}
+	e, _, err := core.CheckExtraction(core.Extraction{Readable: true, Type: "lab_report", FullText: "x", Facts: truth.Facts}, "health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.Recognize(context.Background(), read(t, report+".pdf"), core.MimePDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := core.Verify(e, r, time.Now()); v.Confirmed != 9 || e.Facts[0].Name != "Kreatinin (Urin)" {
+		t.Errorf("%d of 9 values found, first name %q", v.Confirmed, e.Facts[0].Name)
+	}
+}
+
 // The demo photo as WebP (made with `cwebp -q 90`, with alpha channel).
 func TestPipeline_WebP(t *testing.T) {
 	p := pipelineOrSkip(t)

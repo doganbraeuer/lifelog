@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
 )
 
@@ -63,7 +64,7 @@ func TestReadDocumentParsesAnswer(t *testing.T) {
 			t.Error("fact objects need additionalProperties false")
 		}
 	})
-	x, err := c.ReadDocument(context.Background(), []byte("%PDF"), "application/pdf", []string{"lab_report", "other"})
+	x, err := c.ReadDocument(context.Background(), []byte("%PDF"), "application/pdf", core.ReadRules{Types: []string{"lab_report", "other"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestImageIsSentAsImage(t *testing.T) {
 			t.Errorf("a photo must be sent as image, got %v", typ)
 		}
 	})
-	if _, err := c.ReadDocument(context.Background(), []byte{0xff, 0xd8}, "image/jpeg", []string{"other"}); err != nil {
+	if _, err := c.ReadDocument(context.Background(), []byte{0xff, 0xd8}, "image/jpeg", core.ReadRules{Types: []string{"other"}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -87,7 +88,7 @@ func TestImageIsSentAsImage(t *testing.T) {
 func TestOverloadIsUnavailable(t *testing.T) {
 	for _, code := range []int{429, 500, 529} {
 		c := server(t, code, `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`, nil)
-		_, err := c.ReadDocument(context.Background(), nil, "image/png", []string{"other"})
+		_, err := c.ReadDocument(context.Background(), nil, "image/png", core.ReadRules{Types: []string{"other"}})
 		if !errors.Is(err, llm.ErrUnavailable) {
 			t.Errorf("HTTP %d: err = %v, want ErrUnavailable", code, err)
 		}
@@ -96,7 +97,7 @@ func TestOverloadIsUnavailable(t *testing.T) {
 
 func TestBadKeyIsNotUnavailable(t *testing.T) {
 	c := server(t, 401, `{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key sk-ant-test"}}`, nil)
-	_, err := c.ReadDocument(context.Background(), nil, "image/png", []string{"other"})
+	_, err := c.ReadDocument(context.Background(), nil, "image/png", core.ReadRules{Types: []string{"other"}})
 	if err == nil || errors.Is(err, llm.ErrUnavailable) {
 		t.Fatalf("err = %v", err)
 	}
@@ -108,7 +109,7 @@ func TestBadKeyIsNotUnavailable(t *testing.T) {
 func TestTruncatedOrRefusedIsInvalid(t *testing.T) {
 	for _, stop := range []string{"max_tokens", "refusal"} {
 		c := server(t, 200, message(stop, `{"readable":`), nil)
-		_, err := c.ReadDocument(context.Background(), nil, "image/png", []string{"other"})
+		_, err := c.ReadDocument(context.Background(), nil, "image/png", core.ReadRules{Types: []string{"other"}})
 		if !errors.Is(err, llm.ErrInvalidResponse) {
 			t.Errorf("%s: err = %v, want ErrInvalidResponse", stop, err)
 		}
@@ -136,7 +137,7 @@ func TestReadValuesLeavesOutFullText(t *testing.T) {
 			}
 		}
 	})
-	x, err := c.ReadValues(context.Background(), []byte{0xff, 0xd8}, "image/jpeg", []string{"lab_report"})
+	x, err := c.ReadValues(context.Background(), []byte{0xff, 0xd8}, "image/jpeg", core.ReadRules{Types: []string{"lab_report"}})
 	if err != nil {
 		t.Fatal(err)
 	}

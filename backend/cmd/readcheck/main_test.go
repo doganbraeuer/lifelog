@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,7 +17,7 @@ import (
 
 type countingReader struct{ calls int }
 
-func (r *countingReader) ReadDocument(context.Context, []byte, string, []string) (core.Extraction, error) {
+func (r *countingReader) ReadDocument(context.Context, []byte, string, core.ReadRules) (core.Extraction, error) {
 	r.calls++
 	return core.Extraction{}, nil
 }
@@ -46,7 +47,7 @@ func TestCheckModelsStartsAllReadersBeforeReading(t *testing.T) {
 // fixedReader returns the same reading for every document.
 type fixedReader struct{ x core.Extraction }
 
-func (r fixedReader) ReadDocument(context.Context, []byte, string, []string) (core.Extraction, error) {
+func (r fixedReader) ReadDocument(context.Context, []byte, string, core.ReadRules) (core.Extraction, error) {
 	return r.x, nil
 }
 
@@ -55,12 +56,13 @@ func fact(name, value, unit, flag string) truthFact {
 	return truthFact{Name: name, Value: value, Unit: unit, Flag: flag}
 }
 
-// readingOf: a model's reading with these facts.
+// readingOf: a model's reading with these facts; without a context it
+// answers "none".
 func readingOf(facts ...truthFact) core.Extraction {
 	date := "2026-11-03"
 	x := core.Extraction{Readable: true, DocumentDate: &date, Type: "lab_report", FullText: "synthetic"}
 	for _, f := range facts {
-		x.Facts = append(x.Facts, core.ExtractedFact{Name: f.Name, Value: f.Value, Unit: &f.Unit, Flag: &f.Flag})
+		x.Facts = append(x.Facts, core.ExtractedFact{Name: f.Name, Value: f.Value, Unit: &f.Unit, Flag: &f.Flag, Context: cmp.Or(f.Context, "none")})
 	}
 	return x
 }
@@ -198,6 +200,7 @@ func TestCheck_CountsPerModel(t *testing.T) {
 	}{
 		{"unit in another case", []truthFact{fact("Leukozyten", "11,2", "G/l", "H")}, []truthFact{fact("Leukozyten", "11,2", "g/l", "H")}, 0, 0, 1, 0, 0, 0},
 		{"space inside a number", []truthFact{fact("Ferritin", "12", "", "")}, []truthFact{fact("Ferritin", "1 2", "", "")}, 0, 1, 0, 0, 0, 0},
+		{"space after a comparison sign", []truthFact{fact("CRP", "<0,5", "mg/dl", "")}, []truthFact{fact("CRP", "< 0,5", "mg/dl", "")}, 1, 0, 0, 0, 0, 0},
 		{"sections in the other order", []truthFact{blood, urine}, []truthFact{urine, blood}, 2, 0, 0, 0, 0, 0},
 		{"specimen kept in the name", []truthFact{blood, urine},
 			[]truthFact{fact("Kreatinin (Harn)", "98", "mg/dl", ""), fact("Kreatinin (Serum)", "0,92", "mg/dl", "H")}, 2, 0, 0, 0, 0, 0},
@@ -222,6 +225,35 @@ func TestCheck_CountsPerModel(t *testing.T) {
 				t.Errorf("date %v, total %d", r.dateOK, r.total)
 			}
 		})
+	}
+}
+
+// The context counts for every value of its own, also if a report has blood
+// and urine values of one name.
+func TestCheck_Context(t *testing.T) {
+	kreatinin := func(value, context string) truthFact {
+		f := fact("Kreatinin", value, "mg/dl", "")
+		f.Context = context
+		return f
+	}
+	for _, tc := range []struct {
+		name          string
+		printed, read []truthFact
+		wrong         int
+	}{
+		{"both right", []truthFact{kreatinin("0,92", "blood"), kreatinin("98", "urine")}, []truthFact{kreatinin("0,92", "blood"), kreatinin("98", "urine")}, 0},
+		{"urine read as blood", []truthFact{kreatinin("0,92", "blood"), kreatinin("98", "urine")}, []truthFact{kreatinin("0,92", "blood"), kreatinin("98", "blood")}, 1},
+		{"swapped", []truthFact{kreatinin("0,92", "blood"), kreatinin("98", "urine")}, []truthFact{kreatinin("0,92", "urine"), kreatinin("98", "blood")}, 2},
+		{"not said, but the document says it", []truthFact{kreatinin("0,92", "blood")}, []truthFact{kreatinin("0,92", "none")}, 1},
+		{"document does not say, read as blood", []truthFact{kreatinin("0,92", "")}, []truthFact{kreatinin("0,92", "blood")}, 0},
+		{"document does not say, read as none", []truthFact{kreatinin("0,92", "")}, []truthFact{kreatinin("0,92", "none")}, 0},
+		{"document does not say, read as urine", []truthFact{kreatinin("0,92", "")}, []truthFact{kreatinin("0,92", "urine")}, 1},
+		{"answer outside the list", []truthFact{kreatinin("0,92", "")}, []truthFact{kreatinin("0,92", "plasma")}, 1},
+	} {
+		r := check(t.Context(), fixedReader{readingOf(tc.read...)}, "m", document(t, tc.printed...))
+		if r.err != nil || r.correct != len(tc.printed) || r.wrongContext != tc.wrong {
+			t.Errorf("%s: correct %d, wrong context %d, error %v; want %d, %d (%q)", tc.name, r.correct, r.wrongContext, r.err, len(tc.printed), tc.wrong, r.examples)
+		}
 	}
 }
 
@@ -334,8 +366,8 @@ func TestRun_Report(t *testing.T) {
 
 	got := report(options{models: "a,b,fails", pair: "a,b"})
 	for _, want := range []string{
-		"| Model | Document | correct | wrong value | other unit | missing | additional | wrong mark | Date | Time |",
-		"| a | report.pdf | 0/1 | 1 | 0 | 0 | 0 | 0 | ok |",
+		"| Model | Document | correct | wrong value | other unit | missing | additional | wrong mark | wrong context | Date | Time |",
+		"| a | report.pdf | 0/1 | 1 | 0 | 0 | 0 | 0 | 0 | ok |",
 		"| fails | report.pdf | Error: synthetic failure |",
 		"Cross-check a + b",
 		"| Document | same and right | same and WRONG | different (!) | missing in one (!) |",
@@ -353,7 +385,7 @@ func TestRun_Report(t *testing.T) {
 
 type failingReader struct{}
 
-func (failingReader) ReadDocument(context.Context, []byte, string, []string) (core.Extraction, error) {
+func (failingReader) ReadDocument(context.Context, []byte, string, core.ReadRules) (core.Extraction, error) {
 	return core.Extraction{}, errors.New("synthetic failure")
 }
 

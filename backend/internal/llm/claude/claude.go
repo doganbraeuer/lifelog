@@ -100,20 +100,20 @@ func New(s Settings) (*Claude, error) {
 // ReadDocument sends the document (PDF, JPEG or PNG) to Claude and returns
 // the unchecked extraction, like gemini.ReadDocument. No retries here: the
 // caller decides what to do when the model is unavailable.
-func (c *Claude) ReadDocument(ctx context.Context, data []byte, mimeType string, allowedTypes []string) (core.Extraction, error) {
-	return c.read(ctx, data, mimeType, allowedTypes, !c.valuesOnly)
+func (c *Claude) ReadDocument(ctx context.Context, data []byte, mimeType string, rules core.ReadRules) (core.Extraction, error) {
+	return c.read(ctx, data, mimeType, rules, !c.valuesOnly)
 }
 
 // ReadValues reads only what the cross-check compares: readable, date,
 // issuer, type and facts, without the full text. The full text is most of
 // the answer, and output tokens are the expensive part: this roughly
 // halves the cost of a cross-check. FullText of the result is "".
-func (c *Claude) ReadValues(ctx context.Context, data []byte, mimeType string, allowedTypes []string) (core.Extraction, error) {
-	return c.read(ctx, data, mimeType, allowedTypes, false)
+func (c *Claude) ReadValues(ctx context.Context, data []byte, mimeType string, rules core.ReadRules) (core.Extraction, error) {
+	return c.read(ctx, data, mimeType, rules, false)
 }
 
-func (c *Claude) read(ctx context.Context, data []byte, mimeType string, allowedTypes []string, fullText bool) (core.Extraction, error) {
-	body, err := json.Marshal(c.request(data, mimeType, allowedTypes, fullText))
+func (c *Claude) read(ctx context.Context, data []byte, mimeType string, rules core.ReadRules, fullText bool) (core.Extraction, error) {
+	body, err := json.Marshal(c.request(data, mimeType, rules, fullText))
 	if err != nil {
 		return core.Extraction{}, err
 	}
@@ -148,13 +148,13 @@ func (c *Claude) read(ctx context.Context, data []byte, mimeType string, allowed
 // full text is left out, by this note and by the schema.
 const valuesOnlyNote = "Transcribe this document, but leave out the full text: the schema has no fullText field. All other fields exactly as instructed."
 
-func (c *Claude) request(data []byte, mimeType string, allowedTypes []string, fullText bool) map[string]any {
+func (c *Claude) request(data []byte, mimeType string, rules core.ReadRules, fullText bool) map[string]any {
 	block := "image"
 	if mimeType == "application/pdf" {
 		block = "document"
 	}
 	task := "Transcribe this document."
-	schema := gemini.ReadSchema(allowedTypes)
+	schema := gemini.ReadSchema(rules)
 	if !fullText {
 		task = valuesOnlyNote
 		delete(schema["properties"].(map[string]any), "fullText")
@@ -163,7 +163,7 @@ func (c *Claude) request(data []byte, mimeType string, allowedTypes []string, fu
 	return map[string]any{
 		"model":      c.model,
 		"max_tokens": maxTokens,
-		"system":     gemini.ReadInstruction(allowedTypes),
+		"system":     gemini.ReadInstruction(rules),
 		"messages": []any{map[string]any{
 			"role": "user",
 			"content": []any{

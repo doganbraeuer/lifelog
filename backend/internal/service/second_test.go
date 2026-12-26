@@ -74,6 +74,36 @@ func TestSecond_PhotoBothAgreeNoReview(t *testing.T) {
 	}
 }
 
+// Many lab reports print a CRP below the limit as "< 0,5". One model returns
+// it with the space, the other without: the same value, whichever model it is,
+// so the photo needs no review.
+func TestSecond_PhotoSpaceAfterComparisonSignNoReview(t *testing.T) {
+	spaced := correctExtraction()
+	spaced.Facts[1].Value = "< 0,5"
+	for _, tc := range []struct {
+		name          string
+		first, second core.Extraction
+	}{
+		{"first model with the space", spaced, correctExtraction()},
+		{"second model with the space", correctExtraction(), spaced},
+	} {
+		s := newSetup()
+		s.reader.Extraction = tc.first
+		s.ocr.Result = ocrResult("Labor Muster GmbH\nBefund vom 14.10.2026\nHämoglobin 14,2 g/dl\nCRP < 0,5 mg/l")
+		s = withSecond(s, &fake.Reader{Extraction: tc.second})
+		e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e.Facts[1].Value != tc.first.Facts[1].Value {
+			t.Errorf("%s: value %q, want it as the first model read it", tc.name, e.Facts[1].Value)
+		}
+		if got := core.ReviewReasons(e); core.NeedsReview(e) || len(got) != 0 {
+			t.Errorf("%s: review reasons %+v, want none", tc.name, got)
+		}
+	}
+}
+
 // Both models read the same number after a lone dash of a value that is often
 // negative. Nobody can tell whether the dash is a minus, so the photo needs a
 // review for this field, whichever sign they read.
@@ -326,7 +356,7 @@ type valuesReader struct {
 	values int
 }
 
-func (r *valuesReader) ReadValues(ctx context.Context, data []byte, mime string, types []string) (core.Extraction, error) {
+func (r *valuesReader) ReadValues(ctx context.Context, data []byte, mime string, rules core.ReadRules) (core.Extraction, error) {
 	r.values++
 	x := r.Extraction
 	x.FullText = ""

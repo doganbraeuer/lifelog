@@ -143,10 +143,10 @@ type signalReader struct {
 	ocrStarted <-chan struct{}
 }
 
-func (r signalReader) ReadDocument(ctx context.Context, data []byte, mime string, types []string) (core.Extraction, error) {
+func (r signalReader) ReadDocument(ctx context.Context, data []byte, mime string, rules core.ReadRules) (core.Extraction, error) {
 	select {
 	case <-r.ocrStarted:
-		return r.Reader.ReadDocument(ctx, data, mime, types)
+		return r.Reader.ReadDocument(ctx, data, mime, rules)
 	case <-time.After(2 * time.Second):
 		return core.Extraction{}, errors.New("OCR did not run while the model was reading")
 	}
@@ -177,8 +177,8 @@ type doneReader struct {
 	done chan struct{}
 }
 
-func (r doneReader) ReadDocument(ctx context.Context, data []byte, mime string, types []string) (core.Extraction, error) {
-	x, err := r.Reader.ReadDocument(ctx, data, mime, types)
+func (r doneReader) ReadDocument(ctx context.Context, data []byte, mime string, rules core.ReadRules) (core.Extraction, error) {
+	x, err := r.Reader.ReadDocument(ctx, data, mime, rules)
 	close(r.done)
 	return x, err
 }

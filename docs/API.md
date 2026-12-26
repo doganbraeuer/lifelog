@@ -454,7 +454,7 @@ return an entry:
 | Field | Type | Note |
 |---|---|---|
 | `id` | String | Stable ID within the entry (`f1`, `f2`, …). Assigned by the backend on upload, without gaps even if it drops incomplete facts (see 3.1). Facts are corrected via this ID. |
-| `name` | String | Label, e.g. `"Hämoglobin"` |
+| `name` | String | Label, e.g. `"Hämoglobin"`. Since 2026-12-26 it also says what the value refers to if that is not blood: `"Kreatinin (Urin)"`, `"Kreatinin (anderes Material)"`. The vision LLM takes this from the document (title, heading, column or row), and the backend puts the label behind the name, always in German. No label: a blood value, a document that does not say it, and a name that says it itself (`"Kreatinin im Harn"`). |
 | `value` | String | Always a string, exactly as on the document (`"14,2"`, `"<0,5"`, `"positiv"`). Nothing is lost by converting to numbers. Since 2026-12-25 it can be `""`: the model named the fact but read no value for it. The app then shows „nicht erkannt“; the user can enter the value ([3.5](#35-correct-recognized-values)). |
 | `unit` | String, optional | Missing if the document names no unit |
 | `flag` | String, optional | The lab's own mark next to the value for "outside the reference range", exactly as printed (`"H"`, `"L"`, `"+"`, `"*"`, `"↑"`; at most 3 characters). Missing if none is printed. Never computed by the backend or the model (no assessment of values). The app shows it as „vom Labor als außerhalb des Referenzbereichs markiert“ with the fixed sentence „Besprich markierte Werte mit deiner Ärztin oder deinem Arzt.“ (since 2026-12-03, plan of 30.11., point H) |
@@ -1098,12 +1098,13 @@ the check). A fact counts if the second model read a fact of the same name
 (paired as for the check) with the same value, unit and lab mark (H/L),
 compared strictly:
 only Unicode NFKC, whitespace at the edges, runs of whitespace inside (one
-space) and a decimal comma between two digits (`14,2` = `14.2`) are evened
-out. Nothing is cut off or joined, so signs, comparison signs (`<`, `>`,
-`≤`, `≥`), decimal places and marks count: `.5` ≠ `5`, `1 2` ≠ `12`,
-`<0,5` ≠ `0,5`, `-1` ≠ `1`, `!` ≠ no mark. In a unit the case of the volume
-after `/` does not count, that of the numerator does (as for series,
-[3.32](#332-values-over-time-proposal-statistics-g-2026-12-09)):
+space), a decimal comma between two digits (`14,2` = `14.2`) and, in a
+value, spaces after a comparison sign (`< 0,5` = `<0,5`, since 2026-12-26)
+are evened out. Nothing else is cut off or joined, so signs, comparison
+signs (`<`, `>`, `≤`, `≥`), decimal places and marks count: `.5` ≠ `5`,
+`1 2` ≠ `12`, `<0,5` ≠ `0,5`, `-1` ≠ `1`, `!` ≠ no mark. In a unit the case
+of the volume after `/` does not count, that of the numerator does (as for
+series, [3.32](#332-values-over-time-proposal-statistics-g-2026-12-09)):
 `mg/dL` = `mg/dl`, but `G/l` ≠ `g/l`. A value without any digit
 (`negativ` = `Negativ`) does not depend on case. A field OCR did not find
 but both models read the same becomes `confirmed` with `source: model`. A
@@ -4180,9 +4181,9 @@ builds the series from the entries on every request.
 - Only entries with a `documentDate` (the chart needs a date).
 - The current value counts: after a correction ([3.5](#35-correct-recognized-values)) the corrected one.
 - One entry gives at most one point per series. If two of its values fall
-  into the same series (e.g. „Leukozyten“ in a blood count and in a urine
-  status of one report, both in the same unit group), both are left out:
-  which one belongs to the course is ambiguous.
+  into the same series (e.g. „Kreatinin“ from blood and from urine in an
+  entry from before 2026-12-26, both in mg/dl), both are left out: which
+  one belongs to the course is ambiguous.
 
 **Grouping: which values form one series**
 
@@ -4192,7 +4193,13 @@ builds the series from the entries on every request.
    value, e.g. „Hb“, „HGB“, „Hämoglobin“, „Hämoglobin (Hb)“ → haemoglobin, „RR“ → blood pressure.
    Only exact names from the list are merged, never by a similar beginning:
    „HbA1c“ is never „Hb“, „Eisen“ never „Ferritin“. Tests check these
-   pairs. A name that is not in the list forms its own series.
+   pairs. A name that is not in the list forms its own series. So a value
+   with a label behind its name (since 2026-12-26, `name` under
+   [`facts`](#fields)) is in another series than the blood value:
+   „Kreatinin (Urin)“ and „Kreatinin“. An entry from before keeps its
+   names, and an old urine value stays in the series of the blood value.
+   The list has no names with a label: „Krea (Urin)“ and
+   „Kreatinin (Urin)“ are two series.
 2. **Unit.** Units that differ only by a prefix are converted to one unit
    of the series, e.g. g/l → g/dl (÷ 10), µmol/l → mmol/l (÷ 1000),
    G/l = /nl = 10^9/l. Cells per µl (`/µl`) stand apart: urine counts
@@ -4635,6 +4642,28 @@ Collected with the proposal
 ---
 
 ## 5. Changes
+
+### 2026-12-26: Values from blood and from urine
+
+No field, code or path is new or different.
+
+1. **The `name` of a fact can carry a label** ([`facts`](#fields)):
+   `Kreatinin (Urin)`, `Kreatinin (anderes Material)`. The vision LLM now
+   says for every value of the module `health` what it refers to: blood,
+   urine, another material, or that the document does not say it. This
+   holds for files and text imports. The backend stores the answer itself
+   with the fact; it is not in the API.
+2. **Values over time** (3.32): values from blood and from urine are in
+   two series. Before, two with the same name and unit were in one, and if
+   both were from one report, both were left out.
+3. **Second reading model**
+   ([processing status and review](#processing-status-and-review-proposal-background-uploads)):
+   a space after `<`, `>`, `≤` or `≥` is no difference any more. Before, a
+   photo asked for a review (`read_differently`) if one model read `< 0,5`
+   and the other `<0,5`.
+
+Nothing has to be migrated. An entry from before keeps its names and its
+review reasons.
 
 ### 2026-12-25: Small repairs to reading, checking and uploading
 

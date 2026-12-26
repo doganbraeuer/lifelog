@@ -22,14 +22,14 @@ const EmbeddingDimensions = 768
 // Reader reads a document (image or PDF) and returns what is in it. The
 // result is unchecked; core.CheckExtraction must check it.
 type Reader interface {
-	ReadDocument(ctx context.Context, data []byte, mimeType string, allowedTypes []string) (core.Extraction, error)
+	ReadDocument(ctx context.Context, data []byte, mimeType string, rules core.ReadRules) (core.Extraction, error)
 
 	// ReadText classifies an entered text (text import): date, issuer, type
 	// and facts. Readable is always true and FullText stays empty; the full
 	// text is the entered text, which the caller sets. now is the time of
 	// the import: relative dates such as "gestern" refer to its day in
 	// Europe/Vienna (core.LocalTime).
-	ReadText(ctx context.Context, text string, allowedTypes []string, now time.Time) (core.Extraction, error)
+	ReadText(ctx context.Context, text string, rules core.ReadRules, now time.Time) (core.Extraction, error)
 }
 
 // Embedder computes embeddings: vectors whose distance expresses how similar

@@ -6,31 +6,36 @@
    "name": "Kreatinin",
    "value": "0,95",
    "unit": "mg/dl",
-   "flag": "H"
+   "flag": "H",
+   "context": ""
   },
   {
    "name": "Glukose",
    "value": "92",
    "unit": "mg/dl",
-   "flag": ""
+   "flag": "",
+   "context": ""
   },
   {
    "name": "Natrium",
    "value": "140",
    "unit": "mmol/l",
-   "flag": ""
+   "flag": "",
+   "context": ""
   },
   {
    "name": "Kalium",
    "value": "4,1",
    "unit": "mmol/l",
-   "flag": ""
+   "flag": "",
+   "context": ""
   },
   {
    "name": "Albumin",
    "value": "4,4",
    "unit": "g/dl",
-   "flag": ""
+   "flag": "",
+   "context": ""
   }
  ]
 }

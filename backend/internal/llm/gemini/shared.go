@@ -9,10 +9,10 @@ import "lifelog/backend/internal/core"
 // prompt_guard_test.go protects it.
 
 // ReadInstruction is the system instruction for reading a document.
-func ReadInstruction(allowedTypes []string) string { return readInstruction(allowedTypes) }
+func ReadInstruction(rules core.ReadRules) string { return readInstruction(rules) }
 
 // ReadSchema is the JSON schema of the answer when reading a document.
-func ReadSchema(allowedTypes []string) map[string]any { return readSchema(allowedTypes) }
+func ReadSchema(rules core.ReadRules) map[string]any { return readSchema(rules) }
 
 // ExtractionFromText parses the JSON answer of a reading model. Error
 // messages never contain document content.
