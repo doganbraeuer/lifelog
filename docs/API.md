@@ -8,9 +8,13 @@ Go backend (`backend/`). Both sides build against this contract. Changes to
 the API are made here first.
 
 Everything in it is implemented in the backend, except what is marked
-"(proposal, stage 2)" and what [section 4](#4-open-points) lists as open.
-Stage 2 are the routine suggestions on entries
-([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29).
+"(proposal, stage 2)" or "(proposal, 2026-12-26)" and what
+[section 4](#4-open-points) lists as open. Stage 2 are the routine
+suggestions on entries
+([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29). The
+proposal of 2026-12-26 are the kinds of entries and their fields
+([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26), 3.2, 3.5,
+3.32, [3.33](#333-kinds-and-their-fields-proposal-2026-12-26)).
 
 The larger parts that came after the first version:
 
@@ -192,7 +196,9 @@ What the language controls:
 
 - the language of the answer to a question and of the fixed sentence for
   "nothing found" ([3.6](#36-ask-a-question)),
-- the language hint for the transcription ([3.9](#39-transcribe-a-recording)).
+- the language hint for the transcription ([3.9](#39-transcribe-a-recording)),
+- (proposal, 2026-12-26) the names in
+  [3.33](#333-kinds-and-their-fields-proposal-2026-12-26).
 
 What it does not control: `message` in errors (see
 [error format](#error-format)), the codes (error codes, reason codes,
@@ -425,7 +431,7 @@ return an entry:
 |---|---|---|
 | `id` | String | ObjectId of the entry |
 | `module` | String | Required. Area the entry belongs to, see [modules](#modules). Comes from the upload (field `module`, default `health`), not from the vision LLM. |
-| `type` | String | Document type within the module. For `health` one of `doctor_letter`, `lab_report`, `prescription`, `other`. Since 2026-12-03 `null` while `status` is `processing` or `failed`. |
+| `type` | String | Document type within the module. For `health` one of `doctor_letter`, `lab_report`, `prescription`, `other`. Since 2026-12-03 `null` while `status` is `processing` or `failed`. (Proposal, 2026-12-26: six more values, see [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26).) |
 | `documentDate` | String or `null` | Date on the document, see section 1 |
 | `documentDateSource` | String | Since 2026-11-23. Where `documentDate` comes from: `document` (from the document or the entered text, or there is none) or `import` (a text import named no date, so the backend set the day of the import in Europe/Vienna, see 3.1). Always present, also in the short form. Entries stored before have `document`. The app shows an `import` date with the time of the import, e.g. „23.11.2026 (Importdatum)“. |
 | `importedAt` | String | Time of the upload |
@@ -452,6 +458,10 @@ return an entry:
 | `unit` | String, optional | Missing if the document names no unit |
 | `flag` | String, optional | The lab's own mark next to the value for "outside the reference range", exactly as printed (`"H"`, `"L"`, `"+"`, `"*"`, `"↑"`; at most 3 characters). Missing if none is printed. Never computed by the backend or the model (no assessment of values). Since 2026-12-03 (plan of 30.11., point H). The app shows it in the values over time ([3.32](#332-values-over-time)): „Vom Labor markiert: H“. Still open: showing it in the entry, as „vom Labor als außerhalb des Referenzbereichs markiert“ with the fixed sentence „Besprich markierte Werte mit deiner Ärztin oder deinem Arzt.“ |
 | `reference` | String, optional | Reference range as printed (`"12,0 - 16,0"`, `"< 35"`). Missing if none is printed. |
+| `field` | String, optional | (proposal, 2026-12-26) ID of a field of the entry's kind, e.g. `amount`, see [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26). Missing: the value belongs to no field. It is kept and shown as today. |
+| `row` | Number, optional | (proposal, 2026-12-26) From 1. Values with the same `row` belong together, e.g. one infusion of a card or one medicine of a plan. Missing if the document has only one. |
+| `date` | String, optional | (proposal, 2026-12-26) `YYYY-MM-DD`, only if the document gives this value a date of its own. Missing: `documentDate` counts. |
+| `context` | String, optional | (proposal, 2026-12-26) What a laboratory value refers to: `blood`, `urine` or `other`. Missing: the document does not say, or it is no laboratory value. The backend stores the answer since 2026-12-26, but does not return it yet. |
 
 **`file`**
 
@@ -470,7 +480,7 @@ The file itself is not part of the JSON. The app loads it via
 
 | Field | Type | Note |
 |---|---|---|
-| `field` | String | Path of the corrected field: `type`, `documentDate`, `issuer`, `facts.<id>.value` or `facts.<id>.unit` |
+| `field` | String | Path of the corrected field: `type`, `documentDate`, `issuer`, `facts.<id>.value` or `facts.<id>.unit` (proposal, 2026-12-26: also `facts.<id>.context` and `facts.<id>.date`) |
 | `recognized` | String or `null` | Value originally recognized by the vision LLM |
 | `corrected` | String or `null` | Current, corrected value |
 | `correctedAt` | String | Time of the last correction of this field |
@@ -975,6 +985,81 @@ or a quote.
   pending suggestions from all entries of the user.
 - Entries stored before have `"routineSuggestions": []`.
 
+### Kinds, rows and own dates (proposal, 2026-12-26)
+
+> **Proposal of 2026-12-26 (Dylan), to be agreed with Dogan. Nothing of it
+> is implemented.** What is not decided yet is in
+> [section 4](#open-questions-on-kinds-and-fields-2026-12-26).
+
+`type` becomes the **kind** of an entry. It says which details to look for:
+its **fields**. The vision LLM (for a text import the language model)
+chooses exactly one kind, and the user can correct it.
+
+| `type` | Name (de / en) | Fields |
+|---|---|---|
+| `lab_report` | Laborbefund / Lab report | none: every value keeps its printed name |
+| `doctor_letter` | Arztbrief / Doctor's letter | `reason`, `result`, `treatment`, `next` |
+| `doctor_visit` | Arztbesuch / Doctor's visit | the same four; the doctor is the `issuer` |
+| `prescription` | Rezept / Prescription | `medicine`, `strength`, `intake`, `pack` |
+| `infusion` | Infusion / Infusion | `preparation`, `amount`, `place`, `symptoms`, `next` |
+| `vaccination` | Impfung / Vaccination | `against`, `vaccine`, `batch`, `symptoms`, `next` |
+| `measurement` | Messwerte / Measurements | `blood_pressure`, `pulse`, `weight` |
+| `wellbeing` | Befinden / Wellbeing | `sleep`, `mood`, `symptoms` |
+| `examination` | Untersuchung / Examination | `what`, `part`, `result` |
+| `other` | Sonstiges / Other | none |
+
+The names, units and types of the fields are in
+[3.33](#333-kinds-and-their-fields-proposal-2026-12-26). The same ID means
+the same thing in every kind.
+
+An infusion card with two rows (excerpt; the card as a whole has no date):
+
+```json
+{
+  "id": "676d2f10c2b4e5d6f7a8b9c0",
+  "module": "health",
+  "type": "infusion",
+  "documentDate": null,
+  "documentDateSource": "document",
+  "importedAt": "2026-12-26T09:20:00Z",
+  "issuer": "Ordination Dr. Erika Beispiel",
+  "facts": [
+    { "id": "f1", "name": "Präparat", "value": "Ferromust",
+      "field": "preparation", "row": 1, "date": "2026-01-12" },
+    { "id": "f2", "name": "Menge", "value": "200", "unit": "mg",
+      "field": "amount", "row": 1, "date": "2026-01-12" },
+    { "id": "f3", "name": "Präparat", "value": "Ferromust",
+      "field": "preparation", "row": 2, "date": "2026-03-09" },
+    { "id": "f4", "name": "Menge", "value": "500", "unit": "mg",
+      "field": "amount", "row": 2, "date": "2026-03-09" }
+  ]
+}
+```
+
+Rules:
+
+1. Every field is optional. If the document has no value for one, there is
+   no fact with this `field`, and the app can offer it empty
+   („Nächster Termin: noch leer“).
+2. A value outside the fields is not lost: blood pressure in a letter stays
+   a fact with its printed name, and is in the values over time as today.
+3. A field can occur more than once, also in one row (three results of an
+   examination).
+4. `name` and `value` stay as printed. The app shows the name of the field
+   if there is one, otherwise `name`.
+5. A field of the type `date` keeps the words of the document in `value`
+   („in drei Monaten“, „10/2036“, „19.11.2026“). Nothing is computed from
+   them.
+6. If the user corrects `type`, a `field` that the new kind does not have
+   stays stored, and the app shows the value as one without a field. If
+   `type` is set back, it is a field again.
+
+Upload, review, questions and routines do not change. An entry from before
+has no `field`, `row` or `date` and stays as it is; nothing is migrated. An
+app from before shows an unknown kind as its code with the neutral icon,
+and of a fact only `name`, `value` and `unit`. So it shows the rows of a
+card without their dates.
+
 ### Processing status and review
 
 > **Implemented since 2026-12-03** (proposal of 2026-12-02). From the
@@ -1242,6 +1327,7 @@ Since 2026-12-03 the short form also carries `status`,
 | `POST` | `/api/v1/entries/{id}/retry` | (since 2026-12-03) Read a failed entry again |
 | `PUT` | `/api/v1/entries/{id}/review` | (since 2026-12-03) Mark an entry as checked by the user |
 | `GET` | `/api/v1/series` | (since 2026-12-10) Lab values over time, grouped into series |
+| `GET` | `/api/v1/kinds` | (proposal, 2026-12-26) The kinds of entries of a module, with their fields |
 
 ### 3.1 Upload and extract a file or text
 
@@ -1641,6 +1727,7 @@ GET /api/v1/entries?module=health&sort=documentDate&order=desc
 | `sort` | `documentDate`, `importedAt` | `documentDate` |
 | `order` | `desc`, `asc` | `desc` |
 | `status` | (since 2026-12-03) `ready`, `all` | `ready` |
+| `type` | (proposal, 2026-12-26) one kind, or several with commas between them (`infusion,lab_report`) | all |
 
 All parameters are optional. The list only contains the user's own entries
 of the chosen module, never those of other users (see
@@ -1707,6 +1794,13 @@ entries that are `processing` or `failed`. These come **first**, regardless
 of `sort` and `order`, the newest first by `importedAt` (with the same
 `importedAt`, the larger `id` first): they have no date yet, and a failed
 entry needs the user. `count` counts all entries in the list.
+
+(Proposal, 2026-12-26: with `type`, the list only contains entries of these
+[kinds](#kinds-rows-and-own-dates-proposal-2026-12-26). An entry that is not
+read yet has no type, so it is left out as soon as `type` is given, also
+with `status=all`. An unknown kind is `400 INVALID_PARAMETER` with
+`details.parameter` `type` and `details.value`. The short form does not
+change.)
 
 **Errors**
 
@@ -1961,6 +2055,90 @@ The body not being a JSON object and an empty body have no `field` and no
   }
 }
 ```
+
+#### Kinds, own dates and added values (proposal, 2026-12-26)
+
+Not implemented. Until then everything above holds, also that facts cannot
+be added.
+
+- **`type`** also takes the new
+  [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26).
+- **`facts[].context`**: `blood`, `urine`, `other` or `null` (the document
+  does not say, or it is no laboratory value). The backend changes the label
+  behind the name with it („Kreatinin“ ↔ „Kreatinin (Urin)“), so the value
+  moves to the other series of the
+  [values over time](#332-values-over-time). `other` counts here also if the
+  document names no material. The printed name never changes: „Kreatinin im
+  Harn“ keeps its name and with it its series.
+- **`facts[].date`**: `YYYY-MM-DD` or `null` (`documentDate` counts).
+- **Adding a value:** an item without `id`, with `field` and `value`, and
+  with `unit`, `row` and `date` if there is one. This is how the user fills
+  an empty field. The backend gives the value the next free ID and stores
+  the name of the field as its `name` (in which language:
+  [section 4](#open-questions-on-kinds-and-fields-2026-12-26)). The
+  correction `facts.<id>.value` with `"recognized": null` says that a person
+  entered it. It is checked like a corrected value: `corrected_confirmed` if
+  it stands in the original, otherwise `corrected_unconfirmed`. Questions do
+  not find it, because they search `fullText`, which stays as it is.
+- Not in the first version: deleting a fact, and changing the `field` or
+  `row` of a fact (`400 FIELD_NOT_CORRECTABLE`).
+
+Both in one request, for the card in section 2:
+
+```json
+{
+  "facts": [
+    { "id": "f3", "date": "2026-03-10" },
+    { "id": "f4", "date": "2026-03-10" },
+    { "field": "next", "value": "07.09.2026" }
+  ]
+}
+```
+
+In the answer (excerpt; the name is the German one here):
+
+```json
+{
+  "facts": [
+    { "id": "f5", "name": "Nächster Termin", "value": "07.09.2026", "field": "next" }
+  ],
+  "corrections": [
+    {
+      "field": "facts.f3.date",
+      "recognized": "2026-03-09",
+      "corrected": "2026-03-10",
+      "correctedAt": "2026-12-26T09:31:12Z"
+    },
+    {
+      "field": "facts.f4.date",
+      "recognized": "2026-03-09",
+      "corrected": "2026-03-10",
+      "correctedAt": "2026-12-26T09:31:12Z"
+    },
+    {
+      "field": "facts.f5.value",
+      "recognized": null,
+      "corrected": "07.09.2026",
+      "correctedAt": "2026-12-26T09:31:12Z"
+    }
+  ]
+}
+```
+
+More cases of `INVALID_REQUEST`; a wrong JSON type is `wrong_type` as
+everywhere. An added value has no ID yet, so its path has none:
+
+| `details.field` | Case | `reason` |
+|---|---|---|
+| `facts` | A fact with `id` and none of `value`, `unit`, `context`, `date` | `no_change` |
+| `facts.<id>.context` | None of `blood`, `urine`, `other` | `unknown_value` |
+| `facts.<id>.date`, `facts.date` | Not `YYYY-MM-DD`, or the day does not exist | `invalid_format` |
+| `facts.field` | The kind of the entry has no such field (if the request changes `type`, the new kind counts) | `unknown_value` |
+| `facts.value` | Missing, `null`, or empty after trimming | `required` |
+| `facts.row` | Not a whole number | `wrong_type` |
+| `facts.row` | Below 1 | `out_of_range`, `min` 1 |
+
+An item with neither `id` nor `field` stays `facts`, `required`.
 
 ### 3.6 Ask a question
 
@@ -4317,6 +4495,154 @@ in its language.
 - Values from routines (amounts) in the same chart.
 - Converting between kinds of units (mg/dl ↔ mmol/l).
 
+#### Fields and own dates (proposal, 2026-12-26)
+
+Not implemented. Until then everything above holds. With the
+[kinds](#kinds-rows-and-own-dates-proposal-2026-12-26):
+
+- The `date` of a point is the `date` of the fact, otherwise the
+  `documentDate` of the entry. So an entry without `documentDate` counts
+  with the values that have a date of their own.
+- Values with a date of their own are all points, also several of one entry
+  and of one day, in the order of the document. For values without one, the
+  rule above stays: two in the same series are both left out.
+- A fact with a `field` is a point only if the field has `"chart": true`
+  ([3.33](#333-kinds-and-their-fields-proposal-2026-12-26)). A fact without
+  one counts as above, so never in a prescription. The fields of a
+  prescription are not drawn, so its doses stay out of the charts.
+- An `amount` belongs to the `preparation` in its row, and the series has
+  that name: „Ferromust“ in mg. Two preparations are two series. If no
+  value has a `row`, the only `preparation` of the entry counts; without
+  one, or with several, the amount is left out.
+- `mg` and `g` differ only by a prefix, so they are one series (rule 2 under
+  "Grouping"). Today the backend only knows the units per volume (g/l, mg/dl
+  …) and would make two.
+
+### 3.33 Kinds and their fields (proposal, 2026-12-26)
+
+> **Proposal of 2026-12-26 (Dylan), to be agreed with Dogan. Not
+> implemented:** today this path is `404 NOT_FOUND`.
+
+```http
+GET /api/v1/kinds?module=health
+```
+
+The kinds of entries of a module and the fields of each kind
+([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26)), so that a new
+field needs no new app. The request needs a token, but the answer is the
+same for every user. The names are in the
+[language of the request](#language-of-a-request). The app asks once per
+start and after a change of its language, and keeps the last answer for
+times without a connection.
+
+**Request**
+
+| Parameter | Values | Default |
+|---|---|---|
+| `module` | see [modules](#modules) | `health` |
+
+**Response `200 OK`** (with `Accept-Language: de`; three of the ten kinds)
+
+```json
+{
+  "module": "health",
+  "kinds": [
+    {
+      "id": "infusion",
+      "name": "Infusion",
+      "fields": [
+        { "id": "preparation", "name": "Präparat", "kind": "text", "units": [], "chart": false },
+        { "id": "amount", "name": "Menge", "kind": "number", "units": ["mg", "g", "ml"], "chart": true },
+        { "id": "place", "name": "Ort", "kind": "text", "units": [], "chart": false },
+        { "id": "symptoms", "name": "Beschwerden", "kind": "text", "units": [], "chart": false },
+        { "id": "next", "name": "Nächster Termin", "kind": "date", "units": [], "chart": false }
+      ],
+      "contexts": []
+    },
+    {
+      "id": "lab_report",
+      "name": "Laborbefund",
+      "fields": [],
+      "contexts": [
+        { "id": "blood", "name": "Blut" },
+        { "id": "urine", "name": "Urin" },
+        { "id": "other", "name": "anderes Material" }
+      ]
+    },
+    {
+      "id": "prescription",
+      "name": "Rezept",
+      "fields": [
+        { "id": "medicine", "name": "Medikament", "kind": "text", "units": [], "chart": false },
+        { "id": "strength", "name": "Stärke", "kind": "number", "units": ["mg", "µg", "ml"], "chart": false },
+        { "id": "intake", "name": "Einnahme", "kind": "text", "units": [], "chart": false },
+        { "id": "pack", "name": "Packung", "kind": "number", "units": [], "chart": false }
+      ],
+      "contexts": []
+    }
+  ]
+}
+```
+
+**`kinds[]`**
+
+| Field | Type | Note |
+|---|---|---|
+| `id` | String | The value of `type` |
+| `name` | String | Name for display |
+| `fields` | List | The fields in the order for display; `[]` if the kind has none |
+| `contexts` | List | What a value can refer to (`id`, `name`), for the correction of `context` ([3.5](#35-correct-recognized-values)); `[]` if the question makes no sense for the kind |
+
+The order of `kinds` is the order for display.
+
+**`fields[]`**
+
+| Field | Type | Note |
+|---|---|---|
+| `id` | String | The value of `facts[].field` |
+| `name` | String | Name for display |
+| `kind` | String | Type of the value: `text`, `number` or `date`. For the keyboard; `value` is always a string. |
+| `units` | List | Usual units, as suggestions for the input. Any other unit is allowed. |
+| `chart` | Boolean | `true`: the field is drawn in the [values over time](#332-values-over-time) |
+
+All fields of `health`:
+
+| `id` | Name (de / en) | `kind` | `units` | `chart` | Kinds |
+|---|---|---|---|---|---|
+| `reason` | Grund / Reason | `text` | – | no | `doctor_letter`, `doctor_visit` |
+| `result` | Ergebnis / Result | `text` | – | no | `doctor_letter`, `doctor_visit`, `examination` |
+| `treatment` | Behandlung / Treatment | `text` | – | no | `doctor_letter`, `doctor_visit` |
+| `next` | Nächster Termin / Next appointment | `date` | – | no | `doctor_letter`, `doctor_visit`, `infusion`, `vaccination` |
+| `medicine` | Medikament / Medicine | `text` | – | no | `prescription` |
+| `strength` | Stärke / Strength | `number` | mg, µg, ml | no | `prescription` |
+| `intake` | Einnahme / Intake | `text` | – | no | `prescription` |
+| `pack` | Packung / Pack | `number` | – | no | `prescription` |
+| `preparation` | Präparat / Preparation | `text` | – | no | `infusion` |
+| `amount` | Menge / Amount | `number` | mg, g, ml | yes | `infusion` |
+| `place` | Ort / Place | `text` | – | no | `infusion` |
+| `symptoms` | Beschwerden / Symptoms | `text` | – | no | `infusion`, `vaccination`, `wellbeing` |
+| `against` | Impfung gegen / Vaccination against | `text` | – | no | `vaccination` |
+| `vaccine` | Impfstoff / Vaccine | `text` | – | no | `vaccination` |
+| `batch` | Charge / Batch | `text` | – | no | `vaccination` |
+| `blood_pressure` | Blutdruck / Blood pressure | `number` | mmHg | yes | `measurement` |
+| `pulse` | Puls / Pulse | `number` | /min | yes | `measurement` |
+| `weight` | Gewicht / Weight | `number` | kg | yes | `measurement` |
+| `sleep` | Schlaf / Sleep | `number` | h | yes | `wellbeing` |
+| `mood` | Stimmung / Mood | `text` | – | no | `wellbeing` |
+| `what` | Art / Kind of examination | `text` | – | no | `examination` |
+| `part` | Körperteil / Body part | `text` | – | no | `examination` |
+
+`blood_pressure` is one value, the pair (`128/82`).
+
+How the backend recognizes a kind, reads and checks its fields, and which
+field names a series, is internal and not in the answer.
+
+**Errors**
+
+| HTTP | Code | Note |
+|---|---|---|
+| 400 | `INVALID_PARAMETER` | Unknown `module`; `details.parameter`, `details.value` (as in [3.2](#32-list-entries-for-the-timeline)) |
+
 ---
 
 ## 4. Open points
@@ -4361,7 +4687,10 @@ Planned behaviour:
   [open questions on background uploads](#open-questions-on-background-uploads-2026-12-02).
 - **Pagination** of the timeline once there are many entries.
 - **Adding and deleting facts**, in case the vision LLM misses a value.
-- **Filter by `type`** in the timeline.
+  Adding a value to a field of the kind is proposed since 2026-12-26
+  ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)).
+- **Filter by `type`** in the timeline. Proposed since 2026-12-26
+  ([3.2](#32-list-entries-for-the-timeline)).
 - **Further modules** (nutrition, recipes, sport): upload, list and question
   already accept `module` (see [modules](#modules)). A `type` only ever
   applies within its module. So `prescription` in `health` stays a medical
@@ -4629,9 +4958,88 @@ unless marked as decided.
 9. **Handwriting:** cannot be detected. A photo needs a review unless a
    second model read every value the same (rule 3).
 
+### Open questions on kinds and fields (2026-12-26)
+
+Collected with the proposal
+([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26), 3.2, 3.5, 3.32,
+[3.33](#333-kinds-and-their-fields-proposal-2026-12-26)). Dogan and Dylan
+decide them together; nothing is built before.
+
+1. **`row` or groups:** `row` as a number on the fact, or a list of groups
+   in the entry? Proposal: the number. Every place that reads `facts` keeps
+   working.
+2. **Several values of one day in a chart:** in the order of the document,
+   or also with a time of day? Proposal: no time in the first version.
+3. **Filter by one kind or by several** (3.2)? Proposal: several, it costs
+   the same.
+4. **Amounts of infusions from routines** in the same chart: a later step,
+   not part of this proposal.
+
+Where the proposal meets a rule that holds today:
+
+5. **The `name` of a value that nobody printed.** An added value gets the
+   name of its field, and a reason in a letter has no printed name either.
+   In the language of the request, the same request would store two
+   different entries, and today it never does
+   ([language of a request](#language-of-a-request)). Always German, like
+   the label „(Urin)“? The app shows the name from 3.33 anyway; only an app
+   from before shows `name`.
+6. **„128 zu 82“.** The chart needs the pair `128/82`, but `value` is
+   exactly what the document says ([`facts`](#fields)), and the check would
+   not find `128/82` in this text. Does `blood_pressure` get an exception,
+   and does the check then accept „128 zu 82“ for it?
+7. **Checking a field whose name is not printed.** In a file, a value only
+   counts as confirmed in the row of its name
+   ([verification](#verification), rule 4). „Grund“ or „Menge“ often stands
+   nowhere, so right values would stay unconfirmed: the entry asks for a
+   review, and an `amount` is not drawn before it. Proposal: for a value
+   with a `field` it is enough that the value and its unit stand in the
+   document, as in a text import; lab reports keep rule 4. The price: a
+   right word in the wrong field is not noticed.
+8. **`context` outside lab reports.** The backend asks for it for every
+   value of `health`, also for the lab values in a letter. In 3.33 only
+   `lab_report` lists contexts, so the app would offer the correction only
+   there. One list per module instead?
+9. **The same addition twice.** If the answer gets lost and the app sends
+   the request again, the value is there twice. Until now sending a
+   correction again changes nothing. Proposal: an item that is equal to a
+   value a person added before adds nothing.
+10. **What adding cannot do yet.** A value added by mistake stays, because
+    facts cannot be deleted and `value` cannot be empty. And a lab value the
+    model missed still cannot be added: `lab_report` has no fields.
+
 ---
 
 ## 5. Changes
+
+### 2026-12-26: Kinds of entries and their fields (proposal, Dylan, to be agreed with Dogan)
+
+**Proposal. Nothing of it is built**, and what holds today does not change.
+It is the basis for Dogan's review before anybody writes backend or app
+code. Additive: old entries and an app from before keep working, nothing is
+migrated.
+
+1. **Ten kinds instead of four types**
+   ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26)): `type` gets
+   `doctor_visit`, `infusion`, `vaccination`, `measurement`, `wellbeing` and
+   `examination`. Each kind has its fields.
+2. **Four optional keys of a fact:** `field`, `row`, `date` and `context`.
+   Reason: an infusion card, a vaccination page or a blood pressure diary
+   holds many days. Today such an entry has one date at most, and none of
+   its values gets into a chart
+   ([measurement](ocr/2026-12-26-kinds.md)).
+3. **New endpoint** `GET /kinds`
+   ([3.33](#333-kinds-and-their-fields-proposal-2026-12-26)): the kinds and
+   their fields, for the app.
+4. **Correct** ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)):
+   `context` and `date` of a fact, and adding a value to an empty field.
+5. **List** (3.2): filter by `type`.
+6. **Values over time**
+   ([3.32](#fields-and-own-dates-proposal-2026-12-26)): the own date of a
+   value counts, and the field says whether it is drawn.
+
+No new error code and no new `reason`. Open questions:
+[section 4](#open-questions-on-kinds-and-fields-2026-12-26).
 
 ### 2026-12-26: Values from blood and from urine
 
