@@ -1,0 +1,23 @@
+{
+ "kind": "lab_report",
+ "documentDate": "2026-11-20",
+ "issuer": "",
+ "now": "2026-11-23",
+ "details": [
+  {
+   "field": "lab",
+   "value": "Ferritin 58",
+   "unit": ""
+  },
+  {
+   "field": "lab",
+   "value": "Hämoglobin 14,1",
+   "unit": ""
+  },
+  {
+   "field": "lab",
+   "value": "Vitamin D 33",
+   "unit": ""
+  }
+ ]
+}

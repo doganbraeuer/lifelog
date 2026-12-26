@@ -1,0 +1,79 @@
+{
+ "kind": "vaccination",
+ "documentDate": "",
+ "issuer": "",
+ "details": [
+  {
+   "field": "against",
+   "value": "FSME",
+   "unit": "",
+   "date": "14.03.2019"
+  },
+  {
+   "field": "vaccine",
+   "value": "Zeckomust",
+   "unit": "",
+   "date": "14.03.2019"
+  },
+  {
+   "field": "batch",
+   "value": "AB4410",
+   "unit": "",
+   "date": "14.03.2019"
+  },
+  {
+   "field": "against",
+   "value": "FSME",
+   "unit": "",
+   "date": "16.04.2019"
+  },
+  {
+   "field": "vaccine",
+   "value": "Zeckomust",
+   "unit": "",
+   "date": "16.04.2019"
+  },
+  {
+   "field": "batch",
+   "value": "AB4482",
+   "unit": "",
+   "date": "16.04.2019"
+  },
+  {
+   "field": "against",
+   "value": "Influenza",
+   "unit": "",
+   "date": "21.11.2023"
+  },
+  {
+   "field": "vaccine",
+   "value": "Fluvamust",
+   "unit": "",
+   "date": "21.11.2023"
+  },
+  {
+   "field": "batch",
+   "value": "H2093",
+   "unit": "",
+   "date": "21.11.2023"
+  },
+  {
+   "field": "against",
+   "value": "FSME",
+   "unit": "",
+   "date": "10.06.2026"
+  },
+  {
+   "field": "vaccine",
+   "value": "Zeckomust",
+   "unit": "",
+   "date": "10.06.2026"
+  },
+  {
+   "field": "batch",
+   "value": "CE1207",
+   "unit": "",
+   "date": "10.06.2026"
+  }
+ ]
+}

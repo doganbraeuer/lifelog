@@ -1,0 +1,23 @@
+{
+ "kind": "prescription",
+ "documentDate": "2026-11-09",
+ "issuer": "",
+ "now": "2026-11-09",
+ "details": [
+  {
+   "field": "medicine",
+   "value": "Musterol",
+   "unit": ""
+  },
+  {
+   "field": "strength",
+   "value": "400",
+   "unit": "Milligramm | mg"
+  },
+  {
+   "field": "intake",
+   "value": "dreimal täglich | 3 täglich",
+   "unit": ""
+  }
+ ]
+}

@@ -1,0 +1,91 @@
+{
+ "kind": "measurement",
+ "documentDate": "",
+ "issuer": "",
+ "details": [
+  {
+   "field": "blood_pressure",
+   "value": "128/82",
+   "unit": "mmHg",
+   "date": "16.11."
+  },
+  {
+   "field": "pulse",
+   "value": "71",
+   "unit": "/min",
+   "date": "16.11."
+  },
+  {
+   "field": "blood_pressure",
+   "value": "134/86",
+   "unit": "mmHg",
+   "date": "16.11."
+  },
+  {
+   "field": "pulse",
+   "value": "75",
+   "unit": "/min",
+   "date": "16.11."
+  },
+  {
+   "field": "blood_pressure",
+   "value": "126/80",
+   "unit": "mmHg",
+   "date": "17.11."
+  },
+  {
+   "field": "pulse",
+   "value": "68",
+   "unit": "/min",
+   "date": "17.11."
+  },
+  {
+   "field": "blood_pressure",
+   "value": "131/84",
+   "unit": "mmHg",
+   "date": "17.11."
+  },
+  {
+   "field": "pulse",
+   "value": "73",
+   "unit": "/min",
+   "date": "17.11."
+  },
+  {
+   "field": "blood_pressure",
+   "value": "124/79",
+   "unit": "mmHg",
+   "date": "18.11."
+  },
+  {
+   "field": "pulse",
+   "value": "66",
+   "unit": "/min",
+   "date": "18.11."
+  },
+  {
+   "field": "blood_pressure",
+   "value": "129/83",
+   "unit": "mmHg",
+   "date": "18.11."
+  },
+  {
+   "field": "pulse",
+   "value": "70",
+   "unit": "/min",
+   "date": "18.11."
+  },
+  {
+   "field": "blood_pressure",
+   "value": "122/78",
+   "unit": "mmHg",
+   "date": "19.11."
+  },
+  {
+   "field": "pulse",
+   "value": "64",
+   "unit": "/min",
+   "date": "19.11."
+  }
+ ]
+}

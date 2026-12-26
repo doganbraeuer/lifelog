@@ -1,0 +1,65 @@
+{
+ "kind": "doctor_letter",
+ "documentDate": "2026-09-17",
+ "issuer": "Innere Medizin am Park",
+ "details": [
+  {
+   "field": "reason",
+   "value": "Müdigkeit",
+   "unit": ""
+  },
+  {
+   "field": "result",
+   "value": "Eisenmangel ohne Anämie",
+   "unit": ""
+  },
+  {
+   "field": "result",
+   "value": "Vitamin-D-Mangel",
+   "unit": ""
+  },
+  {
+   "field": "treatment",
+   "value": "Infusionen Ferromust | Infusion Ferromust",
+   "unit": ""
+  },
+  {
+   "field": "treatment",
+   "value": "Vitamust D3",
+   "unit": ""
+  },
+  {
+   "field": "next",
+   "value": "drei | 3",
+   "unit": "Monaten | Monate"
+  },
+  {
+   "field": "lab",
+   "value": "Ferritin 14",
+   "unit": "µg/l",
+   "date": "10.09.2026"
+  },
+  {
+   "field": "lab",
+   "value": "Hämoglobin 13,9",
+   "unit": "g/dl",
+   "date": "10.09.2026"
+  },
+  {
+   "field": "lab",
+   "value": "Vitamin D 17",
+   "unit": "ng/ml",
+   "date": "10.09.2026"
+  },
+  {
+   "field": "blood_pressure",
+   "value": "124/78",
+   "unit": "mmHg"
+  },
+  {
+   "field": "pulse",
+   "value": "66",
+   "unit": "/min"
+  }
+ ]
+}

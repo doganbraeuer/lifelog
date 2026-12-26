@@ -1,0 +1,52 @@
+{
+ "kind": "vaccination",
+ "documentDate": "2026-10-08",
+ "issuer": "Impfstelle Beispielstadt",
+ "details": [
+  {
+   "field": "against",
+   "value": "Influenza",
+   "unit": ""
+  },
+  {
+   "field": "vaccine",
+   "value": "Fluvamust",
+   "unit": ""
+  },
+  {
+   "field": "batch",
+   "value": "K7712",
+   "unit": ""
+  },
+  {
+   "field": "next",
+   "value": "Herbst 2027",
+   "unit": ""
+  },
+  {
+   "field": "against",
+   "value": "Tetanus",
+   "unit": ""
+  },
+  {
+   "field": "against",
+   "value": "Diphtherie",
+   "unit": ""
+  },
+  {
+   "field": "vaccine",
+   "value": "Tetamust",
+   "unit": ""
+  },
+  {
+   "field": "batch",
+   "value": "TD0458",
+   "unit": ""
+  },
+  {
+   "field": "next",
+   "value": "10/2036",
+   "unit": ""
+  }
+ ]
+}
