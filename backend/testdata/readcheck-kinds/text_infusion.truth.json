@@ -1,0 +1,33 @@
+{
+ "kind": "infusion",
+ "documentDate": "2026-11-05",
+ "issuer": "",
+ "now": "2026-11-05",
+ "details": [
+  {
+   "field": "preparation",
+   "value": "Eiseninfusion | Infusion Eisen",
+   "unit": ""
+  },
+  {
+   "field": "amount",
+   "value": "500",
+   "unit": "Milligramm | mg"
+  },
+  {
+   "field": "place",
+   "value": "Ordination",
+   "unit": ""
+  },
+  {
+   "field": "symptoms",
+   "value": "schwindlig | Schwindel",
+   "unit": ""
+  },
+  {
+   "field": "next",
+   "value": "zwei | 2",
+   "unit": "Wochen"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "kind": "prescription",
+ "documentDate": "2026-11-09",
+ "issuer": "Dr. Thomas Probe",
+ "details": [
+  {
+   "field": "medicine",
+   "value": "Musterol",
+   "unit": ""
+  },
+  {
+   "field": "strength",
+   "value": "600",
+   "unit": "mg"
+  },
+  {
+   "field": "pack",
+   "value": "30",
+   "unit": "Stück"
+  },
+  {
+   "field": "intake",
+   "value": "1 0 1",
+   "unit": ""
+  }
+ ]
+}

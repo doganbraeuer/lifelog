@@ -1,0 +1,33 @@
+{
+ "kind": "doctor_visit",
+ "documentDate": "2026-11-18",
+ "issuer": "",
+ "now": "2026-11-18",
+ "details": [
+  {
+   "field": "doctor",
+   "value": "Hausärztin",
+   "unit": ""
+  },
+  {
+   "field": "reason",
+   "value": "Kontrolle",
+   "unit": ""
+  },
+  {
+   "field": "blood_pressure",
+   "value": "138 88",
+   "unit": ""
+  },
+  {
+   "field": "pulse",
+   "value": "74",
+   "unit": ""
+  },
+  {
+   "field": "treatment",
+   "value": "selber messe | selber messen | selbst messen | Selbstmessung",
+   "unit": ""
+  }
+ ]
+}

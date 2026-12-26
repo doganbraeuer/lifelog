@@ -25,9 +25,16 @@
 //
 //	go run ./cmd/readcheck -models gemini-3.1-flash-lite,claude-haiku-5-5,claude-sonnet-5-5 -pair gemini-3.1-flash-lite,claude-sonnet-5-5
 //
+// testdata/readcheck-kinds holds documents and texts (.txt, read as a text
+// import) of every kind, with details instead of values in their truth files
+// (kinds.go): how many were read, and as what kind. -readings keeps what the
+// models read, to work with it without paying for the calls again.
+//
+//	go run ./cmd/readcheck -models gemini-3.1-flash-lite -dir testdata/readcheck-kinds -readings readings.json
+//
 // Wrong flags end the run before the first call: a model named twice, a
-// -pair that is not two different models from -models, an -out that cannot
-// be written.
+// -pair that is not two different models from -models, an -out or a -readings
+// that cannot be written.
 package main
 
 import (
@@ -65,6 +72,13 @@ type truth struct {
 	DocumentDate string      `json:"documentDate"`
 	Issuer       string      `json:"issuer"`
 	Facts        []truthFact `json:"facts"`
+
+	// Kind, e.g. "infusion": this document is measured by Details, not by
+	// Facts.
+	Kind    string   `json:"kind"`
+	Details []detail `json:"details"`
+	// Now, "YYYY-MM-DD": the day a text is entered.
+	Now string `json:"now"`
 }
 
 type result struct {
@@ -85,6 +99,13 @@ type result struct {
 	// the model did not read it. By position, not by name: a report with a
 	// blood and a urine section has the same names twice.
 	read []int
+
+	kind string // of the truth file; "" for a document measured by its values
+	// found: per detail the index of its fact in entry.Facts, -1 if the model
+	// did not read it.
+	found             []int
+	dated, datedTotal int  // details read with their own date, and all that have one
+	noDate            bool // the document has no date of its own
 }
 
 const (
@@ -101,6 +122,7 @@ type options struct {
 	// if one of its models does not read.
 	usualPair bool
 	dir, out  string
+	readings  string
 	series    bool
 }
 
@@ -109,9 +131,10 @@ func main() {
 	pair := flag.String("pair", defaultPair, "two different models from -models to cross-check; empty for none")
 	dir := flag.String("dir", "testdata/readcheck", "folder with the documents and their .truth.json")
 	out := flag.String("out", "", "also write the report as Markdown to this file")
+	readings := flag.String("readings", "", "also write what the models read as JSON to this file (synthetic files only)")
 	series := flag.Bool("series", false, "show extracted names and reviewed series per model (synthetic files only)")
 	flag.Parse()
-	o := options{models: *models, pair: *pair, usualPair: true, dir: *dir, out: *out, series: *series}
+	o := options{models: *models, pair: *pair, usualPair: true, dir: *dir, out: *out, readings: *readings, series: *series}
 	flag.Visit(func(f *flag.Flag) {
 		if f.Name == "pair" {
 			o.usualPair = false
@@ -163,6 +186,11 @@ func run(ctx context.Context, o options, newReader func(string) (reader, error))
 	if err != nil {
 		return err
 	}
+	if o.readings != "" {
+		if err := writeReadings(o.readings, results); err != nil {
+			return err
+		}
+	}
 	cross := ""
 	if pair != nil {
 		cross = crossCheck(results, pair[0], pair[1])
@@ -198,9 +226,12 @@ func (o options) check() (models, pair []string, err error) {
 	if pair, err = o.checkPair(models); err != nil {
 		return nil, nil, fmt.Errorf("-pair: %w", err)
 	}
-	if o.out != "" {
-		if err := checkWritable(o.out); err != nil {
-			return nil, nil, fmt.Errorf("-out: %w", err)
+	for _, f := range [][2]string{{"-out", o.out}, {"-readings", o.readings}} {
+		if f[1] == "" {
+			continue
+		}
+		if err := checkWritable(f[1]); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", f[0], err)
 		}
 	}
 	return models, pair, nil
@@ -287,7 +318,8 @@ func checkModels(ctx context.Context, models, files []string, newReader func(str
 // both the same but wrong (dangerous: would pass unmarked), different
 // (→ "!"), and at least one did not read the value (→ "!"). A value both
 // read the same that the truth file does not have is wrong too. The values
-// that are the same but wrong are listed below the table.
+// that are the same but wrong are listed below the table. Documents
+// measured by their details are left out.
 func crossCheck(rs []result, a, b string) string {
 	byKey := map[[2]string]result{}
 	for _, r := range rs {
@@ -296,7 +328,7 @@ func crossCheck(rs []result, a, b string) string {
 	var sb, wrong strings.Builder
 	fmt.Fprintf(&sb, "Cross-check %s + %s\n\n| Document | same and right | same and WRONG | different (!) | missing in one (!) |\n|---|---|---|---|---|\n", a, b)
 	for _, ra := range rs {
-		if ra.model != a {
+		if ra.model != a || ra.kind != "" {
 			continue
 		}
 		rb, ok := byKey[[2]string{b, ra.file}]
@@ -378,12 +410,19 @@ func mimeOf(name string) string {
 		return "image/jpeg"
 	case ".png":
 		return "image/png"
+	case ".txt":
+		return core.MimeText
 	}
 	return ""
 }
 
 type reader interface {
 	ReadDocument(ctx context.Context, data []byte, mimeType string, rules core.ReadRules) (core.Extraction, error)
+}
+
+// textReader: the text import reads with Gemini only.
+type textReader interface {
+	ReadText(ctx context.Context, text string, rules core.ReadRules, now time.Time) (core.Extraction, error)
 }
 
 func check(ctx context.Context, g reader, model, file string) result {
@@ -402,8 +441,9 @@ func check(ctx context.Context, g reader, model, file string) result {
 		r.err = err
 		return r
 	}
+	r.kind, r.noDate = t.Kind, t.DocumentDate == ""
 	start := time.Now()
-	x, err := g.ReadDocument(ctx, data, mimeOf(file), core.RulesFor(core.DefaultModule))
+	x, err := read(ctx, g, data, mimeOf(file), t.Now)
 	r.took = time.Since(start)
 	if err != nil {
 		r.err = err
@@ -418,11 +458,37 @@ func check(ctx context.Context, g reader, model, file string) result {
 		return r
 	}
 	r.dateOK = r.entry.DocumentDate != nil && *r.entry.DocumentDate == t.DocumentDate
+	if t.Kind != "" {
+		r.dateOK = text(r.entry.DocumentDate) == t.DocumentDate // none is right if there is none
+		r.countDetails(t.Details)
+		return r
+	}
 	for _, f := range t.Facts {
 		r.facts = append(r.facts, core.Fact{Name: f.Name, Value: f.Value, Unit: &f.Unit, Flag: &f.Flag, Context: f.Context})
 	}
 	r.count()
 	return r
+}
+
+// read reads a document as the upload does, a text as the text import does:
+// entered at noon of the day now.
+func read(ctx context.Context, g reader, data []byte, mimeType, now string) (core.Extraction, error) {
+	rules := core.RulesFor(core.DefaultModule)
+	if mimeType != core.MimeText {
+		return g.ReadDocument(ctx, data, mimeType, rules)
+	}
+	texts, ok := g.(textReader)
+	if !ok {
+		return core.Extraction{}, errors.New("this model reads no texts")
+	}
+	day, err := time.Parse(time.DateOnly, now)
+	if err != nil {
+		return core.Extraction{}, fmt.Errorf("truth: %w", err)
+	}
+	note := strings.TrimSpace(string(data)) // without the line break at the end of the file
+	x, err := texts.ReadText(ctx, note, rules, day.Add(12*time.Hour))
+	x.Readable, x.FullText = true, note
+	return x, err
 }
 
 // count holds the reading against the true values.
@@ -547,6 +613,9 @@ func text(s *string) string {
 }
 
 func line(r result) string {
+	if r.kind != "" && r.err == nil {
+		return kindLine(r)
+	}
 	if r.err != nil {
 		return fmt.Sprintf("%-24s %-44s ERROR after %.0f s: %v", r.model, r.file, r.took.Seconds(), r.err)
 	}
@@ -562,6 +631,24 @@ func yes(b bool) string {
 }
 
 func markdown(rs []result) string {
+	var plain, kinds []result
+	for _, r := range rs {
+		if r.kind != "" {
+			kinds = append(kinds, r)
+		} else {
+			plain = append(plain, r)
+		}
+	}
+	switch {
+	case len(kinds) == 0:
+		return valueTable(plain)
+	case len(plain) == 0:
+		return kindTable(kinds)
+	}
+	return valueTable(plain) + "\n" + kindTable(kinds)
+}
+
+func valueTable(rs []result) string {
 	var b strings.Builder
 	b.WriteString("| Model | Document | correct | wrong value | other unit | missing | additional | wrong mark | wrong context | Date | Time |\n|---|---|---|---|---|---|---|---|---|---|---|\n")
 	for _, r := range rs {

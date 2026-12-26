@@ -1,0 +1,62 @@
+{
+ "kind": "prescription",
+ "documentDate": "2026-10-20",
+ "issuer": "Dr. Erika Beispiel",
+ "details": [
+  {
+   "field": "medicine",
+   "value": "Musterol",
+   "unit": ""
+  },
+  {
+   "field": "strength",
+   "value": "400",
+   "unit": "mg"
+  },
+  {
+   "field": "intake",
+   "value": "1 0 1 0",
+   "unit": ""
+  },
+  {
+   "field": "medicine",
+   "value": "Pressomust",
+   "unit": ""
+  },
+  {
+   "field": "strength",
+   "value": "5",
+   "unit": "mg"
+  },
+  {
+   "field": "intake",
+   "value": "1 0 0 0",
+   "unit": ""
+  },
+  {
+   "field": "medicine",
+   "value": "Tyromust",
+   "unit": ""
+  },
+  {
+   "field": "strength",
+   "value": "75",
+   "unit": "µg"
+  },
+  {
+   "field": "intake",
+   "value": "1 0 0 0",
+   "unit": ""
+  },
+  {
+   "field": "medicine",
+   "value": "Vitamust D3",
+   "unit": ""
+  },
+  {
+   "field": "intake",
+   "value": "8 0 0 0",
+   "unit": ""
+  }
+ ]
+}

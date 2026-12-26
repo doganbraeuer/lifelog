@@ -1,0 +1,79 @@
+{
+ "kind": "infusion",
+ "documentDate": "",
+ "issuer": "Dr. Erika Beispiel",
+ "details": [
+  {
+   "field": "preparation",
+   "value": "Ferromust",
+   "unit": "",
+   "date": "12.01.2026"
+  },
+  {
+   "field": "amount",
+   "value": "200",
+   "unit": "mg",
+   "date": "12.01.2026"
+  },
+  {
+   "field": "preparation",
+   "value": "Ferromust",
+   "unit": "",
+   "date": "26.01.2026"
+  },
+  {
+   "field": "amount",
+   "value": "200",
+   "unit": "mg",
+   "date": "26.01.2026"
+  },
+  {
+   "field": "preparation",
+   "value": "Ferromust",
+   "unit": "",
+   "date": "09.03.2026"
+  },
+  {
+   "field": "amount",
+   "value": "500",
+   "unit": "mg",
+   "date": "09.03.2026"
+  },
+  {
+   "field": "preparation",
+   "value": "Vitamin C",
+   "unit": "",
+   "date": "18.05.2026"
+  },
+  {
+   "field": "amount",
+   "value": "7,5",
+   "unit": "g",
+   "date": "18.05.2026"
+  },
+  {
+   "field": "preparation",
+   "value": "Ferromust",
+   "unit": "",
+   "date": "07.09.2026"
+  },
+  {
+   "field": "amount",
+   "value": "500",
+   "unit": "mg",
+   "date": "07.09.2026"
+  },
+  {
+   "field": "preparation",
+   "value": "Vitamin C",
+   "unit": "",
+   "date": "03.11.2026"
+  },
+  {
+   "field": "amount",
+   "value": "15",
+   "unit": "g",
+   "date": "03.11.2026"
+  }
+ ]
+}

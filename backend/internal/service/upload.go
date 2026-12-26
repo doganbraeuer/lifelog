@@ -777,7 +777,8 @@ func (u *Uploader) crossCheck(ctx context.Context, in input, e core.Entry, done 
 		return nil
 	}
 	// Read without its full text (ValuesReader): CheckExtraction needs
-	// one; the first model's is only a placeholder, it is not compared.
+	// one, also to see whether the document names a material
+	// (core.Context.Named). The first model's: one text for both readings.
 	if strings.TrimSpace(out.extraction.FullText) == "" {
 		out.extraction.FullText = e.FullText
 	}

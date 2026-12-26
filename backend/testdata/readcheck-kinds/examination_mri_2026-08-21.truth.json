@@ -1,0 +1,32 @@
+{
+ "kind": "examination",
+ "documentDate": "2026-08-21",
+ "issuer": "Röntgeninstitut Beispielstadt",
+ "details": [
+  {
+   "field": "what",
+   "value": "MRT",
+   "unit": ""
+  },
+  {
+   "field": "part",
+   "value": "rechten Kniegelenks | rechtes Kniegelenk | Kniegelenk rechts",
+   "unit": ""
+  },
+  {
+   "field": "result",
+   "value": "Degeneration Innenmeniskus",
+   "unit": ""
+  },
+  {
+   "field": "result",
+   "value": "Kein Meniskusriss",
+   "unit": ""
+  },
+  {
+   "field": "result",
+   "value": "Geringer Erguss | Geringer Gelenkerguss | gering Erguss | gering Gelenkerguss",
+   "unit": ""
+  }
+ ]
+}
