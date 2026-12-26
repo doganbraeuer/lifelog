@@ -148,7 +148,7 @@ func CheckExtraction(x Extraction, module string) (entry Entry, missing []string
 		if name == "" {
 			continue
 		}
-		name, context := inContext(module, name, xf.Context)
+		name, context := inContext(module, name, xf.Context, x.FullText)
 		facts = append(facts, Fact{
 			ID:    fmt.Sprintf("f%d", len(facts)+1), // without gaps, even after dropped facts
 			Name:  name,

@@ -1,0 +1,23 @@
+{
+ "kind": "wellbeing",
+ "documentDate": "2026-11-21",
+ "issuer": "",
+ "now": "2026-11-22",
+ "details": [
+  {
+   "field": "sleep",
+   "value": "acht | 8",
+   "unit": "Stunden | h"
+  },
+  {
+   "field": "mood",
+   "value": "guter Tag | gut Tag",
+   "unit": ""
+  },
+  {
+   "field": "symptoms",
+   "value": "keine Schmerzen Knie | keine Knieschmerzen",
+   "unit": ""
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "kind": "wellbeing",
+ "documentDate": "2026-11-19",
+ "issuer": "",
+ "now": "2026-11-19",
+ "details": [
+  {
+   "field": "sleep",
+   "value": "fünf | 5",
+   "unit": "Stunden | h"
+  },
+  {
+   "field": "symptoms",
+   "value": "Kopfweh",
+   "unit": ""
+  },
+  {
+   "field": "mood",
+   "value": "gereizt | Gereiztheit",
+   "unit": ""
+  }
+ ]
+}

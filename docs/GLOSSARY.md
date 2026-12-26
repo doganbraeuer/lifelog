@@ -549,7 +549,7 @@ Tight places: tab labels about 10 characters, the large button
 | – | field `timeZone` on `users` (since 2026-11-23; missing = `Europe/Vienna`) |
 | – | fields `status`, `error`, `reviewedAt` on `entries` (since 2026-12-03; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 5 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
 | – | field `revision` on `entries` (internal only, since 2026-12-17; `core.Entry.Revision`): raised by every write of the values or the verification (`SaveCorrection`, `SaveCheck`, `CompleteEntry`); a correction and `cmd/ocrcheck -write` store only if the entry still has the revision they read; missing = 0, no migration (API.md 4, concurrent corrections) |
-| – | field `facts.context` on `entries` (internal only, since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other`, `none`; missing = no answer, also in every entry from before; no migration. The API shows only the label behind the `name` (API.md 2, `facts`) |
+| – | field `facts.context` on `entries` (internal only, since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other` (only if the document names such a material, `core.Context.Named`), `none`; missing = no answer, also in every entry from before; no migration. The API shows only the label behind the `name` (API.md 2, `facts`) |
 
 ## Environment variables
 
@@ -584,7 +584,7 @@ Tight places: tab labels about 10 characters, the large button
 | – | `cmd/speechcheck` (since 2026-11-12, see "Speech") |
 | – | `cmd/users` (since 2026-11-18, see "Accounts and login") |
 | – | `cmd/ocrcheck` (see "Verification") |
-| – | `cmd/readcheck` (compares reading models on synthetic documents with known values; see "Second reading model") |
+| – | `cmd/readcheck` (compares reading models on synthetic documents and texts whose content is known; see "Second reading model") |
 | – | `cmd/files` (moves the original files from MongoDB to `FILES_DIR`; `-remove` deletes each one there after its copy was checked) |
 | – | `cmd/seed --username`, `cmd/calibrate --username` (since 2026-11-18: required, the account whose entries they use) |
 
@@ -1099,4 +1099,4 @@ overloaded. The names below are those in the code.
 | von beiden Modellen gleich gelesen | read the same by two models | `verification.fields[].source`: `model` (`core.SourceModel`) |
 | Einspringen, wenn das erste Modell überlastet ist | stand-in | `service.Uploader` (reads the whole document, also a PDF) |
 | Einwilligung, ab der es Dokumente lesen darf | consent for the second model | env `SECOND_MODEL_CONSENT` (default and earliest value `2026-12-12`); `service.Uploader.RequireConsent` |
-| Vergleich der Lesemodelle | model comparison | `cmd/readcheck` (`-dir`, `-models`, `-pair`, `-series`, `-out`), results in `docs/ocr/` |
+| Vergleich der Lesemodelle | model comparison | `cmd/readcheck` (`-dir`, `-models`, `-pair`, `-series`, `-out`, `-readings`), results in `docs/ocr/` |

@@ -1,0 +1,33 @@
+{
+ "kind": "doctor_visit",
+ "documentDate": "2026-11-12",
+ "issuer": "",
+ "now": "2026-11-12",
+ "details": [
+  {
+   "field": "doctor",
+   "value": "Erika Beispiel",
+   "unit": ""
+  },
+  {
+   "field": "reason",
+   "value": "linke Schulter | linken Schulter | Schulter links | Schulterschmerzen links",
+   "unit": ""
+  },
+  {
+   "field": "result",
+   "value": "Sehnenentzündung",
+   "unit": ""
+  },
+  {
+   "field": "treatment",
+   "value": "Physiotherapie",
+   "unit": ""
+  },
+  {
+   "field": "next",
+   "value": "3. Dezember | 03.12.2026",
+   "unit": ""
+  }
+ ]
+}

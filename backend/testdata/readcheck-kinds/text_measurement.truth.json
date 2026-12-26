@@ -1,0 +1,23 @@
+{
+ "kind": "measurement",
+ "documentDate": "2026-11-19",
+ "issuer": "",
+ "now": "2026-11-19",
+ "details": [
+  {
+   "field": "blood_pressure",
+   "value": "128/82",
+   "unit": "mmHg"
+  },
+  {
+   "field": "pulse",
+   "value": "71",
+   "unit": ""
+  },
+  {
+   "field": "weight",
+   "value": "74,5",
+   "unit": "kg"
+  }
+ ]
+}

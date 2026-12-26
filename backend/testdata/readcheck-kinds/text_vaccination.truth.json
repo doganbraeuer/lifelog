@@ -1,0 +1,23 @@
+{
+ "kind": "vaccination",
+ "documentDate": "2026-10-08",
+ "issuer": "",
+ "now": "2026-10-09",
+ "details": [
+  {
+   "field": "against",
+   "value": "Grippe | Grippeimpfung",
+   "unit": ""
+  },
+  {
+   "field": "symptoms",
+   "value": "Arm weh | Armschmerzen | Schmerzen Arm",
+   "unit": ""
+  },
+  {
+   "field": "next",
+   "value": "Nächstes Jahr Herbst | Herbst nächstes Jahr | Herbst 2027",
+   "unit": ""
+  }
+ ]
+}

@@ -13,7 +13,13 @@ func contextFact(name, value, unit, context string) ExtractedFact {
 // contextEntry is the entry from a reading, reviewed by the user.
 func contextEntry(t *testing.T, module, id, date string, facts ...ExtractedFact) Entry {
 	t.Helper()
-	e, _, err := CheckExtraction(Extraction{Readable: true, DocumentDate: &date, Type: "other", FullText: "x", Facts: facts}, module)
+	return contextEntryFrom(t, module, id, date, "x", facts...)
+}
+
+// contextEntryFrom: the same, with the text of the document.
+func contextEntryFrom(t *testing.T, module, id, date, text string, facts ...ExtractedFact) Entry {
+	t.Helper()
+	e, _, err := CheckExtraction(Extraction{Readable: true, DocumentDate: &date, Type: "other", FullText: text, Facts: facts}, module)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,10 +59,36 @@ func TestContext_NameAndID(t *testing.T) {
 		{"Calprotectin", "other", "Calprotectin (anderes Material)", "other"},
 		{"Calprotectin im Stuhl", "other", "Calprotectin im Stuhl", "other"},
 	} {
-		f := contextEntry(t, "health", "e", "2026-11-03", contextFact(c.name, "1", "mg/l", c.context)).Facts[0]
+		f := contextEntryFrom(t, "health", "e", "2026-11-03", "Material: Stuhlprobe", contextFact(c.name, "1", "mg/l", c.context)).Facts[0]
 		if f.Name != c.want || f.Context != c.wantID {
 			t.Errorf("%s, %q: name %q, context %q; want %q, %q", c.name, c.context, f.Name, f.Context, c.want, c.wantID)
 		}
+	}
+}
+
+// Flash-Lite said "other" for the blood pressure in a letter and for an
+// infusion in a note (docs/ocr/2026-12-26-kinds.md). Without a material in the
+// document that is no answer: the name stays, and the value stays in its chart.
+func TestContext_OtherMaterialIsNamed(t *testing.T) {
+	for _, c := range []struct{ text, name, want string }{
+		{"Blutdruck 124/78 mmHg, Puls 66/min.", "Blutdruck", "Blutdruck"},
+		{"03.11.2026 Infusion Vitamin C 7,5 g, Dr. Probe", "Infusion Vitamin C", "Infusion Vitamin C"},
+		{"Appetit gut, Stuhlgang unauffällig. Blutdruck 124/78 mmHg", "Blutdruck", "Blutdruck"},
+		{"Kommt im Rollstuhl. Liquorräume normal weit, Speicheldrüsen frei. Puls 66/min", "Puls", "Puls"},
+		{"Stuhlgang breiig. Calprotectin im Stuhl: 45 µg/g", "Calprotectin", "Calprotectin (anderes Material)"},
+		{"STUHLDIAGNOSTIK\nCalprotectin 45 µg/g", "Calprotectin", "Calprotectin (anderes Material)"},
+		{"Glucose (Liquor) 62 mg/dl", "Glucose", "Glucose (anderes Material)"},
+		{"Nasenabstrich: negativ", "SARS-CoV-2", "SARS-CoV-2 (anderes Material)"},
+	} {
+		f := contextEntryFrom(t, "health", "e", "2026-11-03", c.text, contextFact(c.name, "1", "", "other")).Facts[0]
+		if f.Name != c.want || (f.Context == "other") != (c.want != c.name) {
+			t.Errorf("%q: name %q, context %q; want %q", c.text, f.Name, f.Context, c.want)
+		}
+	}
+	letter := contextEntryFrom(t, "health", "a", "2026-09-17", "Blutdruck 124/78 mmHg", contextFact("Blutdruck", "124/78", "mmHg", "other"))
+	diary := contextEntryFrom(t, "health", "b", "2026-11-16", "Blutdruck 128/82 mmHg", contextFact("Blutdruck", "128/82", "mmHg", "none"))
+	if got, want := seriesText(BuildSeries([]Entry{letter, diary})), "Blutdruck: a=124/78 b=128/82\n"; got != want {
+		t.Errorf("chart: got %q, want %q", got, want)
 	}
 }
 

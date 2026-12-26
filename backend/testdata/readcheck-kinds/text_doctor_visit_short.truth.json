@@ -1,0 +1,23 @@
+{
+ "kind": "doctor_visit",
+ "documentDate": "2026-11-11",
+ "issuer": "",
+ "now": "2026-11-12",
+ "details": [
+  {
+   "field": "doctor",
+   "value": "Zahnarzt | Zahnarztbesuch",
+   "unit": ""
+  },
+  {
+   "field": "result",
+   "value": "alles in Ordnung",
+   "unit": ""
+  },
+  {
+   "field": "next",
+   "value": "halben | halbes",
+   "unit": "Jahr"
+  }
+ ]
+}

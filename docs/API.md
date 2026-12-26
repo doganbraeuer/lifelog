@@ -447,7 +447,7 @@ return an entry:
 | Field | Type | Note |
 |---|---|---|
 | `id` | String | Stable ID within the entry (`f1`, `f2`, …). Assigned by the backend on upload, without gaps even if it drops incomplete facts (see 3.1). Facts are corrected via this ID. |
-| `name` | String | Label, e.g. `"Hämoglobin"`. Since 2026-12-26 it also says what the value refers to if that is not blood: `"Kreatinin (Urin)"`, `"Kreatinin (anderes Material)"`. The vision LLM takes this from the document (title, heading, column or row), and the backend puts the label behind the name, always in German. No label: a blood value, a document that does not say it, and a name that says it itself (`"Kreatinin im Harn"`). |
+| `name` | String | Label, e.g. `"Hämoglobin"`. Since 2026-12-26 it also says what the value refers to if that is not blood: `"Kreatinin (Urin)"`, `"Kreatinin (anderes Material)"`. The vision LLM takes this from the document (title, heading, column or row), and the backend puts the label behind the name, always in German. `"(anderes Material)"` only if the document names such a material, e.g. stool, saliva or a swab. No label: a blood value, a document that does not say it, and a name that says it itself (`"Kreatinin im Harn"`). |
 | `value` | String | Always a string, exactly as on the document (`"14,2"`, `"<0,5"`, `"positiv"`). Nothing is lost by converting to numbers. Since 2026-12-25 it can be `""`: the model named the fact but read no value for it. The app then shows „nicht erkannt“; the user can enter the value ([3.5](#35-correct-recognized-values)). |
 | `unit` | String, optional | Missing if the document names no unit |
 | `flag` | String, optional | The lab's own mark next to the value for "outside the reference range", exactly as printed (`"H"`, `"L"`, `"+"`, `"*"`, `"↑"`; at most 3 characters). Missing if none is printed. Never computed by the backend or the model (no assessment of values). Since 2026-12-03 (plan of 30.11., point H). The app shows it in the values over time ([3.32](#332-values-over-time)): „Vom Labor markiert: H“. Still open: showing it in the entry, as „vom Labor als außerhalb des Referenzbereichs markiert“ with the fixed sentence „Besprich markierte Werte mit deiner Ärztin oder deinem Arzt.“ |
@@ -4640,9 +4640,10 @@ No field, code or path is new or different.
 1. **The `name` of a fact can carry a label** ([`facts`](#fields)):
    `Kreatinin (Urin)`, `Kreatinin (anderes Material)`. The vision LLM now
    says for every value of the module `health` what it refers to: blood,
-   urine, another material, or that the document does not say it. This
-   holds for files and text imports. The backend stores the answer itself
-   with the fact; it is not in the API.
+   urine, another material, or that the document does not say it. "Another
+   material" counts only if the document names one (stool, saliva, a swab
+   …). This holds for files and text imports. The backend stores the answer
+   itself with the fact; it is not in the API.
 2. **Values over time** (3.32): values from blood and from urine are in
    two series. Before, two with the same name and unit were in one, and if
    both were from one report, both were left out.

@@ -1,0 +1,47 @@
+{
+ "kind": "infusion",
+ "documentDate": "2026-11-05",
+ "issuer": "Dr. Erika Beispiel",
+ "details": [
+  {
+   "field": "preparation",
+   "value": "Ferromust",
+   "unit": ""
+  },
+  {
+   "field": "amount",
+   "value": "500",
+   "unit": "mg"
+  },
+  {
+   "field": "place",
+   "value": "Ordination",
+   "unit": ""
+  },
+  {
+   "field": "next",
+   "value": "19.11.2026",
+   "unit": ""
+  },
+  {
+   "field": "blood_pressure",
+   "value": "118/76",
+   "unit": "mmHg"
+  },
+  {
+   "field": "blood_pressure",
+   "value": "121/78",
+   "unit": "mmHg"
+  },
+  {
+   "field": "pulse",
+   "value": "68",
+   "unit": "/min"
+  },
+  {
+   "field": "pulse",
+   "value": "72",
+   "unit": "/min"
+  }
+ ]
+}
