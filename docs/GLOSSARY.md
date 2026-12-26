@@ -5,9 +5,11 @@ every German name used so far to its English replacement, so that the
 backend (Dogan) and the app (Dylan) use the same names. docs/API.md is the
 contract; this glossary only lists names.
 
-Names marked "proposed" (routine suggestions, stage 2, 2026-11-23) are a
-proposal that is not built yet; the routine names of stage 1 are binding
-since 2026-11-23. See [Routines](#routines-2026-11-23).
+Names marked "proposed" (routine suggestions, stage 2, 2026-11-23; kinds of
+entries and their fields, 2026-12-26) are proposals that are not built yet;
+the routine names of stage 1 are binding since 2026-11-23. See
+[Routines](#routines-2026-11-23) and
+[Kinds and their fields](#kinds-and-their-fields-proposed-2026-12-26).
 
 Everything else is built: also the uploads in the background and the review
 by the user (since 2026-12-03, see
@@ -98,6 +100,7 @@ Base path stays `/api/v1`.
 | – | `POST /entries/{id}/routine-suggestions/{suggestionId}/confirm`, `DELETE /entries/{id}/routine-suggestions/{suggestionId}` (proposed, stage 2) |
 | – | `POST /entries/{id}/retry`, `PUT /entries/{id}/review` (since 2026-12-03) |
 | – | `GET /series` (since 2026-12-10, see "Values over time") |
+| – | `GET /kinds` (proposed, 2026-12-26, see "Kinds and their fields") |
 
 ### Upload (multipart form fields)
 
@@ -118,6 +121,7 @@ The stored file name for a text import stays `text.txt`.
 | `sortierung=dokumentdatum` / `importdatum` | `sort=documentDate` / `importedAt` |
 | `richtung=absteigend` / `aufsteigend` | `order=desc` / `asc` |
 | – | `status=ready` / `all` (since 2026-12-03) |
+| – | `type=<kind>,<kind>` (proposed, 2026-12-26) |
 
 ### Entry JSON
 
@@ -141,6 +145,7 @@ The stored file name for a text import stays `text.txt`.
 | – | `routineSuggestions` (proposed, stage 2, 2026-11-23, see "Routines") |
 | – | `status`: `processing`, `ready`, `failed`; `error` (`code`, `message`); `needsReview`; `reviewedAt` (since 2026-12-03; full entry and short form) |
 | – | `fileName` in the short form (since 2026-12-03; same value as `file.fileName`) |
+| – | `facts[].field`, `row`, `date`, `context` (proposed, 2026-12-26, see "Kinds and their fields") |
 
 List response: `eintraege` → `entries`, `anzahl` → `count`.
 
@@ -154,6 +159,7 @@ List response: `eintraege` → `entries`, `anzahl` → `count`.
 | `infos.<id>.wert` | `facts.<id>.value` |
 | `infos.<id>.einheit` | `facts.<id>.unit` |
 | `infos.<id>.name` | `facts.<id>.name` |
+| – | `facts.<id>.context`, `facts.<id>.date`; of a value being added `facts.field`, `facts.value`, `facts.row`, `facts.date` (proposed, 2026-12-26) |
 | `volltext` | `fullText` |
 
 The PATCH body uses the same keys as the entry JSON (`type`,
@@ -290,6 +296,50 @@ Display names come from the app's ARB files; German and English are in
 | `laborbefund` | `lab_report` | Laborbefund |
 | `rezept` | `prescription` | Rezept |
 | `sonstiges` | `other` | Sonstiges |
+
+### Kinds and their fields (proposed, 2026-12-26)
+
+docs/API.md, section 2 "Kinds, rows and own dates" and 3.33. Not built. The
+app would get these names from `GET /kinds`, not from its ARB files.
+
+| German | English | Code | Note |
+|---|---|---|---|
+| Art (eines Eintrags) | kind | value of `type` | exactly one per entry; the four types above are four of the ten |
+| Arztbesuch | Doctor's visit | `doctor_visit` | the person tells about it; the letter is `doctor_letter` |
+| Infusion | Infusion | `infusion` | |
+| Impfung | Vaccination | `vaccination` | |
+| Messwerte | Measurements | `measurement` | measured by the person, not by a laboratory |
+| Befinden | Wellbeing | `wellbeing` | |
+| Untersuchung | Examination | `examination` | e.g. MRI, X-ray |
+| Feld (einer Art) | field | `facts[].field`, `kinds[].fields` | what to look for in a kind |
+| Zeile | row | `facts[].row` | values that belong together, e.g. one infusion of a card |
+| eigenes Datum (eines Werts) | date | `facts[].date` | not `documentDate` |
+| Bezug (Blut, Urin, anderes Material) | context | `facts[].context`: `blood`, `urine`, `other` | what a laboratory value refers to; stored since 2026-12-26, see [MongoDB](#mongodb) |
+
+| Field, German | Field, English | Code |
+|---|---|---|
+| Grund | Reason | `reason` |
+| Ergebnis | Result | `result` |
+| Behandlung | Treatment | `treatment` |
+| Nächster Termin | Next appointment | `next` |
+| Medikament | Medicine | `medicine` |
+| Stärke | Strength | `strength` |
+| Einnahme | Intake | `intake` |
+| Packung | Pack | `pack` |
+| Präparat | Preparation | `preparation` |
+| Menge | Amount | `amount` |
+| Ort | Place | `place` |
+| Beschwerden | Symptoms | `symptoms` |
+| Impfung gegen | Vaccination against | `against` |
+| Impfstoff | Vaccine | `vaccine` |
+| Charge | Batch | `batch` |
+| Blutdruck | Blood pressure | `blood_pressure` |
+| Puls | Pulse | `pulse` |
+| Gewicht | Weight | `weight` |
+| Schlaf | Sleep | `sleep` |
+| Stimmung | Mood | `mood` |
+| Art (der Untersuchung) | Kind of examination | `what` |
+| Körperteil | Body part | `part` |
 
 ## App checklist (Dylan)
 
