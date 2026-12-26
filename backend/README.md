@@ -178,11 +178,10 @@ Each user may make a limited number of costly requests per calendar day
 
 `0` switches a limit off: nothing is counted for it and it never answers
 `429`. Uploads are off by default since 2026-12-02, so a user can upload
-all her documents at once (proposal, background uploads); the duplicate
-check, the single worker (below), the spend cap of the Gemini account and,
-with the second reading model (`ANTHROPIC_API_KEY`), the monthly limit of
-the Anthropic workspace protect the budget. Set a number to switch the
-limit on again.
+all documents at once; the duplicate check, the single worker (below), the
+spend cap of the Gemini account and, with the second reading model
+(`ANTHROPIC_API_KEY`), the monthly limit of the Anthropic workspace protect
+the budget. Set a number to switch the limit on again.
 
 A request counts once its input has been checked and before any model is
 called; whether it succeeds afterwards does not matter. A duplicate upload

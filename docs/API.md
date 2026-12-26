@@ -1,34 +1,33 @@
 # Lifelog REST API (prototype)
 
-Status: 2026-12-04 · Version `v1` · Draft
+Status: 2026-12-26 · Version `v1`
 (Changes: see [section 5](#5-changes))
-
-**Routines, since 2026-11-23:** stage 1 is implemented in the backend:
-routines, occurrences, logs, pauses and the user's time zone
-([3.12](#312-get-the-logged-in-user), [3.13](#313-change-the-display-name),
-[3.16](#316-routines-overview-and-data-model)–3.27). The app follows.
-Stage 2, the routine suggestions on entries
-([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29), is still a
-proposal; every part of it is marked "(proposal, stage 2)".
-
-**Background uploads, proposal of 2026-12-02:** the app sends several files
-one after another; the backend accepts each at once and reads it in the
-background. Every entry gets a processing status and a review mark
-([section 2](#processing-status-and-review-proposal-background-uploads),
-[3.1](#in-the-background-proposal-background-uploads), 3.2, 3.30, 3.31).
-Not implemented; every part of it is marked "(proposal, background
-uploads)".
-
-**Multilingual app, proposal of 2026-12-04:** the app sends its language as
-`Accept-Language` and shows its own text for every error code
-([language of a request](#language-of-a-request),
-[error format](#error-format), 3.6, 3.9). Every part of it is marked
-"(proposal, i18n, 2026-12-04)". The backend evaluates the header since
-2026-12-09 (answer, fixed sentence, transcription hint).
 
 This document defines the interface between the Flutter app (`app/`) and the
 Go backend (`backend/`). Both sides build against this contract. Changes to
 the API are made here first.
+
+Everything in it is implemented in the backend, except what is marked
+"(proposal, stage 2)" and what [section 4](#4-open-points) lists as open.
+Stage 2 are the routine suggestions on entries
+([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29).
+
+The larger parts that came after the first version:
+
+- accounts, per-user data and daily limits (2026-11-18): section 1,
+  3.10–3.15
+- routines (stage 1, 2026-11-23; the app since 2026-11-27) with an alarm
+  (2026-12-24): [3.16](#316-routines-overview-and-data-model)–3.27
+- uploads in the background, with a processing status and a review mark on
+  every entry (2026-12-03): [section 2](#processing-status-and-review),
+  [3.1](#in-the-background), 3.2, 3.30, 3.31
+- the app's language in `Accept-Language`, and a reason code for every field
+  error (2026-12-04 and 2026-12-09):
+  [language of a request](#language-of-a-request),
+  [reasons for field errors](#reasons-for-field-errors)
+- values over time (2026-12-10): [3.32](#332-values-over-time)
+- a second reading model for photos and scans (2026-12-12):
+  [section 2](#processing-status-and-review)
 
 All examples contain synthetic data only.
 
@@ -119,7 +118,7 @@ time):
 
 | Limit (`details.limit`) | Requests | Default | Environment variable |
 |---|---|---|---|
-| `uploads` | `POST /entries` (file and text) | 30 | `LIMIT_UPLOADS_PER_DAY` |
+| `uploads` | `POST /entries` (file and text), `POST /entries/{id}/retry` | 0 (off; since 2026-12-03, before 30) | `LIMIT_UPLOADS_PER_DAY` |
 | `questions` | `POST /questions` | 60 | `LIMIT_QUESTIONS_PER_DAY` |
 | `transcriptions` | `POST /transcriptions` | 30 | `LIMIT_TRANSCRIPTIONS_PER_DAY` |
 
@@ -152,15 +151,13 @@ time):
 
 - The counters are stored in the database, so a restart of the backend
   does not reset them. Admins have the same limits.
-- (Proposal, background uploads) `0` switches a limit off: the backend
-  counts nothing for it and never answers `LIMIT_REACHED` for it. Today it
-  refuses `0` at start; this changes. The default of `uploads` becomes `0`
-  (meeting of 2026-11-30: a user may upload all of her documents at once,
-  with no limit per batch or per day). Duplicate detection, the single
-  worker ([3.1](#in-the-background-proposal-background-uploads)) and the
+- `0` switches a limit off (since 2026-12-03): the backend counts nothing
+  for it and never answers `LIMIT_REACHED` for it. That is the default of
+  `uploads` ([meeting of 2026-11-30](meetings/2026-11-30.md): a user may
+  upload all documents at once, with no limit per batch or per day).
+  Duplicate detection, the single worker ([3.1](#in-the-background)) and the
   spend cap of the Gemini account protect the budget. `questions` and
-  `transcriptions` keep 60 and 30 for now
-  ([open question 5](#open-questions-on-background-uploads-2026-12-02)).
+  `transcriptions` keep 60 and 30.
 
 ### Modules
 
@@ -187,7 +184,7 @@ device's time zone.
 
 ### Language of a request
 
-(Proposal, i18n, 2026-12-04.) The app is multilingual. It sends its
+The app is multilingual (since 2026-12-09). It sends its
 language with every request in the standard header `Accept-Language`,
 e.g. `Accept-Language: de` or `Accept-Language: en`.
 
@@ -214,18 +211,18 @@ The backend evaluates the header since 2026-12-09 at one place
 (`api.LanguageFrom`, put into the context of every request). The supported
 languages are `de` and `en`. Without the header everything stays German,
 exactly as before (see
-[section 4](#language-and-translation-proposal-i18n-2026-12-04)).
+[section 4](#language-and-translation)).
 
 ### Error format
 
 Every error has the same structure. The app evaluates `code`. `details` is
 optional and depends on the code.
 
-(Proposal, i18n, 2026-12-04.) The app shows its own text for every `code`,
-in the language of the app. `message` is a German fallback text: the app
-only shows it for a code it does not know. `message` stays German as long
-as older APKs, which show it directly, are in use; `Accept-Language` does
-not change it.
+The app shows its own text for every `code`, in the language of the app
+(since 2026-12-09). `message` is a German text; the app shows it only when
+its language is German, for a code it does not know or where the backend has
+several texts for one code. `message` stays German as long as older APKs,
+which show it directly, are in use; `Accept-Language` does not change it.
 
 ```json
 {
@@ -237,11 +234,11 @@ not change it.
 }
 ```
 
-(Proposal, i18n, 2026-12-04.) A field error (`400 INVALID_REQUEST` with
+Since 2026-12-04 a field error (`400 INVALID_REQUEST` with
 `details.field`, and `400 WEAK_PASSWORD`) also names the broken rule in
 `details.reason`, a code from a closed list, and the limit in
 `details.min` or `details.max` where there is one
-([reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+([reasons for field errors](#reasons-for-field-errors)).
 With `field` and `reason` the app can show an exact text in every
 language:
 
@@ -259,7 +256,7 @@ language:
 
 | HTTP | Code | When |
 |---|---|---|
-| 400 | `INVALID_REQUEST` | JSON not readable, required field missing, wrong format, unknown field, unknown `module`, upload with both `file` and `text`, `displayName` not 1–50 characters; since 2026-11-23 also an unknown `timeZone` (3.13) and a broken rule for routines or logs (3.16–3.27). (Proposal, i18n, 2026-12-04) With `details.field` also `details.reason` ([reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)) |
+| 400 | `INVALID_REQUEST` | JSON not readable, required field missing, wrong format, unknown field, unknown `module`, upload with both `file` and `text`, `displayName` not 1–50 characters; since 2026-11-23 also an unknown `timeZone` (3.13) and a broken rule for routines or logs (3.16–3.27). (Since 2026-12-04) With `details.field` also `details.reason` ([reasons for field errors](#reasons-for-field-errors)) |
 | 400 | `INVALID_PARAMETER` | Unknown value for a query parameter |
 | 400 | `INVALID_ID` | ID is not a valid ObjectId |
 | 400 | `FILE_MISSING` | Upload without `file` and without `text`, or the content is empty; transcription without `audio` |
@@ -267,7 +264,7 @@ language:
 | 400 | `QUESTION_MISSING` | Question missing or only whitespace |
 | 400 | `QUESTION_TOO_LONG` | Question longer than 500 characters |
 | 400 | `WRONG_PASSWORD` | Password change: `currentPassword` is wrong (since 2026-11-18), or the password was replaced while the change was running (since 2026-12-22, see [3.14](#314-change-the-password)). `message`: „Das bisherige Passwort stimmt nicht.“ |
-| 400 | `WEAK_PASSWORD` | Password change: the new password has fewer than 10 characters, more than 72 bytes, or equals the current one (since 2026-11-18). `message` e.g.: „Das neue Passwort muss mindestens 10 Zeichen lang sein.“ (Proposal, i18n, 2026-12-04) `details.field`: `newPassword`, `details.reason`: `too_short` (`details.min`: `10`), `too_long` (`details.max`: `72`) or `no_change` (see [3.14](#314-change-the-password)) |
+| 400 | `WEAK_PASSWORD` | Password change: the new password has fewer than 10 characters, more than 72 bytes, or equals the current one (since 2026-11-18). `message` e.g.: „Das neue Passwort muss mindestens 10 Zeichen lang sein.“ (Since 2026-12-04) `details.field`: `newPassword`, `details.reason`: `too_short` (`details.min`: `10`), `too_long` (`details.max`: `72`) or `no_change` (see [3.14](#314-change-the-password)) |
 | 401 | `INVALID_CREDENTIALS` | Login: unknown username, wrong password or disabled account, always with the same message (since 2026-11-18). `message`: „Benutzername oder Passwort stimmt nicht.“ |
 | 401 | `UNAUTHORIZED` | Token missing, unknown, expired or ended by a new password, or account disabled (since 2026-11-18). `message`: „Bitte melde dich an.“ |
 | 403 | `PASSWORD_CHANGE_REQUIRED` | `mustChangePassword` is `true` and the endpoint is not `GET /me`, `POST /me/password` or `POST /auth/logout` (since 2026-11-18). `message`: „Bitte ändere zuerst dein Startpasswort.“ |
@@ -282,8 +279,8 @@ language:
 | 409 | `ROUTINE_LOG_EXISTS` | (since 2026-11-23) The occurrence already has a log; `details.logId`. `message`: „Dieser Termin ist schon eingetragen.“ |
 | 409 | `ROUTINE_NAME_TAKEN` | (since 2026-11-23) The user already has a routine with this name in the module; `details.routineId`. `message`: „Eine Routine mit diesem Namen gibt es schon.“ |
 | 409 | `ROUTINE_LIMIT_REACHED` | (since 2026-11-23) Too many routines, pauses or logs (3.16); `details.limit` (`routines`, `pauses`, `logs`) and `details.max`. `message` e.g.: „Du hast schon 50 Routinen. Lösche eine, bevor du eine neue anlegst.“ |
-| 409 | `ENTRY_NOT_READY` | (proposal, background uploads) The entry is still being read or reading it failed, so it cannot be corrected or marked as reviewed; `details.status` (`processing` or `failed`). `message`: „Dieser Eintrag wird noch verarbeitet.“ or „Dieser Eintrag konnte nicht verarbeitet werden.“ |
-| 409 | `ENTRY_NOT_FAILED` | (proposal, background uploads) Retry of an entry whose reading did not fail; `details.status` (`processing` or `ready`). `message`: „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
+| 409 | `ENTRY_NOT_READY` | (since 2026-12-03) The entry is still being read or reading it failed, so it cannot be corrected or marked as reviewed; `details.status` (`processing` or `failed`). `message`: „Dieser Eintrag wird noch verarbeitet.“ or „Dieser Eintrag konnte nicht verarbeitet werden.“ |
+| 409 | `ENTRY_NOT_FAILED` | (since 2026-12-03) Retry of an entry whose reading did not fail; `details.status` (`processing` or `ready`). `message`: „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
 | 413 | `FILE_TOO_LARGE` | File or recording larger than 10 MB, or text longer than 100,000 characters |
 | 413 | `AUDIO_TOO_LONG` | Recording longer than 5 minutes (since 2026-11-12) |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Upload: not JPEG, PNG, HEIC, WebP or PDF. Transcription: not one of the audio formats in 3.9 |
@@ -296,7 +293,7 @@ language:
 | 503 | `MODEL_UNAVAILABLE` | Language, embedding or speech recognition model does not respond or reports a limit; for questions also while the search index is being rebuilt (since 2026-11-18, see 3.6) |
 | 503 | `UPLOAD_TIMEOUT` | (since 2026-12-17) Upload or transcription: the form did not arrive completely within 5 minutes (slow connection). Nothing is stored or counted; send it again. `message`: „Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen.“ |
 
-### Reasons for field errors (proposal, i18n, 2026-12-04)
+### Reasons for field errors
 
 `details.reason` names the rule a field breaks, so that the app can show
 an exact text in its own language instead of the German `message`.
@@ -314,12 +311,8 @@ an exact text in its own language instead of the German `message`.
   (`amount` greater than 0) has no `min`. Unit: characters (Unicode, not
   bytes) for texts, bytes for `newPassword`, a count for lists and form
   fields, years for date fields.
-- The backend builds this in a PR of its own ("details.reason in the
-  backend"; Dylan builds it, Dogan reviews; routines and accounts are
-  Dylan's part, correction, upload, questions and transcription by
-  agreement with Dogan). Cases that share one `message` today get
-  separate checks there (`name`, `unit`, `displayName`, `timeZone`,
-  `frequency`, `interval`); the `message` texts stay unchanged.
+- Cases that share one `message` have reasons of their own (`name`, `unit`,
+  `displayName`, `timeZone`, `frequency`, `interval`).
 
 | `reason` | Meaning | `min` / `max` |
 |---|---|---|
@@ -432,7 +425,7 @@ return an entry:
 |---|---|---|
 | `id` | String | ObjectId of the entry |
 | `module` | String | Required. Area the entry belongs to, see [modules](#modules). Comes from the upload (field `module`, default `health`), not from the vision LLM. |
-| `type` | String | Document type within the module. For `health` one of `doctor_letter`, `lab_report`, `prescription`, `other`. (Proposal, background uploads) `null` while `status` is `processing` or `failed`. |
+| `type` | String | Document type within the module. For `health` one of `doctor_letter`, `lab_report`, `prescription`, `other`. Since 2026-12-03 `null` while `status` is `processing` or `failed`. |
 | `documentDate` | String or `null` | Date on the document, see section 1 |
 | `documentDateSource` | String | Since 2026-11-23. Where `documentDate` comes from: `document` (from the document or the entered text, or there is none) or `import` (a text import named no date, so the backend set the day of the import in Europe/Vienna, see 3.1). Always present, also in the short form. Entries stored before have `document`. The app shows an `import` date with the time of the import, e.g. „23.11.2026 (Importdatum)“. |
 | `importedAt` | String | Time of the upload |
@@ -443,11 +436,11 @@ return an entry:
 | `corrections` | List | Corrected fields with the originally recognized value |
 | `verification` | Object | Check of the recognized values by a second reader (PDF text layer or OCR), see [verification](#verification). Always present. |
 | `routineSuggestions` | List | (proposal, stage 2, 2026-11-23) Intakes or activities of the user's routines that the model found in the document, not yet confirmed, see [routine suggestions](#routine-suggestions-proposal-stage-2). Always present, `[]` if there are none. |
-| `status` | String | (proposal, background uploads) `processing`, `ready` or `failed`, see [processing status and review](#processing-status-and-review-proposal-background-uploads). Not the `status` of `verification`. |
-| `error` | Object or `null` | (proposal, background uploads) Why reading failed; only for `failed`. |
-| `needsReview` | Boolean | (proposal, background uploads) `true` if the user should check the recognized values against the original. Computed by the backend. |
-| `reviewReasons` | List | Since 2026-12-22. Why the entry needs a review: items `{ "reason", "field" }`, see [processing status and review](#processing-status-and-review-proposal-background-uploads). Always present, `[]` if `needsReview` is `false`. Not in the short form. |
-| `reviewedAt` | String or `null` | (proposal, background uploads) When the user marked the entry as checked (RFC 3339, UTC). |
+| `status` | String | (since 2026-12-03) `processing`, `ready` or `failed`, see [processing status and review](#processing-status-and-review). Not the `status` of `verification`. |
+| `error` | Object or `null` | (since 2026-12-03) Why reading failed; only for `failed`. |
+| `needsReview` | Boolean | (since 2026-12-03) `true` if the user should check the recognized values against the original. Computed by the backend. |
+| `reviewReasons` | List | Since 2026-12-22. Why the entry needs a review: items `{ "reason", "field" }`, see [processing status and review](#processing-status-and-review). Always present, `[]` if `needsReview` is `false`. Not in the short form. |
+| `reviewedAt` | String or `null` | (since 2026-12-03) When the user marked the entry as checked (RFC 3339, UTC). |
 
 **`facts`**
 
@@ -457,7 +450,7 @@ return an entry:
 | `name` | String | Label, e.g. `"Hämoglobin"`. Since 2026-12-26 it also says what the value refers to if that is not blood: `"Kreatinin (Urin)"`, `"Kreatinin (anderes Material)"`. The vision LLM takes this from the document (title, heading, column or row), and the backend puts the label behind the name, always in German. No label: a blood value, a document that does not say it, and a name that says it itself (`"Kreatinin im Harn"`). |
 | `value` | String | Always a string, exactly as on the document (`"14,2"`, `"<0,5"`, `"positiv"`). Nothing is lost by converting to numbers. Since 2026-12-25 it can be `""`: the model named the fact but read no value for it. The app then shows „nicht erkannt“; the user can enter the value ([3.5](#35-correct-recognized-values)). |
 | `unit` | String, optional | Missing if the document names no unit |
-| `flag` | String, optional | The lab's own mark next to the value for "outside the reference range", exactly as printed (`"H"`, `"L"`, `"+"`, `"*"`, `"↑"`; at most 3 characters). Missing if none is printed. Never computed by the backend or the model (no assessment of values). The app shows it as „vom Labor als außerhalb des Referenzbereichs markiert“ with the fixed sentence „Besprich markierte Werte mit deiner Ärztin oder deinem Arzt.“ (since 2026-12-03, plan of 30.11., point H) |
+| `flag` | String, optional | The lab's own mark next to the value for "outside the reference range", exactly as printed (`"H"`, `"L"`, `"+"`, `"*"`, `"↑"`; at most 3 characters). Missing if none is printed. Never computed by the backend or the model (no assessment of values). Since 2026-12-03 (plan of 30.11., point H). The app shows it in the values over time ([3.32](#332-values-over-time)): „Vom Labor markiert: H“. Still open: showing it in the entry, as „vom Labor als außerhalb des Referenzbereichs markiert“ with the fixed sentence „Besprich markierte Werte mit deiner Ärztin oder deinem Arzt.“ |
 | `reference` | String, optional | Reference range as printed (`"12,0 - 16,0"`, `"< 35"`). Missing if none is printed. |
 
 **`file`**
@@ -815,7 +808,7 @@ succeeds; a failed check is never an HTTP error. `reason`:
 | `too_many_pages` | PDF with more than 10 pages |
 | `image_too_large` | Image with more than 50 megapixels; it is not decoded, to protect the server's memory |
 | `no_text` | Neither text layer nor OCR found any text, e.g. a very blurry photo |
-| `not_run` | Entry from before 2026-11-11, never checked. (Proposal, background uploads) Also while an entry is `processing` or `failed`. |
+| `not_run` | Entry from before 2026-11-11, never checked. (Since 2026-12-03) Also while an entry is `processing` or `failed`. |
 
 `verification` describes the current values: after a correction
 (`PATCH`, section 3.5) the backend checks again against the words stored at
@@ -982,14 +975,14 @@ or a quote.
   pending suggestions from all entries of the user.
 - Entries stored before have `"routineSuggestions": []`.
 
-### Processing status and review (proposal, background uploads)
+### Processing status and review
 
-> **Proposal of 2026-12-02 (Dylan), to be agreed with Dogan. Not
-> implemented.** From the meeting of 2026-11-30 with Prof. Pree: a user
-> uploads many documents at once (e.g. all her blood reports), with no
+> **Implemented since 2026-12-03** (proposal of 2026-12-02). From the
+> [meeting of 2026-11-30](meetings/2026-11-30.md) with Prof. Pree: a user
+> uploads many documents at once (e.g. all blood reports), with no
 > limit per batch. Every entry appears in the timeline at once and shows
 > its state; values that the second reader could not confirm are marked
-> for a check by the user. For the APK of 2026-12-08.
+> for a check by the user.
 
 Every entry gets four fields, in the full entry and in the short form:
 
@@ -1004,10 +997,10 @@ Every entry gets four fields, in the full entry and in the short form:
 
 | Field | Type | Note |
 |---|---|---|
-| `status` | String | `processing`: accepted, being read in the background ([3.1](#in-the-background-proposal-background-uploads)). `ready`: read and stored, like every entry so far. `failed`: reading failed, see `error`; the original file is kept. Entries stored before, and every synchronous upload, have `ready`. |
+| `status` | String | `processing`: accepted, being read in the background ([3.1](#in-the-background)). `ready`: read and stored, like every entry so far. `failed`: reading failed, see `error`; the original file is kept. Entries stored before, and every synchronous upload, have `ready`. |
 | `error` | Object or `null` | Only for `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload (the app shows its own text per `code`, see [error format](#error-format)). `null` otherwise. |
 | `needsReview` | Boolean | `true` if the user should check the recognized values against the original, see below. Always `false` for `processing` and `failed`. The full entry also says why: `reviewReasons`, see below. |
-| `reviewedAt` | String or `null` | When the user marked the entry as checked ([3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)), RFC 3339, UTC. `null` until then. |
+| `reviewedAt` | String or `null` | When the user marked the entry as checked ([3.31](#331-mark-an-entry-as-reviewed)), RFC 3339, UTC. `null` until then. |
 
 While an entry is `processing` or `failed`, nothing has been read yet:
 `type`, `documentDate` and `issuer` are `null`, `fullText` is `""`, `facts`
@@ -1038,10 +1031,9 @@ set, if at least one of these applies:
 
 Otherwise `needsReview` is `false`: a text import whose every checked value
 was found, and a digital PDF (`pdf_text`) whose every value was found in the
-row of its name. `false` means "no check needed",
+row of its name, and a photo or scan whose every value the second model read
+the same. `false` means "no check needed",
 not "certainly correct". The rules are deterministic and covered by tests.
-Plan item F changes what the check finds, not these rules; the field stays
-the same.
 
 **Why an entry needs a review** (`reviewReasons`, since 2026-12-22)
 
@@ -1104,7 +1096,7 @@ are evened out. Nothing else is cut off or joined, so signs, comparison
 signs (`<`, `>`, `≤`, `≥`), decimal places and marks count: `.5` ≠ `5`,
 `1 2` ≠ `12`, `<0,5` ≠ `0,5`, `-1` ≠ `1`, `!` ≠ no mark. In a unit the case
 of the volume after `/` does not count, that of the numerator does (as for
-series, [3.32](#332-values-over-time-proposal-statistics-g-2026-12-09)):
+series, [3.32](#332-values-over-time)):
 `mg/dL` = `mg/dl`, but `G/l` ≠ `g/l`. A value without any digit
 (`negativ` = `Negativ`) does not depend on case. A field OCR did not find
 but both models read the same becomes `confirmed` with `source: model`. A
@@ -1189,7 +1181,7 @@ timeline can show a date from the import day with the time of the import
 }
 ```
 
-(Proposal, background uploads) The short form also carries `status`,
+Since 2026-12-03 the short form also carries `status`,
 `error`, `needsReview` and `reviewedAt` (section above), and `fileName`
 (as `file.fileName`), so the app can name an entry that has no type yet.
 `GET /entries` returns entries that are not `ready` only on request
@@ -1247,9 +1239,9 @@ timeline can show a date from the import day with the time of the import
 | `DELETE` | `/api/v1/routines/{id}/logs/{logId}` | (since 2026-11-23) Delete a log |
 | `POST` | `/api/v1/entries/{id}/routine-suggestions/{suggestionId}/confirm` | (proposal, stage 2) Confirm a routine suggestion; creates a log |
 | `DELETE` | `/api/v1/entries/{id}/routine-suggestions/{suggestionId}` | (proposal, stage 2) Reject a routine suggestion |
-| `POST` | `/api/v1/entries/{id}/retry` | (proposal, background uploads) Read a failed entry again |
-| `PUT` | `/api/v1/entries/{id}/review` | (proposal, background uploads) Mark an entry as checked by the user |
-| `GET` | `/api/v1/series` | (proposal, statistics G) Lab values over time, grouped into series |
+| `POST` | `/api/v1/entries/{id}/retry` | (since 2026-12-03) Read a failed entry again |
+| `PUT` | `/api/v1/entries/{id}/review` | (since 2026-12-03) Mark an entry as checked by the user |
+| `GET` | `/api/v1/series` | (since 2026-12-10) Lab values over time, grouped into series |
 
 ### 3.1 Upload and extract a file or text
 
@@ -1265,7 +1257,7 @@ Content-Type: multipart/form-data; boundary=----lifelog
 | `file` | Exactly one file. Either `file` or `text`, not both. |
 | `text` | Document content as text (UTF-8), e.g. from a text field in the app. Either `file` or `text`, not both. |
 | `module` | Optional, default `health`. See [modules](#modules). |
-| `mode` | (proposal, background uploads) Optional. `wait` (default): synchronous as described here. `background`: the backend answers at once with `202 Accepted` and reads the document afterwards, see [in the background](#in-the-background-proposal-background-uploads). |
+| `mode` | (since 2026-12-03) Optional. `wait` (default): synchronous as described here. `background`: the backend answers at once with `202 Accepted` and reads the document afterwards, see [in the background](#in-the-background). |
 
 For `file`:
 
@@ -1379,8 +1371,8 @@ them; a suggestion never fails the upload. See
 
 If a step fails, the backend stores nothing. No half entry is left behind.
 Exception: if reading the original fails, the upload still succeeds and
-the entry gets `"status": "unchecked"` with a `reason`. The verification
-never causes an error code.
+the entry gets `verification.status` `unchecked` with a `reason`. The
+verification never causes an error code.
 
 The call is **synchronous** and normally takes up to about 60 seconds, with
 a second reading model up to about 85 seconds. The app shows a loading
@@ -1390,7 +1382,7 @@ models (since 2026-12-17), counted from when the form has been received.
 The first model has 50 seconds; then it counts as unavailable: the answer
 is `503 MODEL_UNAVAILABLE`, and the upload is given back. With a second
 reading model (see "Second reading model" under
-[processing status and review](#processing-status-and-review-proposal-background-uploads))
+[processing status and review](#processing-status-and-review))
 that model stands in first; still reading after 60 seconds, it is canceled
 too, with the same answer. A cross-check still reading after 80 seconds is
 canceled and left out, and the entry then needs a review. The limits cancel
@@ -1398,13 +1390,12 @@ a call that is still running; an answer that has arrived completely by then
 may still be decoded and kept. They bound the reading, not the whole
 request: the upload then normally ends within about 85 seconds of receiving
 the form if the database answers quickly. In the background a long document
-has more time, see [below](#in-the-background-proposal-background-uploads).
+has more time, see [below](#in-the-background).
 Sending the form may take up to 5 minutes (since 2026-12-17, otherwise
 `503 UPLOAD_TIMEOUT`); every other request must arrive within 60 seconds.
 For a file the app counts its timeout from the end of sending; for a text
-it covers sending and reading. (Proposal, background uploads: with
-`mode=background` it answers at once, see
-[below](#in-the-background-proposal-background-uploads).)
+it covers sending and reading. With `mode=background` the backend answers
+at once, see [below](#in-the-background).
 
 **Response `201 Created`**
 
@@ -1477,7 +1468,7 @@ If the original could not be read, `verification` looks like this:
 |---|---|---|
 | 400 | `FILE_MISSING` | Neither `file` nor `text`, or the content is empty or only whitespace |
 | 400 | `INVALID_REQUEST` | `file` and `text` together, more than one file or more than one `text` field, `text` not valid UTF-8 (`details.field`: `text`), or unknown `module` (`details.field`, `details.value`) |
-| 409 | `DUPLICATE` | The same user already has a file with the same content, or has imported the same text on the same day (step 2). `details.entryId` names the existing entry. (Proposal, background uploads) `details.status` names its status; a `processing` or `failed` entry counts as uploaded too. |
+| 409 | `DUPLICATE` | The same user already has a file with the same content, or has imported the same text on the same day (step 2). `details.entryId` names the existing entry. (Since 2026-12-03) `details.status` names its status; a `processing` or `failed` entry counts as uploaded too. |
 | 413 | `FILE_TOO_LARGE` | File over 10 MB or text over 100,000 characters (then `details.maxChars`: `100000`) |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Not JPEG, PNG, HEIC, WebP or PDF |
 | 422 | `UNREADABLE` | No document recognizable, e.g. blurry photo (only for `file`) |
@@ -1487,8 +1478,8 @@ If the original could not be read, `verification` looks like this:
 | 503 | `UPLOAD_TIMEOUT` | (since 2026-12-17) The form did not arrive completely within 5 minutes. Nothing is stored or counted; send it again. `message`: „Die Übertragung hat zu lange gedauert. Bitte noch einmal versuchen.“ |
 | 500 | `INTERNAL_ERROR` | e.g. database unreachable |
 
-`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
-[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+`details.reason` for `INVALID_REQUEST` (since 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors)).
 More than one file, more than one `text` field, and `file` and `text`
 together have no `field` and therefore no `reason`.
 
@@ -1513,7 +1504,7 @@ the existing entry:
 }
 ```
 
-#### In the background (proposal, background uploads)
+#### In the background
 
 With the form field `mode=background` the app sends several files one
 after another, each in its own request, without waiting for the reading.
@@ -1523,7 +1514,7 @@ This also works for `text`.
    daily limit (`429`).
 2. The backend stores the original file and the entry with
    `status: processing` (the fields as in
-   [processing status and review](#processing-status-and-review-proposal-background-uploads))
+   [processing status and review](#processing-status-and-review))
    and answers `202 Accepted`. One request thus takes about as long as the
    transfer of the file.
 3. A single worker in the backend reads the accepted entries one after
@@ -1649,7 +1640,7 @@ GET /api/v1/entries?module=health&sort=documentDate&order=desc
 | `module` | see [modules](#modules) | `health` |
 | `sort` | `documentDate`, `importedAt` | `documentDate` |
 | `order` | `desc`, `asc` | `desc` |
-| `status` | (proposal, background uploads) `ready`, `all` | `ready` |
+| `status` | (since 2026-12-03) `ready`, `all` | `ready` |
 
 All parameters are optional. The list only contains the user's own entries
 of the chosen module, never those of other users (see
@@ -1709,7 +1700,7 @@ No entries: `200 OK` with `"entries": []` and `"count": 0`.
 The prototype has no pagination. The list always contains all entries of
 the module.
 
-(Proposal, background uploads) Without `status`, or with `status=ready`,
+Since 2026-12-03: without `status`, or with `status=ready`,
 the list only contains entries with status `ready`, as before; an older app
 never sees an entry without `type`. With `status=all` it also contains the
 entries that are `processing` or `failed`. These come **first**, regardless
@@ -1721,7 +1712,7 @@ entry needs the user. `count` counts all entries in the list.
 
 | HTTP | Code | Note |
 |---|---|---|
-| 400 | `INVALID_PARAMETER` | e.g. `sort=issuer` or an unknown `module`; (proposal, background uploads) an unknown `status` |
+| 400 | `INVALID_PARAMETER` | e.g. `sort=issuer`, an unknown `module` or an unknown `status` |
 | 500 | `INTERNAL_ERROR` | |
 
 ```json
@@ -1747,9 +1738,9 @@ No body. `{id}` is the ID of the entry.
 **Response `200 OK`**
 
 The full entry including `fullText` and `corrections`, exactly like the
-example in [section 2](#full-entry). (Proposal, background uploads) In every
+example in [section 2](#full-entry), in every
 status; while `processing` or `failed` in the form shown in
-[3.1](#in-the-background-proposal-background-uploads).
+[3.1](#in-the-background).
 
 **Errors**
 
@@ -1769,8 +1760,8 @@ The app uses this to show the original next to the recognized values. This
 makes it possible to check whether the vision LLM read correctly.
 
 The file is only returned if the entry belongs to the user; the backend
-also checks the owner stored with the file itself. (Proposal, background
-uploads) In every status: the file is stored before it is read.
+also checks the owner stored with the file itself. This works in every
+status of the entry: the file is stored before it is read.
 
 **Response `200 OK`**
 
@@ -1880,7 +1871,7 @@ stays `unchecked`.
 **Response `200 OK`**
 
 The updated full entry as it is stored, with what another request stored in
-the meantime, e.g. a review ([3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads);
+the meantime, e.g. a review ([3.31](#331-mark-an-entry-as-reviewed);
 "Concurrent corrections" in section 4). Excerpt for the example above:
 
 ```json
@@ -1928,19 +1919,19 @@ the meantime, e.g. a review ([3.31](#331-mark-an-entry-as-reviewed-proposal-back
 | HTTP | Code | Note |
 |---|---|---|
 | 400 | `INVALID_ID` | |
-| 400 | `INVALID_REQUEST` | e.g. `"documentDate": "15.10.2026"`, unknown field, unknown `type`, wrong JSON type, `null` for `type` or `value`, empty `value`, fact without `id`, duplicate fact `id`, fact without change, empty body. `details.field` names the field (e.g. `facts.f2.value`), `details.value` the rejected value, for fact errors without a field `details.factId` the ID. (Proposal, i18n, 2026-12-04) A duplicate fact `id` and a fact without change also get `details.field`: `facts` (next to `details.factId`), and every error with `details.field` gets `details.reason` (table below). |
+| 400 | `INVALID_REQUEST` | e.g. `"documentDate": "15.10.2026"`, unknown field, unknown `type`, wrong JSON type, `null` for `type` or `value`, empty `value`, fact without `id`, duplicate fact `id`, fact without change, empty body. `details.field` names the field (e.g. `facts.f2.value`), `details.value` the rejected value, for fact errors without a field `details.factId` the ID. (Since 2026-12-04) A duplicate fact `id` and a fact without change also get `details.field`: `facts` (next to `details.factId`), and every error with `details.field` gets `details.reason` (table below). |
 | 400 | `FIELD_NOT_CORRECTABLE` | e.g. `fullText`, `module`, `importedAt`, `file`, `facts.<id>.name`. `details.field` names the field. |
 | 404 | `ENTRY_NOT_FOUND` | No entry with this ID, or it belongs to another user; nothing is changed |
 | 404 | `FACT_NOT_FOUND` | `details.factId` names the unknown ID |
-| 409 | `ENTRY_NOT_READY` | (proposal, background uploads) The entry is `processing` or `failed`; `details.status`. Nothing is changed. |
+| 409 | `ENTRY_NOT_READY` | (since 2026-12-03) The entry is `processing` or `failed`; `details.status`. Nothing is changed. |
 | 500 | `INTERNAL_ERROR` | |
 
 If a date has the right format but does not exist (`"2026-02-31"`), the
 message is „Das Dokumentdatum ist kein gültiges Kalenderdatum.“ If a request
 contains several errors, the backend reports only one of them.
 
-`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
-[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+`details.reason` for `INVALID_REQUEST` (since 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors)).
 The body not being a JSON object and an empty body have no `field` and no
 `reason`. `FIELD_NOT_CORRECTABLE` is a code of its own and has no `reason`.
 
@@ -2014,7 +2005,7 @@ Content-Type: application/json
 7. Otherwise the language model gets the question and only these chunks. It
    answers only from these chunks and sets references like `[1]`. If the
    chunks do not answer the question, it answers with the fixed sentence.
-   (Proposal, i18n, 2026-12-04) The model answers in the language of the
+   Since 2026-12-09 the model answers in the language of the
    request ([language of a request](#language-of-a-request)); quotes from
    the documents stay as they are written there. The model's own wording
    of "nothing found" does not matter: step 8 decides by the references,
@@ -2045,7 +2036,7 @@ every one of them is referenced in the text.
 
 The answer is based on `fullText`. Corrections to `facts` do not change it.
 
-(Proposal, background uploads) Only entries with status `ready` are
+Since 2026-12-03 only entries with status `ready` are
 sources. The chunks of an entry that is still being read can exist a moment
 before it becomes `ready` (and after a crash of the backend until the next
 attempt); the backend leaves out every chunk whose entry is not `ready`. A
@@ -2074,7 +2065,7 @@ failed.
 
 | Field | Type | Note |
 |---|---|---|
-| `answer` | String | Answer text in the language of the request ([language of a request](#language-of-a-request); proposal, i18n, 2026-12-04; German until the backend evaluates the header). References `[n]` point to `sources[].number`. |
+| `answer` | String | Answer text in the language of the request ([language of a request](#language-of-a-request)). References `[n]` point to `sources[].number`. |
 | `found` | Boolean | `false` if no matching chunk was found |
 | `sources` | List | Chunks used. The app opens the entry via `entryId`. |
 | `sources[].module` | String | Module of the entry. A `type` is only unique together with the module (e.g. `prescription`). |
@@ -2096,17 +2087,17 @@ always literally:
 }
 ```
 
-(Proposal, i18n, 2026-12-04) The app decides by `found`, never by the text
-of `answer`. With `found: false` it may show its own sentence in the
-language of the app instead of `answer`. `answer` is the fixed sentence in
-the language of the request; without the header it is the German sentence
-above, with `en` "I can't find anything about that in your documents."
+The app decides by `found`, never by the text of `answer`. With
+`found: false` it shows its own sentence in the language of the app instead
+of `answer`. `answer` is the fixed sentence in the language of the request
+(since 2026-12-09); without the header it is the German sentence above, with
+`en` "I can't find anything about that in your documents."
 
 **Errors**
 
 | HTTP | Code | Note |
 |---|---|---|
-| 400 | `INVALID_REQUEST` | Body is not valid JSON, unknown field, or unknown `module` (`details.field`, `details.value`). (Proposal, i18n, 2026-12-04) Unknown `module`: `details.reason`: `unknown_value`; the other cases have no `field` and no `reason`. |
+| 400 | `INVALID_REQUEST` | Body is not valid JSON, unknown field, or unknown `module` (`details.field`, `details.value`). (Since 2026-12-04) Unknown `module`: `details.reason`: `unknown_value`; the other cases have no `field` and no `reason`. |
 | 400 | `QUESTION_MISSING` | Field missing, empty or only whitespace |
 | 400 | `QUESTION_TOO_LONG` | Over 500 characters |
 | 429 | `LIMIT_REACHED` | Daily limit reached, `details.limit`: `questions` (see [daily limits](#daily-limits)) |
@@ -2146,7 +2137,7 @@ deleting has started, it still runs to completion.
 Afterwards the same file can be uploaded again, because its hash is no
 longer stored.
 
-(Proposal, background uploads) Deleting works in every status. If the
+Since 2026-12-03 deleting works in every status. If the
 entry is `processing`, the worker still finishes reading it (a running
 model call is not stopped), but stores nothing: its final update finds no
 entry, and it removes whatever it had already stored, also when the
@@ -2269,7 +2260,7 @@ Limits:
   0.5 seconds count as "no speech".
 - Recommended for the app: package `record` with `AudioEncoder.aacLc`
   (M4A), mono, 16 kHz, about 32 kbit/s. A minute is then about 240 KB.
-- Language (proposal, i18n, 2026-12-04): a hint taken from
+- Language (since 2026-12-09): a hint taken from
   `Accept-Language` ([language of a request](#language-of-a-request);
   without the header `de`). With Gemini it is a hint in the prompt. With
   Whisper only `de` is passed as the parameter `language`; for any other
@@ -2299,7 +2290,7 @@ least 130 seconds and shows a loading indicator.
 |---|---|---|
 | `text` | String | Recognized text, never empty (no speech → `422 NO_SPEECH`). Sentences separated by a space; how numbers and units are written ("400 Milligramm" or "400 mg") depends on the model. |
 | `durationSeconds` | Number | Length of the recording in seconds, one decimal |
-| `language` | String | The language hint used, as a base language (e.g. `de`, `en`); not detected from the recording. (Proposal, i18n, 2026-12-04; from `Accept-Language`, without the header `de`.) |
+| `language` | String | The language hint used, as a base language (e.g. `de`, `en`); not detected from the recording. From `Accept-Language` (since 2026-12-09), without the header `de`. |
 | `engine` | String | Program and model, for display and support |
 
 **Errors**
@@ -2307,7 +2298,7 @@ least 130 seconds and shows a loading indicator.
 | HTTP | Code | Note | `message` |
 |---|---|---|---|
 | 400 | `FILE_MISSING` | No field `audio`, or it is empty | Bitte eine Aufnahme mitschicken. |
-| 400 | `INVALID_REQUEST` | More than one `audio` field (`details.field`: `audio`; proposal, i18n, 2026-12-04: `details.reason`: `too_many`, `details.max`: `1`) | Bitte genau eine Aufnahme mitschicken. |
+| 400 | `INVALID_REQUEST` | More than one `audio` field (`details.field`: `audio`; since 2026-12-04 `details.reason`: `too_many`, `details.max`: `1`) | Bitte genau eine Aufnahme mitschicken. |
 | 413 | `FILE_TOO_LARGE` | Over 10 MB | Die Aufnahme ist größer als 10 MB. |
 | 413 | `AUDIO_TOO_LONG` | Over 5 minutes; `details.maxSeconds`: `300` | Die Aufnahme ist länger als 5 Minuten. Bitte kürzer sprechen oder aufteilen. |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Not one of the formats above | Dieses Audioformat wird nicht unterstützt. Erlaubt sind M4A, 3GP, AMR, WAV, OGG, WebM, MP3 und FLAC. |
@@ -2558,8 +2549,8 @@ The user as in [3.12](#312-get-the-logged-in-user), with the stored
 | 400 | `INVALID_REQUEST` | Body is not a JSON object, or has an unknown field (`details.field` names it) | Unbekanntes Feld: username. |
 | 500 | `INTERNAL_ERROR` | | |
 
-`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
-[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)),
+`details.reason` for `INVALID_REQUEST` (since 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors)),
 also for `timeZone` (below). A body that is not a JSON object and `{}`
 have no `field` and no `reason`.
 
@@ -2694,15 +2685,15 @@ No body.
 |---|---|---|---|
 | 400 | `INVALID_REQUEST` | Body is not a JSON object, or has an unknown field; a field missing or not a string | Bitte das bisherige und das neue Passwort schicken. |
 | 400 | `WRONG_PASSWORD` | `currentPassword` is wrong; counts as a failed attempt. Deliberately `400` and not `401`: the token is still valid, and the app must not log out. (Since 2026-12-22) Also if the password was replaced in the meantime (step 4): this does not count, but the token can have ended; then the next request that needs a login answers `401`. It stays valid if it also made the change that won (the app sent it twice). | Das bisherige Passwort stimmt nicht. |
-| 400 | `WEAK_PASSWORD` | `newPassword` has fewer than 10 characters (proposal, i18n: `details.reason`: `too_short`, `details.min`: `10`) | Das neue Passwort muss mindestens 10 Zeichen lang sein. |
-| 400 | `WEAK_PASSWORD` | `newPassword` has more than 72 bytes (proposal, i18n: `details.reason`: `too_long`, `details.max`: `72`) | Das neue Passwort ist zu lang. Erlaubt sind höchstens 72 Byte, Umlaute zählen doppelt. |
-| 400 | `WEAK_PASSWORD` | `newPassword` equals `currentPassword` (proposal, i18n: `details.reason`: `no_change`) | Das neue Passwort muss sich vom bisherigen unterscheiden. |
+| 400 | `WEAK_PASSWORD` | `newPassword` has fewer than 10 characters (since 2026-12-04 `details.reason`: `too_short`, `details.min`: `10`) | Das neue Passwort muss mindestens 10 Zeichen lang sein. |
+| 400 | `WEAK_PASSWORD` | `newPassword` has more than 72 bytes (since 2026-12-04 `details.reason`: `too_long`, `details.max`: `72`) | Das neue Passwort ist zu lang. Erlaubt sind höchstens 72 Byte, Umlaute zählen doppelt. |
+| 400 | `WEAK_PASSWORD` | `newPassword` equals `currentPassword` (since 2026-12-04 `details.reason`: `no_change`) | Das neue Passwort muss sich vom bisherigen unterscheiden. |
 | 429 | `TOO_MANY_ATTEMPTS` | Too many failed attempts, as in [3.10](#310-log-in). Header `Retry-After`, `details.retryAfterSeconds` | Zu viele Fehlversuche. Bitte versuche es in einigen Minuten erneut. |
 | 500 | `INTERNAL_ERROR` | | |
 
-(Proposal, i18n, 2026-12-04.) `WEAK_PASSWORD` gets `details.field`:
+Since 2026-12-04 `WEAK_PASSWORD` has `details.field`:
 `newPassword` and `details.reason` (see
-[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)),
+[reasons for field errors](#reasons-for-field-errors)),
 taken directly from the backend's password problem: too short →
 `too_short` (`details.min`: `10`, characters), too long → `too_long`
 (`details.max`: `72`, bytes), unchanged → `no_change`. The
@@ -2758,8 +2749,8 @@ show `consentVersion` from then on.
 | 400 | `INVALID_REQUEST` | Body is not a JSON object, or has an unknown field (`details.field` names it) | Unbekanntes Feld: … |
 | 500 | `INTERNAL_ERROR` | | |
 
-`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
-[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+`details.reason` for `INVALID_REQUEST` (since 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors)).
 A body that is not a JSON object has no `field` and no `reason`, as for
 every other endpoint (decided 2026-12-04; before, it was answered like a
 missing `version`).
@@ -2774,9 +2765,8 @@ missing `version`).
 
 ### 3.16 Routines: overview and data model
 
-> **Stage 1 implemented in the backend on 2026-11-23** (Dylan, with
-> Dogan's approval of the proposal; Dogan reviews the code). The app
-> follows. Wish of Prof. Pree of 2026-11-16
+> **Stage 1 implemented**, in the backend on 2026-11-23, in the app on
+> 2026-11-27. Wish of Prof. Pree of 2026-11-16
 > ([meeting](meetings/2026-11-16.md)), concept by Dylan, agreed in the team
 > on 2026-11-23. Open questions: [section 4](#open-questions-on-routines-2026-11-23).
 >
@@ -3029,12 +3019,12 @@ were logged without an occurrence: they count in `amountDone` of the week
 | `due` | Occurrences of the range, including those later today, without paused ones (unless they have a log). „heute 1 von 2“ is `done` of `due`. |
 | `amountDone` | Sum of `amount` of all `done` logs of the range, **also of logs without an occurrence**. A log counts for the day of its occurrence; a log without one (or whose occurrence no longer exists) for the day of its `takenAt`. A `done` log without `amount` counts with the routine's current `amount`. `null` if the routine has no `amount`. |
 | `amountTarget` | `amount` × `due`; `null` if the routine has no `amount` |
+| `day`, `days` | Only in `period`: day of the period (1 = `startDate`; 0 before the start; `days` after the end) and the number of days. „Tag 6 von 14“. |
 
 `amountDone` and `amountTarget` are rounded to 6 decimal places, so
 3 × 0.1 gives `0.3` and not `0.30000000000000004`. An `amount` on a log of
 a routine without `amount` is stored, but counts nowhere (both sums stay
 `null`).
-| `day`, `days` | Only in `period`: day of the period (1 = `startDate`; 0 before the start; `days` after the end) and the number of days. „Tag 6 von 14“. |
 
 Logs without an occurrence count for the amount, but not for `done` and
 `due`.
@@ -3433,8 +3423,8 @@ unknown field, `frequency`, fields of another frequency, `interval`, then
 more than 24 times before their format), `startDate`, `endDate`, `alarm`,
 `endDate` before `startDate`.
 
-`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
-[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04));
+`details.reason` for `INVALID_REQUEST` (since 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors));
 also for 3.20. A body that is not a JSON object has no `field` and no
 `reason`. `value` as described above.
 
@@ -3572,7 +3562,7 @@ again.
 `message` for `INVALID_REQUEST`, in addition to 3.18 (`null` for `name`,
 `schedule`, `startDate` or `alarm` gives the message of that field):
 
-| Case | `details.field` | `message` | `reason` (proposal, i18n, 2026-12-04) |
+| Case | `details.field` | `message` | `reason` (since 2026-12-04) |
 |---|---|---|---|
 | Body not a JSON object | – | Bitte die Änderung als JSON-Objekt schicken. | – |
 | Empty body `{}` | – | Bitte mindestens ein Feld zum Ändern schicken. | – |
@@ -3655,8 +3645,8 @@ of its own.
 | 409 | `ROUTINE_LIMIT_REACHED` | `details.limit`: `pauses`, `details.max`: `100` | Diese Routine wurde schon zu oft pausiert. |
 | 500 | `INTERNAL_ERROR` | | |
 
-`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
-[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+`details.reason` for `INVALID_REQUEST` (since 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors)).
 A body that is not a JSON object has no `field` and no `reason`.
 
 | `details.field` | Case | `reason` | Other `details` |
@@ -3936,8 +3926,8 @@ for a single log and therefore no `Location` header.
 | 409 | `ROUTINE_LIMIT_REACHED` | `details.limit`: `logs`, `details.max`: `100` | Für heute sind bei dieser Routine keine weiteren Einträge möglich. |
 | 500 | `INTERNAL_ERROR` | | |
 
-`details.reason` for `INVALID_REQUEST` (proposal, i18n, 2026-12-04; see
-[reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
+`details.reason` for `INVALID_REQUEST` (since 2026-12-04; see
+[reasons for field errors](#reasons-for-field-errors)).
 The same applies to 3.28. A body that is not a JSON object has no `field`
 and no `reason`.
 
@@ -4083,7 +4073,7 @@ No body. Removes the suggestion from the entry; nothing else changes.
 | 404 | `ROUTINE_SUGGESTION_NOT_FOUND` | Also when rejecting it a second time; `details.suggestionId` |
 | 500 | `INTERNAL_ERROR` | |
 
-### 3.30 Read a failed entry again (proposal, background uploads)
+### 3.30 Read a failed entry again
 
 ```http
 POST /api/v1/entries/6750a1b2c3d4e5f6a7b8c9d0/retry
@@ -4103,7 +4093,7 @@ No body. For an entry with status `failed`, e.g. after
    same.
 
 **Response `202 Accepted`:** the full entry in its `processing` form, as in
-[3.1](#in-the-background-proposal-background-uploads).
+[3.1](#in-the-background).
 
 **Errors**
 
@@ -4115,7 +4105,7 @@ No body. For an entry with status `failed`, e.g. after
 | 429 | `LIMIT_REACHED` | Daily limit reached, `details.limit`: `uploads` |
 | 500 | `INTERNAL_ERROR` | |
 
-### 3.31 Mark an entry as reviewed (proposal, background uploads)
+### 3.31 Mark an entry as reviewed
 
 ```http
 PUT /api/v1/entries/6727a1f3c2b4e5d6f7a8b9c0/review
@@ -4144,7 +4134,7 @@ the meantime is in it.
 | 409 | `ENTRY_NOT_READY` | The entry is `processing` or `failed`; `details.status` |
 | 500 | `INTERNAL_ERROR` | |
 
-### 3.32 Values over time (proposal, statistics G, 2026-12-09)
+### 3.32 Values over time
 
 ```http
 GET /api/v1/series?module=health
@@ -4170,9 +4160,9 @@ builds the series from the entries on every request.
   no lab value.
 - Only values the app may show as checked: the field is `confirmed` or
   `corrected_confirmed` in [`verification`](#verification), or the user
-  marked the entry as reviewed (`reviewedAt` set, [3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)).
+  marked the entry as reviewed (`reviewedAt` set, [3.31](#331-mark-an-entry-as-reviewed)).
   `confirmed` includes a value two models read the same (`source: model`,
-  "Second reading model" under [processing status and review](#processing-status-and-review-proposal-background-uploads));
+  "Second reading model" under [processing status and review](#processing-status-and-review));
   decided so for the test weeks (2026-12-16).
   An unconfirmed value of an entry that was not reviewed is left out, and
   so is a `confirmed` one that the second model read differently
@@ -4320,7 +4310,7 @@ in its language.
 | 400 | `INVALID_PARAMETER` | Unknown `module`; `details.parameter`, `details.value` (as in [3.2](#32-list-entries-for-the-timeline)) |
 | 500 | `INTERNAL_ERROR` | |
 
-**Not part of this proposal (later)**
+**Not built (later)**
 
 - Questions about the series („Wann wurde mein Blutdruck schlechter?“):
   the model would get the numbers; relations only, never causes.
@@ -4366,8 +4356,8 @@ Planned behaviour:
   ([daily limits](#daily-limits)) and the consent ([3.15](#315-record-the-consent)).
   Still open: limits per month, and a way for users to see how much of
   their daily limit is left.
-- **Asynchronous upload:** proposal of 2026-12-02, see
-  [in the background](#in-the-background-proposal-background-uploads) and
+- **Asynchronous upload:** done on 2026-12-03, see
+  [in the background](#in-the-background). What is still open:
   [open questions on background uploads](#open-questions-on-background-uploads-2026-12-02).
 - **Pagination** of the timeline once there are many entries.
 - **Adding and deleting facts**, in case the vision LLM misses a value.
@@ -4524,15 +4514,14 @@ same way with `start`/`end` in `fullText`.
   slower; the quantized model `ggml-large-v3-turbo-q5_0.bin` is an option
   (backend/README.md), not measured yet.
 
-### Language and translation (proposal, i18n, 2026-12-04)
+### Language and translation
 
-Collected with the proposal for a multilingual app
+Collected on 2026-12-04 with the multilingual app
 ([language of a request](#language-of-a-request)).
 
-1. **Backend evaluates `Accept-Language`** (Dogan, no date yet): language
+1. **Backend evaluates `Accept-Language`:** done on 2026-12-09: language
    of the answer and fixed sentence in 3.6, type names in the answer
    prompt, language hint for the transcription (Gemini and Whisper, 3.9).
-   Until then the app sends the header and everything stays German.
 2. **`message` in English later:** once no APK without i18n is in use any
    more, `message` can become an English text for developers (logs,
    support). Until then it stays German, because older APKs show it
@@ -4543,15 +4532,13 @@ Collected with the proposal for a multilingual app
    `deu`); for English documents `deu+eng` would be needed. Measure with
    `cmd/ocrcheck` whether `deu+eng` reads German documents as well as
    `deu` before changing the default.
-4. **`details.reason` in the backend:** a PR of its own (Dylan builds it,
-   Dogan reviews; see
-   [reasons for field errors](#reasons-for-field-errors-proposal-i18n-2026-12-04)).
-   Until then the app falls back to one text per field or per `code`.
+4. **`details.reason` in the backend:** done on 2026-12-04, see
+   [reasons for field errors](#reasons-for-field-errors).
 5. **`details.reason` for `INVALID_PARAMETER`:** query parameters
    (`details.parameter`) could later use the same list: `invalid_format`
    (date), `unknown_value` (`module`, `sort`, `order`, `status`),
    `before_start` (`to` before `from`), `out_of_range` with `details.max`
-   `31` or `366` (range too long). Not part of the proposal yet.
+   `31` or `366` (range too long). Not built.
 
 ### Open questions on routines (2026-11-23)
 
@@ -4611,33 +4598,36 @@ as decided.
 
 ### Open questions on background uploads (2026-12-02)
 
-Collected with the proposal
-([processing status and review](#processing-status-and-review-proposal-background-uploads),
-3.1, 3.2, 3.30, 3.31).
+Collected with the proposal of 2026-12-02
+([processing status and review](#processing-status-and-review),
+3.1, 3.2, 3.30, 3.31). Built since 2026-12-03; the questions below stay open
+unless marked as decided.
 
-1. **Who builds what:** **Decided 2026-12-02:** Dylan builds backend and
+1. **Who builds what:** **decided 2026-12-02:** Dylan builds backend and
    app, Dogan reviews.
-2. **Try again by itself:** after `MODEL_UNAVAILABLE` (Gemini overloaded),
-   should the worker try once more after a few minutes before the entry
-   turns red? During an outage, 50 uploads would otherwise all fail.
+2. **Try again by itself:** **decided 2026-12-03:** yes. After
+   `MODEL_UNAVAILABLE` the worker tries again after 2, 10 and 30 minutes
+   before the entry turns red (`service.ModelWaitDelays`,
+   [3.1](#in-the-background), step 4).
 3. **More than one worker:** Gemini (paid tier) would allow it; OCR needs
    the CPU (4 vCPU on the server). Measure first.
 4. **Order between users:** 100 files of one user delay the single upload
    of another by up to an hour. Take turns per user instead of one queue?
-5. **Limits for questions and transcriptions:** keep 60 and 30, or also
-   `0` (off)?
+5. **Limits for questions and transcriptions:** the defaults stay 60 and
+   30; a server can switch them off with `0`.
 6. **Storage:** 100 photos of 3 MB are 300 MB, more than half of Atlas M0
-   (0.5 GB). Measure the current use (plan item K) before the APK of
-   2026-12-08; move the originals to the server disk afterwards.
-7. **Review rules:** a file with `total` 0 needs a review, a text import
-   with `total` 0 does not. A correction does not count as a review. A
-   digital PDF (`pdf_text`) needs a review until the check requires every
-   value in the row of its name (plan item F, Dogan; Dylan 2026-12-02), so
-   until then every file needs a review. Agreed?
-8. **Notification when done:** not in the APK of 2026-12-08; the app shows
-   the result the next time it is opened.
-9. **Handwriting:** cannot be detected. A photo always needs a review
-   (rule 3), which covers it for now.
+   (0.5 GB). Since 2026-12-03 the backend can keep the originals encrypted
+   on the disk of the server instead (`FILES_DIR`,
+   [SERVER.md](SERVER.md#original-files-on-disk-planned-not-yet-switched-on)).
+7. **Review rules:** **decided 2026-12-03:** a file with `total` 0 needs a
+   review, a text import with `total` 0 does not. A correction does not
+   count as a review. A digital PDF (`pdf_text`) needs none if every value
+   was found in the row of its name (`nameRowRule`, rule 3 under
+   [processing status and review](#processing-status-and-review)).
+8. **Notification when done:** not built; the app shows the result the next
+   time it is opened.
+9. **Handwriting:** cannot be detected. A photo needs a review unless a
+   second model read every value the same (rule 3).
 
 ---
 
@@ -4657,7 +4647,7 @@ No field, code or path is new or different.
    two series. Before, two with the same name and unit were in one, and if
    both were from one report, both were left out.
 3. **Second reading model**
-   ([processing status and review](#processing-status-and-review-proposal-background-uploads)):
+   ([processing status and review](#processing-status-and-review)):
    a space after `<`, `>`, `≤` or `≥` is no difference any more. Before, a
    photo asked for a review (`read_differently`) if one model read `< 0,5`
    and the other `<0,5`.
@@ -4744,7 +4734,7 @@ change only when an entry is corrected or checked again.
 ### 2026-12-22: Why an entry needs a review
 
 1. **New field `reviewReasons`** in the full entry
-   ([section 2](#processing-status-and-review-proposal-background-uploads),
+   ([section 2](#processing-status-and-review),
    "Why an entry needs a review"): a list of `{ "reason", "field" }`, `[]`
    if `needsReview` is `false`. Before, a photo whose values were all found,
    but of which the second reading model read one differently, asked for a
@@ -4873,7 +4863,7 @@ value does not confirm a fact; other layouts can still let one through.
 No field, code or path is new or different. Stored verifications change
 only when an entry is corrected or checked again.
 
-### 2026-12-16: Second reading model, follow-ups (Dylan, to be agreed with Dogan)
+### 2026-12-16: Second reading model, follow-ups (Dylan)
 
 Follow-ups to 2026-12-12 in the backend. No change for the app: no field,
 code or path is new or different.
@@ -4900,7 +4890,7 @@ code or path is new or different.
    `corrected_unconfirmed` instead of keeping its old result (see
    [verification](#verification)).
 
-[3.32](#332-values-over-time-proposal-statistics-g-2026-12-09): a value two
+[3.32](#332-values-over-time): a value two
 models read the same (`confirmed`, `source: model`) counts as checked,
 decided so for the test weeks.
 
@@ -4920,17 +4910,25 @@ decided so for the test weeks.
   only the values found in the original, with the others in a line of their
   own and without `matchPercent`, which includes them.
 
-### 2026-12-09: Values over time (proposal, statistics G, Dogan, to be agreed with Dylan)
+### 2026-12-09: Values over time (Dogan; implemented 2026-12-10)
 
-- New [3.32](#332-values-over-time-proposal-statistics-g-2026-12-09):
+- New [3.32](#332-values-over-time):
   `GET /api/v1/series` groups the checked lab values of the user's
   documents into series for charts. Fixed list of synonyms, conversion only
   between prefixes of the same unit, each point with the reference range of
   its own document. No trend, no assessment.
 
-### 2026-12-04: Multilingual app (proposal, Dylan, to be agreed with Dogan)
+### 2026-12-09: The language of the app in the backend
 
-**Proposal** for a multilingual app. Additive: an older app sends no
+The backend evaluates `Accept-Language`
+([language of a request](#language-of-a-request)), as described in the entry
+of 2026-12-04: the answer to a question and the fixed sentence come in that
+language, and the transcription gets it as a hint. Without the header
+nothing changes.
+
+### 2026-12-04: Multilingual app (Dylan; reasons for field errors implemented the same day, the header on 2026-12-09)
+
+The contract for a multilingual app. Additive: an older app sends no
 `Accept-Language` and sees exactly what it sees today; it ignores the new
 keys in `details`.
 
@@ -4949,14 +4947,13 @@ keys in `details`.
    the language of the request (German without the header).
 4. **Transcription** ([3.9](#39-transcribe-a-recording)): language hint from
    `Accept-Language` (Gemini prompt, Whisper parameter `language`), never a
-   translation; `language` in the response is the hint used, until then
-   always `de`.
-5. **Open points** ([section 4](#language-and-translation-proposal-i18n-2026-12-04)):
-   evaluation in the backend, `message` in English later, language of the
-   documents (`TESSERACT_LANG`, `cmd/ocrcheck`), `details.reason` in the
-   backend and for `INVALID_PARAMETER`.
+   translation; `language` in the response is the hint used.
+5. **Open points** ([section 4](#language-and-translation)):
+   `message` in English later, language of the documents
+   (`TESSERACT_LANG`, `cmd/ocrcheck`), `details.reason` for
+   `INVALID_PARAMETER`.
 6. **Reasons for field errors**
-   ([section 1](#reasons-for-field-errors-proposal-i18n-2026-12-04)):
+   ([section 1](#reasons-for-field-errors)):
    `INVALID_REQUEST` with `details.field` gets `details.reason` from a
    closed list of 16 values, and `details.min`/`details.max` where there is
    a limit; the assignment is in the error tables of 3.1, 3.5, 3.6, 3.9,
@@ -4964,18 +4961,38 @@ keys in `details`.
    `details.field`: `newPassword` and `details.reason` (`too_short`,
    `too_long`, `no_change`). A duplicate fact `id` and a fact without
    change (3.5) also get `details.field`: `facts`. The app tolerates
-   unknown values. Built in the backend in a PR of its own.
+   unknown values.
 
-### 2026-12-02: Background uploads and review (proposal, Dylan, to be agreed with Dogan)
+### 2026-12-03: The lab's mark, the row of the name, waiting for a model
 
-**Proposal** for plan item E (meeting of 2026-11-30). Additive: an older
-app sends no `mode` and no `status`, and sees exactly what it sees today.
+1. **New optional fields of a fact** ([`facts`](#fields)): `flag`, the lab's
+   own mark as printed, and `reference`, the reference range as printed.
+   Never computed. An app that does not know them ignores them.
+2. **Facts in a file** ([verification](#verification), rule 4): a value
+   confirms a fact only as the first result after its name in the row of
+   the name. Before, a value with a unit could stand anywhere in the
+   document, as long as the unit followed within the next words. A digital
+   PDF whose every value was found this way needs
+   no review any more; one checked before keeps `needsReview: true` until it
+   is checked again.
+3. **A model that is unavailable** ([3.1](#in-the-background), step 4): an
+   entry read in the background waits and is tried again after 2, 10 and 30
+   minutes before it becomes `failed`.
+4. **What the app shows** ([processing status and review](#processing-status-and-review)):
+   the size of the status symbols is a setting, and „In Ordnung“ is a small
+   muted check.
 
-1. **Upload in the background** ([3.1](#in-the-background-proposal-background-uploads)):
+### 2026-12-02: Background uploads and review (Dylan; implemented 2026-12-03)
+
+From the [meeting of 2026-11-30](meetings/2026-11-30.md) (plan item E).
+Additive: an older app sends no `mode` and no `status`, and sees exactly
+what it saw before.
+
+1. **Upload in the background** ([3.1](#in-the-background)):
    form field `mode=background`; `202 Accepted` with the entry in status
    `processing`; one worker reads one entry after another; restart and
    failure rules.
-2. **Entry** ([section 2](#processing-status-and-review-proposal-background-uploads)):
+2. **Entry** ([section 2](#processing-status-and-review)):
    new fields `status` (`processing`, `ready`, `failed`), `error`,
    `needsReview`, `reviewedAt`, in the full entry and the short form; the
    short form also gets `fileName`. `type` is `null` until the entry is
@@ -4984,9 +5001,9 @@ app sends no `mode` and no `status`, and sees exactly what it sees today.
    `status` (`ready`, `all`); entries that are not `ready` only with
    `status=all`, first in the list.
 4. **New endpoints:** read a failed entry again
-   ([3.30](#330-read-a-failed-entry-again-proposal-background-uploads)),
+   ([3.30](#330-read-a-failed-entry-again)),
    mark an entry as reviewed
-   ([3.31](#331-mark-an-entry-as-reviewed-proposal-background-uploads)).
+   ([3.31](#331-mark-an-entry-as-reviewed)).
 5. **Existing endpoints:** correcting answers `409 ENTRY_NOT_READY` while an
    entry is not `ready` (3.5); questions only find `ready` entries (3.6);
    deleting works in every status, and the worker then stores nothing (3.7); the original
@@ -4994,7 +5011,7 @@ app sends no `mode` and no `status`, and sees exactly what it sees today.
 6. **New error codes** `409 ENTRY_NOT_READY` and `409 ENTRY_NOT_FAILED`; new
    `details.status`, also for `409 DUPLICATE`.
 7. **Daily limits:** `0` switches a limit off; the default of `uploads`
-   becomes `0`.
+   is `0` (before 30).
 8. **Backend:** BSON fields `status`, `error`, `reviewedAt` and, only
    internal, the start count, the time of queueing and the lock of the
    entry being read (5 minutes); an index for the worker; a missing
@@ -5002,6 +5019,12 @@ app sends no `mode` and no `status`, and sees exactly what it sees today.
    **App:** several files at once, a queue on the phone that survives
    closing the app, one progress bar in „Hochladen“, the status symbols in
    the timeline, „Alle prüfen (n)“, „Erneut versuchen“.
+
+### 2026-11-28: A request without a model does not count
+
+A request that ends with `503 MODEL_UNAVAILABLE` is given back to the
+[daily limit](#daily-limits). Before, an overload at the provider cost the
+user a request. No field, code or path is new or different.
 
 ### 2026-11-27: Reminders in the app, points 2, 5 and 7 (Dylan, Dogan reviews)
 
