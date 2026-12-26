@@ -549,7 +549,7 @@ Tight places: tab labels about 10 characters, the large button
 | – | field `timeZone` on `users` (since 2026-11-23; missing = `Europe/Vienna`) |
 | – | fields `status`, `error`, `reviewedAt` on `entries` (since 2026-12-03; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 5 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
 | – | field `revision` on `entries` (internal only, since 2026-12-17; `core.Entry.Revision`): raised by every write of the values or the verification (`SaveCorrection`, `SaveCheck`, `CompleteEntry`); a correction and `cmd/ocrcheck -write` store only if the entry still has the revision they read; missing = 0, no migration (API.md 4, concurrent corrections) |
-| – | field `facts.context` on `entries` (internal only, since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other`, `none`; missing = no answer, also in every entry from before; no migration. The API shows only the label behind the `name` (API.md 2, `facts`) |
+| – | field `facts.context` on `entries` (internal only, since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other` (only if the document names such a material, `core.Context.Named`), `none`; missing = no answer, also in every entry from before; no migration. The API shows only the label behind the `name` (API.md 2, `facts`) |
 
 ## Environment variables
 

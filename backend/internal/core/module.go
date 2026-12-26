@@ -87,6 +87,20 @@ type Context struct {
 	Hint  string   // explains the ID to the reading model, in English
 	Label string   // stands behind the name ("Kreatinin (Urin)"); "" leaves the name as printed
 	Words []string // lower case; a name with one of these words says it already
+	// Named: the answer counts only if the document has one of Words, also
+	// inside a longer one ("Stuhlprobe"), but not in one of Except
+	// ("Stuhlgang").
+	Named  bool
+	Except []string
+}
+
+// inText: does the text have one of Words outside Except?
+func (c Context) inText(text string) bool {
+	text = strings.ToLower(text)
+	for _, w := range c.Except {
+		text = strings.ReplaceAll(text, w, " ")
+	}
+	return slices.ContainsFunc(c.Words, func(w string) bool { return strings.Contains(text, w) })
 }
 
 // moduleContexts: the contexts of a module. For a module without an entry the
@@ -96,8 +110,14 @@ var moduleContexts = map[string][]Context{
 		{ID: "blood", Hint: "blood, serum or plasma"},
 		{ID: "urine", Hint: "urine, also a urine test strip", Label: "Urin",
 			Words: []string{"urin", "harn", "urine", "spontanurin", "spontanharn", "sammelurin", "sammelharn", "morgenurin", "morgenharn"}},
-		{ID: "other", Hint: "any other specimen", Label: "anderes Material",
-			Words: []string{"stuhl", "liquor", "speichel", "sputum", "punktat"}},
+		// Named: the model also said "other" for a blood pressure in a letter.
+		// Left out of Words because ordinary letters have them: "Haar"
+		// (Haarausfall), "Schweiß" (Nachtschweiß), "Fruchtwasser", "semen"
+		// (reimbursement, Glukosemenge).
+		{ID: "other", Hint: "any other specimen", Label: "anderes Material", Named: true,
+			Words: []string{"stuhl", "fäzes", "liquor", "speichel", "sputum", "punktat", "abstrich", "ejakulat", "sperma",
+				"stool", "faeces", "feces", "csf", "saliva", "swab", "sperm"},
+			Except: []string{"stuhlgang", "rollstuhl", "liquorräume", "speicheldrüse", "salivary gland"}},
 		{ID: "none", Hint: "the document does not say, or it is no laboratory value"},
 	},
 }
@@ -118,13 +138,17 @@ func RulesFor(module string) ReadRules {
 // name says it already ("Kreatinin im Harn"; "Harnstoff" does not). So
 // everything that goes by the name keeps such values apart: the charts, the
 // comparison of two models, the lists in the app. An answer that is not in the
-// list of the module counts as none given.
-func inContext(module, name, id string) (string, string) {
+// list of the module counts as none given, and so does one that the text of the
+// document has to name and does not.
+func inContext(module, name, id, text string) (string, string) {
 	i := slices.IndexFunc(moduleContexts[module], func(c Context) bool { return c.ID == id })
 	if i < 0 {
 		return name, ""
 	}
 	c := moduleContexts[module][i]
+	if c.Named && !c.inText(text) {
+		return name, ""
+	}
 	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) })
 	if c.Label == "" || slices.ContainsFunc(words, func(w string) bool { return slices.Contains(c.Words, w) }) {
 		return name, id
