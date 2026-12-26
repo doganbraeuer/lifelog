@@ -282,6 +282,10 @@ such a value would pass the upload unmarked. The truth files also say what
 a value refers to (`context`: blood or urine), if the document does; "wrong
 context" counts the values for which the model said something else.
 
+`-dir testdata/readcheck-kinds` reads documents and texts of every kind
+(letters, prescriptions, infusions, notes). Their truth files list details
+instead of values, and the report counts how many of them were read.
+
 The tables up to 2026-12-12 are in German. The four reports of 2026-12-02 to
 2026-12-12 and the one of 2026-12-16 were made with a looser comparison: it
 ignored case and spaces („G/l“ and „g/l“ counted as equal), and the
@@ -335,3 +339,11 @@ Result: [2026-12-26-blood-urine.md](2026-12-26-blood-urine.md). The
 instruction now asks for every value what it refers to. Flash-Lite said it
 right for all 25 values of the three small reports, and no series mixes
 blood and urine. It read the large lab report as well as before.
+
+### 2026-12-26: every kind of health entry
+
+Result: [2026-12-26-kinds.md](2026-12-26-kinds.md). Flash-Lite read 91 of 136
+details of 23 documents and texts: nearly all numbers, but no reason, result or
+treatment. 18 of the 23 were named "other". The rows of an infusion card, a
+vaccination page and a blood pressure diary kept their date, as part of the name
+or the value.
