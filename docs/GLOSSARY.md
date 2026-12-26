@@ -584,7 +584,7 @@ Tight places: tab labels about 10 characters, the large button
 | – | `cmd/speechcheck` (since 2026-11-12, see "Speech") |
 | – | `cmd/users` (since 2026-11-18, see "Accounts and login") |
 | – | `cmd/ocrcheck` (see "Verification") |
-| – | `cmd/readcheck` (compares reading models on synthetic documents with known values; see "Second reading model") |
+| – | `cmd/readcheck` (compares reading models on synthetic documents and texts whose content is known; see "Second reading model") |
 | – | `cmd/files` (moves the original files from MongoDB to `FILES_DIR`; `-remove` deletes each one there after its copy was checked) |
 | – | `cmd/seed --username`, `cmd/calibrate --username` (since 2026-11-18: required, the account whose entries they use) |
 
@@ -1099,4 +1099,4 @@ overloaded. The names below are those in the code.
 | von beiden Modellen gleich gelesen | read the same by two models | `verification.fields[].source`: `model` (`core.SourceModel`) |
 | Einspringen, wenn das erste Modell überlastet ist | stand-in | `service.Uploader` (reads the whole document, also a PDF) |
 | Einwilligung, ab der es Dokumente lesen darf | consent for the second model | env `SECOND_MODEL_CONSENT` (default and earliest value `2026-12-12`); `service.Uploader.RequireConsent` |
-| Vergleich der Lesemodelle | model comparison | `cmd/readcheck` (`-dir`, `-models`, `-pair`, `-series`, `-out`), results in `docs/ocr/` |
+| Vergleich der Lesemodelle | model comparison | `cmd/readcheck` (`-dir`, `-models`, `-pair`, `-series`, `-out`, `-readings`), results in `docs/ocr/` |
