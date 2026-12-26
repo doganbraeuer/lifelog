@@ -303,11 +303,6 @@ class Entry extends EntrySummary {
   /// `facts.f2.value`, or `null` if the field was not corrected.
   Correction? correctionFor(String field) =>
       corrections.where((c) => c.field == field).firstOrNull;
-
-  /// Rule 4 from docs/API.md: a fact counts as corrected if a `field` in
-  /// `corrections` starts with `facts.<id>.`.
-  bool isFactCorrected(String factId) =>
-      corrections.any((c) => c.field.startsWith('facts.$factId.'));
 }
 
 /// An extracted fact, e.g. Hämoglobin 14,2 g/dl.

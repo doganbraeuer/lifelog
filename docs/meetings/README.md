@@ -13,5 +13,7 @@ no health information. Only what was asked for and decided.
 | End of Oct 2026 | [2026-10-end.md](2026-10-end.md) | Platform instead of one app, architecture |
 | 2026-11-09 | [2026-11-09.md](2026-11-09.md) | Prototype shown; English code, second reading, sources, speech |
 | 2026-11-16 | [2026-11-16.md](2026-11-16.md) | Categories, routines, red marks, voice notes, statistics, test week |
+| 2026-11-30 | [2026-11-30.md](2026-11-30.md) | Many documents at once, fixes in the app, plan items E to K |
+| 2026-12-14 | [2026-12-14.md](2026-12-14.md) | Reading in the center, categories, printing values, infusions, alarm |
 
 Status of every wish and the plan: [ROADMAP.md](ROADMAP.md).

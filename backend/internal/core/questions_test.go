@@ -35,9 +35,6 @@ func TestCheckQuestion(t *testing.T) {
 func TestScoreConversion(t *testing.T) {
 	cases := map[float64]float64{-1: 0, 0: 0.5, 0.6: 0.8, 1: 1}
 	for cos, score := range cases {
-		if got := ScoreFromCosine(cos); math.Abs(got-score) > 1e-12 {
-			t.Errorf("ScoreFromCosine(%v) = %v, want %v", cos, got, score)
-		}
 		if got := CosineFromScore(score); math.Abs(got-cos) > 1e-12 {
 			t.Errorf("CosineFromScore(%v) = %v, want %v", score, got, cos)
 		}

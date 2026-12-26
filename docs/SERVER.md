@@ -85,8 +85,8 @@ lab reports: [2026-12-02](ocr/2026-12-02-models.md) (Flash-Lite read 52 of
 [2026-12-11](ocr/2026-12-11-claude.md) and 2026-12-12
 ([full text](ocr/2026-12-12-claude.md),
 [values only](ocr/2026-12-12-claude-values.md)) together with the second
-reading model, and [2026-12-16](ocr/2026-12-16-material.md) (blood and
-urine).
+reading model, and [2026-12-16](ocr/2026-12-16-material.md) and
+[2026-12-26](ocr/2026-12-26-blood-urine.md) (blood and urine).
 
 ## Accounts and access
 
@@ -229,15 +229,16 @@ curl -s http://127.0.0.1:8080/api/v1/status; echo
 sudo journalctl -u lifelog -n 30 --no-pager
 ```
 
-Rollback, if the new backend misbehaves, to a backend from 2026-12-22 or
-later:
+Rollback, if the new backend misbehaves, to a backend built from `main`
+since 2026-12-23 11:20 (pull request #87):
 
 ```sh
 sudo install -o root -g root -m 755 /opt/lifelog/bin/lifelog-server.prev /opt/lifelog/bin/lifelog-server
 sudo systemctl restart lifelog
 ```
 
-To an older one (everybody logs in again):
+To an older one, end all sessions before it starts (everybody logs in
+again):
 
 ```sh
 sudo systemctl stop lifelog

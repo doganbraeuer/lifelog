@@ -1,5 +1,7 @@
 # Lifelog backend specs
 
+**A snapshot of November 2026.** What counts today: [API.md](API.md) for the contract and [FEATURES.md](FEATURES.md) for the features.
+
 One prompt for Claude Code per backend feature, in build order, written so that the backend can be rebuilt feature by feature. They are the counterpart to the app prompts in [FEATURE_SPECS.md](FEATURE_SPECS.md). The contract both sides build against is [API.md](API.md); names come from [GLOSSARY.md](GLOSSARY.md). Measurements behind the decisions are in `docs/ocr/`, `docs/speech/` and `docs/calibration/`.
 
 Rules that apply to every prompt (they live in `CLAUDE.md`, which Claude Code reads in every session):

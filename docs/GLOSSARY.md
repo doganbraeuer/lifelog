@@ -1,6 +1,6 @@
 # Glossary: German → English
 
-Status: 2026-11-09. Prof. Pree requires all code in English. This table maps
+Status: 2026-12-26. Prof. Pree requires all code in English. This table maps
 every German name used so far to its English replacement, so that the
 backend (Dogan) and the app (Dylan) use the same names. docs/API.md is the
 contract; this glossary only lists names.
@@ -9,14 +9,11 @@ Names marked "proposed" (routine suggestions, stage 2, 2026-11-23) are a
 proposal that is not built yet; the routine names of stage 1 are binding
 since 2026-11-23. See [Routines](#routines-2026-11-23).
 
-Names marked "proposed, background uploads" (2026-12-02) belong to the
-proposal for uploads in the background and the review by the user, built
-on branches but not merged yet. See
-[Background uploads](#background-uploads-proposed-2026-12-02).
-
-Names marked "proposed, i18n, 2026-12-04" belong to the proposal for a
-multilingual app (`Accept-Language`, `details.reason`); the wording of
-user-visible terms is in [UI terms](#ui-terms-2026-12-04).
+Everything else is built: also the uploads in the background and the review
+by the user (since 2026-12-03, see
+[Background uploads](#background-uploads-2026-12-03)) and the multilingual
+app (`details.reason` since 2026-12-04, `Accept-Language` since 2026-12-09;
+the wording of user-visible terms is in [UI terms](#ui-terms-2026-12-04)).
 
 ## Conventions
 
@@ -99,7 +96,8 @@ Base path stays `/api/v1`.
 | – | `GET /routines/occurrences` (since 2026-11-23) |
 | – | `GET /routines/{id}/logs`, `POST /routines/{id}/logs`, `DELETE /routines/{id}/logs/{logId}` (since 2026-11-23) |
 | – | `POST /entries/{id}/routine-suggestions/{suggestionId}/confirm`, `DELETE /entries/{id}/routine-suggestions/{suggestionId}` (proposed, stage 2) |
-| – | `POST /entries/{id}/retry`, `PUT /entries/{id}/review` (proposed, background uploads) |
+| – | `POST /entries/{id}/retry`, `PUT /entries/{id}/review` (since 2026-12-03) |
+| – | `GET /series` (since 2026-12-10, see "Values over time") |
 
 ### Upload (multipart form fields)
 
@@ -108,7 +106,7 @@ Base path stays `/api/v1`.
 | `datei` | `file` |
 | `text` | `text` (unchanged) |
 | `modul` | `module` |
-| – | `mode`: `wait`, `background` (proposed, background uploads) |
+| – | `mode`: `wait`, `background` (since 2026-12-03) |
 
 The stored file name for a text import stays `text.txt`.
 
@@ -119,7 +117,7 @@ The stored file name for a text import stays `text.txt`.
 | `modul` | `module` |
 | `sortierung=dokumentdatum` / `importdatum` | `sort=documentDate` / `importedAt` |
 | `richtung=absteigend` / `aufsteigend` | `order=desc` / `asc` |
-| – | `status=ready` / `all` (proposed, background uploads) |
+| – | `status=ready` / `all` (since 2026-12-03) |
 
 ### Entry JSON
 
@@ -141,8 +139,8 @@ The stored file name for a text import stays `text.txt`.
 | `korrekturen[].feld` / `erkannt` / `korrigiert` / `zeitpunkt` | `corrections[].field` / `recognized` / `corrected` / `correctedAt` |
 | – | `documentDateSource`: `document`, `import` (since 2026-11-23; full entry and short form; BSON field of the same name, missing in older entries = `document`) |
 | – | `routineSuggestions` (proposed, stage 2, 2026-11-23, see "Routines") |
-| – | `status`: `processing`, `ready`, `failed`; `error` (`code`, `message`); `needsReview`; `reviewedAt` (proposed, background uploads; full entry and short form) |
-| – | `fileName` in the short form (proposed, background uploads; same value as `file.fileName`) |
+| – | `status`: `processing`, `ready`, `failed`; `error` (`code`, `message`); `needsReview`; `reviewedAt` (since 2026-12-03; full entry and short form) |
+| – | `fileName` in the short form (since 2026-12-03; same value as `file.fileName`) |
 
 List response: `eintraege` → `entries`, `anzahl` → `count`.
 
@@ -175,7 +173,7 @@ The PATCH body uses the same keys as the entry JSON (`type`,
 | `quellen[].modul` / `typ` / `quelle` / `dokumentdatum` | `sources[].module` / `type` / `issuer` / `documentDate` |
 | `quellen[].auszug` | `sources[].excerpt` |
 
-### Language of a request (proposed, i18n, 2026-12-04)
+### Language of a request (2026-12-09)
 
 docs/API.md, section 1 "Language of a request".
 
@@ -202,15 +200,15 @@ docs/API.md, section 1 "Language of a request".
 | – | `details.maxSeconds` (since 2026-11-12, for `AUDIO_TOO_LONG`) |
 | – | `details.retryAfterSeconds` (since 2026-11-18, for `TOO_MANY_ATTEMPTS`; same value as the header `Retry-After`) |
 | – | `details.limit` (since 2026-11-18, for `LIMIT_REACHED`: `uploads`, `questions`, `transcriptions`; since 2026-11-23 also for `ROUTINE_LIMIT_REACHED`: `routines`, `pauses`, `logs`) |
-| – | `details.max` (since 2026-11-23, for `ROUTINE_LIMIT_REACHED`: the maximum; proposed, i18n, 2026-12-04: also the inclusive upper limit of a field error with `details.reason`) |
-| – | `details.min` (proposed, i18n, 2026-12-04: the inclusive lower limit of a field error with `details.reason`; none for an exclusive limit such as `amount` > 0) |
-| – | `details.reason` (proposed, i18n, 2026-12-04; only together with `details.field`, for `INVALID_REQUEST` and `WEAK_PASSWORD`): `required`, `wrong_type`, `too_short`, `too_long`, `too_many`, `out_of_range`, `invalid_format`, `unknown_value`, `unknown_field`, `not_allowed`, `duplicate`, `before_start`, `requires_amount`, `control_characters`, `no_change`, `in_future`. Not the `verification.reason` of an entry, and not `details.cause` of the app's own codes |
+| – | `details.max` (since 2026-11-23, for `ROUTINE_LIMIT_REACHED`: the maximum; since 2026-12-04 also the inclusive upper limit of a field error with `details.reason`) |
+| – | `details.min` (since 2026-12-04: the inclusive lower limit of a field error with `details.reason`; none for an exclusive limit such as `amount` > 0) |
+| – | `details.reason` (since 2026-12-04; only together with `details.field`, for `INVALID_REQUEST` and `WEAK_PASSWORD`): `required`, `wrong_type`, `too_short`, `too_long`, `too_many`, `out_of_range`, `invalid_format`, `unknown_value`, `unknown_field`, `not_allowed`, `duplicate`, `before_start`, `requires_amount`, `control_characters`, `no_change`, `in_future`. Not the `verification.reason` of an entry, and not `details.cause` of the app's own codes |
 | – | `details.cause` (app only, since i18n PR 2, 2026-12-04; never sent by the backend): which case of an app-only code, so that the app picks its text: `NETWORK_ERROR` `timeout`/`offline`, `PICK_FAILED` `access_denied`/`failed`, `RECORDING_FAILED` `microphone_denied`/`start`/`save`; for `UNEXPECTED_RESPONSE` the free debug text of an incomplete answer. Dart: `ErrorCause`, `ApiException.cause` (`api/api_exception.dart`) |
 | – | `details.fileNames` (app only, since i18n PR 6, 2026-12-09; never sent by the backend): for `FILE_TOO_LARGE` from the selection list of the upload page, the names of the chosen files over 10 MB, so that the app names them in its language (ARB key `errorFilesTooLarge`; the German `message` lists them as before) |
 | – | `details.routineId` (since 2026-11-23, for `ROUTINE_NAME_TAKEN`) |
 | – | `details.logId` (since 2026-11-23, for `ROUTINE_LOG_EXISTS`) |
 | – | `details.suggestionId` (proposed, stage 2, for `ROUTINE_SUGGESTION_NOT_FOUND`) |
-| – | `details.status` (proposed, background uploads; for `ENTRY_NOT_READY`, `ENTRY_NOT_FAILED` and `DUPLICATE`: the status of the entry) |
+| – | `details.status` (since 2026-12-03; for `ENTRY_NOT_READY`, `ENTRY_NOT_FAILED` and `DUPLICATE`: the status of the entry) |
 
 ### Error codes
 
@@ -249,8 +247,8 @@ docs/API.md, section 1 "Language of a request".
 | 409 | – | `ROUTINE_LOG_EXISTS` (since 2026-11-23) |
 | 409 | – | `ROUTINE_NAME_TAKEN` (since 2026-11-23) |
 | 409 | – | `ROUTINE_LIMIT_REACHED` (since 2026-11-23) |
-| 409 | – | `ENTRY_NOT_READY` (proposed, background uploads) |
-| 409 | – | `ENTRY_NOT_FAILED` (proposed, background uploads) |
+| 409 | – | `ENTRY_NOT_READY` (since 2026-12-03) |
+| 409 | – | `ENTRY_NOT_FAILED` (since 2026-12-03) |
 | 503 | – | `UPLOAD_TIMEOUT` (since 2026-12-17) |
 
 ### App-only error codes
@@ -322,10 +320,9 @@ Every place where the app talks to the backend:
 The app is multilingual since 2026-12-04 (docs/API.md, "Language of a
 request"). This table keeps the translation of each term the same
 everywhere and is the basis for the `@` descriptions in the ARB files
-(`app/lib/l10n/app_<language>.arb`). German is the text of today's app;
-English is a proposal. English: short, simple words (many users are
-older), sentence case, informal. Rows marked "new" do not exist in the app
-yet. Document content and user input are never translated (see
+(`app/lib/l10n/app_<language>.arb`). Both languages are in the app.
+English: short, simple words (many users are older), sentence case,
+informal. Document content and user input are never translated (see
 [Conventions](#conventions)).
 
 Tight places: tab labels about 10 characters, the large button
@@ -347,8 +344,13 @@ Tight places: tab labels about 10 characters, the large button
 | Übersicht | Home | large button back to the modules; about 8 characters |
 | Zeitleiste | Timeline | tab; about 10 characters |
 | Routinen | Routines | tab |
-| Hochladen | Upload | tab and button |
+| Hochladen | Upload | page and button |
+| Upload | Upload | tab of the page „Hochladen“: five tabs leave no room for the longer word |
 | Fragen | Ask | tab; a verb like „Hochladen“, „Questions“ is too long |
+| Werte | Values | tab of the page „Werte im Verlauf“; also the list of the values below a chart |
+| Werte im Verlauf | Values over time | page |
+| umgerechnet: 13,6 g/dl | converted: 13.6 g/dl | below a value printed in another unit of the same series |
+| Vom Labor markiert: H | Marked by the lab: H | a mark printed in the document, on the page of a value; never „zu hoch“ / “too high” |
 | Einstellungen | Settings | app bar, icon button |
 | Eintrag | Entry | a document in the timeline; never for a routine log |
 | Sortieren nach | Sort by | timeline |
@@ -545,7 +547,7 @@ Tight places: tab labels about 10 characters, the large button
 | – | `routines`: index `user_module` on `(userId, module)`; unique index `user_module_name_unique` on `(userId, module, nameKey)` (`nameKey`: the name in lower case, for the uniqueness check) (since 2026-11-23) |
 | – | `routineLogs`: unique index `routine_due_unique` on `(userId, routineId, dueLocal)`, partial `{dueLocal: {$type: "string"}}` (only logs with an occurrence; a log without one has no `dueLocal` at all; `dueLocal`: local date and time of the occurrence in the log's `timeZone`, e.g. `2026-11-23T08:00`); index `user_routine_taken` on `(userId, routineId, takenAt)` (since 2026-11-23); index `user_entry` on `(userId, entryId)` (deleting an entry; proposed, comes with stage 2) |
 | – | field `timeZone` on `users` (since 2026-11-23; missing = `Europe/Vienna`) |
-| – | fields `status`, `error`, `reviewedAt` on `entries` (proposed, background uploads; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 5 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
+| – | fields `status`, `error`, `reviewedAt` on `entries` (since 2026-12-03; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 5 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
 | – | field `revision` on `entries` (internal only, since 2026-12-17; `core.Entry.Revision`): raised by every write of the values or the verification (`SaveCorrection`, `SaveCheck`, `CompleteEntry`); a correction and `cmd/ocrcheck -write` store only if the entry still has the revision they read; missing = 0, no migration (API.md 4, concurrent corrections) |
 | – | field `facts.context` on `entries` (internal only, since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other`, `none`; missing = no answer, also in every entry from before; no migration. The API shows only the label behind the `name` (API.md 2, `facts`) |
 
@@ -563,9 +565,11 @@ Tight places: tab labels about 10 characters, the large button
 | `LIFELOG_DIAGNOSE_DATEI` / `_MODELL` / `_VARIANTE` | `LIFELOG_DIAGNOSE_FILE` / `_MODEL` / `_VARIANT` |
 | `API_BASE_URL` (app) | unchanged |
 | – | `SPEECH_ENGINE`, `WHISPER_URL` (since 2026-11-12, see "Speech"; value `gemini` since 2026-11-20) |
+| – | `FILES_DIR`, `FILES_KEY` (since 2026-12-03: folder and key for the encrypted original files; both or neither; empty = the originals stay in MongoDB) |
+| – | `ANTHROPIC_API_KEY`, `SECOND_MODEL`, `SECOND_MODEL_CONSENT` (since 2026-12-12, see "Second reading model") |
 | – | `TRUSTED_PROXIES` (since 2026-11-18, see "Accounts and login") |
 | – | `LIFELOG_TOKEN` (since 2026-11-18, `demo/upload.sh` only: the token it sends) |
-| – | `LIMIT_UPLOADS_PER_DAY`, `LIMIT_QUESTIONS_PER_DAY`, `LIMIT_TRANSCRIPTIONS_PER_DAY` (since 2026-11-18, daily limits, defaults 30, 60, 30; proposed, background uploads: `0` = off, default of uploads `0`) |
+| – | `LIMIT_UPLOADS_PER_DAY`, `LIMIT_QUESTIONS_PER_DAY`, `LIMIT_TRANSCRIPTIONS_PER_DAY` (since 2026-11-18, daily limits, defaults 0, 60, 30; `0` = off; until 2026-12-03 the default of the uploads was 30) |
 
 ## Commands (backend/cmd)
 
@@ -579,6 +583,9 @@ Tight places: tab labels about 10 characters, the large button
 | calibration groups `passend` / `nah` / `fachfremd` | `relevant` / `near` / `unrelated` |
 | – | `cmd/speechcheck` (since 2026-11-12, see "Speech") |
 | – | `cmd/users` (since 2026-11-18, see "Accounts and login") |
+| – | `cmd/ocrcheck` (see "Verification") |
+| – | `cmd/readcheck` (compares reading models on synthetic documents with known values; see "Second reading model") |
+| – | `cmd/files` (moves the original files from MongoDB to `FILES_DIR`; `-remove` deletes each one there after its copy was checked) |
 | – | `cmd/seed --username`, `cmd/calibrate --username` (since 2026-11-18: required, the account whose entries they use) |
 
 ## Backend packages and folders
@@ -719,8 +726,8 @@ the text layer of a PDF, or OCR for photos and scans.
 |---|---|
 | collection mit den gelesenen Wörtern (Textebene oder OCR) | `ocr` (`_id` = entry ID; `engine`, `pages`, `words`) |
 | entry field in MongoDB | `verification` (missing in old entries → `unchecked`/`not_run`) |
-| Prüfung suchte jeden Wert nur in der Zeile seines Namens (proposed, background uploads) | `verification.nameRowRule` (BSON only, see [Background uploads](#background-uploads-proposed-2026-12-02)) |
-| Prüfung des erkannten Werts, aufbewahrt, solange eine Korrektur ohne die gelesenen Wörter nicht geprüft werden konnte (proposed 2026-12-16, Dylan) | `verification.fields[].recognized` (BSON only, omitempty; not in the API response); Go `core.FieldCheck.Recognized`, `core.VerifyWithoutWords` |
+| Prüfung suchte jeden Wert nur in der Zeile seines Namens (since 2026-12-03) | `verification.nameRowRule` (BSON only, see [Background uploads](#background-uploads-2026-12-03)) |
+| Prüfung des erkannten Werts, aufbewahrt, solange eine Korrektur ohne die gelesenen Wörter nicht geprüft werden konnte (since 2026-12-16) | `verification.fields[].recognized` (BSON only, omitempty; not in the API response); Go `core.FieldCheck.Recognized`, `core.VerifyWithoutWords` |
 | Messung der OCR-Qualität, Prüfung nachtragen | `cmd/ocrcheck` (`-write`, `-values`, `-out`, `-demo`, `-upscale`, `-downscale`, `-extra`) |
 | alle Einträge neu prüfen | recheck | `cmd/ocrcheck -recheck` (stores only with `-write`) |
 | Prüfung nachtragen (Service) | verifier | `service.Verifier`, `Check`, `Save`, `NeedsCheck` |
@@ -769,9 +776,9 @@ text import (docs/API.md, 3.9).
 | Item | Value |
 |---|---|
 | allowed MIME types | `audio/mp4`, `audio/3gpp`, `audio/amr`, `audio/wav`, `audio/ogg`, `audio/webm`, `audio/mpeg`, `audio/flac` |
-| response fields | `text`, `durationSeconds`, `language` (the language hint used; always `de` until the backend evaluates `Accept-Language`, proposed, i18n, 2026-12-04), `engine` |
+| response fields | `text`, `durationSeconds`, `language` (the language hint used, from `Accept-Language`; without the header `de`), `engine` |
 | status field | `speech`: `ok`, `unavailable`, `off` |
-| env | `SPEECH_ENGINE` (`whisper` default, `none`), `WHISPER_URL` (default `http://127.0.0.1:8178`) |
+| env | `SPEECH_ENGINE` (`whisper` default, `gemini`, `none`), `WHISPER_URL` (default `http://127.0.0.1:8178`) |
 | start script | `backend/scripts/whisper-server.sh` / `.ps1` (`download` fetches and verifies the models; without it: start, warm up with `scripts/warmup.wav`, start again after a crash); its env: `WHISPER_MODEL_DIR`, `WHISPER_PORT`, `WHISPER_SERVER` (Windows) |
 | local server | `whisper-server` (whisper.cpp), model `ggml-large-v3-turbo.bin`, VAD model `ggml-silero-*.bin` |
 | measurement | `cmd/speechcheck`, results in `docs/speech/`, reference texts in `demo/speech/` |
@@ -840,11 +847,11 @@ through the API.
 |---|---|
 | login request | `username`, `password` |
 | login response | `token`, `expiresAt`, `mustChangePassword`, `user` (`id`, `username`, `displayName`, `consentVersion`) |
-| `GET /me` and `PATCH /me` response | `id`, `username`, `displayName`, `mustChangePassword`, `consentVersion` |
-| `PATCH /me` request | `displayName` |
+| `GET /me` and `PATCH /me` response | `id`, `username`, `displayName`, `mustChangePassword`, `consentVersion`, `timeZone` |
+| `PATCH /me` request | `displayName`, `timeZone` |
 | `POST /me/password` request | `currentPassword`, `newPassword` |
 | `PUT /me/consent` request | `version` |
-| headers | `Authorization: Bearer <token>`, `WWW-Authenticate: Bearer`, `Retry-After`, `Cache-Control: no-store` (login); `Accept-Language` on every request (proposed, i18n, 2026-12-04, see "Language of a request") |
+| headers | `Authorization: Bearer <token>`, `WWW-Authenticate: Bearer`, `Retry-After`, `Cache-Control: no-store` (login); `Accept-Language` on every request (since 2026-12-09, see "Language of a request") |
 | error codes | `WRONG_PASSWORD`, `WEAK_PASSWORD`, `INVALID_CREDENTIALS`, `UNAUTHORIZED`, `PASSWORD_CHANGE_REQUIRED`, `TOO_MANY_ATTEMPTS`, `LIMIT_REACHED` |
 | `details.limit` values | `uploads`, `questions`, `transcriptions` |
 | `users` fields | `_id`, `username`, `displayName`, `passwordHash`, `role`, `mustChangePassword`, `disabled`, `createdAt`, `consentVersion`, `consentAt`; since 2026-12-22 `passwordVersion` and `passwordSessionId`, both missing until the first new password |
@@ -852,7 +859,7 @@ through the API.
 | `auditLog` fields | `_id`, `time`, `action`, `targetUsername`, `operator` (never passwords or tokens) |
 | `auditLog.action` values | `add`, `reset_password`, `disable`, `enable`, `revoke_sessions`, `revoke_all_sessions`, `list`, `delete`, `assign_orphans` |
 | `usage` fields | `_id`, `userId`, `day`, `kind`, `count`, `expiresAt` |
-| env | `TRUSTED_PROXIES` (default empty: the client IP is the address of the connection; behind Caddy on the same machine `127.0.0.1,::1`); `LIMIT_UPLOADS_PER_DAY` (30; proposed, background uploads: `0` = off, default `0`), `LIMIT_QUESTIONS_PER_DAY` (60), `LIMIT_TRANSCRIPTIONS_PER_DAY` (30) |
+| env | `TRUSTED_PROXIES` (default empty: the client IP is the address of the connection; behind Caddy on the same machine `127.0.0.1,::1`); `LIMIT_UPLOADS_PER_DAY` (0), `LIMIT_QUESTIONS_PER_DAY` (60), `LIMIT_TRANSCRIPTIONS_PER_DAY` (30); `0` = off |
 
 ### Commands (cmd/users)
 
@@ -892,7 +899,7 @@ wording is in [UI terms](#ui-terms-2026-12-04).
 | Anmelden (Bildschirm) | login screen | `LoginScreen`; „Anmelden“ |
 | Eigenes Passwort festlegen / Passwort ändern | change password screen | `ChangePasswordScreen(mandatory: …)` |
 | Einwilligung, Hinweis zum Datenschutz | consent screen | `ConsentScreen(readOnly: …)`; „Bevor du startest“, „Zustimmen“, „Nicht jetzt“ |
-| Text und Version der Einwilligung | consent text, consent version | `consentParagraphs`, `consentLeadIn`, `consentContactEmail`, `consentVersion` (`"2026-11-26"`, with routines; before `"2026-11-23"`, `"2026-11-18"`); `session/consent_text.dart`; the texts are `consentTitle` and `consentP1` to `consentP7` in the ARB files |
+| Text und Version der Einwilligung | consent text, consent version | `consentParagraphs`, `consentLeadIn`, `consentContactEmail`, `consentVersion` (`"2026-12-12"`, names the second reading model; before `"2026-12-09"`, `"2026-11-26"`, `"2026-11-23"`, `"2026-11-18"`); `session/consent_text.dart`; the texts are `consentTitle` and `consentP1` to `consentP7` in the ARB files |
 | Einstellungen | settings screen | `SettingsScreen`; „Einstellungen“, `largeButtonIconSize` (36, shared with „Übersicht“; `widgets/navigation.dart`) |
 | Passwortfeld mit Augen-Symbol | password field | `PasswordField`; `widgets/password_field.dart` |
 | Passwortregeln der App | password rules | `checkNewPassword`, `NewPasswordProblem` (`currentMissing`, `tooShort`, `tooLong`, `sameAsCurrent`, `mismatch`), `minPasswordLength` (10), `maxPasswordBytes` (72); `session/password_rules.dart`; the text is `newPasswordProblemText`; `l10n/error_texts.dart` |
@@ -984,9 +991,9 @@ app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 
 | German | English | Dart type / file |
 |---|---|---|
-| Reiter einer Modul-Shell | module page | `ModulePage` (`timeline`, `routines`, `upload`, `questions`); `screens/module_shell.dart` |
+| Reiter einer Modul-Shell | module page | `ModulePage` (`timeline`, `routines`, `upload`, `questions`, `series`); `screens/module_shell.dart` |
 | Knopf „Übersicht“ (zurück zu den Bereichen) und Titelleiste der Modul-Seiten | modules button, module app bar | `ModulesButton`, `moduleAppBar`; „Übersicht“; `largeButtonIconSize` (36, also „Einstellungen“), `largeButtonHeight` (52), `largeButtonToolbarHeight` (72); `FixedTitle` (title with a fixed text, also on other pages); `widgets/navigation.dart` |
-| Platz für das Status-Symbol einer Zeile der Zeitleiste | status icon | as large as the „Symbolgröße“ (24, 32 or 40; until 2026-12-03 the constant `statusIconSize` = 24), key `status-<entryId>`; empty until the multi-upload; `screens/timeline_screen.dart` |
+| Platz für das Status-Symbol einer Zeile der Zeitleiste | status icon | as large as the „Symbolgröße“ (24, 32 or 40; until 2026-12-03 the constant `statusIconSize` = 24), key `status-<entryId>`; `screens/timeline_screen.dart` |
 | Reiter „Routinen“ | routines screen | `RoutinesScreen`; „Routinen“, „Heute“, „Weitere Routinen“, „Neue Routine“, „Noch keine Routinen“ |
 | Formular einer Routine | routine form screen | `RoutineFormScreen`; „Neue Routine“, „Routine bearbeiten“, „Speichern“ |
 | Dialog „Uhrzeit“ (Stunde und Minute eintippen) | time input dialog | `TimeInputDialog`, `showTimeInput` (returns `"HH:MM"` or `null`); „Uhrzeit“, „Stunde“, „Minute“, „00 bis 23“, „00 bis 59“, „fehlt“, „Abbrechen“, „OK“; two digits of a valid hour, or a single 3 to 9, move on to the minutes; `widgets/time_input_dialog.dart` |
@@ -1024,14 +1031,12 @@ app; the English wording is in [UI terms](#ui-terms-2026-12-04).
 | Frage nach der Erlaubnis | permission question | „Erinnerungen“, „Damit Lifelog dich an deine Routinen erinnern kann, braucht es die Erlaubnis für Mitteilungen.“, „Später“, „Weiter“ |
 | Routinen im Mock | mock routines | `MockRoutines`, `expandSchedule`, `addSamples` („Vitamin D“, „Blutdruck messen“, „Wasser“); `api/mock/mock_routines.dart`; `ensureTimeZones`, `isAcceptedTimeZone`, `locationOrNull`; `api/mock/mock_time_zones.dart` |
 
-## Background uploads (proposed, 2026-12-02)
+## Background uploads (2026-12-03)
 
 docs/API.md section 2 "Processing status and review", 3.1 "In the
-background", 3.2, 3.30, 3.31. Plan item E (meeting of 2026-11-30). The
-backend is built (2026-12-03, Dylan; Dogan reviews): the Go names below are
-those in the code. The contract stays a proposal until Dogan has accepted
-it. The app is built too (2026-12-03, branch `background-uploads-app`):
-the Dart names below are those in the code.
+background", 3.2, 3.30, 3.31. Plan item E (meeting of 2026-11-30). Built
+in the backend and in the app; the Go and Dart names below are those in the
+code.
 
 | German | English | Go / Dart type, field | Display text in the app |
 |---|---|---|---|
@@ -1063,3 +1068,35 @@ the Dart names below are those in the code.
 | Auswahlliste vor dem Hochladen | selection list | (`screens/upload_screen.dart`; from `longBatch` = 50 files a hint how long it takes) | „Hochladen (n)“, „Weiteres Foto“, „Bilder hinzufügen“, „PDFs hinzufügen“, „Datei entfernen“, „Auswahl verwerfen“ |
 | Warteschlange auf dem Handy | upload queue | Dart `UploadQueue` (`uploads/upload_queue.dart`; one file per POST with `mode=background`), `QueueItem`, `QueueNotice` (`QueueNoticeKind.duplicate`, `.notPossible`, `.listLost`; since i18n PR 6 with a `QueueNoticeReason` instead of a stored German sentence: `fileMissing`, `tooLarge`, `notStored`, `rejected` (with the server's `error`), `duplicate`, `duplicateProcessing`, `duplicateFailed`, `listLost` (the number of files instead of a name); the kind follows from the reason, `textIn(l)` builds the line in the app's language), `QueuePause` (`QueuePauseReason.limit`, `.connection`), `UploadQueue.onLegacySingleUpload` (an older backend answered `201` without `status` for a single file: it opens for review as before) | „schon vorhanden“, „nicht möglich“, „Datei nicht mehr vorhanden“, „schon hochgeladen“, „schon hochgeladen, fehlgeschlagen – in der Zeitleiste erneut versuchen“, „schon hochgeladen, wird noch verarbeitet“, „Keine Verbindung zum Server. Die übrigen Dateien warten, bis du es erneut versuchst.“, „Bitte prüfe die neuen Einträge in der Zeitleiste.“, „Zur Zeitleiste“ |
 | Ablage der Warteschlange | queue storage | Dart `QueueStorage`, `FileQueueStorage` (folder `upload_queue/` with `queue.json`), `QueueBase` (`.applicationSupport`, `.applicationCache`), `queueBaseDirectory` (iOS: cache, not in the iCloud backup; Android: application support) | |
+
+## Values over time (2026-12-10)
+
+docs/API.md 3.32. Plan item G (after the meeting of 2026-11-30). The names
+below are those in the code.
+
+| German | English | Go / Dart type, field | Display text in the app |
+|---|---|---|---|
+| Werte im Verlauf | values over time | `GET /series`; Dart `ApiClient.listSeries`, `SeriesScreen`, `ModulePage.series` | tab „Werte“, page „Werte im Verlauf“ |
+| Reihe (ein Wert in einer Einheit über die Zeit) | series | Go `core.Series`, `core.BuildSeries`, `core.MinSeriesPoints` (2); Dart `Series`; `key`, `name`, `unit`, `points` | – |
+| Punkt einer Reihe (ein Wert aus einem Dokument) | point | Go `core.SeriesPoint`; Dart `SeriesPoint`; `entryId`, `factId`, `date`, `value`, `unit`, `reference`, `flag`, `issuer` | – |
+| Zahl des Werts, zweite Zahl eines Paars (Blutdruck) | number, second number | `number`, `number2` | – |
+| Grenzen des Referenzbereichs, wie gedruckt | low, high | `low`, `high` | „Fläche: Referenzbereich laut dem jeweiligen Befund“ |
+| in die Einheit der Reihe umgerechnet | converted | `converted` | „umgerechnet: …“ |
+| Seite eines Werts mit Diagramm | series detail screen, chart | Dart `SeriesDetailScreen`, `SeriesChart` | „Nur was in deinen Dokumenten steht, ohne Bewertung.“ |
+| verschiedene Namen für denselben Wert | synonyms | Go `core.SeriesSynonyms` | – |
+
+## Second reading model (2026-12-12)
+
+docs/API.md, section 2 "Second reading model". A second model
+from another provider reads photos and scanned pages too, and the backend
+compares both readings. It also stands in when the first model is
+overloaded. The names below are those in the code.
+
+| German | English | Go type, field |
+|---|---|---|
+| zweites Lesemodell (Claude von Anthropic) | second reading model | package `internal/llm/claude`; `service.Uploader.WithSecondReader`; env `ANTHROPIC_API_KEY` (empty = off), `SECOND_MODEL` (default `claude-sonnet-5-5`) |
+| Gegenprobe (beide Modelle lesen, die Werte werden verglichen) | cross-check | `core.CrossCheck`, `core.CompareReadings`; `verification.crossCheck` (BSON only, not in the API response) |
+| von beiden Modellen gleich gelesen | read the same by two models | `verification.fields[].source`: `model` (`core.SourceModel`) |
+| Einspringen, wenn das erste Modell überlastet ist | stand-in | `service.Uploader` (reads the whole document, also a PDF) |
+| Einwilligung, ab der es Dokumente lesen darf | consent for the second model | env `SECOND_MODEL_CONSENT` (default and earliest value `2026-12-12`); `service.Uploader.RequireConsent` |
+| Vergleich der Lesemodelle | model comparison | `cmd/readcheck` (`-dir`, `-models`, `-pair`, `-series`, `-out`), results in `docs/ocr/` |

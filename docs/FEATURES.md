@@ -1,6 +1,6 @@
 # Lifelog features
 
-Status: 2026-11-27 · prototype
+Status: 2026-12-26 · prototype
 
 This document describes what Lifelog can do today: the screens of the app
 and every function of app and platform, each with the same sections. The
@@ -15,18 +15,13 @@ Each function has these sections:
 - **How to use**: the steps for the user.
 - **Behind the scenes**: what app and backend do.
 - **Limits**: what it does not do (yet), and known weaknesses.
-- **Status**: done, in progress or open.
+- **Status**: done or open.
 
-Status values: **Done** (backend and app), **Backend done, app in
-progress** (Dylan is building the app side), **Open** (planned or proposed,
+Status values: **Done** (backend and app), **Open** (planned or proposed,
 not built).
 
-Parts the app does not show yet are marked like this; Dylan fills them in:
-
-> **TODO (Dylan):** …
-
-All examples use synthetic data. Display texts of the app are German and
-quoted as they appear („Hochladen“).
+All examples use synthetic data. The app speaks German and English; its
+texts are quoted here in German, as they appear („Hochladen“).
 
 ## Contents
 
@@ -48,6 +43,10 @@ quoted as they appear („Hochladen“).
   14. [Questions with sources](#14-questions-with-sources)
   15. [Login and account](#15-login-and-account)
   16. [Routines](#16-routines)
+  17. [Values over time](#17-values-over-time)
+  18. [Several files at once](#18-several-files-at-once)
+  19. [Reviewing entries](#19-reviewing-entries)
+  20. [The second reading model](#20-the-second-reading-model)
 - [Privacy](#privacy)
 - [Reliability](#reliability)
 - [Measurements](#measurements)
@@ -56,40 +55,45 @@ quoted as they appear („Hochladen“).
 
 ## The app at a glance
 
-The app is German, built with Flutter for iOS and Android. After the
+The app is built with Flutter for iOS and Android and speaks German and
+English ([settings](#154-settings)). After the
 [login](#15-login-and-account) it opens on the module overview; each module
-has the same four tabs.
+has the same five tabs.
 
 ```
-Lifelog („Bereiche“, module overview)
+Lifelog (module overview) ── „Einstellungen“
 └── Module, e.g. „Gesundheit“ (own color scheme)
     ├── Tab „Zeitleiste“ (timeline) ──────────┐
+    │     „Alle prüfen“, one after another    │
     ├── Tab „Routinen“ (routines)             │
-    │     „Neue Routine“, routine detail      │
-    ├── Tab „Hochladen“ (upload)              ├── Entry („Eintrag“)
-    │     photo, image, PDF, text             │     ├── Original („Originaldatei“)
-    │                                         │     ├── Location of a value
-    └── Tab „Fragen“ (questions) ─ source ────┘     ├── correction dialogs
-                                                    └── delete dialog
+    │     „Neue Routine“, routine detail      ├── Entry
+    ├── Tab „Upload“                          │     ├── Original
+    │     photo, images, PDFs, text, voice    │     ├── Location of a value
+    ├── Tab „Fragen“ (questions) ─ source ────┤     ├── correction dialogs
+    └── Tab „Werte“ (values) ─ point ─────────┘     └── delete dialog
 ```
 
 | Screen | Title in the app | Reached from | Shows |
 |---|---|---|---|
 | Module overview | „Lifelog“ | App start, after login | One tile per module; inactive modules marked „Bald verfügbar“. A „Mock“ badge if the app runs without a backend. The large „Einstellungen“ icon. |
-| Timeline | „Zeitleiste“ | Tab 1 of a module | All entries of the module on a time axis, grouped by month, with sort menu and order button |
+| Settings | „Einstellungen“ | The large gear icon in the module overview | Who is logged in, display name, password, privacy notice, icon size, language, logout |
+| Timeline | „Zeitleiste“ | Tab 1 of a module | All entries of the module on a time axis, grouped by month, each with the icon of its status; „Noch nicht fertig“ at the top for what is still being read or has failed; sort menu and order button; „Alle prüfen (n)“ and „Alle erneut versuchen (n)“ |
+| Review one after another | „2 von 5“ | „Alle prüfen (n)“ in the timeline | The entries that wait for a review, with „Überspringen“ and „Geprüft“ |
 | Routines | „Routinen“ | Tab 2 of a module | „Heute“: one card per routine due today with its progress, „Nächster Termin: 08:00“ and the buttons „Ja“, „Nein“, „Andere Menge“; „Weitere Routinen“ (paused, not started, ended, or not due today); the button „Neue Routine“ |
-| Routine form | „Neue Routine“, „Routine bearbeiten“ | „Neue Routine“, or „Bearbeiten“ in the routine detail | Name, amount, rhythm, times, period, and the plan in one sentence |
+| Routine form | „Neue Routine“, „Routine bearbeiten“ | „Neue Routine“, or „Bearbeiten“ in the routine detail | Name, amount, rhythm, times, alarm, period, and the plan in one sentence |
 | Routine detail | name of the routine | A card in „Routinen“ | Plan, „Fortschritt“, „Termine heute“, „Nächste Termine“, „Verlauf“ (30 days), „Aktionen“ |
 | Occurrence | „Termin: 08:00“ | „Andere Menge“, „Eintragen“ in the detail, a tap on a reminder | „Ja, erledigt“, „Nein, ausgelassen“, or an amount with „Menge speichern“ |
-| Upload | „Hochladen“ | Tab 3, or the button in the empty timeline | Buttons „Foto aufnehmen“, „Bild auswählen“, „PDF auswählen“, „Text eingeben“ (field with a microphone to dictate); preview; progress; errors |
+| Upload | „Hochladen“ (the tab says „Upload“) | Tab 3, or the button in the empty timeline | Buttons „Foto aufnehmen“, „Bilder auswählen“, „PDFs auswählen“, „Text eingeben“ (field with a microphone to dictate); the chosen files; how many are sent; errors |
 | Questions | „Fragen“ | Tab 4 | Question field, answer with tappable references, sources that expand to the full text with the passage marked |
-| Entry | type name, e.g. „Laborbefund“ | A row in the timeline, a source of an answer, a successful upload, a duplicate | Original preview, „Angaben“, „Erkannte Angaben“, „Volltext“; correction and delete |
+| Values over time | „Werte im Verlauf“ (the tab says „Werte“) | Tab 5 | Every value that is in at least two documents, with its latest number |
+| One value over time | name and unit, e.g. „Hämoglobin (g/dl)“ | A row in „Werte im Verlauf“ | Line chart, and below it the values with date, issuer and reference |
+| Entry | type name, e.g. „Laborbefund“ | A row in the timeline, a source of an answer, a point or row of a value over time, a duplicate; a text import opens it by itself | Original preview, „Angaben“, „Erkannte Angaben“, „Volltext“; correction and delete. While it is being read or after a failure: the state and the original |
 | Original | file name | „Originaldatei öffnen“ or a tap on the preview in the entry | Image (zoomable), PDF (pages), or text |
 | Location in the original | name of the field, value below | A value with the small grey icon in the entry | The PDF page or photo with the value framed, or the text with it highlighted; „Fundstelle 1 von 2“; „Ganzes Original öffnen“ |
-| Dialogs | „Typ korrigieren“, „Datum wählen“, „Quelle korrigieren“, „<Fact> korrigieren“, „Eintrag löschen?“ | Pencil and trash buttons in the entry | Correct one value, or confirm deleting |
+| Dialogs | „Typ korrigieren“, „Dokumentdatum korrigieren“, „Quelle korrigieren“, „<Fact> korrigieren“, „Eintrag löschen?“ | Pencil and trash buttons in the entry | Correct one value, or confirm deleting |
 
-The tabs can also be switched by swiping. All four tabs stay alive while
-the module is open: sorting, scroll position, a chosen file, a running
+The tabs can also be switched by swiping. All five tabs stay alive while
+the module is open: sorting, scroll position, chosen files, a running
 upload and the last answer are kept when switching.
 
 **Mock mode:** without `--dart-define=API_BASE_URL=…` the app uses built-in
@@ -118,8 +122,8 @@ the system back button and the back gesture.
 ### How to use
 
 Tap the tile „Gesundheit“. The module opens in its own color scheme with
-the tabs „Zeitleiste“, „Hochladen“ and „Fragen“. Tiles marked „Bald
-verfügbar“ cannot be opened yet.
+the tabs „Zeitleiste“, „Routinen“, „Upload“, „Fragen“ and „Werte“. Tiles
+marked „Bald verfügbar“ cannot be opened yet.
 
 ### Behind the scenes
 
@@ -156,19 +160,21 @@ verfügbar“ cannot be opened yet.
 
 ### What it does
 
-Photographs a paper document with the phone camera and uploads it.
+Photographs paper documents with the phone camera and uploads them.
 
 ### Where
 
-Tab „Hochladen“ → „Foto aufnehmen“.
+Tab „Upload“ → „Foto aufnehmen“.
 
 ### How to use
 
 1. Tap „Foto aufnehmen“; the camera app opens.
 2. Take the photo and confirm it.
-3. Check the preview (file name and size below it). The X removes the photo,
-   „Andere Datei wählen“ starts over.
-4. Tap „Hochladen“. The rest is as in [image and PDF upload](#3-image-and-pdf-upload).
+3. Check the picture in the list of chosen files (name and size beside it).
+   The X („Datei entfernen“) takes it out again, „Weiteres Foto“ takes the
+   next one, „Auswahl verwerfen“ drops all of them.
+4. Tap „Hochladen (1)“. The rest is as in
+   [image and PDF upload](#3-image-and-pdf-upload).
 
 ### Behind the scenes
 
@@ -178,15 +184,16 @@ Tab „Hochladen“ → „Foto aufnehmen“.
   the app while the camera is open (low memory); the photo is recovered
   after the restart. If camera access is denied, the app says so („Kein
   Zugriff auf Kamera oder Fotos …“).
-- **Backend:** like every image upload: the vision LLM reads it, OCR checks
-  the values. Before OCR the photo is turned upright using its stored
-  orientation (iPhones store portrait photos lying on the side plus
-  „rotate by 90°“).
+- **Backend:** like every image upload: the vision LLM reads it, OCR and, if
+  set up, a [second model](#20-the-second-reading-model) check the values.
+  Before OCR the photo is turned upright using its stored orientation
+  (iPhones store portrait photos lying on the side plus the note to turn
+  them).
 
 ### Limits
 
-- One photo is one page. A document with several pages is better uploaded as
-  PDF.
+- Every photo becomes an entry of its own. A document with several pages is
+  better uploaded as PDF.
 - No cropping or perspective correction in the app. A photo showing much of
   the table around the sheet is read worse by OCR (measured in
   [docs/ocr](ocr/README.md), 2026-11-12: 71 % instead of 86 %).
@@ -205,81 +212,81 @@ Tab „Hochladen“ → „Foto aufnehmen“.
 
 ### What it does
 
-Uploads an existing image or PDF. The backend reads it, checks the values
-and stores it as a new entry on the timeline.
+Uploads existing images or PDFs, one or
+[many at once](#18-several-files-at-once). The backend takes each file at
+once and reads it in the background; it becomes an entry on the timeline.
 
 ### Where
 
-Tab „Hochladen“ → „Bild auswählen“ (photo library) or „PDF auswählen“
+Tab „Upload“ → „Bilder auswählen“ (photo library) or „PDFs auswählen“
 (files). The empty timeline also has a button „Dokument hochladen“.
 
 ### How to use
 
-1. Choose an image or a PDF.
-2. Check the preview: images as a thumbnail, PDFs with an icon, name and
-   size. The preview prevents the wrong file from going to the cloud.
-3. Tap „Hochladen“. A calm scan animation shows „Das Dokument wird
-   ausgewertet. Das kann bis zu einer Minute dauern.“
-4. On success the app switches to the timeline (scrolled to the top) and
-   opens the new entry **for review** (since 2026-11-22, wish of 16.11.):
-   a card „Bitte die erkannten Angaben prüfen und bei Bedarf mit dem
-   Stift korrigieren. Dann speichern oder verwerfen.“ and a fixed bar with
-   „Verwerfen“ and „Speichern“. „Verwerfen“ deletes the entry with its
-   original file at once („Verworfen.“); „Speichern“ keeps it and goes back
-   to the timeline („Gespeichert.“). The backend has stored the entry
-   already, so „Zurück“ keeps it as well. In the review the delete icon of
-   the app bar is hidden. A text import (also a spoken note) opens the same
-   way. Categories to tick will join this step (phase B).
-5. On an error a card explains it. For temporary errors (no connection,
-   model overloaded, server error) the button becomes „Erneut versuchen“
-   and the file stays; otherwise the file is discarded so another can be
-   chosen.
+1. Choose images or PDFs.
+2. Check the list: images as a thumbnail, PDFs with an icon, name and size.
+   The list prevents the wrong file from going to the cloud. The X takes one
+   out, „Bilder hinzufügen“, „PDFs hinzufügen“ and „Weiteres Foto“ add more,
+   „Auswahl verwerfen“ drops all.
+3. Tap „Hochladen (1)“ (the number of files). When everything is sent, the
+   card says „1 Datei gesendet. Sie wird jetzt im Hintergrund gelesen. Den
+   Stand siehst du in der Zeitleiste.“ with „Zur Zeitleiste“.
+4. In the timeline the entry stands under „Noch nicht fertig“ until it is
+   read, about 20 to 60 seconds. If something in it should be compared with
+   the document, it then has the sign for „Bitte prüfen“
+   ([reviewing entries](#19-reviewing-entries)).
+
+What happens on errors, without a connection and with files that are there
+already: [several files at once](#18-several-files-at-once). It is the same
+for one file.
 
 The note at the top of the screen is always visible: „Dokumente und
-Sprachnotizen werden zur Auswertung an Google Gemini gesendet (bezahlte
-Version). Mehr dazu in der Einwilligung unter Einstellungen.“ (Until
-2026-11-22: „… an einen Cloud-Dienst gesendet. Bitte nur Testdokumente
-verwenden.“; the consent allows real documents.)
+Sprachnotizen werden zur Auswertung an Google Gemini gesendet, Fotos und
+Scans zur Kontrolle auch an Claude von Anthropic (jeweils bezahlte Version).
+Mehr dazu in der Einwilligung unter Einstellungen.“
 
 ### Behind the scenes
 
 - **App:** `image_picker` (library, same 3000 px / JPEG 85 as the camera)
-  and `file_picker` (only `.pdf`). Files over 10 MB are rejected before
-  uploading. Like the backend, the app recognizes the type from the first
-  bytes (`api/mime_type.dart`): JPEG, PNG, HEIC, WebP (`RIFF` … `WEBP`) and
-  PDF. `POST /api/v1/entries` as multipart with `file` and `module`. On a
-  slow connection the app goes on as long as something goes out; when it
-  gives up, it ends the request before it sends the file again
-  ([time limits](#time-limits)).
-- **Backend** ([API.md 3.1](API.md#31-upload-and-extract-a-file-or-text)):
+  and `file_picker` (only `.pdf`). Files over 10 MB are not taken; the
+  message names them. Like the backend, the app recognizes the type from the
+  first bytes (`api/mime_type.dart`): JPEG, PNG, HEIC, WebP (`RIFF` …
+  `WEBP`) and PDF. `POST /api/v1/entries` as multipart with `file`, `module`
+  and `mode=background`, one request per file. On a slow connection the app
+  goes on as long as something goes out; when it gives up, it ends the
+  request before it sends the file again ([time limits](#time-limits)).
+- **Backend, while the app waits**
+  ([API.md 3.1](API.md#31-upload-and-extract-a-file-or-text)):
   1. Check size (10 MB) and type from the content, not the file name: JPEG,
      PNG, HEIC, WebP, PDF.
   2. SHA-256 hash → [duplicate detection](#6-duplicate-detection), before any
      model call.
-  3. [Reading with Gemini](#7-reading-with-gemini) and, at the same time,
+  3. Store the original and an entry with the status `processing`, and
+     answer `202`.
+- **Backend, in the background:** one worker reads the entries one after
+  another, for all users in the order of their upload:
+  1. [Reading with Gemini](#7-reading-with-gemini) and, at the same time,
      [reading the original locally](#8-checking-values-with-ocr-verification)
-     (text layer or OCR).
-  4. Check the extraction; drop incomplete facts.
-  5. Split the full text into chunks of at most 500 characters and compute
+     (text layer or OCR); for photos and scans also the
+     [second reading model](#20-the-second-reading-model).
+  2. Check the extraction; drop facts without a name.
+  3. Split the full text into chunks of at most 500 characters and compute
      their embeddings.
-  6. Compare the values with the original.
-  7. Store original file (GridFS) → chunks → words of the original → entry.
-     If a step fails, the parts already stored are removed: no half entry
-     is left.
-- Answer `201` with the full entry.
+  4. Compare the values with the original.
+  5. Store the words of the original and the chunks, and set the entry to
+     `ready` last. If reading fails, the entry becomes `failed` with a
+     reason and keeps its original.
 
 ### Limits
 
-- Synchronous: the app waits up to about a minute; there is no
-  background upload.
-- 10 MB per file, one file at a time.
+- 10 MB per file.
 - The app's hint names JPEG, PNG, HEIC, WebP and PDF („Erlaubt sind JPEG,
   PNG, HEIC, WebP und PDF bis 10 MB …“). The photo library usually returns
   JPEG or HEIC. Whether a WebP from the library arrives as WebP is not yet
   checked on the phone: `image_picker` scales and compresses the image
   (3000 px, quality 85) and may hand it over as JPEG. A WebP that arrives as
   WebP gets an image preview and is uploaded as `image/webp` (widget test).
-- PDFs with more than 10 pages are stored, but not checked by OCR
+- PDFs with more than 10 pages are stored and read, but not checked by OCR
   (`too_many_pages`).
 - Android may not be able to show a HEIC preview; the app then shows an
   icon instead.
@@ -299,7 +306,7 @@ from an e-mail. It becomes an ordinary entry.
 
 ### Where
 
-Tab „Hochladen“ → „Text eingeben“.
+Tab „Upload“ → „Text eingeben“.
 
 ### How to use
 
@@ -308,14 +315,20 @@ Tab „Hochladen“ → „Text eingeben“.
    counter under the field shows the length, „95.000 / 100.000“). The
    microphone in the top right corner of the field dictates text instead
    ([voice note](#5-voice-note)).
-3. Tap „Importieren“. „Abbrechen“ closes the field.
-4. On success: „Text gespeichert.“, then the new entry opens as after an
-   upload. After an error the text stays, so it can be changed or sent
-   again.
+3. Tap „Importieren“. „Abbrechen“ closes the field. The text is read at
+   once: „Das Dokument wird ausgewertet. Das kann bis zu einer Minute
+   dauern.“
+4. On success the app switches to the timeline and opens the new entry for
+   a review: a card „Bitte die erkannten Angaben prüfen und bei Bedarf mit
+   dem Stift korrigieren. Dann speichern oder verwerfen.“ and a bar with
+   „Verwerfen“ and „Speichern“ ([reviewing entries](#19-reviewing-entries)).
+   After an error the text stays, so it can be changed or sent again.
 
 ### Behind the scenes
 
 - **App:** `POST /api/v1/entries` with the field `text` instead of `file`.
+  Unlike a file, a text is sent and read in one request (`201`), without the
+  queue.
 - **Backend:** the text is taken exactly as it arrives (not even trimmed)
   and becomes `fullText`. A language model call returns date, issuer, type
   and facts (no `fullText`; the text is the full text). A text is always
@@ -358,7 +371,7 @@ then is it saved as a [text import](#4-text-import).
 
 ### Where
 
-Tab „Hochladen“ → „Text eingeben“ → the microphone (tooltip „Sprachnotiz
+Tab „Upload“ → „Text eingeben“ → the microphone (tooltip „Sprachnotiz
 aufnehmen“) in the top right corner of the field „Dokumentinhalt“. There
 is no button of its own in the upload choice and there are no extra
 screens: the recording and then the waiting view take the place of the
@@ -421,10 +434,10 @@ opens:
    Text typed without dictating is not marked.
 7. Dictate again if needed; each text goes in at the cursor.
 8. Correct what is wrong, then tap „Speichern“. From here on it is a
-   [text import](#4-text-import): „Text gespeichert.“, then the new entry
-   opens. The same text a second time on the same day gives „Diesen Text
-   hast du schon importiert.“ with „Vorhandenen Eintrag öffnen“.
-   „Abbrechen“ throws the text away; nothing is saved.
+   [text import](#4-text-import): the new entry opens for the review. The
+   same text a second time on the same day gives „Diesen Text hast du schon
+   importiert.“ with „Vorhandenen Eintrag öffnen“. „Abbrechen“ throws the
+   text away; nothing is saved.
 
 <img src="features/voice-note-recording.png" width="260" alt="Recording in place of the field: pulsing microphone, running time, buttons „Stopp“ and „Abbrechen“"> <img src="features/voice-note-check.png" width="260" alt="Typed text with the recognized text added at the cursor in the field „Dokumentinhalt“, numbers and units marked, button „Speichern“">
 
@@ -463,43 +476,52 @@ after about 3 seconds; what was said is not evaluated.
 
 - **API** ([API.md 3.9](API.md#39-transcribe-a-recording)):
   `POST /api/v1/transcriptions` with one recording in the field `audio`.
-  The answer is only the text (`text`, `durationSeconds`, `language` `de`,
-  `engine`). **Nothing is stored**: no entry, no recording, no duplicate
-  check. The app then sends the (edited) text with `POST /entries` and
-  `text`, and deletes the local recording. The app waits at least 130 s for
-  the answer, counted from the end of sending
+  The answer is only the text (`text`, `durationSeconds`, `language`: the
+  app's language, `engine`). **Nothing is stored**: no entry, no recording,
+  no duplicate check. The app then sends the (edited) text with
+  `POST /entries` and `text`, and deletes the local recording. It waits up
+  to 190 s for the answer, counted from the end of sending
   ([time limits](#time-limits)).
 - **Formats:** M4A/MP4 (AAC, what iOS and the Flutter package `record`
   produce), 3GP, AMR, WAV, OGG, WebM, MP3, FLAC, recognized from the
-  content. Recommended for the app: `record` with AAC-LC, mono, 16 kHz,
-  about 32 kbit/s (about 240 KB per minute).
+  content. The app records with `record` in AAC-LC, mono, 16 kHz, 32 kbit/s
+  (about 240 KB per minute).
 - **Backend pipeline** (`internal/speech`):
   1. Check size and format.
   2. `ffmpeg` converts to 16 kHz mono PCM. The recording lies in one
      temporary file (mode 0600) for these seconds and is deleted right
      after, also on errors.
   3. Check the length and the loudness: with less than 0.3 s of sound above
-     the noise floor the answer is `NO_SPEECH`, and Whisper is not asked at
+     the noise floor the answer is `NO_SPEECH`, and no model is asked at
      all.
-  4. **whisper.cpp** with the model **large-v3-turbo**, running **locally**
-     as its own server on `127.0.0.1:8178` (open source, no cloud, no
-     costs): language fixed to German, temperature 0, voice activity
-     detection (only parts with speech are decoded), and a list of 45
-     general medical terms as prompt (`whisper.Vocabulary`), so it writes
-     „1-0-1“ instead of „101“ and knows terms like „Gonarthrose“.
+  4. Recognize the text, with one of two engines (setting `SPEECH_ENGINE`):
+     - `whisper` (the default): **whisper.cpp** with the model
+       **large-v3-turbo**, running **locally** as its own server on
+       `127.0.0.1:8178` (open source, no cloud, no costs): temperature 0,
+       voice activity detection (only parts with speech are decoded). With
+       the app in German, the language is fixed to German and a list of 45
+       general medical terms goes along as prompt (`whisper.Vocabulary`), so
+       it writes „1-0-1“ instead of „101“ and knows terms like
+       „Gonarthrose“. With another app language Whisper detects the language
+       itself.
+     - `gemini`: **the recording is sent to Google Gemini**, with the
+       language and the same list of terms as hints. The test server uses
+       this, because Whisper without a graphics card needs about 40 s for
+       every 30 seconds of speech ([docs/speech](speech/README.md)).
   5. Remove known invented sentences („Untertitel im Auftrag des ZDF“) and
      repeated segments; if nothing is left, `NO_SPEECH`.
 - whisper-server is started with `backend/scripts/whisper-server.sh` (macOS,
   Linux) or `.ps1` (Windows), which download and verify the models, warm the
   server up and restart it after a crash ([reliability](#reliability)).
-- `GET /status` reports `speech`: `ok`, `unavailable` or `off`; the app can
-  hide the microphone when it is not `ok`.
+- `GET /status` reports `speech`: `ok`, `unavailable` or `off`; the app
+  shows no microphone when it is `off`.
 
 ### Limits
 
 - At most 10 MB and 5 minutes per recording; shorter than 0.5 s counts as no
   speech. Longer notes would need an asynchronous call.
-- German only.
+- Measured is only German, and only with Whisper. For another app language
+  Whisper needs a whisper-server newer than 1.9.5 (backend/README.md).
 - **The text must be checked by the user.** Measured on 2026-11-12
   ([docs/speech](speech/README.md)): every number, value and date was
   right, but only 90 % of the key terms with a real voice (target 95 %),
@@ -510,8 +532,8 @@ after about 3 seconds; what was said is not evaluated.
   It gets its date like a text import: a spoken „gestern“ becomes the
   date, and without any date it is the day of the import, shown as
   „(Importdatum)“ ([text import](#4-text-import)).
-- Speed: 3 minutes of speech take about 7 s on an M3 Pro with GPU. On a
-  Windows machine without a graphics card it is much slower (not measured).
+- Speed of Whisper: 3 minutes of speech take about 7 s on an M3 Pro with
+  GPU; without a graphics card it is too slow for longer notes (above).
 - Silence and noise give `NO_SPEECH` (5 of 5 in the measurement), but this
   was tested with one speaker, one phone and synthetic noise.
 
@@ -531,14 +553,19 @@ another day, e.g. „Blutdruck 130/85“, is a new entry (since 2026-12-25).
 
 ### Where
 
-Tab „Hochladen“: an error card after „Hochladen“ or „Importieren“.
+Tab „Upload“: for files in the card of the queue, for a text on an error
+card after „Importieren“ or „Speichern“.
 
 ### How to use
 
-Upload a file that is already stored. The card says „Diese Datei hast du
-schon hochgeladen.“ (for a text: „Diesen Text hast du schon importiert.“)
-and offers „Vorhandenen Eintrag öffnen“, which opens the existing entry on
-the timeline.
+- **Files:** upload one that is already stored. The queue goes on with the
+  others and lists it under „1 schon vorhanden“: „befund.pdf: schon
+  hochgeladen“ with „Vorhandenen Eintrag öffnen“. If the earlier one is not
+  read yet, the line says „…: schon hochgeladen, wird noch verarbeitet“; if
+  reading it failed, „…: schon hochgeladen, fehlgeschlagen – in der
+  Zeitleiste erneut versuchen“.
+- **Text:** the card says „Diesen Text hast du schon importiert.“ and offers
+  „Vorhandenen Eintrag öffnen“.
 
 ### Behind the scenes
 
@@ -547,8 +574,8 @@ the timeline.
   up **before** calling a model, so a duplicate costs no model call.
 - A unique index on `(userId, file.sha256)` in MongoDB also catches the same
   file uploaded twice at the same moment.
-- Answer `409 DUPLICATE` with `details.entryId`; the app uses it for the
-  button.
+- Answer `409 DUPLICATE` with `details.entryId` and `details.status`; the
+  app uses them for the button and the line.
 
 ### Limits
 
@@ -570,14 +597,15 @@ the timeline.
 ### What it does
 
 Reads an uploaded document and extracts its document date, issuer, type,
-full text and the facts in it (name, value, unit), e.g. „Hämoglobin“,
-„14,2“, „g/dl“.
+full text and the facts in it: name, value and unit, e.g. „Hämoglobin“,
+„14,2“, „g/dl“, and, if they are printed, the reference range and the lab's
+own mark.
 
 ### Where
 
-Not a screen of its own: it runs during every [upload](#3-image-and-pdf-upload)
-and [text import](#4-text-import). The results are shown in the
-[entry](#11-entry).
+Not a screen of its own: it runs after every [upload](#3-image-and-pdf-upload)
+in the background, and during a [text import](#4-text-import). The results
+are shown in the [entry](#11-entry).
 
 ### How to use
 
@@ -585,13 +613,18 @@ Nothing to do; upload a document.
 
 ### Behind the scenes
 
-- **Model:** `gemini-3.8-flash` (setting `GEMINI_MODEL`). It gets the file
-  itself (image or PDF) and an English prompt, and answers with JSON that
-  follows a fixed schema. For a text import, the same model classifies the
-  text.
+- **Model:** `gemini-3.8-flash` by default (setting `GEMINI_MODEL`; the test
+  server uses `gemini-3.1-flash-lite`, [SERVER.md](SERVER.md)). It gets the
+  file itself (image or PDF) and an English prompt, and answers with JSON
+  that follows a fixed schema. For a text import, the same model classifies
+  the text.
 - **Rules in the prompt:** read only what is on the document; values exactly
   as written (`„<0,5“` stays a string); **no medical assessments,
   interpretations or recommendations**; the type must be one of the module.
+- **Reference and mark** (since 2026-12-03): the reference range („13,5 -
+  17,5“) and the lab's mark („H“, „L“, „+“, „*“) are copied as printed. If
+  the document marks nothing, neither does Lifelog. The entry does not show
+  them; the [values over time](#17-values-over-time) do.
 - **Blood or urine** (since 2026-12-26): in „Gesundheit“ the model also says
   for every value what it refers to, from a fixed list: blood, urine,
   another material, or that the document does not say it. The backend puts
@@ -599,7 +632,7 @@ Nothing to do; upload a document.
   Material)“. A blood value keeps the bare name, and so does a name that
   says it already („Kreatinin im Harn“). So the two values of one report
   can be told apart in the entry, and they are two series in the
-  [values over time](API.md#332-values-over-time-proposal-statistics-g-2026-12-09).
+  [values over time](#17-values-over-time).
   The list belongs to the settings of the module (`core.RulesFor`); for a
   module without one the model is not asked.
 - **Checks in the backend** (`core.CheckExtraction`): required fields,
@@ -613,13 +646,18 @@ Nothing to do; upload a document.
 - **Search preparation:** the full text is split into chunks of at most 500
   characters (paragraphs first, then lines, then words), each embedded with
   `gemini-embedding-2` (768 dimensions) and stored for [questions](#14-questions-with-sources).
-- **Retries and fallback:** on 429 (limit) or 503 (overloaded) up to two
-  retries with growing waits; then, if set, a fallback model
-  (`GEMINI_FALLBACK_MODEL`) gets one attempt. Reading has 110 s in total
-  (since 2026-12-25; 50 s in a synchronous upload), 20 s of which are
+- **Retries and fallback:** on 429 (limit) or 503 (overloaded) the call is
+  repeated with growing waits (1, 2, 4, then 8 s) as long as its time
+  allows, at most 10 times; then, if set, a fallback model
+  (`GEMINI_FALLBACK_MODEL`) is asked in the same way. Reading has 110 s in
+  total (since 2026-12-25; 50 s for a text import), 20 s of which are
   reserved for the fallback, so a hanging main model cannot use up the
   time. Embeddings are retried but never switch model
   (vectors of different models are not comparable).
+- **If Gemini stays unavailable**, the
+  [second reading model](#20-the-second-reading-model) reads a file instead,
+  if it may. Otherwise the entry waits and is tried again after 2, 10 and 30
+  minutes; only then it is „Fehlgeschlagen“.
 - **Replaceable:** the backend calls models only through the interfaces in
   `internal/llm` (`Reader`, `Embedder`, `Answerer`); another provider is a
   new implementation. The app never calls a model.
@@ -633,11 +671,14 @@ Nothing to do; upload a document.
   English document. If the model chose the wrong one, it cannot be
   corrected: names are not correctable. An entry from before 2026-12-26 has
   no labels, so its urine values stay in the series of the blood values.
-- Local development uses the free tier of Gemini: Google may use the inputs
-  to improve its products, so there **only synthetic documents** may be
-  uploaded. The free tier has request limits and is often overloaded (503).
-  The test server for real testers uses the paid tier (see
-  [privacy](#privacy)). Each user also has daily limits (API.md, section 1).
+- For local development a key of Gemini's free tier is enough. With it
+  Google may use the inputs to improve its products, so there **only
+  synthetic documents** may be uploaded; it also has request limits and is
+  often overloaded (503). The test server for real testers uses the paid
+  tier (see [privacy](#privacy)).
+- The number of uploads per user and day is not limited by default
+  (`LIMIT_UPLOADS_PER_DAY`, 0 = off); questions (60) and voice notes (30)
+  are.
 - Changing the embedding model requires embedding all chunks again;
   otherwise search finds nothing useful.
 
@@ -660,9 +701,9 @@ confirmed and can jump to their place in the original.
 
 Only in the [entry](#11-entry): a card right under the original sums up
 the check, and „Dokumentdatum“, „Quelle“ and every fact in „Erkannte
-Angaben“ carry a mark. The timeline shows nothing, because the short form
-has no verification (see [Timeline](#10-timeline-with-sorting), Limits).
-„Typ“ and „Importiert“ are never checked and have no mark.
+Angaben“ carry their result. The [timeline](#10-timeline-with-sorting)
+shows by an icon whether the entry as a whole waits for a review.
+„Typ“ and „Importiert“ are never checked.
 
 Two things have two words (since 2026-12-22): „Abgleich“ is this automatic
 comparison, „geprüft“ is only what the user did with „Geprüft“. Before, both
@@ -682,10 +723,10 @@ marked:
   fact but read no value for it (since 2026-12-25), „nicht erkannt“ stands
   in place of the value, with the same red line; the pencil enters it.
 - **Read differently** (`read_differently` in `reviewReasons`, since
-  2026-12-22; only photos and scans): the value was found, but the second
-  AI model did not read the same. A red line „Bitte prüfen: von zwei
-  KI-Modellen nicht gleich gelesen“ under the value. The app would also show
-  it below the hint of a corrected value; the backend's rules leave
+  2026-12-22; only photos and scans): the value was found, but the
+  [second reading model](#20-the-second-reading-model) did not read the
+  same. A red line „Bitte prüfen: von zwei KI-Modellen nicht gleich gelesen“
+  under the value. The app would also show
   corrected values out.
 - **Read the same by two AI models** (`confirmed` with `source: model`,
   since 2026-12-13; only photos and scans): text recognition did not find
@@ -724,7 +765,7 @@ marked:
 
 **While the entry waits for a review** (`needsReview`, until „Geprüft“) the
 card's icon is red, and the app says why, from `reviewReasons`
-([API.md, section 2](API.md#processing-status-and-review-proposal-background-uploads)).
+([API.md, section 2](API.md#processing-status-and-review)).
 `not_found` and `read_differently` are the red lines at their values; the
 others are sentences in the card:
 
@@ -743,9 +784,7 @@ icon and these sentences, and a value that was not found keeps a neutral
 grey line „Nicht im Original gefunden“, a corrected one „… · nicht im
 Original gefunden“ in its hint. The count in the card stays.
 
-<img src="features/verification-summary.png" width="260" alt="Entry „Laborbefund“: card „5 von 6 Werten im Original gefunden (83 %)“, „Abgleich mit der Textebene des PDF · 1 Wert korrigiert“, info button; check marks at date and issuer"> <img src="features/verification-marks.png" width="260" alt="Facts of the lab report: check marks, a correction hint „· im Original gefunden“ and the grey line „Nicht im Original gefunden“ at CRP"> <img src="features/verification-unchecked.png" width="260" alt="Entry of a photo with the card „Nicht geprüft“ and „Die Prüfung ist auf diesem Server nicht eingerichtet.“">
-
-The pictures are from November and show the wording of that time.
+<img src="features/verification-summary.png" width="260" alt="Entry „Laborbefund“: card „5 von 6 Werten im Original gefunden (83 %)“, „Von dir geprüft am 03.11.2026“, „Abgleich mit der Textebene des PDF · 1 Wert korrigiert“, info button; small grey icons at date, issuer and values"> <img src="features/verification-marks.png" width="260" alt="Doctor's letter: „Puls 72 /min“ with the red line „Bitte prüfen: nicht im Original gefunden“, the other values without a mark, „Geprüft“ at the bottom"> <img src="features/verification-unchecked.png" width="260" alt="Entry of a photo with the card „Nicht mit dem Original abgeglichen“, „Der automatische Abgleich ist auf diesem Server nicht eingerichtet.“ and „Geprüft“ at the bottom">
 
 ### How to use
 
@@ -824,7 +863,8 @@ The pictures are from November and show the wording of that time.
 - A report with blood and urine: if it prints a name twice („Kreatinin“ in
   both parts) with two results, the check confirms neither, although the
   model's name has the label „(Urin)“.
-- Only the first 10 pages of a PDF; images up to 50 megapixels.
+- A PDF with more than 10 pages is not checked at all; images up to 50
+  megapixels.
 - A text layer made by a scanner's own OCR counts as `pdf_text`. Rotated PDF
   pages are not tested.
 - Entries from before 2026-11-11 are `unchecked`/`not_run` until
@@ -832,8 +872,9 @@ The pictures are from November and show the wording of that time.
 
 ### Status
 
-**Done** (the app shows the check and jumps to the place; the jump is
-still to be tested against the real backend).
+**Done**: the app shows the check and jumps to the place. The jump was
+tested with the mock on Android; a test against the real backend is
+**open**.
 
 ---
 
@@ -889,8 +930,10 @@ value is kept and stays visible.
   korrigiert werden.“). Search and answers use the full text, so a corrected
   fact does not change answers.
 - Facts cannot be added, deleted or renamed; `module` cannot be changed.
-- Two corrections of the same entry at the same moment: the second wins
-  (no lock).
+- Two corrections of the same entry at the same moment are both kept if
+  they change different fields; for the same field the later one wins. The
+  backend notices that the entry has changed since it read it and applies
+  the correction again to the current state.
 - No length limit per field, only 64 KiB for the whole request.
 
 ### Status
@@ -904,7 +947,7 @@ value is kept and stays visible.
 ### What it does
 
 Shows all of the user's own entries of a module on a time axis, newest
-first by default, grouped by month.
+first by default, grouped by month, each with the state it is in.
 
 ### Where
 
@@ -928,20 +971,39 @@ Tab „Zeitleiste“ (first tab of a module).
 - Pull down to reload.
 - Entries without a document date are collected under „Ohne Datum“ at the
   end.
+- **Status:** every row has an icon at the end of its second line. A small
+  muted green check („In Ordnung“): nothing to do. An orange „!“ („Bitte
+  prüfen“): the entry waits for a review. A spinner („Wird verarbeitet“): it
+  is being read. A red cross („Fehlgeschlagen“): reading failed. The names in
+  brackets are what a screen reader says.
+- **„Noch nicht fertig“** at the top holds what is being read (dimmed, „Wird
+  verarbeitet“) and what has failed (the reason in red). Without a type and a
+  date yet, the row shows the file name and, in italics, the time of the
+  upload. While something is being read and the app is open, the list reloads
+  by itself.
+- **„Alle prüfen (n)“** opens the entries that wait for a review one after
+  another ([reviewing entries](#19-reviewing-entries)). **„Alle erneut
+  versuchen (n)“** appears from two failed entries on and has all of them
+  read again; it stops when the daily limit is reached.
 - Empty module: „Noch keine Dokumente.“ with a button „Dokument hochladen“.
+
+<img src="features/timeline.png" width="260" alt="Timeline: „Alle prüfen (6)“ at the top; per month the entries with type, date and issuer, the Laborbefund with a small green check, the others with an orange „!“">
 
 ### Behind the scenes
 
-- **App:** `GET /api/v1/entries?module=…&sort=…&order=…`. The app never
-  sorts itself; it only groups the received order into months (document
-  date as a plain date, import time in local time). If the sort is changed
-  quickly, only the latest response counts. After an upload or a deletion
-  the list reloads.
+- **App:** `GET /api/v1/entries?module=…&status=all&sort=…&order=…`. The app
+  never sorts itself; it only groups the received order into months (document
+  date as a plain date, import time in local time) and puts what is not
+  `ready` at the top. If the sort is changed quickly, only the latest
+  response counts. After an upload or a deletion the list reloads; while an
+  entry is `processing` and the app is in the foreground, every 5 seconds
+  (after errors 10, 20 and 30).
 - **Backend** ([API.md 3.2](API.md#32-list-entries-for-the-timeline)):
-  the short form (`id`, `module`, `type`, `documentDate`, `importedAt`,
-  `issuer`), sorted by the chosen field; with `documentDate`, entries
-  without a date always come last; ties are broken by `importedAt`, then
-  `id`, so the order is always the same. Tested.
+  the short form (`id`, `module`, `type`, `documentDate`,
+  `documentDateSource`, `importedAt`, `issuer`, `fileName`, `status`,
+  `error`, `needsReview`, `reviewedAt`), sorted by the chosen field; with
+  `documentDate`, entries without a date always come last; ties are broken by
+  `importedAt`, then `id`, so the order is always the same. Tested.
 - `documentDate` is a plain date without a time zone, so a report from
   14 October is always shown on 14 October.
 
@@ -951,8 +1013,8 @@ Tab „Zeitleiste“ (first tab of a module).
   module.
 - No filter by type, no text search in the timeline (use
   [questions](#14-questions-with-sources)).
-- The short form has no verification result, so the timeline cannot mark
-  unconfirmed entries (proposed in API.md, section 4).
+- The timeline says that an entry waits for a review, not why; the reasons
+  are in the [entry](#11-entry).
 
 ### Status
 
@@ -969,8 +1031,9 @@ recognized details, the facts and the full text.
 
 ### Where
 
-Tap a row in the timeline, a source of an answer, or „Vorhandenen Eintrag
-öffnen“ after a duplicate. A successful upload opens it automatically.
+Tap a row in the timeline, a source of an answer, a point or a row of a
+[value over time](#17-values-over-time), or „Vorhandenen Eintrag öffnen“
+after a duplicate. A text import opens it by itself.
 
 ### How to use
 
@@ -986,17 +1049,20 @@ From top to bottom:
 - Pencil buttons to [correct](#9-correction), the trash button in the app
   bar to [delete](#13-delete).
 - „Geprüft“ at the bottom, while the entry waits for a review.
+- After a [text import](#4-text-import) a card asks to check the recognized
+  details, and the bar at the bottom has „Speichern“ and „Verwerfen“
+  (deletes the entry).
+- The app bar shows the same status icon as the timeline.
 - „Zurück“ leads to where the entry was opened from (timeline or answer).
 
-In „Alle prüfen (n)“ the entries that wait for a review follow one after
-another, with „Überspringen“ and „Geprüft“ at the bottom (below each other
-if large text does not fit side by side). An entry that is
-still loading or cannot be loaded (no connection, deleted meanwhile) can be
-skipped too; „Geprüft“ is off there. „Überspringen“ works once the entry or
-its error is on screen, or after one second of loading. For half a second
-after an entry appeared both buttons ignore a tap, and so does the timeline
-after the last entry: a second quick tap never skips, marks or opens
-anything the user has not seen.
+**Not read yet:** while the backend reads the document, the entry shows „Wird
+verarbeitet“ with „Das Lesen dauert etwa 20 bis 60 Sekunden. Du kannst die
+App schließen.“ and the original; it changes by itself when the values are
+there. After a failure it shows the reason, „Erneut versuchen“ and
+„Löschen“.
+
+How the entries that wait for a review follow one after another:
+[reviewing entries](#19-reviewing-entries).
 
 **Verification marks** ([section 8](#8-checking-values-with-ocr-verification)):
 between the original and „Angaben“ a card sums up the comparison („5 von 6
@@ -1063,9 +1129,9 @@ At one value: a tap on a value with the small grey icon in the entry.
 - **Where it starts:** in the [entry](#11-entry), every value with at
   least one location (`documentDate`, `issuer`, any fact; also a corrected
   value that was found) can be tapped. A small grey icon after the value
-  (and after the check mark) shows this; screen readers read the row with
-  „Im Original zeigen“. Values without a location look and behave as
-  before. The pencil stays a button of its own, so correcting is not
+  shows this; screen readers read the row with „Im Original zeigen“. Values
+  without a location look and behave as before. The pencil stays a button of
+  its own, so correcting is not
   affected. „Typ“ and „Importiert“ are never checked and never tappable.
 - **How the place is shown:** a screen with the name of the field as
   title and the value below it, e.g. „Hämoglobin“ / „14,2 g/dl“:
@@ -1089,12 +1155,14 @@ At one value: a tap on a value with the small grey icon in the entry.
   auf diesem Gerät nicht angezeigt werden.“ and offers „Ganzes Original
   öffnen“.
 
-<img src="features/jump-entry.png" width="260" alt="Entry „Laborbefund“: date, issuer and facts with a check mark and a small grey icon; CRP („Nicht im Original gefunden“) without the icon"> <img src="features/jump-pdf.png" width="260" alt="Location of „Ramipril 5 mg“ on page 2 of a PDF: the value framed, bar „Fundstelle 2 von 2 · Seite 2“ with arrows"> <img src="features/jump-text.png" width="260" alt="Location of „Blutdruck“ in a text import: „135/85 mmHg“ highlighted in the full text">
+<img src="features/jump-entry.png" width="260" alt="Entry „Laborbefund“: date, issuer and facts, each with a small grey icon; CRP („Nicht im Original gefunden“) without the icon"> <img src="features/jump-pdf.png" width="260" alt="Location of „Ramipril 5 mg“ on page 2 of a PDF: the value framed, bar „Fundstelle 2 von 2 · Seite 2“ with arrows"> <img src="features/jump-text.png" width="260" alt="Location of „Blutdruck“ in a text import: „135/85 mmHg“ highlighted in the full text">
 
 ### Behind the scenes
 
 - `GET /api/v1/entries/{id}/file` returns the file exactly as uploaded
-  (stored in MongoDB GridFS), with `Content-Disposition` (RFC 6266),
+  (from the encrypted files on the server's disk if the backend is set up
+  with `FILES_DIR`, otherwise from MongoDB GridFS), with
+  `Content-Disposition` (RFC 6266),
   `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`,
   so the original does not end up in any cache.
 - **App:** images with Flutter's `Image` in an `InteractiveViewer`, PDFs
@@ -1143,8 +1211,8 @@ At one value: a tap on a value with the small grey icon in the entry.
 
 ### Status
 
-Showing the original: **Done.** Jumping to a value: **Done** (app tested
-with the mock on Android; against the real backend still to be tested).
+Showing the original: **Done.** Jumping to a value: **Done**; tested with
+the mock on Android, a test against the real backend is **open**.
 
 ---
 
@@ -1287,8 +1355,10 @@ Tab „Fragen“.
      chunks whose entry no longer exists. If none is left, the backend
      answers with the fixed sentence **without** calling the language model.
   4. The language model gets the question and only these chunks. It must
-     answer only from them, in German, with references `[n]`, and gives no
-     medical assessments (no „normal“, „erhöht“, no advice).
+     answer only from them, in the language of the request (German or
+     English, the app's language), with references `[n]`, and gives no
+     medical assessments (no „normal“, „erhöht“, no advice). Values, units
+     and names stay as they are in the document.
   5. **Second layer:** an answer without a valid reference counts as
      nothing found (fixed sentence, `found: false`). An answer without
      sources never reaches the app.
@@ -1306,7 +1376,8 @@ Tab „Fragen“.
   (45 questions): relevant questions scored 0.830–0.902, unrelated ones up
   to 0.808 ([docs/calibration](calibration/)).
 - Answering has 45 s; retries and fallback as for
-  [reading](#7-reading-with-gemini).
+  [reading](#7-reading-with-gemini). The second reading model never answers
+  questions.
 
 ### Limits
 
@@ -1367,8 +1438,8 @@ The first screen while there is no valid token: „Anmelden“.
    password.
 2. Tap „Anmelden“.
 3. Wrong data: „Benutzername oder Passwort stimmt nicht.“ After 5 failed
-   attempts the server locks for a while: its message plus „Bitte warte etwa
-   1 Minute.“ (or „… 3 Minuten.“, rounded up).
+   attempts the server locks for a while: „Zu viele Fehlversuche. Bitte warte
+   etwa 1 Minute.“ (or „… 3 Minuten.“, rounded up).
 4. „Passwort vergessen? Melde dich bei uns.“: there is no reset in the app
    during the test phase.
 
@@ -1433,9 +1504,10 @@ password later from the settings.
 - The app checks first: at least 10 characters, at most 72 bytes (umlauts
   count twice, emojis four times), not the current password, both new ones
   equal. Then `POST /api/v1/me/password` (`204`).
-- Server errors show the server's message: `WRONG_PASSWORD` („Das bisherige
-  Passwort stimmt nicht.“), `WEAK_PASSWORD`, and `TOO_MANY_ATTEMPTS` with the
-  wait. A wrong current password counts as a failed attempt.
+- A refusal by the server is shown in the app's own words: „Das bisherige
+  Passwort stimmt nicht.“ (`WRONG_PASSWORD`), what is wrong with the new one
+  (`WEAK_PASSWORD`), or the wait after too many attempts
+  (`TOO_MANY_ATTEMPTS`). A wrong current password counts as a failed attempt.
 - The backend ends all other tokens of the account; this phone stays logged
   in.
 - If the server asks for a password change while the app is open (`403
@@ -1467,9 +1539,9 @@ new version. Read-only under „Einstellungen“ → „Hinweis zum Datenschutz�
 
 1. Read the notice (scrollable): who runs the test, where the data goes
    (our server at netcup in Germany, MongoDB Atlas in Frankfurt, Google
-   Gemini, for voice notes also the recording itself), what happens with
-   routines and reminders, who can see it, how long it is kept, how to
-   withdraw.
+   Gemini, for voice notes also the recording itself, Claude from Anthropic
+   for photos and scanned pages), what happens with routines and reminders,
+   who can see it, how long it is kept, how to withdraw.
 2. „Zustimmen“ opens the app. „Nicht jetzt“ logs out.
 
 #### Behind the scenes
@@ -1490,8 +1562,7 @@ new version. Read-only under „Einstellungen“ → „Hinweis zum Datenschutz�
   „Original files on disk“). „Wie lange“ names the nightly encrypted
   backup of both on the server in Germany (kept 14 days) instead of „Es
   gibt keine Sicherungskopie“, and that deleted data is gone from the
-  backups after 14 days at the latest. Everybody agrees once more; K is
-  switched on only after that.
+  backups after 14 days at the latest. Everybody agrees once more.
 - Version 2026-11-26 (until then 2026-11-23) adds [routines](#16-routines)
   (API.md §5, 2026-11-23, point 13): routines and their logs (done,
   skipped, amounts) are stored in MongoDB Atlas in Frankfurt and do not go
@@ -1513,7 +1584,8 @@ new version. Read-only under „Einstellungen“ → „Hinweis zum Datenschutz�
 #### Limits
 
 - Withdrawing works by e-mail to us, not in the app.
-- The text is only in German.
+- The text is in German and English; no native speaker has reviewed the
+  English one yet.
 
 #### Status
 
@@ -1546,8 +1618,8 @@ overview.
   2026-12-09): login, password, consent, settings, modules screen, tab
   bar, routines with their reminders, timeline, entry with its
   verification, correction dialogs, upload with the upload queue and the
-  voice note, questions and the original. Texts the backend sends
-  (answers, its `message`) follow in PR 7.
+  voice note, questions and the original. Answers come in the app's
+  language, and errors of the backend are shown in it.
 - „Abmelden“ → „Abmelden?“ → „Abmelden“.
 - Only in debug builds („Nur in der Entwicklerversion“): „Nächste
   Erinnerung jetzt zeigen“ shows the reminder of a routine at once: the
@@ -1558,7 +1630,7 @@ overview.
 #### Behind the scenes
 
 - Display name: `PATCH /api/v1/me`; the app checks the length first and
-  shows the server's message if it still refuses.
+  shows an error in its own language if the server still refuses.
 - Logout: `POST /api/v1/auth/logout` (errors ignored), then the app deletes
   the token, empties its temporary folder (recordings, copies of photos and
   PDFs) and the image cache, removes every planned and shown reminder,
@@ -1612,7 +1684,7 @@ Wish of Prof. Pree (meeting of 2026-11-16); stage 1 of the concept
 
 ### Where
 
-- Tab „Routinen“ in every module, between „Zeitleiste“ and „Hochladen“
+- Tab „Routinen“ in every module, between „Zeitleiste“ and „Upload“
   (usable in `health`). The button „Neue Routine“ is at the bottom right.
 - A tap on a routine opens its detail page, titled with its name.
 - Reminders appear in the phone's notifications: the routine's name as
@@ -2028,44 +2100,337 @@ ear, and other makers' battery savers a phone: both not tested yet.
 
 ---
 
+## 17. Values over time
+
+### What it does
+
+Shows how a value developed: every value that appears in at least two
+documents, e.g. haemoglobin or blood pressure, as a line chart and as a
+list, exactly as the documents print it.
+
+### Where
+
+Tab „Werte“ of a module, page title „Werte im Verlauf“.
+
+### How to use
+
+- The page lists one row per value with its unit, the number of values and
+  the latest one: „Blutdruck (mmHg)“, „2 Werte · zuletzt 135/85 mmHg am
+  05.11.2026“. Below the list: „Nur was in deinen Dokumenten steht, ohne
+  Bewertung.“
+- A row opens the chart. Below it, under „Werte“, are the same values,
+  newest first, with date, issuer, the reference range printed beside it
+  („Referenz …“) and the lab's own mark if there is one.
+- A tap on a point or on a row opens the [entry](#11-entry) it comes from.
+- Blood pressure has two lines: „Durchgezogen: oberer Wert, gestrichelt:
+  unterer Wert (z. B. 135/85)“.
+- The colored band is the reference range printed in each report („Fläche:
+  Referenzbereich laut dem jeweiligen Befund“). It is only drawn if every
+  point has one with both limits.
+- A red point has a mark of the lab („Roter Punkt: vom Labor markiert“). The
+  app never marks a value by itself.
+- Nothing to show: „Noch kein Verlauf“ with „Hier erscheinen Werte, die in
+  mindestens zwei Dokumenten mit Datum stehen und durch den Abgleich
+  bestätigt oder von dir geprüft sind. Rezepte zählen nicht mit.“
+
+<img src="features/values-chart.png" width="260" alt="„Blutdruck (mmHg)“: chart with a solid and a dashed line from 02.09.2026 to 05.11.2026, below it „Werte“ with 135/85 mmHg and 128/82 mmHg, each with date and issuer">
+
+### Behind the scenes
+
+- `GET /api/v1/series?module=…`
+  ([API.md 3.32](API.md#332-values-over-time)). The backend builds the
+  series from the entries on every request, by fixed rules; no model call,
+  and nothing extra is stored.
+- **Which values count:** those of entries that are read and have a document
+  date, except prescriptions (a dose is no measurement). The value must be
+  found in the original, read the same by two models, or belong to an entry
+  the user marked with „Geprüft“. A value two models read differently does
+  not count before that.
+- **What belongs together:** the same name, or a spelling from a fixed list
+  („Hb“ and „Hämoglobin“), and the same unit. Units that differ only by a
+  prefix are converted (g/l to g/dl) and the row says so („umgerechnet: …“).
+  mg/dl and mmol/l stay two values, because converting them depends on the
+  substance.
+- **Blood and urine are two values:** „Kreatinin“ and „Kreatinin (Urin)“
+  (since 2026-12-26).
+- What is no plain number („<0,5“, „negativ“) stands in the list and is not
+  drawn. With fewer than two numbers the page says „Zu wenige Zahlen für ein
+  Diagramm. Die Werte stehen unten.“
+
+### Limits
+
+- No trend, no average, no assessment, on purpose.
+- If one document has two values for the same row, neither is shown: which
+  one belongs there is not clear.
+- An entry from before 2026-12-26 keeps its names, so an old urine value can
+  still stand among the blood values.
+- One value per chart; several in one chart, a selection to print, and
+  values from routines are not built.
+- [Questions](#14-questions-with-sources) are answered from the texts, not
+  from these charts.
+
+### Status
+
+**Done.**
+
+---
+
+## 18. Several files at once
+
+### What it does
+
+Uploads many photos and PDFs in one go. The app sends them one after
+another, the backend reads them in the background, and the timeline shows
+how far each one is.
+
+### Where
+
+Tab „Upload“, for „Foto aufnehmen“, „Bilder auswählen“ and „PDFs
+auswählen“. A single file goes the same way.
+
+### How to use
+
+1. Choose as many files as you like, from both sources if needed. Each
+   stands in the list with a thumbnail or icon, name and size; the X takes
+   one out. Files over 10 MB are not taken, and the app names them.
+2. „Hochladen (12)“. From 50 files on a card says before that how long it
+   will take, and: „Zum Senden muss die App offen bleiben, das Lesen läuft
+   auf dem Server weiter.“
+3. A bar shows „3 von 12 gesendet“. The user can go on using the app, and
+   add further files.
+4. At the end: „12 Dateien gesendet. Sie werden jetzt im Hintergrund gelesen.
+   Den Stand siehst du in der Zeitleiste.“ with „Zur Zeitleiste“.
+5. The [timeline](#10-timeline-with-sorting) shows each file: „Wird
+   verarbeitet“, then the finished entry, or „Fehlgeschlagen“ with the
+   reason.
+
+<img src="features/upload.png" width="260" alt="Page „Hochladen“: the note about Google Gemini and Claude, below it the buttons „Foto aufnehmen“, „Bilder auswählen“, „PDFs auswählen“ and „Text eingeben“">
+
+**What can happen on the way**
+
+- **No connection, or a disturbance on the server:** the app tries again
+  after 5, 15 and 45 seconds. Then: „Keine Verbindung zum Server. Die übrigen
+  Dateien warten, bis du es erneut versuchst.“ with „Erneut versuchen“.
+- **Already there:** „1 schon vorhanden“, with the names and „Vorhandenen
+  Eintrag öffnen“ ([duplicate detection](#6-duplicate-detection)).
+- **Not possible:** „1 nicht möglich“ with the name and the reason, e.g.
+  „größer als 10 MB“. The other files go on.
+- **Daily limit** (only if the server has one): the rest waits.
+- **The app is closed or ended:** the files that were not sent yet are kept
+  on the phone, and sending goes on when the app is open again.
+- **Reading failed:** the entry stays with its original and offers „Erneut
+  versuchen“, in the timeline also for all of them at once („Alle erneut
+  versuchen (n)“).
+
+### Behind the scenes
+
+- **App:** each chosen file is copied into a folder of the app
+  (`upload_queue/`) with a list of what is still to send. One request per
+  file, `POST /api/v1/entries` with `mode=background`. A copy is deleted when
+  its file is sent; logging out deletes all copies and the list.
+- **Backend:** answers `202` as soon as the original is stored. One worker
+  reads the entries one after another, in the order of their upload, for all
+  users ([API.md 3.1](API.md#31-upload-and-extract-a-file-or-text)). The
+  steps are in [image and PDF upload](#3-image-and-pdf-upload).
+- **If the model cannot be reached,** the entry waits and is tried again
+  after 2, 10 and 30 minutes; only then it is `failed`.
+- **If the backend is restarted while it reads,** the entry is read again
+  from the start, at the latest after 7 minutes. After three interrupted
+  tries it is `failed`.
+- „Erneut versuchen“ is `POST /api/v1/entries/{id}/retry`
+  ([API.md 3.30](API.md#330-read-a-failed-entry-again)).
+
+### Limits
+
+- Sending needs the app: if Android or iOS ends it, sending goes on only when
+  it is opened again. Reading does not need it.
+- One document after another: many files of one user keep the others waiting.
+- No message on the phone when reading is finished.
+
+### Status
+
+**Done.**
+
+---
+
+## 19. Reviewing entries
+
+### What it does
+
+Names the entries that a person should compare with the document, says why,
+and leads through them one after another.
+
+### Where
+
+The orange „!“ („Bitte prüfen“) in the timeline and in the app bar of the
+[entry](#11-entry); „Alle prüfen (n)“ at the top of the timeline.
+
+### How to use
+
+1. Tap „Alle prüfen (6)“. The first entry opens; the title says „1 von 6“.
+2. The card under the original and red lines under single values say what to
+   look at. Compare with „Originaldatei öffnen“ or a tap on the value, and
+   correct with the pencil ([correction](#9-correction)).
+3. „Geprüft“ marks the entry and shows the next one, „Überspringen“ leaves it
+   as it is. After the last one: „4 geprüft, 2 übersprungen.“ „Zurück“ ends
+   the series earlier; what was marked stays marked.
+
+A single entry has „Geprüft“ at its bottom, too.
+
+<img src="features/review.png" width="260" alt="Review, „1 von 6“: the entry with its card „4 von 5 Werten im Original gefunden (80 %)“, the recognized details with pencils, at the bottom „Überspringen“ and „Geprüft“">
+
+**Why an entry waits**
+
+| Reason | Meaning |
+|---|---|
+| `not_checked` | The entry was not compared with the original at all, e.g. because no text could be read in the photo. Stands alone. |
+| `not_found` | A value was not found in the original. |
+| `read_differently` | Two models read a value differently (photos and scans). |
+| `more_values` | The second model read more values than the first. |
+| `no_second_reading` | A photo or scan that no second model has read. |
+| `older_check` | The entry was compared by older rules. |
+| `nothing_recognized` | No values were recognized at all. |
+
+The sentences the app shows for them are in
+[section 8](#8-checking-values-with-ocr-verification).
+
+### Behind the scenes
+
+- `needsReview` and `reviewReasons` come from the backend, computed by fixed
+  rules on every request
+  ([API.md](API.md#processing-status-and-review)); only for entries that are
+  read and not yet reviewed.
+- „Geprüft“ is `PUT /api/v1/entries/{id}/review`
+  ([API.md 3.31](API.md#331-mark-an-entry-as-reviewed)): it stores the time
+  (`reviewedAt`). A reviewed entry counts for the
+  [values over time](#17-values-over-time) with all its values.
+- In the series an entry that is still loading or cannot be loaded (no
+  connection, deleted meanwhile) can be skipped; „Geprüft“ is off there.
+  „Überspringen“ works once the entry or its error is on screen, or after one
+  second of loading. For half a second after an entry appeared both buttons
+  ignore a tap, and so does the timeline after the last one: a second quick
+  tap never marks or opens anything the user has not seen.
+
+### Limits
+
+- „Geprüft“ is for the whole entry, not for one value, and cannot be taken
+  back.
+- „Prüfen“ means: does it say the same as the document. It is no medical
+  check.
+- Deleting is not possible in the series, only in the entry itself.
+
+### Status
+
+**Done.**
+
+---
+
+## 20. The second reading model
+
+### What it does
+
+Photos and scans are where reading goes wrong most easily. A second AI
+model, Claude from Anthropic, reads them independently of Gemini, and only
+what both read the same counts as confirmed without the original. If Gemini
+cannot be reached, Claude reads the document in its place.
+
+### Where
+
+Not a screen of its own. It is named in the note on the upload page, in the
+[consent](#153-consent), and in the result: „Von zwei KI-Modellen gleich
+gelesen“ (grey) or „Bitte prüfen: von zwei KI-Modellen nicht gleich
+gelesen“ (red) under a value.
+
+### How to use
+
+Nothing to do. Who has not agreed to the consent text of 2026-12-12 or later
+goes on with Gemini alone.
+
+### Behind the scenes
+
+- **As a check:** for photos at the same time as Gemini, for a PDF with a
+  page without a text layer after the OCR. It gets the file and returns the
+  recognized details without the full text. PDFs with a text layer do not
+  need it: there the comparison is exact.
+- **As a stand-in:** if Gemini stays unavailable, Claude reads the whole
+  document, also a PDF with a text layer. A photo or scan then has only one
+  reading and waits for a review (`no_second_reading`).
+- **The comparison** is done by fixed rules, not by a model: values are the
+  same only if number, sign, comparison sign and unit agree. A space after
+  „<“ makes no difference.
+- **Setting:** `SECOND_MODEL` (default `claude-sonnet-5-5`), on only with
+  `ANTHROPIC_API_KEY`; `SECOND_MODEL_CONSENT` names the first consent version
+  that covers it ([SERVER.md](SERVER.md)).
+- It has up to 120 seconds and is asked once. If it does not answer, the
+  entry is stored all the same and waits for a review.
+- Measured on synthetic lab reports ([docs/ocr](ocr/README.md)).
+
+### Limits
+
+- Not for text imports, voice notes and questions.
+- No HEIC, and no images over about 7.5 MB: Anthropic does not take them.
+- Two models can make the same mistake. The original stays what counts.
+
+### Status
+
+**Done**; it works only on a server with a key for Anthropic.
+
+---
+
 ## Privacy
 
 Lifelog is meant for health documents, so privacy rules apply to every
-function. In the prototype **only synthetic test documents** are used; real
-health data must not be uploaded.
+function. Development, tests, measurements and demos use **only synthetic
+documents**. Who uses the test server with documents of their own agrees to
+the [consent notice](#153-consent) first.
 
-### What leaves the backend
+This section says what the app and the backend do. It is no legal
+assessment.
 
-| Data | Goes to | Why |
+### Who gets what
+
+| Recipient | What | When |
 |---|---|---|
-| Uploaded file or entered text | Google Gemini (cloud) | Reading (date, issuer, type, facts, full text) |
-| Chunks of the full text | Google Gemini (embedding model) | Search vectors |
-| Question and the matching chunks | Google Gemini | Embedding the question, writing the answer |
-| Everything that is stored | MongoDB Atlas (cloud, free tier) | Storage |
+| **Google Gemini** (reading) | The uploaded file, or the text of a text import or a corrected voice note | Every upload |
+| **Google Gemini** (embeddings) | The full text of the document in sections of at most 500 characters; the question | After every reading; every question |
+| **Google Gemini** (answers) | The question and the matching sections (at most 5) | A question for which the search found something |
+| **Google Gemini** (speech) | The voice recording itself | Every voice note, if the server uses `SPEECH_ENGINE=gemini`, as the test server does |
+| **Anthropic** (Claude) | The uploaded file | As a [second reading](#20-the-second-reading-model) of photos and of PDFs with scanned pages, and instead of Gemini when that is unavailable. Only for users who agreed to the consent text of 2026-12-12 or later, and only if the server has a key for Anthropic. Never texts, questions or voice recordings |
+| **MongoDB Atlas** (Frankfurt) | Everything that is stored: recognized text and values, sections with their vectors, routines and their logs, accounts, sessions. The original files too, if the server does not keep them itself | Always |
+| **The server** (netcup, Germany) | Everything passes through it. It keeps the original files, encrypted, if `FILES_DIR` is set, and the nightly backup | Always |
 
-Local development uses Gemini's free tier, where Google may use inputs to
-improve its products; there only synthetic data is used. The test server for
-real testers runs with the paid tier, where Google does not use the content
-to improve its products but keeps it for a limited time. The paid tier is a
-precondition for the [consent](#153-consent) notice. The upload screen
-always shows: „Dokumente und Sprachnotizen werden zur Auswertung an Google
-Gemini gesendet (bezahlte Version). Mehr dazu in der Einwilligung unter
-Einstellungen.“
+That is the test server ([SERVER.md](SERVER.md)). It uses the paid versions
+of Gemini and Claude. According to the consent notice, Google and Anthropic
+do not use the contents there to improve their products, but store them for a
+limited time.
+
+**Local development** is something else: the backend runs on the
+developer's computer and speech recognition can run there with Whisper, so no
+recording leaves it. With a key of Gemini's free tier Google may use the
+inputs to improve its products. Therefore only synthetic documents are used
+there.
+
+The upload page always says what goes where: „Dokumente und Sprachnotizen
+werden zur Auswertung an Google Gemini gesendet, Fotos und Scans zur
+Kontrolle auch an Claude von Anthropic (jeweils bezahlte Version). Mehr dazu
+in der Einwilligung unter Einstellungen.“
 
 ### What stays local
 
 - **OCR / verification:** Poppler and Tesseract run on the backend machine;
   no model call.
-- **Speech recognition:** whisper.cpp runs on the backend machine, reachable
-  only on `127.0.0.1`. Recordings are **never stored**: they exist in memory
-  and, for a few seconds, in one temporary file (mode 0600) that is deleted
-  right after. The app is asked to delete its local recording too.
+- **Speech recognition with Whisper** (`SPEECH_ENGINE=whisper`): whisper.cpp
+  runs on the backend machine, reachable only on `127.0.0.1`.
+- **Voice recordings** are **never stored**, with either engine: they exist
+  in memory and, for a few seconds, in one temporary file (mode 0600) that is
+  deleted right after. The app is asked to delete its local recording too.
 - The app never calls a model directly; every call goes through the backend.
 - **On the phone:** the login token and its expiry are kept only in the
   secure storage (flutter_secure_storage: Android Keystore, iOS Keychain for
   this device only), never the password. The app allows no backup and no
   transfer to a new device. Logging out (or a session that ends) deletes the
   token, the app's temporary files (recordings, copies of photos and PDFs),
+  the [upload queue](#18-several-files-at-once) with its copies,
   the image cache and every reminder ([login and account](#15-login-and-account)).
 - **Reminders** of [routines](#16-routines) are planned only on the phone;
   the server sends no push messages. On Android the title is the routine's
@@ -2079,9 +2444,11 @@ Einstellungen.“
 
 ### What is stored, and deleting
 
-MongoDB: the entry (`entries`), its chunks with embeddings (`chunks`), the
-words of the original with positions (`ocr`), and the original file (GridFS
-bucket `originals`). [Deleting](#13-delete) removes all four. Corrections
+MongoDB: the entry (`entries`), its chunks with embeddings (`chunks`) and the
+words of the original with positions (`ocr`). The original file: on the disk
+of the server, encrypted with AES-256-GCM, if the backend is set up with
+`FILES_DIR` and `FILES_KEY`, otherwise in MongoDB (GridFS bucket
+`originals`). [Deleting](#13-delete) removes all four. Corrections
 keep the originally recognized value inside the entry; it is deleted with
 it. Every one of them belongs to the user who uploaded it; other users never
 see it (API.md, section 1 "Per-user data").
@@ -2091,6 +2458,12 @@ health data too and stored per user in the same way. They stay in Atlas
 and go to no model in stage 1. Deleting a routine deletes its logs.
 Deleting an account (`cmd/users delete`) deletes routines and logs as well
 and checks that nothing of the account is left.
+
+**Backup:** the test server backs up the database every night, encrypted
+with a public key whose private key is not on the server. After a backup
+that succeeded it deletes those older than 14 days
+([SERVER.md](SERVER.md), "Backup and restore"), so what a user deletes
+leaves the backups after about two weeks.
 
 ### Logs
 
@@ -2106,10 +2479,10 @@ buttons in the background log nothing.
 
 ### Secrets
 
-API key and database access are only in `.env` (git-ignored, never
-committed); `.env.example` lists the variables without values. The API key
-is masked as `***` in error messages (`config.Mask`). The repository is
-public; its history was checked with gitleaks.
+API keys and database access are only in `.env` (git-ignored, never
+committed); `.env.example` lists the variables without values. The keys
+are masked as `***` in error messages (`config.Mask`). The repository is
+public.
 
 ### Network
 
@@ -2119,7 +2492,7 @@ public; its history was checked with gitleaks.
   reaches it over plain HTTP through `adb reverse`. It can also listen on
   all interfaces (`ADDRESS=0.0.0.0`), only for testing, because the backend
   itself has no TLS. On the test server HTTPS comes from Caddy in front of
-  the backend (in progress, Dogan).
+  the backend ([SERVER.md](SERVER.md)).
 - The original file is sent with `Cache-Control: private, no-store` and
   `nosniff`.
 
@@ -2131,17 +2504,23 @@ recommendations; the app only shows what is in the documents.
 ### Limits and open points
 
 - **Photo metadata:** photos keep their EXIF data, possibly including the
-  GPS position; it goes to Gemini and is stored. Proposed: the backend
-  removes it before storing (API.md, section 4).
+  GPS position; it goes to Gemini, to Claude for the second reading, and is
+  stored. Proposed: the backend removes it before storing (API.md, section
+  4).
+- **Original files on the disk of the test server:** the backend can do it,
+  and the consent notice says so. Whether it is switched on there is not
+  noted in [SERVER.md](SERVER.md), which still calls it planned: **open**.
 - iOS voice memos contain Apple's own transcript and a UUID inside the file
   ([docs/speech](speech/README.md)); the backend ignores them and stores
   nothing, but the file on the phone keeps them.
-- No encryption beyond what Atlas provides.
+- What is in MongoDB is protected by what Atlas provides; the backend does
+  not encrypt it in addition.
+- The backups are on the same server; a second place is open.
 
 ### Status
 
-Rules above, login and per-user data: **Done.** HTTPS on the test server:
-**In progress.** Removing photo metadata: **Open.**
+Rules above, login, per-user data, HTTPS on the test server and the nightly
+backup: **Done.** Removing photo metadata: **Open.**
 
 ---
 
@@ -2152,13 +2531,20 @@ states.
 
 ### No half entries
 
-- **Upload:** file → chunks → words → entry; the entry comes last. Once
-  storing has begun, it runs to its end even if the app disconnects, for at
-  most 30 s. If a step fails, the parts already stored are removed (with
-  their own 10 s time limit). If the database gives no clear answer whether
-  it stored the entry, the backend asks for it first; without an answer it
-  removes nothing. If the app loses the connection during an upload, either
-  a complete entry exists or nothing.
+- **Upload in the background** (photos, PDFs): the original first, then an
+  entry with the status `processing`; only then the backend answers. The
+  worker stores chunks and words and sets the entry to `ready` last. If
+  reading fails, the entry is `failed` with a reason and keeps its original;
+  „Erneut versuchen“ reads it again. An interrupted attempt is cleaned up
+  before the next one, so nothing is stored twice.
+- **Text import** (and a file sent without `mode=background`): file → chunks
+  → words → entry; the entry comes last. If a step fails, the parts already
+  stored are removed (with their own 10 s time limit). If the database gives
+  no clear answer whether it stored the entry, the backend asks for it first;
+  without an answer it removes nothing. If the app loses the connection,
+  either a complete entry exists or nothing.
+- Once storing has begun, it runs to its end even if the app disconnects, for
+  at most 30 s.
 - **Delete:** entry last; a repeated delete cleans up the rest; deleting
   continues if the app disconnects.
 - **Duplicates:** the unique index on the hash also holds for two uploads at
@@ -2166,20 +2552,26 @@ states.
 
 ### Model failures
 
-- Gemini on 429/503: up to two retries with growing waits, then the
-  optional fallback model with a reserved share of the time limit
-  (reading 110 s, in a synchronous upload 50 s; answering 45 s). If all
-  fail: `503 MODEL_UNAVAILABLE`, and
-  the app offers „Erneut versuchen“ with the same file or question.
-- An answer of the vision LLM that does not match the schema:
-  `502 EXTRACTION_FAILED`; nothing is stored.
+- Gemini on 429/503: repeated with growing waits as long as its time allows
+  (at most 10 attempts), then the same with the optional fallback model,
+  which has a reserved share of the time limit (reading 110 s, for a text
+  import 50 s; answering 45 s).
+- If all of that fails for a file, the
+  [second reading model](#20-the-second-reading-model) reads it, if it may.
+  Otherwise the entry waits and is tried again after 2, 10 and 30 minutes;
+  then it is `failed`. A text import or a question gets
+  `503 MODEL_UNAVAILABLE`, and the app offers „Erneut versuchen“ with the
+  same text or question.
+- An answer of the vision LLM that does not match the schema
+  (`EXTRACTION_FAILED`): the entry is `failed`; for a text import the answer
+  is `502` and nothing is stored.
 - Questions: two layers (score threshold, then valid references) make sure
   an answer without sources never reaches the user.
 
 ### Verification never blocks
 
 OCR runs in parallel with its own 30 s limit. If it fails or a program is
-missing, the entry is stored `unchecked` with a reason; the upload succeeds.
+missing, the entry is stored `unchecked` with a reason; reading goes on.
 
 ### Speech recognition
 
@@ -2205,7 +2597,8 @@ reports `speech` separately, without any model call.
 |---|---|
 | Server: reading a request / writing a response | 60 s / 150 s |
 | Server: receiving the form of an upload, a text import or a transcription | 5 min |
-| Reading with Gemini (incl. fallback reserve), in the background / in a synchronous upload | 110 s / 50 s |
+| Reading with Gemini (incl. fallback reserve), in the background / while the app waits (text import) | 110 s / 50 s |
+| Reading by the second model | 120 s |
 | Reading in the background, one entry in all | 5 min |
 | Answering a question | 45 s |
 | OCR of the original | 30 s |
@@ -2226,7 +2619,9 @@ a file before it has sent it.
 - Temporary errors (no connection, 500, 502, 503, unexpected response) keep
   the chosen file or text and offer „Erneut versuchen“; a typed text is
   never lost after an error.
-- All four tabs keep their state; a photo taken while Android ended the app
+- Files that wait for sending survive an end of the app
+  ([several files at once](#18-several-files-at-once)).
+- All five tabs keep their state; a photo taken while Android ended the app
   is recovered.
 - Routines: if reloading fails, the last list stays with the error and
   „Erneut versuchen“ above it. Reminders are only replaced after the
@@ -2240,16 +2635,19 @@ a file before it has sent it.
 
 ### Limits
 
-- Everything is synchronous; long uploads or recordings block one request.
-- One backend instance; whisper-server runs on the same machine.
-- Gemini (free tier locally, paid tier on the test server) can be
-  overloaded or limited; the retries help but cannot guarantee an answer.
-- No backup strategy is defined for the prototype.
+- A text import, a recording and a question block one request until the
+  answer is there.
+- One backend instance and one worker: documents are read one after another.
+  whisper-server runs on the same machine.
+- Gemini can be overloaded or limited; the retries help but cannot guarantee
+  an answer.
+- The nightly backup of the test server ([SERVER.md](SERVER.md), "Backup and
+  restore") is on the same server: it does not help if the server is lost.
 - The Windows start script for whisper-server is not tested.
 
 ### Status
 
-**Done** as described; asynchronous uploads and backups: **Open.**
+**Done** as described. A second place for the backups: **Open.**
 
 ---
 
@@ -2258,5 +2656,6 @@ a file before it has sent it.
 | Topic | Command | Reports |
 |---|---|---|
 | OCR (verification) | `go run ./cmd/ocrcheck` | [docs/ocr/README.md](ocr/README.md) and the dated reports there |
+| Reading models (Gemini, Claude) | `go run ./cmd/readcheck` | [docs/ocr/README.md](ocr/README.md), "Reading models"; the latest is [2026-12-26-blood-urine.md](ocr/2026-12-26-blood-urine.md) |
 | Speech recognition | `go run ./cmd/speechcheck` | [docs/speech/README.md](speech/README.md) and the dated reports there |
 | Search threshold | `go run ./cmd/calibrate` | [docs/calibration/](calibration/) |

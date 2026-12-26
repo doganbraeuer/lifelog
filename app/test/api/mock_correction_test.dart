@@ -42,7 +42,6 @@ void main() {
 
         expect(entry.facts[1].value, '6,3');
         expect(entry.correctionFor('facts.f2.value'), isNull);
-        expect(entry.isFactCorrected('f2'), isFalse);
       },
     );
 
@@ -286,7 +285,7 @@ void main() {
           labReportId,
           const EntryPatch(facts: [FactPatch('f2', value: '6,3')]),
         );
-        expect(entry.isFactCorrected('f2'), isFalse);
+        expect(entry.correctionFor('facts.f2.value'), isNull);
         expect(statusOf(entry, 'facts.f2'), FieldCheckStatus.unconfirmed);
         expect(entry.verification.corrected, 0);
       },

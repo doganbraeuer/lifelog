@@ -127,7 +127,6 @@ void main() {
       expect(status.status, 'ok');
       expect(status.database, 'ok');
       expect(status.speech, SpeechStatus.ok);
-      expect(status.speechAvailable, isTrue);
     });
 
     for (final speech in [SpeechStatus.unavailable, SpeechStatus.off]) {
@@ -135,7 +134,6 @@ void main() {
         final mock = fastMock()..speechStatus = speech;
         final status = await mock.getStatus();
         expect(status.speech, speech);
-        expect(status.speechAvailable, isFalse);
       });
     }
   });

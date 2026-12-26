@@ -136,7 +136,6 @@ var (
 	// or another change replaced it meanwhile (400 WRONG_PASSWORD).
 	ErrWrongPassword = errors.New("current password is wrong")
 
-	ErrUserNotFound       = errors.New("user not found")
 	ErrUsernameTaken      = errors.New("username already exists")
 	ErrInvalidUsername    = errors.New("username must have 3 to 32 characters, only a-z and 0-9")
 	ErrInvalidDisplayName = errors.New("display name must have 1 to 50 characters without control characters")

@@ -1,5 +1,7 @@
 # Lifelog feature specs
 
+**A snapshot of November 2026.** What counts today: [FEATURES.md](FEATURES.md) for the features and [API.md](API.md) for the contract.
+
 One prompt for Claude Code per feature of the app, in build order, written so that the app can be rebuilt feature by feature. What each feature does in detail is in [FEATURES.md](FEATURES.md).
 
 ## 1. Foundation: backend connection and mock
