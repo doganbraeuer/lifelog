@@ -1,20 +1,48 @@
-# lifelog
+# Lifelog app (Flutter)
 
-A new Flutter project.
+The app for Android and iOS. What it does, screen by screen:
+[docs/FEATURES.md](../docs/FEATURES.md). It only talks to our backend
+([docs/API.md](../docs/API.md)), never to a model.
 
-## Getting Started
+## Start the app
 
-This project is a starting point for a Flutter application.
+Flutter in the version CI uses (`flutter-version` in
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml)); all commands in
+the folder `app/`.
 
-A few resources to get you started if this is your first Flutter project:
+**With sample data, without a backend.** Without `API_BASE_URL` the app
+uses a built-in mock:
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```sh
+flutter pub get
+flutter run
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The badge „Mock“ shows that no backend is connected. The login screen names
+two accounts, `tester01` and `admin`, with their passwords. The mock starts
+with sample documents and routines and keeps everything in memory: after a
+restart of the app the sample data is back.
+
+**With a backend.** Start it first ([backend/README.md](../backend/README.md))
+and create an account there. Its address goes in with `API_BASE_URL`,
+without `/api/v1`; it is never fixed in the code:
+
+```sh
+# Android emulator: 10.0.2.2 is the computer
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
+
+# Android phone on a USB cable: port 8080 of the phone leads to the computer
+adb reverse tcp:8080 tcp:8080
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8080
+```
+
+`adb reverse` is gone after a restart of the phone or when the cable was
+pulled; run it again. With several devices, `flutter devices` lists them and
+`-d <id>` chooses one (for `adb`: `-s <id>`). An app for other people needs
+the release key and the address of the test server: see
+[Release key](#release-key-release-schlüssel).
+
+Checks, as in CI: `flutter analyze` and `flutter test`.
 
 ## Texts and languages
 
