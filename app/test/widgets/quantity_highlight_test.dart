@@ -43,6 +43,18 @@ void main() {
       ]);
     });
 
+    test('½, ¼ and ¾, alone and right after a number', () {
+      expect(marked('1/2 Tablette, ½ Tablette, 1½ Tabletten, ¼ l, 2¾ h'), [
+        '1/2 Tablette',
+        '½ Tablette',
+        '1½ Tabletten',
+        '¼ l',
+        '2¾ h',
+      ]);
+      expect(marked('1 ½ Tabletten'), ['1', '½ Tabletten']);
+      expect(marked('½ bis 1 Tablette'), ['½', '1 Tablette']);
+    });
+
     test('units without a space, with signs and with a slash', () {
       expect(marked('400mg, 5 %, 38,5 °C, 37,6°, 0,9 mg/dl, 1,73 m²'), [
         '400mg',
@@ -151,6 +163,7 @@ void main() {
       test('“to” before a number is no unit, else it can be a tonne', () {
         expect(marked('3 to 5 tablets'), ['3', '5 tablets']);
         expect(marked('130 to 85'), ['130', '85']);
+        expect(marked('¼ to ½ tablet'), ['¼', '½ tablet']);
         expect(marked('Gewicht 5 to'), ['5 to']);
       });
 

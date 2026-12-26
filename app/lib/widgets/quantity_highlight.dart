@@ -3,9 +3,13 @@ import 'package:flutter/material.dart';
 import '../model/known_units.dart';
 
 /// A number: digits, joined by `.`, `,`, `:` or `/` (`400`, `2,5`,
-/// `1.000`, `12.11.2026`, `8:30`, `130/85`). Not inside a word, so the `1`
-/// in `HbA1c` or the `12` in `B12` is no number of its own.
-final _number = RegExp(r'(?<![\p{L}\p{N}])\d+(?:[.,:/]\d+)*', unicode: true);
+/// `1.000`, `12.11.2026`, `8:30`, `130/85`), or `½`, `¼`, `¾`, alone or
+/// right after them (`1½`). Not inside a word, so the `1` in `HbA1c` or the
+/// `12` in `B12` is no number of its own.
+final _number = RegExp(
+  r'(?<![\p{L}\p{N}])(?:\d+(?:[.,:/]\d+)*[½¼¾]?|[½¼¾])',
+  unicode: true,
+);
 
 /// A unit word right after a number or after `pro` or `per`: at most one
 /// space before it, then a letter, `°` or `%`. Inside it may have digits,
@@ -162,7 +166,7 @@ const _englishNotUnits = {
 
 /// `to` before another number (`3 to 5 tablets`). Alone it can be the
 /// German short form of a tonne (`5 to`), so it is not in [_englishNotUnits].
-final _to = RegExp(r'[   ]?to(?=[   ]\d)', caseSensitive: false);
+final _to = RegExp(r'[   ]?to(?=[   ][\d½¼¾])', caseSensitive: false);
 
 /// Finds numbers and the unit word right after them, e.g. `400 Milligramm`,
 /// `2,5 Milliunits pro Liter`, `130/85 mmHg` or `37,6 °C`. The ranges are

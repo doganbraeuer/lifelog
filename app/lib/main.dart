@@ -177,9 +177,17 @@ class _LifelogAppState extends State<LifelogApp> with WidgetsBindingObserver {
         reminderPortName,
       );
       _backgroundLogs.listen((_) => _sync.changed());
-      await widget.reminders.initialize(onTap: _sync.handleTap);
+      String? reported;
+      await widget.reminders.initialize(
+        onTap: (tap) {
+          reported = tap.key;
+          _sync.handleTap(tap);
+        },
+      );
+      // If Android had ended the app but kept it in its list of open apps,
+      // the plugin reports the tap twice, always through onTap first.
       final tap = await widget.reminders.launchTap();
-      if (tap != null && mounted) _sync.handleTap(tap);
+      if (tap != null && tap.key != reported && mounted) _sync.handleTap(tap);
     } on Exception {
       // Without reminders the app works as before.
     }

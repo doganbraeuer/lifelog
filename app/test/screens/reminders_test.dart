@@ -55,6 +55,20 @@ class _HeldReminders extends FakeReminders {
   }
 }
 
+/// Reports the tap that started the app twice, as the plugin does if Android
+/// had ended the app but kept it in its list: through `onTap`, and a moment
+/// later ([again]) as [launchTap].
+class _TwiceReminders extends FakeReminders {
+  final again = Completer<void>();
+
+  @override
+  Future<ReminderTap?> launchTap() async {
+    onTap!(launchedBy!);
+    await again.future;
+    return launchedBy;
+  }
+}
+
 void main() {
   testWidgets('the session start plans the open occurrences ahead', (
     tester,
@@ -373,6 +387,26 @@ void main() {
       );
     await startApp(tester, mock, reminders);
     expect(find.byType(OccurrenceSheet), findsOneWidget);
+  });
+
+  testWidgets('the reminder that started the app is shown once if the phone '
+      'reports the tap twice', (tester) async {
+    final mock = fastMock();
+    final reminders = _TwiceReminders()
+      ..launchedBy = ReminderTap(
+        module: 'health',
+        routineId: await idOf(mock, 'Blutdruck messen'),
+        dueAt: DateTime.utc(2026, 11, 4, 7),
+      );
+    await startApp(tester, mock, reminders);
+    expect(find.byType(OccurrenceSheet), findsOneWidget);
+
+    reminders.again.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(OccurrenceSheet), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(OccurrenceSheet), findsNothing);
   });
 
   group('a tap on a ringing reminder', () {
