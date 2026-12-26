@@ -20,7 +20,7 @@ const MaxHits = 5
 //
 // With similarity "cosine", Atlas does not report the cosine similarity
 // itself but score = (1 + cos) / 2, a value between 0 and 1. 0.82
-// corresponds to cos = 0.64 (see ScoreFromCosine/CosineFromScore).
+// corresponds to cos = 0.64 (see CosineFromScore).
 //
 // The threshold is deliberately only a coarse filter. The second layer is
 // the language model: if the chunks do not answer the question, it answers
@@ -62,11 +62,8 @@ func CheckQuestion(question string) (string, error) {
 	return question, nil
 }
 
-// ScoreFromCosine converts a cosine similarity (−1 … 1) into the score that
-// Atlas Vector Search reports (0 … 1).
-func ScoreFromCosine(cos float64) float64 { return (1 + cos) / 2 }
-
-// CosineFromScore is the inverse of ScoreFromCosine.
+// CosineFromScore converts the score that Atlas Vector Search reports
+// (0 … 1) into the cosine similarity (−1 … 1).
 func CosineFromScore(score float64) float64 { return 2*score - 1 }
 
 // Hit is a chunk from the vector search.

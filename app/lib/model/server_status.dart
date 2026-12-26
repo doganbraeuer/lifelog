@@ -29,9 +29,6 @@ class ServerStatus {
 
   final SpeechStatus speech;
 
-  /// `true` only if transcription works right now.
-  bool get speechAvailable => speech == SpeechStatus.ok;
-
   /// A missing or unknown `speech` counts as [SpeechStatus.unavailable]:
   /// a backend without this field (before 2026-11-12) cannot transcribe.
   factory ServerStatus.fromJson(Map<String, dynamic> json) {

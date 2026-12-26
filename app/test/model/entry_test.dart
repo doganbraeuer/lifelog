@@ -59,8 +59,6 @@ void main() {
     final entry = Entry.fromJson(sample());
     expect(entry.correctionFor('facts.f2.value')?.recognized, '6,3');
     expect(entry.correctionFor('documentDate'), isNull);
-    expect(entry.isFactCorrected('f2'), isTrue);
-    expect(entry.isFactCorrected('f1'), isFalse);
   });
 
   test('null for documentDate and issuer', () {

@@ -585,7 +585,6 @@ void main() {
       expect(status.status, 'ok');
       expect(status.database, 'ok');
       expect(status.speech, SpeechStatus.ok);
-      expect(status.speechAvailable, isTrue);
     });
 
     test('503 has the status body, not the error format', () async {
@@ -613,7 +612,6 @@ void main() {
         );
         final status = await api.getStatus();
         expect(status.speech, expected);
-        expect(status.speechAvailable, isFalse);
       });
     }
 
