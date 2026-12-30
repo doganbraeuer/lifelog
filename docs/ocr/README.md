@@ -308,6 +308,41 @@ reading alone confirmed are now open: the sheet around shows the same names
 with other numbers, and nobody can tell which report is meant. One more was
 lost to a misread comma.
 
+## 2026-12-30: the free exam of the kinds
+
+`go run ./cmd/kindcheck` makes invented documents of every kind of entry, reads
+them like an upload and takes their right answers as those of a perfect model
+([testdata/kinds](../../backend/testdata/kinds/README.md)). So it measures the
+check, not a model. First result with Tesseract 5.5.3, the same with `deu` alone
+and with `deu_best` as the second language; 18 cases, each as a PDF, a scan and a
+photo:
+
+| Kind | Found | Wrong values accepted |
+|---|---|---|
+| lab_report | 23 of 24 | 0 of 243 |
+| doctor_letter | 6 of 42 | 0 of 60 |
+| wellbeing | 6 of 42 | 0 of 114 |
+| doctor_visit | 3 of 24 | 0 of 33 |
+| vaccination | 6 of 48 | 0 of 129 |
+| infusion | 9 of 87 | 0 of 357 |
+| prescription | 6 of 60 | 0 of 246 |
+| measurement | 5 of 54 | 0 of 372 |
+| examination | 0 of 27 | 0 of 3 |
+| **all** | **64 of 408** | **0 of 1557** |
+
+The low numbers are no fault of the text recognition: in the PDFs, where nothing
+can be misread, it is 22 of 136 too. The check looks for a printed name beside
+every value, which only a lab report always has. A new kind has to reach 95 of 100
+before it is switched on, so the check has to learn to do without the name first.
+`TestExam` holds the shares with a little room below; they may only go up.
+
+The 7 dictated notes are counted apart, 27 of 27: a text is compared with itself.
+
+**Time.** 36 scans and photos take about half a minute on 12 processors. Every
+Tesseract uses one processor there (`OMP_THREAD_LIMIT=1`) and as many documents are
+read at once as there are processors: on four, that takes less than half the time
+of one document after the other.
+
 ## Adding a real photo
 
 Print a demo document, photograph it with a phone and save the photo
@@ -344,7 +379,11 @@ context" counts the values for which the model said something else.
 
 `-dir testdata/readcheck-kinds` reads documents and texts of every kind
 (letters, prescriptions, infusions, notes). Their truth files list details
-instead of values, and the report counts how many of them were read.
+instead of values, and the report counts how many of them were read. This folder
+stays as it is, for comparison with older results. New documents are made from
+texts with marks: `go run ./cmd/kindcheck -out <folder>` writes them with their
+truth files, and `readcheck -dir <folder>` reads them
+([testdata/kinds](../../backend/testdata/kinds/README.md)).
 
 The tables up to 2026-12-12 are in German. The four reports of 2026-12-02 to
 2026-12-12 and the one of 2026-12-16 were made with a looser comparison: it
