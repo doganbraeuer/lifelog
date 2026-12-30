@@ -833,8 +833,8 @@ Original gefunden“ in its hint. The count in the card stays.
   A page counts as having a text layer from 20 characters; this is decided
   per page.
 - **Runs in parallel** to the vision LLM, so it adds no waiting time; limit
-  30 s. A failed check never fails the upload: the entry is stored
-  `unchecked` with a reason (`ocr_failed`, `too_many_pages`, `no_text`, …).
+  30 s, in the background 2 minutes. A failed check never fails the upload:
+  the entry is stored `unchecked` with a reason (`ocr_failed`, `too_many_pages`, `no_text`, …).
 - **Comparison** (deterministic, tested): normalized words (case, dashes,
   punctuation at the edges, decimal comma = point), whole words only (`4`
   is not found inside `14`), in a file a number as a whole (`245` is not
@@ -847,14 +847,15 @@ Original gefunden“ in its hint. The count in the card stays.
   [correction](#9-correction) the entry is checked again without a new OCR
   run.
 - `go run ./cmd/ocrcheck` fills in old entries (`-write`), rechecks all
-  (`-recheck -write`) and measures OCR on `demo/`.
+  (`-recheck -write`), lists the units that were not found (`-units`) and
+  measures OCR on `demo/`.
 
 ### Limits
 
-- **Strict:** a fact only counts with value **and** unit. Tesseract reads
-  `mg/dl` on photos as `mgj/dl`, so such a fact is `unconfirmed` although
-  its value is right. Two ways out are proposed, neither built
-  ([docs/ocr](ocr/README.md), „Open point: values with a misread unit“).
+- **Strict:** a fact only counts with value **and** unit. On photos and
+  scans a common misreading of the unit counts as the unit (`mgj/dl` for
+  `mg/dl`, `Hg/l` for `µg/l`; since 2026-12-30). If the unit is misread in
+  another way, the fact is `unconfirmed` although its value is right.
 - Measured ([docs/ocr](ocr/README.md)): PDFs with a text layer 100 %; the
   synthetic demo photos 93 % after scaling up; the first real photo of
   paper 86 % with every value right (one unit misread).
@@ -2570,8 +2571,9 @@ states.
 
 ### Verification never blocks
 
-OCR runs in parallel with its own 30 s limit. If it fails or a program is
-missing, the entry is stored `unchecked` with a reason; reading goes on.
+OCR runs in parallel with its own limit (30 s, in the background 2 minutes).
+If it fails or a program is missing, the entry is stored `unchecked` with a
+reason; reading goes on.
 
 ### Speech recognition
 
@@ -2601,7 +2603,7 @@ reports `speech` separately, without any model call.
 | Reading by the second model | 120 s |
 | Reading in the background, one entry in all | 5 min |
 | Answering a question | 45 s |
-| OCR of the original | 30 s |
+| OCR of the original, while the app waits / in the background | 30 s / 2 min |
 | Transcription | 120 s |
 | Delete | 30 s |
 | App: list, entry, correction / question, file | 20 s / 60 s |

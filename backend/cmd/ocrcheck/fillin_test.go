@@ -194,7 +194,7 @@ func TestFillIn_EntriesChangedOrDeletedDuringTheRun(t *testing.T) {
 	s.beforeOpen[deletedBeforeOpen.File.ID] = func() { s.remove(deletedBeforeOpen) }
 
 	var out bytes.Buffer
-	if _, err := fillIn(context.Background(), &out, s, newVerifier(s), start, true, true); err != nil {
+	if _, err := fillIn(context.Background(), &out, s, newVerifier(s), start, true, true, false); err != nil {
 		t.Fatalf("run stopped: %v\n%s", err, out.String())
 	}
 
@@ -274,7 +274,7 @@ func TestFillIn_OriginalNotReadThisTime(t *testing.T) {
 
 		var out bytes.Buffer
 		v := service.NewVerifier(s, &ocrfake.Recognizer{Err: context.DeadlineExceeded})
-		if _, err := fillIn(context.Background(), &out, s, v, []core.Entry{checked, unchecked}, true, write); err != nil {
+		if _, err := fillIn(context.Background(), &out, s, v, []core.Entry{checked, unchecked}, true, write, false); err != nil {
 			t.Fatal(err)
 		}
 		if got := s.entries[checked.ID]; factStatus(got.Verification) != core.FieldConfirmed || got.Revision != 0 || len(s.ocr) != 1 {
@@ -362,7 +362,7 @@ func TestParts_DeleteBetweenOriginalAndEntry(t *testing.T) {
 			}
 
 			var out bytes.Buffer
-			if err := parts(ctx, &out, s, newVerifier(s), entries, true, true, measurement); err != nil {
+			if err := parts(ctx, &out, s, newVerifier(s), entries, true, true, false, measurement); err != nil {
 				t.Errorf("run failed: %v", err)
 			}
 			if got := s.entries[other.ID]; got.Revision != 1 || factStatus(got.Verification) != core.FieldConfirmed {
@@ -395,7 +395,7 @@ func TestParts_OriginalMissingIsReportedAtTheEnd(t *testing.T) {
 	delete(s.files, lost.File.ID)
 
 	var out bytes.Buffer
-	err := parts(context.Background(), &out, s, newVerifier(s), []core.Entry{lost, next}, true, true, func() error {
+	err := parts(context.Background(), &out, s, newVerifier(s), []core.Entry{lost, next}, true, true, false, func() error {
 		if strings.Contains(out.String(), lost.ID) {
 			t.Errorf("reported before the end of the run:\n%s", out.String())
 		}
@@ -446,7 +446,7 @@ func TestParts_OriginalMissing(t *testing.T) {
 
 			var out bytes.Buffer
 			measured := 0
-			err := parts(context.Background(), &out, s, newVerifier(s), []core.Entry{lost, next}, true, true,
+			err := parts(context.Background(), &out, s, newVerifier(s), []core.Entry{lost, next}, true, true, false,
 				func() error { measured++; return tc.measure })
 			if !errors.Is(err, core.ErrOriginalMissing) || !strings.Contains(err.Error(), lost.ID) {
 				t.Errorf("err = %v, want the missing original of %s", err, lost.ID)
@@ -514,7 +514,7 @@ func TestParts_OtherErrorStops(t *testing.T) {
 	s.readErr = context.Canceled
 
 	var out bytes.Buffer
-	err := parts(context.Background(), &out, s, newVerifier(s), []core.Entry{e}, true, true,
+	err := parts(context.Background(), &out, s, newVerifier(s), []core.Entry{e}, true, true, false,
 		func() error { t.Error("measurement ran"); return nil })
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v, want %v", err, context.Canceled)
@@ -534,7 +534,7 @@ func TestFillIn_DryRunSkipsDeletedEntries(t *testing.T) {
 	s.remove(deleted)
 
 	var out bytes.Buffer
-	if _, err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{kept, deleted}, true, false); err != nil {
+	if _, err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{kept, deleted}, true, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.wordsStored) != 0 || s.entries[kept.ID].Revision != 0 {
@@ -561,7 +561,7 @@ func TestFillIn_SkipsEntriesCheckedSinceTheStart(t *testing.T) {
 	s.entries[e.ID] = now
 
 	var out bytes.Buffer
-	if _, err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{e}, false, true); err != nil {
+	if _, err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{e}, false, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.entries[e.ID]; got.Verification.Engine != "other run" || got.Revision != 1 || len(s.wordsStored) != 0 {
@@ -569,5 +569,58 @@ func TestFillIn_SkipsEntriesCheckedSinceTheStart(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), e.ID+"  checked since the run started, skipped") {
 		t.Errorf("output:\n%s", out.String())
+	}
+}
+
+// -units checks every entry again, stores nothing and lists what stands in
+// place of the units, counted over all entries. Of the entries themselves
+// the list has nothing.
+func TestFillIn_Units(t *testing.T) {
+	s := newMemStore()
+	entries := []core.Entry{ldlEntry(1), ldlEntry(2), ldlEntry(3)}
+	entries[2].Facts[0].Value = "155" // not in the row: not the unit's fault
+	for _, e := range entries {
+		s.put(e)
+	}
+	v := service.NewVerifier(s, &ocrfake.Recognizer{Result: pdfWords("Musterlabor\nLDL 154 Musterwort")})
+	var out bytes.Buffer
+	if _, err := fillIn(context.Background(), &out, s, v, entries, false, false, true); err != nil {
+		t.Fatal(err)
+	}
+	_, list, _ := strings.Cut(out.String(), "Units not found in the row of their value:\n")
+	if want := "  mg/dl  read as  (other word)  2\n\n"; list != want {
+		t.Errorf("list %q, want %q in\n%s", list, want, out.String())
+	}
+	for _, private := range []string{"154", "155", "LDL", "Muster", entries[0].File.ID} {
+		if strings.Contains(out.String(), private) {
+			t.Errorf("the output has %q:\n%s", private, out.String())
+		}
+	}
+	if len(s.ocr) != 0 || len(s.wordsStored) != 0 {
+		t.Error("-units stored something")
+	}
+	// An error in the middle of the run: what was counted until then is listed.
+	out.Reset()
+	s.beforeOpen[entries[1].File.ID] = func() { s.readErr = errors.New("connection lost") }
+	if _, err := fillIn(context.Background(), &out, s, v, entries, false, false, true); err == nil {
+		t.Error("no error")
+	}
+	if !strings.Contains(out.String(), "\n  mg/dl  read as  (other word)  2\n") {
+		t.Errorf("list after an error:\n%s", out.String())
+	}
+	if err := run(options{units: true, write: true}); err == nil || !strings.Contains(err.Error(), "-units") {
+		t.Errorf("-units with -write: %v, want refused", err)
+	}
+}
+
+func TestPrintMissedUnits(t *testing.T) {
+	var out bytes.Buffer
+	printMissedUnits(&out, map[core.MissedUnit]int{
+		{Unit: "µg/l", Read: "wg/l"}: 12, {Unit: "µg/l", Read: "(no word)"}: 3, {Unit: "T/l", Read: "TA"}: 3,
+	})
+	want := "Units not found in the row of their value:\n" +
+		"  µg/l  read as  \"wg/l\"  12\n  T/l  read as  \"TA\"  3\n  µg/l  read as  (no word)  3\n\n"
+	if out.String() != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
 }

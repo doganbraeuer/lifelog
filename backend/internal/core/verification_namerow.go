@@ -66,14 +66,15 @@ import (
 //     nor 9470 in "94 70 - 100". It counts whole, as far as its parts stand
 //     in one table cell (wholeNumber): "245 000" shows no 245, "1 1/2" and
 //     "1 : 160" no 1, "3 x 2" no 3.
-//  2. The unit (or a common other spelling, unitSynonymGroups) is
-//     somewhere in that line, before or after the value, or written
-//     together with it ("14,2g/dl"). If the line holds two or more
-//     different known units ("HbA1c 5,4 % 36 mmol/mol"), the unit must
-//     stand right next to the value (flags may be in between); otherwise
-//     "5,4 mmol/mol" would be confirmed by the other unit. A unit right
-//     after the value that is not the fact's, known or not, is the unit of
-//     the value: "Albumin 12 mg/l 18 mg/24h" shows no 12 mg/24h.
+//  2. The unit (or a common other spelling, unitSynonymGroups, and on a
+//     scan a common misreading, ocrUnit) is somewhere in that line, before
+//     or after the value, or written together with it ("14,2g/dl"). If the
+//     line holds two or more different known units ("HbA1c 5,4 % 36
+//     mmol/mol"), the unit must stand right next to the value (flags may be
+//     in between); otherwise "5,4 mmol/mol" would be confirmed by the other
+//     unit. A unit right after the value that is not the fact's, known or
+//     not, is the unit of the value: "Albumin 12 mg/l 18 mg/24h" shows no
+//     12 mg/24h.
 //  3. The name words stand in the row, in order, on consecutive words,
 //     from the first on; a lone dash between two of them is skipped
 //     ("LDL-Cholesterin – direkt"), no other mark ("Eiweiß ++ Urin").
@@ -141,8 +142,10 @@ var unitSynonymGroups = [][]string{
 	{"µg/dl", "ug/dl", "mcg/dl"},
 	{"µg/l", "ug/l", "mcg/l", "ng/ml"},
 	{"ng/l", "pg/ml"},
-	{"G/l", "x10^9/l", "10^9/l", "x10⁹/l", "10⁹/l", "/nl", "Gpt/l"},
-	{"T/l", "x10^12/l", "10^12/l", "x10¹²/l", "10¹²/l", "/pl", "Tpt/l"},
+	{"G/l", "x10^9/l", "10^9/l", "x10⁹/l", "10⁹/l", "/nl", "Gpt/l",
+		"10^3/µl", "10³/µl", "x10^3/µl", "x10³/µl", "Tsd/µl", "Tsd./µl", "K/µl"},
+	{"T/l", "x10^12/l", "10^12/l", "x10¹²/l", "10¹²/l", "/pl", "Tpt/l",
+		"10^6/µl", "10⁶/µl", "x10^6/µl", "x10⁶/µl", "Mio/µl", "Mio./µl"},
 	{"mU/l", "mIU/l", "µIU/ml", "uIU/ml", "µU/ml", "uU/ml"},
 	{"U/l", "IU/l", "IE/l"},
 	{"fl", "µm³", "µm^3"},
@@ -162,6 +165,10 @@ func unitKeys(unit string) []string {
 	if key == "" {
 		return nil
 	}
+	// Grams, not G/l: the keys do not tell them apart, only the case does.
+	if normalizeUnit(unit) == "g/l" {
+		return []string{key}
+	}
 	for _, group := range unitSynonymGroups {
 		keys := make([]string, 0, len(group))
 		hit := false
@@ -169,6 +176,11 @@ func unitKeys(unit string) []string {
 			k := normalizeKey(s)
 			keys = append(keys, k)
 			hit = hit || k == key
+		}
+		if hit && strings.HasSuffix(key, "/μl") {
+			// The page can mean something else by these: "g/l" grams, and "/nl"
+			// or "/pl" is also what the OCR makes of "/µl".
+			keys = slices.DeleteFunc(keys, func(k string) bool { return k == "g/l" || k == "/nl" || k == "/pl" })
 		}
 		if hit {
 			return keys
@@ -1120,12 +1132,17 @@ func (d *document) unitsInLine(m match, stop int) int {
 	return seen
 }
 
-// matchAnyAt: matchAt for the first key that matches at i.
+// matchAnyAt: matchAt for the first of the unit's keys (unitKeys) that matches
+// at i. If none does, a word the OCR read may be a common misreading of the
+// unit (readsUnit).
 func (d *document) matchAnyAt(i int, keys []string) (match, bool) {
 	for _, k := range keys {
 		if m, ok := d.matchAt(i, k); ok {
 			return m, true
 		}
+	}
+	if d.readsUnit(i, keys) {
+		return match{i, i}, true
 	}
 	return match{}, false
 }

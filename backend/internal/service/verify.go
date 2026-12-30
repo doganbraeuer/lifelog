@@ -32,7 +32,7 @@ type Verifier struct {
 }
 
 func NewVerifier(s VerifyStore, rec ocr.Recognizer) *Verifier {
-	return &Verifier{store: s, recognizer: rec, now: time.Now, timeout: OCRTimeout}
+	return &Verifier{store: s, recognizer: rec, now: time.Now, timeout: BackgroundOCRTimeout}
 }
 
 // NeedsCheck: the entry was never checked (stored before verification
