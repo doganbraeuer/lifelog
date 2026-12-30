@@ -46,7 +46,7 @@ var running = map[string]string{
   "icon": "plan",
   "recognize": "runs that are planned",
   "fields": [
-    { "id": "distance", "name": { "de": "Distanz", "en": "Distance" }, "type": "number", "find": "how far" }
+    { "id": "distance", "name": { "de": "Distanz", "en": "Distance" }, "type": "number", "find": "how far", "units": ["km"] }
   ],
   "check": "table",
   "no_chart": true,
@@ -102,7 +102,10 @@ func TestLoadCatalog_BrokenFile(t *testing.T) {
 		{"field without a name", log, `"name": { "de": "Strecke", "en": "Route" }, `, ``, `running/log.json: field "route": name missing in "de"`},
 		{"field of an unknown type", log, `"type": "text"`, `"type": "string"`, `running/log.json: field "route": type "string"`},
 		{"field twice", log, `"id": "route"`, `"id": "distance"`, `running/log.json: field "distance" twice`},
-		{"field with two types in two kinds", plan, `"type": "number"`, `"type": "text"`, `running/plan.json: field "distance": type "text", but "number" in another kind`},
+		{"field with another type in another kind", plan, `"type": "number"`, `"type": "text"`, `running/plan.json: field "distance": type differs from the one in another kind`},
+		{"field with another find in another kind", plan, `"how far"`, `"the kilometres"`, `running/plan.json: field "distance": find differs from the one in another kind`},
+		{"field with another name in another kind", plan, `"de": "Distanz"`, `"de": "Strecke"`, `running/plan.json: field "distance": name differs from the one in another kind`},
+		{"field with another unit in another kind", plan, `["km"]`, `["m"]`, `running/plan.json: field "distance": units differs from the one in another kind`},
 		{"name_from without that field", log, `"name_from": "route"`, `"name_from": "place"`, `running/log.json: field "distance": name_from "place"`},
 		{"context without a name", area, `"name": { "de": "Training", "en": "Training" }, `, ``, `running/area.json: context "training": name missing in "de"`},
 		{"context without a hint", area, `, "hint": "an ordinary run"`, ``, `running/area.json: context "training": hint missing`},
@@ -133,6 +136,22 @@ func TestLoadCatalog_BrokenFile(t *testing.T) {
 	}
 	if _, err := loadCatalog(filesOf(running)); err != nil {
 		t.Errorf("the files without a mistake: %v", err)
+	}
+}
+
+// Every module names its fields for itself: "distance" of another one may be
+// something else.
+func TestLoadCatalog_FieldsOfAnotherModule(t *testing.T) {
+	texts := maps.Clone(running)
+	texts["travel/area.json"] = `{ "id": "travel", "kinds": ["other"] }`
+	texts["travel/other.json"] = strings.Replace(running["running/other.json"], `"fields": []`,
+		`"fields": [{ "id": "distance", "name": { "de": "Entfernung", "en": "Distance" }, "type": "text", "find": "from where to where" }]`, 1)
+	c, err := loadCatalog(filesOf(texts))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, ok := c["travel"].kinds[0].FieldOf("distance"); !ok || f.Type != "text" {
+		t.Errorf("distance of travel: %+v", f)
 	}
 }
 

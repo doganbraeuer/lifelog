@@ -382,7 +382,8 @@ A field has `id`, `name`, `type` (`text`, `number` or `date`, for the
 keyboard) and `find` (for the reading model: what to look for), and if needed
 `units` (the usual ones) and `chart`: `{}` draws it under its own name,
 `name_from` under the value of another field in the same row. Without `chart` it
-is not drawn. The same field `id` means the same thing in every kind.
+is not drawn. The same field `id` means the same thing in every kind of a module,
+so its `name`, `type`, `find` and `units` are the same in all of them.
 
 So far only `id`, `name` and `on` of a kind have an effect. The other keys, and
 the names of the contexts below, are read and checked at the start, and nothing
@@ -406,8 +407,8 @@ needs logic is a shared rule in Go with tests, which a definition then names, li
 A mistake stops the program at the start, and every test with it. The message
 names the file and what is wrong with it, for example `catalog:
 health/infusion.json: field "amount": find missing`. That counts for an unknown
-key, a missing name, a field `id` with two types, a file that is not in `kinds`
-and more (`loadCatalog` in `internal/core/catalog.go`). Switching a kind of
+key, a missing name, a field that differs between two kinds, a file that is not
+in `kinds` and more (`loadCatalog` in `internal/core/catalog.go`). Switching a kind of
 `health` on changes the instruction for the reading model;
 `TestReadPrompt_Unchanged` says what to do then.
 

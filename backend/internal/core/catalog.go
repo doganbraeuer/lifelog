@@ -102,7 +102,6 @@ func loadCatalog(files fs.FS) (catalogData, error) {
 		return nil, err
 	}
 	c := catalogData{}
-	types := map[string]string{} // field ID → type: the same ID means the same thing in every kind
 	for _, dir := range dirs {
 		name := path.Join(dir.Name(), "area.json")
 		a := &area{}
@@ -112,7 +111,7 @@ func loadCatalog(files fs.FS) (catalogData, error) {
 		if err := a.valid(dir.Name()); err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
-		if err := a.loadKinds(files, types); err != nil {
+		if err := a.loadKinds(files); err != nil {
 			return nil, err
 		}
 		c[a.ID] = a
@@ -120,14 +119,15 @@ func loadCatalog(files fs.FS) (catalogData, error) {
 	return c, nil
 }
 
-func (a *area) loadKinds(files fs.FS, types map[string]string) error {
+func (a *area) loadKinds(files fs.FS) error {
+	known := map[string]Field{} // by ID, of all kinds of the module
 	for _, id := range a.Order {
 		name := path.Join(a.ID, id+".json")
 		var k Kind
 		if err := readJSON(files, name, &k); err != nil {
 			return err
 		}
-		if err := k.valid(id, types); err != nil {
+		if err := k.valid(id, known); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		a.kinds = append(a.kinds, k)
@@ -252,7 +252,7 @@ func validName(name map[string]string) error {
 	return nil
 }
 
-func (k Kind) valid(id string, types map[string]string) error {
+func (k Kind) valid(id string, known map[string]Field) error {
 	switch {
 	case k.ID != id:
 		return fmt.Errorf("id %q in the file of %q", k.ID, id)
@@ -275,10 +275,10 @@ func (k Kind) valid(id string, types map[string]string) error {
 		if own[f.ID] {
 			return fmt.Errorf("field %q twice", f.ID)
 		}
-		if err := f.valid(types); err != nil {
+		if err := f.valid(known); err != nil {
 			return fmt.Errorf("field %q: %w", f.ID, err)
 		}
-		own[f.ID], types[f.ID] = true, f.Type
+		own[f.ID], known[f.ID] = true, f
 	}
 	for _, f := range k.Fields {
 		if f.Chart != nil && f.Chart.NameFrom != "" && !own[f.Chart.NameFrom] {
@@ -288,18 +288,42 @@ func (k Kind) valid(id string, types map[string]string) error {
 	return nil
 }
 
-func (f Field) valid(types map[string]string) error {
+func (f Field) valid(known map[string]Field) error {
 	switch {
 	case !idPattern.MatchString(f.ID):
 		return errors.New("id: only a-z, 0-9 and _")
 	case !slices.Contains([]string{"text", "number", "date"}, f.Type):
 		return fmt.Errorf("type %q, want text, number or date", f.Type)
-	case types[f.ID] != "" && types[f.ID] != f.Type:
-		return fmt.Errorf("type %q, but %q in another kind", f.Type, types[f.ID])
 	case f.Find == "":
 		return errors.New("find missing")
 	}
-	return validName(f.Name)
+	if err := validName(f.Name); err != nil {
+		return err
+	}
+	if other, ok := known[f.ID]; ok {
+		if key := f.differsIn(other); key != "" {
+			return fmt.Errorf("%s differs from the one in another kind", key)
+		}
+	}
+	return nil
+}
+
+// differsIn returns the key in which a field differs from the one with the same
+// ID in another kind of the module, "" if in none: the same ID means the same
+// thing in every kind. Only chart may differ, its name_from is a field of the
+// kind. Another module has fields of its own.
+func (f Field) differsIn(other Field) string {
+	switch {
+	case !maps.Equal(f.Name, other.Name):
+		return "name"
+	case f.Type != other.Type:
+		return "type"
+	case f.Find != other.Find:
+		return "find"
+	case !slices.Equal(f.Units, other.Units):
+		return "units"
+	}
+	return ""
 }
 
 // Kinds returns the kinds of a module that are switched on, in the order for
