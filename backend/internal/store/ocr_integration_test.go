@@ -40,10 +40,11 @@ func TestIntegration_OCRWords(t *testing.T) {
 	// Saving again replaces (a repeated upload step must not fail).
 	r.Engine = "tesseract 5.5.4 deu"
 	r.Words[0].Source, r.Words[0].Confidence = core.SourceOCR, 91.5
+	r.More = [][]core.OCRWord{{r.Words[1]}, {r.Words[0], r.Words[1]}}
 	if err := s.SaveOCR(ctx, testOwner, id, r); err != nil {
 		t.Fatalf("second save: %v", err)
 	}
-	if got, _, _ := s.GetOCR(ctx, testOwner, id); got.Engine != r.Engine || got.Words[0].Confidence != 91.5 {
+	if got, _, _ := s.GetOCR(ctx, testOwner, id); !reflect.DeepEqual(got, r) {
 		t.Errorf("not replaced: %+v", got)
 	}
 
@@ -112,6 +113,7 @@ func TestIntegration_SaveCheck(t *testing.T) {
 		return w.Engine
 	}
 	first := reading("first check", "14,2")
+	first.More = [][]core.OCRWord{first.Words[1:]} // a scan, read twice
 	v := sampleVerification()
 	if found, err := s.SaveCheck(ctx, testOwner, e.ID, 0, v, &first); err != nil || !found {
 		t.Fatalf("SaveCheck: %v, %v", found, err)
