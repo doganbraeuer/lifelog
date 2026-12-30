@@ -187,6 +187,7 @@ type document struct {
 	words  []OCRWord
 	tokens []token
 	text   bool // text import: locations are ranges, no confidence
+	scan   bool // words of it were read by OCR
 	// nameRow: facts are checked by the strict rule (findFactNameRow) and
 	// the result carries NameRowRule. Files only.
 	nameRow bool
@@ -197,6 +198,7 @@ type document struct {
 func newDocument(words []OCRWord, text bool, rules *checkRules) *document {
 	d := &document{words: words, text: text, rules: rules}
 	for i, w := range words {
+		d.scan = d.scan || w.Source == SourceOCR
 		if k := normalizeWord(w.Text); k != "" {
 			d.tokens = append(d.tokens, token{key: k, word: i, unit: readUnit(w)})
 		}

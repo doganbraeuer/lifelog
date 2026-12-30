@@ -67,7 +67,7 @@ func TestOCRUnit_NotTheUnit(t *testing.T) {
 		{"Eiweiß 6,3 /nl", "6,3", "g/l"}, {"Eiweiß 6,3 Tsd/yl", "6,3", "g/L"}, {"Zellen 6,3 mg/dI", "6,3", "G/l"},
 		{"Zellen 6,3 g/l", "6,3", "Tsd/µl"}, {"Zellen 6,3 g/I", "6,3", "G/l"}, {"Eiweiß 63 G/I", "63", "g/l"},
 		// a micro sign the OCR did not recognize
-		{"Eisen 52 Mg/dI", "52", "mg/dl"}, {"Kreatinin 80 Mmol/I", "80", "mmol/l"}, {"Zellen 25 /pl", "25", "Mio/µl"},
+		{"Eisen 52 Mg/dI", "52", "mg/dl"}, {"Eisen 52 Mg/dl", "52", "mg/dl"}, {"Kreatinin 80 Mmol/I", "80", "mmol/l"}, {"Zellen 25 /pl", "25", "Mio/µl"},
 		// a value, or a range, with the unit written together
 		{"Zellen 10,9/l 5", "5", "10^9/l"}, {"Zellen 10,3/ul 5", "5", "G/l"}, {"Zellen 10-12/l 5", "5", "T/l"}, {"GPT 1U/l 35", "35", "U/l"},
 		// lab marks and list signs

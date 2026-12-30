@@ -138,6 +138,9 @@ type checkSettings struct {
 	// although they are in its group, because the page can mean something else
 	// by them.
 	Doubtful map[string][]string
+	// Misreadings: spellings that are also what the OCR makes of another unit. On
+	// a scan they count only for a value that has this very unit.
+	Misreadings []string
 	// OftenNegative: names whose values are regularly negative. A lone dash
 	// next to their number can be a minus (signOpen), for every other name it
 	// only separates. Compared by checkRules.oftenNegative.
@@ -169,8 +172,9 @@ var moduleChecks = map[string]checkSettings{
 			"mmol/mol", "pg", "ng/dl", "ml/min", "ml/min/1,73m²", "mval/l", "mosm/kg",
 		},
 		// "g/l" can be grams, and "/nl" or "/pl" is also what the OCR makes of
-		// "/µl".
-		Doubtful: map[string][]string{"/µl": {"G/l", "/nl", "/pl"}},
+		// "/µl". The other way round "3042 /nl" on a scan are no 3042 G/l.
+		Doubtful:    map[string][]string{"/µl": {"G/l", "/nl", "/pl"}},
+		Misreadings: []string{"/nl", "/pl"},
 		// Known limits, the number is then confirmed without its sign: the name
 		// stands only in the header row above ("T-Score" over "LWS - 2,5"). A
 		// year or another number stands between the name and the value ("T-Score

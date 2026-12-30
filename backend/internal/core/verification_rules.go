@@ -1,6 +1,7 @@
 package core
 
 import (
+	"maps"
 	"slices"
 	"strings"
 )
@@ -8,11 +9,13 @@ import (
 // checkRules are the settings of a module (checkSettings) as the rules look
 // them up.
 type checkRules struct {
-	units             [][]string // every known unit once, as its keys (unitKeys)
-	listed            bool       // units come from the settings, not from the entry
-	groups            [][]string // UnitGroups as keys
+	units             [][]string        // every known unit once, as its keys (unitKeys)
+	listed            bool              // units come from the settings, not from the entry
+	shapes            map[string]string // addShapes
+	groups            [][]string        // UnitGroups as keys
 	alone             map[string]bool
 	doubtful          map[string][]string
+	misreadings       []string // as keys
 	oftenNegativeKeys []string
 	referenceLabels   map[string]bool
 }
@@ -33,22 +36,30 @@ func rulesFor(e Entry) *checkRules {
 	if module == "" {
 		module = DefaultModule
 	}
-	if r, ok := moduleRules[module]; ok {
-		return r
-	}
+	r, ok := moduleRules[module]
 	var own []string
 	for _, f := range e.Facts {
 		if f.Unit != nil && !slices.Contains(own, *f.Unit) {
 			own = append(own, *f.Unit)
 		}
 	}
-	r := newCheckRules(checkSettings{Units: own})
-	r.listed = false
+	if !ok {
+		r = newCheckRules(checkSettings{Units: own})
+		r.listed = false
+		return r
+	}
+	// A unit that is not in the settings can be read by its shape too.
+	if slices.ContainsFunc(own, func(u string) bool { return !r.known(u) }) {
+		with := *r
+		with.shapes = maps.Clone(r.shapes)
+		with.addShapes(own)
+		return &with
+	}
 	return r
 }
 
 func newCheckRules(s checkSettings) *checkRules {
-	r := &checkRules{listed: true, alone: map[string]bool{}, doubtful: map[string][]string{}, referenceLabels: map[string]bool{}}
+	r := &checkRules{listed: true, alone: map[string]bool{}, doubtful: map[string][]string{}, referenceLabels: map[string]bool{}, shapes: map[string]string{}}
 	keysOf := func(units []string) []string {
 		keys := make([]string, 0, len(units))
 		for _, u := range units {
@@ -65,6 +76,7 @@ func newCheckRules(s checkSettings) *checkRules {
 	for ending, units := range s.Doubtful {
 		r.doubtful[normalizeKey(ending)] = keysOf(units)
 	}
+	r.misreadings = keysOf(s.Misreadings)
 	seen := map[string]bool{}
 	for _, g := range s.UnitGroups {
 		keys := r.unitKeys(g[0])
@@ -85,6 +97,7 @@ func newCheckRules(s checkSettings) *checkRules {
 	for _, label := range s.ReferenceLabels {
 		r.referenceLabels[label] = true
 	}
+	r.addShapes(slices.Concat(slices.Concat(s.UnitGroups...), s.Units))
 	return r
 }
 
@@ -111,4 +124,10 @@ func (r *checkRules) unitKeys(unit string) []string {
 		return keys
 	}
 	return []string{key}
+}
+
+// known: is the unit one of the settings?
+func (r *checkRules) known(unit string) bool {
+	key := normalizeKey(unit)
+	return slices.ContainsFunc(r.units, func(keys []string) bool { return slices.Contains(keys, key) })
 }

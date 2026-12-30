@@ -149,7 +149,7 @@ func TestReference_SameDocumentInTwoAccounts(t *testing.T) {
 
 func TestMeasureRow(t *testing.T) {
 	e := labEntry()
-	r := words("Labor Muster GmbH", "Befunddatum: 20.01.2026", "Gesamtcholesterin 232 mgjdl", "Triglyceride mg/dl")
+	r := words("Labor Muster GmbH", "Befunddatum: 20.01.2026", "Gesamtcholesterin 232 mmol", "Triglyceride mg/dl")
 	now := time.Now()
 	got := measureRow("01", "photo", kindPhoto, e, core.Verify(e, r, now), core.Verify(withoutUnits(e), r, now), r, time.Second)
 
@@ -160,7 +160,7 @@ func TestMeasureRow(t *testing.T) {
 		t.Errorf("confidence %v, match %v", got.Confidence, got.Match)
 	}
 	want := []string{
-		`f1 Gesamtcholesterin: 232 mg/dl — read: "Gesamtcholesterin 232 mgjdl"`,
+		`f1 Gesamtcholesterin: 232 mg/dl — read: "Gesamtcholesterin 232 mmol"`,
 		`f2 Triglyceride: 165 mg/dl — read: "Triglyceride mg/dl"`,
 	}
 	if !slices.Equal(got.Missing, want) {

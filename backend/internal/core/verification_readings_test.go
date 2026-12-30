@@ -41,6 +41,8 @@ func TestVerify_SeveralReadings(t *testing.T) {
 		{"unit elsewhere", []string{"Wert 14,5 kq", "Wext 14,5 kg"}, "14,5", "kg", nil, true},
 		{"another unit elsewhere", []string{"Wert 14,5 kq", "Wext 14,5 cm"}, "14,5", "kg", nil, false},
 		{"unit in another row", []string{"Wert 14,5 kq|Rest", "Wext 14,5|Rest 14,5 kg"}, "14,5", "kg", nil, false},
+		{"unit elsewhere, but beside another number", []string{"Wert 18,5 kq", "Wext 1875 kg"}, "18,5", "kg", nil, false},
+		{"a letter left of a longer unit", []string{"Wert 5 kb/g", "Wert 5 g"}, "5", "g", nil, false},
 
 		// another number
 		{"two show another one", []string{"Wert 141 kg", "Wert 147 kg", "Wert 147 kg"}, "141", "kg", nil, false},
@@ -65,6 +67,7 @@ func TestVerify_SeveralReadings(t *testing.T) {
 		// the lab's mark
 		{"a mark two show", []string{"Wert 5 kg", "Wert 5 * kg", "Wert 5 * kg"}, "5", "kg", nil, false},
 		{"a mark only one shows", []string{"Wert 5 ! kg", "Wert 5 kg", "Wert 5 kg"}, "5", "kg", nil, true},
+		{"a mark one of two shows", []string{"Wert 5 kg", "Wert 5 * kg"}, "5", "kg", nil, false},
 		{"the mark the model read", []string{"Wert 5 kg", "Wert 5 * kg"}, "5", "kg", flag("*"), true},
 
 		// two rows of the name

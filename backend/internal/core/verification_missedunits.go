@@ -22,8 +22,8 @@ const (
 )
 
 // MissedUnits counts them for the facts of e whose reason is MissUnitInRow
-// (FactMissReasons). For measuring on the server which misreadings ocrUnit
-// does not know yet (cmd/ocrcheck -units). The entries there belong to
+// (FactMissReasons). For measuring on the server which misreadings the rules
+// do not know yet (cmd/ocrcheck -units). The entries there belong to
 // testers, so nothing else of the row gets out.
 func MissedUnits(e Entry, r OCRResult) map[MissedUnit]int {
 	d := newReadings(e, r)
@@ -77,9 +77,9 @@ var (
 )
 
 // printableUnit returns s in the form in which it may be printed, false if it
-// may not. A unit of the module's list and a power ("10”9/l") are printed as they are. Every
-// other word must look like a unit: with "/" or "%", or at most 3 characters
-// long. Numbers in it become "#", and a word that can be a name ("Eva",
+// may not. A unit of the module's list and a power ("10”9/l") are printed as they
+// are. Every other word must look like a unit: with "/" or "%", or at most 3
+// characters long. Numbers in it become "#", and a word that can be a name ("Eva",
 // "Eva/Max", "EVA") or has more than 5 letters in a row is not printed.
 func (r *checkRules) printableUnit(s string) (string, bool) {
 	s = strings.TrimSpace(s)

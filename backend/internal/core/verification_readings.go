@@ -2,6 +2,7 @@ package core
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -65,7 +66,7 @@ func (d *document) unitElsewhere(f Fact, corrected bool) (by, unitBy *document, 
 				if o == r {
 					continue
 				}
-				if s, ok := o.atSamePlace(r, m); ok {
+				if s, ok := o.atSamePlace(r, m); ok && onlyDigits(o.tokens[s.last].key) == onlyDigits(r.tokens[m.last].key) {
 					if _, ok := o.unitAfter(s, units, len(o.tokens)); ok {
 						return r, o, []match{m}
 					}
@@ -115,17 +116,23 @@ func (t tally) outvoted(own string, byFirst bool) bool {
 // leave open what is printed there? m is the value in reading by, unitBy the
 // reading that shows the unit. So if
 //
-//   - another number, unit or lab's mark is seen more often than the fact's
+//   - another number or unit is seen more often than the fact's
 //     (tally.outvoted);
+//   - at least half of them show a letter mark of the lab that the fact does not
+//     have;
 //   - a reading shows the same digits with a sign that the fact does not have,
 //     or has elsewhere: "4,6" for 46, "<5" for 5. The OCR loses a weak point
 //     more often than it invents one. A sign that only another reading has lost
-//     says nothing;
+//     says nothing. Nor does "4:6" for "4,6": it counts as another number;
 //   - a reading shows two rows of the name with different numbers.
 //
-// Only for a value that is a number or a mark ("++").
+// Only for a value that is a number or a mark ("++"), or ends with a number
+// (wordAndNumber).
 func (d *document) readingsDisagree(f Fact, corrected bool, by, unitBy *document, m match) bool {
 	value, units := normalizeKey(f.Value), d.factUnits(f)
+	if number := wordAndNumber(f.Value); number != "" {
+		value, m = number, match{m.last, m.last}
+	}
 	if len(d.more) == 0 || !numberStart(value) && !isMark(value) {
 		return false
 	}
@@ -161,7 +168,7 @@ func (d *document) readingsDisagree(f Fact, corrected bool, by, unitBy *document
 		if misreadNumber.MatchString(r.tokens[seen.last].key) {
 			continue
 		}
-		if key != value && onlyDigits(key) == onlyDigits(value) {
+		if key != value && onlyDigits(key) == onlyDigits(value) && colonsAsPoints(key) != colonsAsPoints(value) {
 			if len(key) >= len(value) {
 				return true
 			}
@@ -180,7 +187,7 @@ func (d *document) readingsDisagree(f Fact, corrected bool, by, unitBy *document
 	if numbers.outvoted(value, by == first) || len(units) > 0 && unitsSeen.outvoted(units[0], unitBy == first) {
 		return true
 	}
-	return f.Flag == nil && !corrected && marks[marked] > marks[unmarked]
+	return f.Flag == nil && !corrected && marks[marked] > 0 && marks[marked] >= marks[unmarked]
 }
 
 // misreadNumber: a word that starts like a number and has a letter between its
@@ -197,17 +204,23 @@ func onlyDigits(s string) string {
 }
 
 // unitSeen: the unit right after the number (its first key), the fact's or
-// another known one; "" if none stands there.
+// another known one; "" if none stands there, or one
+// that is rather a misreading (checkSettings.Misreadings).
 func (d *document) unitSeen(m match, units []string) string {
 	end := len(d.tokens)
 	if _, ok := d.unitAfter(m, units, end); ok && len(units) > 0 {
 		return units[0]
 	}
-	if t, ok := d.afterFlags(m, units, end); ok {
+	if t, ok := d.afterFlags(m, units, end); ok && !(d.scan && slices.Contains(d.rules.misreadings, d.tokens[t].key)) {
 		for _, g := range d.rules.units {
 			if u, ok := d.matchAnyAt(t, g); ok && d.tokensOnSameLine(t, u.last) {
 				return g[0]
 			}
+		}
+		// A single letter is easily what is left of a longer unit: against it any
+		// word with a slash counts, also one that is no known unit.
+		if len(units) == 1 && len(units[0]) == 1 && d.otherUnitAfter(m, units, end) {
+			return d.tokens[t].key
 		}
 	}
 	return ""
