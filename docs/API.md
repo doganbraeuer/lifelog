@@ -1109,6 +1109,9 @@ Rules:
    stays stored, and the app shows the value as one without a field. If
    `type` is set back, it is a field again.
 
+A complete entry with three rows, two preparations and a lab value without a
+field: [examples/entry_infusion_card.json](examples/entry_infusion_card.json).
+
 How a value of a field is checked against the original:
 [verification](#values-with-a-field-proposal-2026-12-26).
 
@@ -1594,17 +1597,19 @@ list (`verification` shortened here, see section 2):
 If the original could not be read, `verification` looks like this:
 
 ```json
-"verification": {
-  "status": "unchecked",
-  "reason": "ocr_failed",
-  "source": null,
-  "engine": null,
-  "checkedAt": null,
-  "confirmed": 0,
-  "corrected": 0,
-  "total": 0,
-  "matchPercent": null,
-  "fields": []
+{
+  "verification": {
+    "status": "unchecked",
+    "reason": "ocr_failed",
+    "source": null,
+    "engine": null,
+    "checkedAt": null,
+    "confirmed": 0,
+    "corrected": 0,
+    "total": 0,
+    "matchPercent": null,
+    "fields": []
+  }
 }
 ```
 
@@ -2199,6 +2204,12 @@ In the answer (excerpt):
   ]
 }
 ```
+
+A complete request with its answer, which corrects a date, fills an empty
+field and removes an added value:
+[examples/patch_infusion_card.json](examples/patch_infusion_card.json). It
+applies to the entry in
+[examples/entry_infusion_card.json](examples/entry_infusion_card.json).
 
 More cases of `INVALID_REQUEST`; a wrong JSON type is `wrong_type` as
 everywhere. An added value has no ID yet, so its path has none:
@@ -4644,6 +4655,12 @@ Not implemented. Until then everything above holds. With the
   slash: „128 zu 82“ in mmHg is the pair 128 and 82. The `value` of the point
   stays „128 zu 82“.
 
+A complete answer for a user whose only entry is
+[examples/entry_infusion_card.json](examples/entry_infusion_card.json):
+[examples/series_infusion_card.json](examples/series_infusion_card.json). It
+has one series, „Ferromust“ in g with a value converted from mg. The second
+preparation has only one value, so it has no series.
+
 ### 3.33 Kinds and their fields (proposal, 2026-12-26)
 
 > **Proposal of 2026-12-26 (Dylan), to be agreed with Dogan. Not
@@ -4668,7 +4685,10 @@ times without a connection.
 |---|---|---|
 | `module` | see [modules](#modules) | `health` |
 
-**Response `200 OK`** (with `Accept-Language: de`; three of the ten kinds)
+**Response `200 OK`** (with `Accept-Language: de`; three of the ten kinds).
+The complete answers with all ten kinds switched on:
+[examples/kinds_health_de.json](examples/kinds_health_de.json),
+[examples/kinds_health_en.json](examples/kinds_health_en.json).
 
 ```json
 {
