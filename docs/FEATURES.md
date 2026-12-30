@@ -851,10 +851,10 @@ Original gefunden“ in its hint. The count in the card stays.
 
 ### Limits
 
-- **Strict:** a fact only counts with value **and** unit. Tesseract reads
-  `mg/dl` on photos as `mgj/dl`, so such a fact is `unconfirmed` although
-  its value is right. Two ways out are proposed, neither built
-  ([docs/ocr](ocr/README.md), „Open point: values with a misread unit“).
+- **Strict:** a fact only counts with value **and** unit. On photos and
+  scans a common misreading of the unit counts as the unit (`mgj/dl` for
+  `mg/dl`, `Hg/l` for `µg/l`; since 2026-12-30). If the unit is misread in
+  another way, the fact is `unconfirmed` although its value is right.
 - Measured ([docs/ocr](ocr/README.md)): PDFs with a text layer 100 %; the
   synthetic demo photos 93 % after scaling up; the first real photo of
   paper 86 % with every value right (one unit misread).

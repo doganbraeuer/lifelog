@@ -160,7 +160,8 @@ func VerifyText(e Entry, now time.Time) Verification {
 // (lone punctuation) get no token.
 type token struct {
 	key  string
-	word int // index into document.words
+	word int    // index into document.words
+	unit string // the word as a unit the OCR may have misread (readUnit)
 }
 
 // document is the text a value is searched in.
@@ -177,7 +178,7 @@ func newDocument(words []OCRWord, text bool) *document {
 	d := &document{words: words, text: text}
 	for i, w := range words {
 		if k := normalizeWord(w.Text); k != "" {
-			d.tokens = append(d.tokens, token{key: k, word: i})
+			d.tokens = append(d.tokens, token{key: k, word: i, unit: readUnit(w)})
 		}
 	}
 	return d

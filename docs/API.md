@@ -715,11 +715,18 @@ all three sources):
    number here: each confirms the other, although the sign differs.
 
    The `unit` (or a common other spelling: `µg/l` = `ng/ml`, `G/l` =
-   `x10^9/l` …) must be in that row, before or after the value, not after a
-   reference label; if that part of the row holds several different units
-   (`HbA1c 5,4 % 36 mmol/mol`), right next to the value. If another unit
-   stands right after the value, the value has that unit (since
+   `x10^9/l` = `Tsd/µl` …) must be in that row, before or after the value,
+   not after a reference label; if that part of the row holds several
+   different units (`HbA1c 5,4 % 36 mmol/mol`), right next to the value. If
+   another unit stands right after the value, the value has that unit (since
    2026-12-25): `Albumin 12 mg/l 18 mg/24h` does not confirm `12 mg/24h`.
+
+   In words read by OCR a common misreading of the unit counts as the unit
+   (since 2026-12-30): `Hg/l` for `µg/l`, `U/I` for `U/l`, `mgj/dl` for
+   `mg/dl`, `10”9/l` for `10^9/l`. `mg/l`, `µg/l`, `ng/l` and `pg/l` stay
+   apart, and in a text layer and in a text import the unit counts only as
+   it is written. Known limit: what the OCR itself reads as another real
+   unit (`ng/l` for `µg/l`) is that unit here.
 
    The lab's mark must fit too: a `flag` the model read must stand in the
    row after the name, and a letter mark (`H`, `L`, `*`, `!`, arrows) right
@@ -4460,22 +4467,19 @@ same way with `start`/`end` in `fullText`.
   Most failures were units and decimal commas on low-resolution photos.
   Since then small images are scaled up before Tesseract (long side 2500
   pixels, at most twice the size): photos 93 %, every value read, 86 % of
-  the facts with unit (the rest are misread units, which stay
-  unconfirmed). The comparison stays strict (no tolerance for OCR
-  confusions). Two real iPhone photos of lab report 01 (`demo/phone/`,
-  both taken of a screen, not of paper): the JPEG reached 100 %, the HEIC
-  (at an angle, with moiré) 57 %, with every value but two units read
-  wrongly; Apple's own decoder gives the same text, so it is the photo.
-  Decision: Tesseract is enough for now; PaddleOCR only if further real
+  the facts with unit (the rest were misread units, which stayed
+  unconfirmed until 2026-12-30). Two real iPhone photos of lab report 01
+  (`demo/phone/`, both taken of a screen, not of paper): the JPEG reached
+  100 %, the HEIC (at an angle, with moiré) 57 %, with every value but two
+  units read wrongly; Apple's own decoder gives the same text, so it is the
+  photo. Decision: Tesseract is enough for now; PaddleOCR only if further real
   photos (of paper) do clearly worse. The first photo of paper
   (2026-11-12): every value read, but `mg/dl` read as `mgj/dl`, the same
   confusion as on the synthetic photos.
-- **Values with a misread unit:** a fact whose value is found but whose
-  unit is misread (`mgj/dl`) is `unconfirmed`. Two proposals, neither
-  implemented: a status "value confirmed, unit uncertain", or tolerating
-  this one known confusion when comparing units. Details:
-  [docs/ocr/README.md](ocr/README.md), "Open point: values with a misread
-  unit".
+- **Values with a misread unit:** decided and built on 2026-12-30: a common
+  misreading of the unit counts as the unit ([verification](#verification),
+  rule 4). A unit misread in another way stays `unconfirmed`. Not built: a
+  status "value confirmed, unit uncertain".
 - **Old entries:** entries stored before 2026-11-11 are `not_run`.
   `go run ./cmd/ocrcheck -write` fills in their verification (without
   `-write` it only shows what it would store). After a change to OCR or
@@ -4632,6 +4636,23 @@ unless marked as decided.
 ---
 
 ## 5. Changes
+
+### 2026-12-30: Units on scans and photos
+
+Facts in a file ([verification](#verification), rule 4). No field, code or
+path is new or different. Stored verifications change only when an entry is
+corrected or checked again.
+
+1. **Confirmed now:** a value whose unit the OCR misread in a common way
+   (`Ferritin 58 Hg/l` for `58 µg/l`). Before, it was `unconfirmed` although
+   name and value were right.
+2. **More spellings of the same unit:** `10^3/µl`, `Tsd/µl` and `K/µl` are
+   `G/l`, `10^6/µl` and `Mio/µl` are `T/l`.
+3. **No longer confirmed:** a value in `g/l` (grams) by `/nl` or `10^9/l` in
+   its row, which are spellings of `G/l`. Known limit as before: `g/l` and
+   `G/l` themselves differ only in case, and case does not count.
+
+Nothing has to be migrated.
 
 ### 2026-12-26: Values from blood and from urine
 

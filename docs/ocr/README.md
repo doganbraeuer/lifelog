@@ -226,9 +226,12 @@ Because the check is strict (value **and** unit, decision of 2026-11-11),
 such a fact is `unconfirmed` although its value is right, and the entry
 shows 86 % instead of 100 %.
 
-### Open point: values with a misread unit
+### Values with a misread unit
 
-Two ways out, **neither is implemented**; to be decided together:
+Two ways out were proposed. **The second one is built since 2026-12-30**, for
+more confusions than this one (`ocrUnit` in
+`backend/internal/core/verification_ocrunit.go`; rule 4 under
+[verification](../API.md#verification)):
 
 1. **Own status "value confirmed, unit uncertain"** (e.g.
    `value_confirmed`, and `corrected_value_confirmed` after a correction):
