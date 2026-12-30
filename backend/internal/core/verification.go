@@ -128,12 +128,30 @@ func UncheckedAfter(prev Verification, reason string) Verification {
 // The words are first arranged in visual rows (arrangeRows), so a table
 // row counts as one line even if the program read it column by column.
 func Verify(e Entry, r OCRResult, now time.Time) Verification {
-	d := newDocument(arrangeRows(r.Words), false, rulesFor(e))
-	if len(d.tokens) == 0 {
+	d := newReadings(e, r)
+	if d == nil {
 		return UncheckedAfter(e.Verification, ReasonNoText)
 	}
-	d.nameRow = true // facts by the strict rule (NameRowRule)
 	return d.verify(e, d.source(), r.Engine, now)
+}
+
+// newReadings returns the readings of the file (OCRResult.More), the first one
+// with text as the document and the others in its field more; nil if nothing was
+// read at all. Facts are checked by the strict rule (NameRowRule).
+func newReadings(e Entry, r OCRResult) *document {
+	rules := rulesFor(e)
+	var readings []*document
+	for _, words := range append([][]OCRWord{r.Words}, r.More...) {
+		if d := newDocument(arrangeRows(words), false, rules); len(d.tokens) > 0 {
+			d.nameRow = true
+			readings = append(readings, d)
+		}
+	}
+	if len(readings) == 0 {
+		return nil
+	}
+	readings[0].more = readings[1:]
+	return readings[0]
 }
 
 // source of the whole document: the one source of all words, or
@@ -173,6 +191,7 @@ type document struct {
 	// the result carries NameRowRule. Files only.
 	nameRow bool
 	rules   *checkRules // of the module of the entry
+	more    []*document // further readings of the same file (OCRResult.More)
 }
 
 func newDocument(words []OCRWord, text bool, rules *checkRules) *document {
@@ -199,8 +218,8 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 		NameRowRule: d.nameRow,
 		CrossCheck:  e.Verification.CrossCheck,
 	}
-	add := func(field string, best, all []match, open bool) {
-		fc := d.fieldCheck(field, best, all)
+	add := func(field string, by *document, best, all []match, open bool) {
+		fc := by.fieldCheck(field, best, all)
 		// Not found in the original, but the second model read exactly
 		// this value: confirmed by the model. Not for a corrected field:
 		// the models agreed on the value before the correction. Nor if it is
@@ -223,7 +242,10 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 	// not checked at all (like a date set to null): no red "not found" for a
 	// value nobody read (API.md, verification).
 	if e.DocumentDate != nil && e.DocumentDateSource != DateSourceImport {
-		all := d.findDate(*e.DocumentDate)
+		by, _, all := d.inAnyReading(func(r *document) (best, all []match) {
+			all = r.findDate(*e.DocumentDate)
+			return all, all
+		})
 		if d.text {
 			// An entered text often says "gestern" instead of the date; the
 			// model resolves it against the import day (API.md 3.1).
@@ -233,22 +255,23 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 			all = append(all, d.findEnglishDate(*e.DocumentDate, e.ImportedAt)...)
 			all = sortedUnique(all)
 		}
-		add("documentDate", head(all), all, false)
+		add("documentDate", by, head(all), all, false)
 	}
 	if e.Issuer != nil {
-		best, all := d.findIssuer(*e.Issuer)
-		add("issuer", best, all, false)
+		by, best, all := d.inAnyReading(func(r *document) (best, all []match) { return r.findIssuer(*e.Issuer) })
+		add("issuer", by, best, all, false)
 	}
 	for _, f := range e.Facts {
 		var all []match
-		signOpen := false
+		by, signOpen := d, false
 		if d.nameRow {
-			all = d.findFactNameRow(f, corrected(e, "facts."+f.ID))
-			signOpen = len(all) == 0 && v.CrossCheck.agreed("facts."+f.ID) && d.missReason(f) == MissSign
+			var reason string
+			by, all, reason = d.findInReadings(f, corrected(e, "facts."+f.ID))
+			signOpen = reason == MissSign
 		} else {
 			all = d.findFact(f)
 		}
-		add("facts."+f.ID, head(all), all, signOpen || f.Value == "")
+		add("facts."+f.ID, by, head(all), all, signOpen || f.Value == "")
 	}
 	v.count()
 	return v

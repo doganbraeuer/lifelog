@@ -26,14 +26,16 @@ const (
 // does not know yet (cmd/ocrcheck -units). The entries there belong to
 // testers, so nothing else of the row gets out.
 func MissedUnits(e Entry, r OCRResult) map[MissedUnit]int {
-	d := newDocument(arrangeRows(r.Words), false, rulesFor(e))
+	d := newReadings(e, r)
 	out := map[MissedUnit]int{}
-	if len(d.tokens) == 0 {
+	if d == nil {
 		return out
 	}
 	for _, f := range e.Facts {
-		if f.Unit == nil || normalizeKey(f.Value) == "" || len(d.findFactNameRow(f, corrected(e, "facts."+f.ID))) > 0 ||
-			d.missReason(f) != MissUnitInRow {
+		if f.Unit == nil || normalizeKey(f.Value) == "" {
+			continue
+		}
+		if _, _, reason := d.findInReadings(f, corrected(e, "facts."+f.ID)); reason != MissUnitInRow {
 			continue
 		}
 		unit, ok := d.rules.printableUnit(*f.Unit)

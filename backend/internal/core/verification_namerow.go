@@ -1156,6 +1156,7 @@ const (
 	MissFlag            = "lab mark does not match"
 	MissSign            = "sign open: a lone dash or \"minus\" next to the value"
 	MissAmbiguousName   = "several rows of the name with different values"
+	MissReadings        = "the readings of the page show different values"
 )
 
 // FactMissReasons counts, per reason, the facts of e that the strict rule
@@ -1163,16 +1164,15 @@ const (
 // entries there belong to testers, so the result holds only categories
 // and counts, never names, values or file names.
 func FactMissReasons(e Entry, r OCRResult) map[string]int {
-	d := newDocument(arrangeRows(r.Words), false, rulesFor(e))
+	d := newReadings(e, r)
 	out := map[string]int{}
-	if len(d.tokens) == 0 {
+	if d == nil {
 		return out
 	}
 	for _, f := range e.Facts {
-		if normalizeKey(f.Value) == "" || len(d.findFactNameRow(f, corrected(e, "facts."+f.ID))) > 0 {
-			continue
+		if _, _, reason := d.findInReadings(f, corrected(e, "facts."+f.ID)); reason != "" && normalizeKey(f.Value) != "" {
+			out[reason]++
 		}
-		out[d.missReason(f)]++
 	}
 	return out
 }
