@@ -122,6 +122,80 @@ var moduleContexts = map[string][]Context{
 	},
 }
 
+// checkSettings is what the comparison with the original (Verify) knows about
+// the values of a module. The rules themselves know no unit and no word of a
+// module.
+type checkSettings struct {
+	// UnitGroups: spellings that mean the same unit. Compared in normalized
+	// form (normalizeKey): case does not count, and NFKC turns the micro sign
+	// into µ (Greek mu) and "10⁹" into "109".
+	UnitGroups [][]string
+	// Units: further common units. A unit of this list stands for itself, also
+	// if only its case tells it from a spelling of a group ("g/l", grams, from
+	// "G/l").
+	Units []string
+	// Doubtful: spellings that do not count for a unit with this ending,
+	// although they are in its group, because the page can mean something else
+	// by them.
+	Doubtful map[string][]string
+	// OftenNegative: names whose values are regularly negative. A lone dash
+	// next to their number can be a minus (signOpen), for every other name it
+	// only separates. Compared by checkRules.oftenNegative.
+	OftenNegative []string
+	// ReferenceLabels: after these words a row holds the reference, not the
+	// result. Normalized, so "Ref." is "ref".
+	ReferenceLabels []string
+}
+
+// moduleChecks: the settings of a module for the comparison with the original.
+// For a module without an entry only the units of the entry's own values
+// count, each in its own spelling (rulesFor).
+var moduleChecks = map[string]checkSettings{
+	"health": {
+		UnitGroups: [][]string{
+			{"µg/dl", "ug/dl", "mcg/dl"},
+			{"µg/l", "ug/l", "mcg/l", "ng/ml"},
+			{"ng/l", "pg/ml"},
+			{"G/l", "x10^9/l", "10^9/l", "x10⁹/l", "10⁹/l", "/nl", "Gpt/l",
+				"10^3/µl", "10³/µl", "x10^3/µl", "x10³/µl", "Tsd/µl", "Tsd./µl", "K/µl"},
+			{"T/l", "x10^12/l", "10^12/l", "x10¹²/l", "10¹²/l", "/pl", "Tpt/l",
+				"10^6/µl", "10⁶/µl", "x10^6/µl", "x10⁶/µl", "Mio/µl", "Mio./µl"},
+			{"mU/l", "mIU/l", "µIU/ml", "uIU/ml", "µU/ml", "uU/ml"},
+			{"U/l", "IU/l", "IE/l"},
+			{"fl", "µm³", "µm^3"},
+		},
+		Units: []string{
+			"%", "g/dl", "mg/dl", "mg/l", "g/l", "mmol/l", "µmol/l", "nmol/l", "pmol/l",
+			"mmol/mol", "pg", "ng/dl", "ml/min", "ml/min/1,73m²", "mval/l", "mosm/kg",
+		},
+		// "g/l" can be grams, and "/nl" or "/pl" is also what the OCR makes of
+		// "/µl".
+		Doubtful: map[string][]string{"/µl": {"G/l", "/nl", "/pl"}},
+		// Known limits, the number is then confirmed without its sign: the name
+		// stands only in the header row above ("T-Score" over "LWS - 2,5"). A
+		// year or another number stands between the name and the value ("T-Score
+		// 2026 LWS - 2,5" for "LWS"). The text recognition drops the dash.
+		OftenNegative: []string{
+			// Base excess of a blood gas analysis, reference about -2 to +3:
+			// negative in every metabolic acidosis. The short forms as analyzers
+			// print them (standard, actual, in blood, in vitro, in the
+			// extracellular fluid, a trailing c for calculated).
+			"Basenüberschuss", "Basenexzess", "Basenexcess", "Basenabweichung", "Base Excess",
+			"BE", "BEecf", "BEb", "BEact", "BEvt", "SBE", "SBEc", "ABE", "ABEc", "cBase", "cBaseEcf",
+			// Deviation from a mean in standard deviations: about half of all
+			// values are negative, and a low bone density always is.
+			"T-Score", "Z-Score", "T-Wert", "Z-Wert", "SDS", "SD-Score",
+			// Refraction of the eye in dioptres: the sphere is negative for every
+			// short-sighted eye, the cylinder in the usual minus notation.
+			"Sphäre", "Sphere", "Sph", "Zylinder", "Zyl", "Cylinder", "Cyl",
+			// Strain of the heart muscle in an ultrasound report: it shortens, so
+			// the value is negative.
+			"GLS", "Strain", "Longitudinalstrain",
+		},
+		ReferenceLabels: []string{"ref", "referenz", "referenzbereich", "norm", "normbereich"},
+	},
+}
+
 // ReadRules is what a reading model has to know about a module.
 type ReadRules struct {
 	Types    []string  // the allowed types

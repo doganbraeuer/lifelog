@@ -128,7 +128,7 @@ func UncheckedAfter(prev Verification, reason string) Verification {
 // The words are first arranged in visual rows (arrangeRows), so a table
 // row counts as one line even if the program read it column by column.
 func Verify(e Entry, r OCRResult, now time.Time) Verification {
-	d := newDocument(arrangeRows(r.Words), false)
+	d := newDocument(arrangeRows(r.Words), false, rulesFor(e))
 	if len(d.tokens) == 0 {
 		return UncheckedAfter(e.Verification, ReasonNoText)
 	}
@@ -153,7 +153,7 @@ func (d *document) source() string {
 
 // VerifyText checks the entry's values against its full text (text import).
 func VerifyText(e Entry, now time.Time) Verification {
-	return newDocument(WordsFromText(e.FullText), true).verify(e, SourceText, "", now)
+	return newDocument(WordsFromText(e.FullText), true, rulesFor(e)).verify(e, SourceText, "", now)
 }
 
 // token is a word in normalized form. Words whose normalized form is empty
@@ -172,10 +172,11 @@ type document struct {
 	// nameRow: facts are checked by the strict rule (findFactNameRow) and
 	// the result carries NameRowRule. Files only.
 	nameRow bool
+	rules   *checkRules // of the module of the entry
 }
 
-func newDocument(words []OCRWord, text bool) *document {
-	d := &document{words: words, text: text}
+func newDocument(words []OCRWord, text bool, rules *checkRules) *document {
+	d := &document{words: words, text: text, rules: rules}
 	for i, w := range words {
 		if k := normalizeWord(w.Text); k != "" {
 			d.tokens = append(d.tokens, token{key: k, word: i, unit: readUnit(w)})

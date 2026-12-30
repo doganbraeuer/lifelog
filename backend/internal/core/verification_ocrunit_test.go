@@ -16,7 +16,7 @@ func rowConfirms(source, row, value, unit string) bool {
 	}
 	name, _, _ := strings.Cut(row, " ")
 	f := Fact{ID: "f1", Name: name, Value: value, Unit: &unit}
-	return len(newDocument(arrangeRows(r.Words), false).findFactNameRow(f, false)) > 0
+	return len(newDocument(arrangeRows(r.Words), false, rulesFor(Entry{})).findFactNameRow(f, false)) > 0
 }
 
 // Units as Tesseract (deu) read them on invented lab reports of 125 to 300
@@ -99,7 +99,7 @@ func TestOCRUnit_ValueWithUnitStays(t *testing.T) {
 // No two different units have the same form: a misreading must not turn one
 // into another.
 func TestOCRUnit_KeepsUnitsApart(t *testing.T) {
-	units := slices.Concat(otherUnits, slices.Concat(unitSynonymGroups...), strings.Fields(`
+	units := slices.Concat(moduleChecks["health"].Units, slices.Concat(moduleChecks["health"].UnitGroups...), strings.Fields(`
 		kg g mg µg ng pg fg l dl ml µl nl pl fl m cm mm µm nm mm² m² mm³ µm³ h min s sec Sek. ms d
 		g/l g/dl mg/l mg/dl mg/ml mg/µl µg/l µg/dl µg/ml ng/l ng/dl ng/ml pg/l pg/dl pg/ml g/ml g/cm³ kg/l kg/m² g/m²
 		mol/l mmol/l µmol/l nmol/l pmol/l fmol/l mmol/dl nmol/ml pmol/ml mval/l mosm/kg mosmol/kg mosmol/l mOsm/l
@@ -112,8 +112,9 @@ func TestOCRUnit_KeepsUnitsApart(t *testing.T) {
 		mg/kg µg/kg g/kg ng/kg ml/kg mmol/kg mg/m² ml/m² l/m² ml/min/1,73m² ng/ml/h nmol/h/ml µg/min mg/min
 		mm/h mm/1h mm/2h cm/s m/s mmHg kPa hPa mbar cmH2O °C bpm kcal kJ kcal/d kJ/d mJ/cm² J/cm² Gy mSv V mV µV Hz dB dpt INR Index Ratio COI S/CO`))
 	units = append(units, "ml/min/1,73 m²", "g/g Krea", "mg/g Krea")
+	keys := rulesFor(Entry{}).unitKeys
 	same := func(a, b string) bool {
-		return normalizeKey(a) == normalizeKey(b) || slices.Contains(unitKeys(a), normalizeKey(b)) || slices.Contains(unitKeys(b), normalizeKey(a))
+		return normalizeKey(a) == normalizeKey(b) || slices.Contains(keys(a), normalizeKey(b)) || slices.Contains(keys(b), normalizeKey(a))
 	}
 	for i, a := range units {
 		for _, b := range units[:i] {

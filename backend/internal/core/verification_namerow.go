@@ -32,9 +32,9 @@ import (
 //       "HBs-Antigen – Serum negativ"); before a single last word, a
 //       bound, a range, a reference label or nothing it is the result
 //       ("Eiweiß - negativ" on a urine strip, "Nitrit – Ref. negativ").
-//       For a name whose values are often negative (oftenNegativeNames)
-//       nobody can tell whether the dash is a minus: "Basenüberschuss - 2"
-//       confirms neither 2 nor -2 (signOpen);
+//       For a name whose values are often negative
+//       (checkSettings.OftenNegative) nobody can tell whether the dash is a
+//       minus: "Basenüberschuss - 2" confirms neither 2 nor -2 (signOpen);
 //     - "+", "++" and other marks are the result: in "Eiweiß ++ negativ"
 //       "++" counts, not the reference "negativ";
 //     - a token that starts a number, also signed, with a comparison sign
@@ -58,17 +58,17 @@ import (
 //       result: "positiv" in "Nitrit positiv negativ" (result, reference),
 //       "negativ" in "Glukose negativ <50", "nicht bestimmbar" in
 //       "TSH-basal nicht bestimmbar 0,27 - 4,20";
-//     - a reference label (referenceLabels: "Ref.", "Norm" ...) ends the
-//       scan: nothing after it is the result, and a unit after it does
-//       not count for the row.
+//     - a reference label (checkSettings.ReferenceLabels: "Ref.", "Norm"
+//       ...) ends the scan: nothing after it is the result, and a unit
+//       after it does not count for the row.
 //     A number is the result as printed, after normalizing (normalizeWord:
 //     "4,1" is "4.1"): "9 4 - 15" shows 9, so 94 is not confirmed there,
 //     nor 9470 in "94 70 - 100". It counts whole, as far as its parts stand
 //     in one table cell (wholeNumber): "245 000" shows no 245, "1 1/2" and
 //     "1 : 160" no 1, "3 x 2" no 3.
-//  2. The unit (or a common other spelling, unitSynonymGroups, and on a
-//     scan a common misreading, ocrUnit) is somewhere in that line, before
-//     or after the value, or written together with it ("14,2g/dl"). If the
+//  2. The unit (or a common other spelling, checkSettings.UnitGroups, and
+//     on a scan a common misreading, ocrUnit) is somewhere in that line,
+//     before or after the value, or written together with it ("14,2g/dl"). If the
 //     line holds two or more different known units ("HbA1c 5,4 % 36
 //     mmol/mol"), the unit must stand right next to the value (flags may be
 //     in between); otherwise "5,4 mmol/mol" would be confirmed by the other
@@ -135,81 +135,6 @@ import (
 // shortNameChars: name words up to this length must match exactly.
 const shortNameChars = 3
 
-// unitSynonymGroups: spellings that mean the same unit on lab reports.
-// Compared in normalized form (normalizeKey): case does not count, and
-// NFKC turns the micro sign into µ (Greek mu) and "10⁹" into "109".
-var unitSynonymGroups = [][]string{
-	{"µg/dl", "ug/dl", "mcg/dl"},
-	{"µg/l", "ug/l", "mcg/l", "ng/ml"},
-	{"ng/l", "pg/ml"},
-	{"G/l", "x10^9/l", "10^9/l", "x10⁹/l", "10⁹/l", "/nl", "Gpt/l",
-		"10^3/µl", "10³/µl", "x10^3/µl", "x10³/µl", "Tsd/µl", "Tsd./µl", "K/µl"},
-	{"T/l", "x10^12/l", "10^12/l", "x10¹²/l", "10¹²/l", "/pl", "Tpt/l",
-		"10^6/µl", "10⁶/µl", "x10^6/µl", "x10⁶/µl", "Mio/µl", "Mio./µl"},
-	{"mU/l", "mIU/l", "µIU/ml", "uIU/ml", "µU/ml", "uU/ml"},
-	{"U/l", "IU/l", "IE/l"},
-	{"fl", "µm³", "µm^3"},
-}
-
-// otherUnits: further units that are common on lab reports. Only used to
-// notice that a line holds more than one unit (rule 2).
-var otherUnits = []string{
-	"%", "g/dl", "mg/dl", "mg/l", "g/l", "mmol/l", "µmol/l", "nmol/l", "pmol/l",
-	"mmol/mol", "pg", "ng/dl", "ml/min", "ml/min/1,73m²", "mval/l", "mosm/kg",
-}
-
-// unitKeys returns the search keys for a unit: its own and those of its
-// other spellings.
-func unitKeys(unit string) []string {
-	key := normalizeKey(unit)
-	if key == "" {
-		return nil
-	}
-	// Grams, not G/l: the keys do not tell them apart, only the case does.
-	if normalizeUnit(unit) == "g/l" {
-		return []string{key}
-	}
-	for _, group := range unitSynonymGroups {
-		keys := make([]string, 0, len(group))
-		hit := false
-		for _, s := range group {
-			k := normalizeKey(s)
-			keys = append(keys, k)
-			hit = hit || k == key
-		}
-		if hit && strings.HasSuffix(key, "/μl") {
-			// The page can mean something else by these: "g/l" grams, and "/nl"
-			// or "/pl" is also what the OCR makes of "/µl".
-			keys = slices.DeleteFunc(keys, func(k string) bool { return k == "g/l" || k == "/nl" || k == "/pl" })
-		}
-		if hit {
-			return keys
-		}
-	}
-	return []string{key}
-}
-
-// knownUnitGroups: every known unit once, as the list of its keys
-// (synonym groups, then the other units that are in no group).
-func knownUnitGroups() [][]string {
-	groups := make([][]string, 0, len(unitSynonymGroups)+len(otherUnits))
-	seen := map[string]bool{}
-	for _, g := range unitSynonymGroups {
-		keys := unitKeys(g[0])
-		for _, k := range keys {
-			seen[k] = true
-		}
-		groups = append(groups, keys)
-	}
-	for _, u := range otherUnits {
-		if k := normalizeKey(u); !seen[k] {
-			seen[k] = true
-			groups = append(groups, []string{k})
-		}
-	}
-	return groups
-}
-
 // findFactNameRow returns the matches of the fact by the strict rule,
 // in reading order; nil if it is not confirmed. corrected: the user
 // corrected its value or unit (rule 4 is skipped).
@@ -218,7 +143,7 @@ func (d *document) findFactNameRow(f Fact, corrected bool) []match {
 	if value == "" {
 		return nil
 	}
-	units := factUnits(f)
+	units := d.factUnits(f)
 
 	places, ambiguous := d.namePlaces(f.Name, hasDigit(value), units)
 	if ambiguous {
@@ -320,11 +245,11 @@ func (d *document) printedUnit(t int, units []string) bool {
 }
 
 // factUnits: the search keys of the fact's unit (unitKeys), nil without one.
-func factUnits(f Fact) []string {
+func (d *document) factUnits(f Fact) []string {
 	if f.Unit == nil {
 		return nil
 	}
-	return unitKeys(*f.Unit)
+	return d.rules.unitKeys(*f.Unit)
 }
 
 // namePlace is a place where a fact's name starts (nameAt).
@@ -582,42 +507,6 @@ func (d *document) resultAfter(end int, units []string) (r rowResult, further bo
 	return rowResult{}, further
 }
 
-// oftenNegativeNames: names whose values are regularly negative on findings.
-// A lone dash next to their number can be a minus ("Basenüberschuss - 2
-// mmol/l"), for every other name it only separates ("LDL-Cholesterin - 104
-// mg/dl"). Compared by oftenNegative, used by signOpen.
-//
-// Known limits, the number is then confirmed without its sign: the name
-// stands only in the header row above ("T-Score" over "LWS - 2,5"). A year or
-// another number stands between the name and the value ("T-Score 2026 LWS -
-// 2,5" for "LWS"). The text recognition drops the dash.
-var oftenNegativeNames = []string{
-	// Base excess of a blood gas analysis, reference about -2 to +3: negative
-	// in every metabolic acidosis. The short forms as analyzers print them
-	// (standard, actual, in blood, in vitro, in the extracellular fluid, a
-	// trailing c for calculated).
-	"Basenüberschuss", "Basenexzess", "Basenexcess", "Basenabweichung", "Base Excess",
-	"BE", "BEecf", "BEb", "BEact", "BEvt", "SBE", "SBEc", "ABE", "ABEc", "cBase", "cBaseEcf",
-	// Deviation from a mean in standard deviations: about half of all values
-	// are negative, and a low bone density always is.
-	"T-Score", "Z-Score", "T-Wert", "Z-Wert", "SDS", "SD-Score",
-	// Refraction of the eye in dioptres: the sphere is negative for every
-	// short-sighted eye, the cylinder in the usual minus notation.
-	"Sphäre", "Sphere", "Sph", "Zylinder", "Zyl", "Cylinder", "Cyl",
-	// Strain of the heart muscle in an ultrasound report: it shortens, so the
-	// value is negative.
-	"GLS", "Strain", "Longitudinalstrain",
-}
-
-// oftenNegativeKeys: oftenNegativeNames as oftenNegative compares them.
-var oftenNegativeKeys = func() []string {
-	keys := make([]string, 0, len(oftenNegativeNames))
-	for _, name := range oftenNegativeNames {
-		keys = append(keys, strings.Join(nameParts(strings.Fields(name)), ""))
-	}
-	return keys
-}()
-
 // umlauts: other spellings of the same letters ("Basenüberschuß",
 // "Basenueberschuss").
 var umlauts = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss")
@@ -634,14 +523,14 @@ func nameParts(words []string) []string {
 	return parts
 }
 
-// oftenNegative: do the words hold one of oftenNegativeNames? Spaces and
+// oftenNegative: do the words hold one of the often negative names of the module? Spaces and
 // hyphens do not count ("Basen-Überschuss", "T Score"). As in the name of a
 // fact, a name of at most shortNameChars characters must match a whole part:
 // "be" is in "BE(ecf)", not in "HBe-Antigen" nor in "Hepatitis B e".
-func oftenNegative(words []string) bool {
+func (r *checkRules) oftenNegative(words []string) bool {
 	parts := nameParts(words)
 	for i := range parts {
-		for _, name := range oftenNegativeKeys {
+		for _, name := range r.oftenNegativeKeys {
 			if len(name) <= shortNameChars {
 				if parts[i] == name {
 					return true
@@ -662,7 +551,7 @@ func oftenNegative(words []string) bool {
 
 // signOpen: can nobody tell from the row whether the number of place p is
 // negative? So if it is printed without a sign, belongs to a name whose values
-// are often negative (oftenNegativeNames), and the row holds
+// are often negative (checkSettings.OftenNegative), and the row holds
 //   - a dash that is no sign of a number (openDash) or the word "minus"
 //     anywhere between that name and the number ("- 2", "- ca. 2", "minus 2",
 //     also "Basenüberschuss- 2"), or
@@ -695,7 +584,7 @@ func (d *document) signOpen(start int, p namePlace, words, units []string) bool 
 	switch {
 	case dash < 0 && !after:
 		return false
-	case oftenNegative(row):
+	case d.rules.oftenNegative(row):
 		if after {
 			return true
 		}
@@ -704,9 +593,9 @@ func (d *document) signOpen(start int, p namePlace, words, units []string) bool 
 		if strings.HasSuffix(row[end], "-") {
 			end++
 		}
-		return oftenNegative(row[:end])
+		return d.rules.oftenNegative(row[:end])
 	}
-	return oftenNegative(words) && (after || dash >= p.end)
+	return d.rules.oftenNegative(words) && (after || dash >= p.end)
 }
 
 // openDash: a dash alone, with other marks ("-*", "+/-"), or at the edge of a
@@ -834,11 +723,11 @@ func numberEnd(s string) int {
 	return strings.IndexFunc(s, func(r rune) bool { return !unicode.IsDigit(r) && r != '.' && r != ',' })
 }
 
-// knownUnitAt: does a known unit (knownUnitGroups) start at token k and
+// knownUnitAt: does a known unit (checkRules.units) start at token k and
 // end in its row? A number after it is the result, not a time ("mg/dl" in
 // "HDL-Cholesterin mg/dl 58 Min. 40": 58, then the label "Min.").
 func (d *document) knownUnitAt(k int) bool {
-	for _, g := range knownUnitGroups() {
+	for _, g := range d.rules.units {
 		if u, ok := d.matchAnyAt(k, g); ok && d.tokensOnSameLine(k, u.last) {
 			return true
 		}
@@ -1118,7 +1007,7 @@ func (d *document) unitsInLine(m match, stop int) int {
 		first--
 	}
 	seen := 0
-	for _, g := range knownUnitGroups() {
+	for _, g := range d.rules.units {
 		for t := first; t < stop && d.tokensOnSameLine(t, m.first); t++ {
 			if t >= m.first && t <= m.last {
 				continue
@@ -1222,16 +1111,12 @@ func (d *document) minLabel(k int) bool {
 	return d.tokens[k].key == "min" && strings.HasSuffix(strings.TrimSpace(d.words[d.tokens[k].word].Text), ".")
 }
 
-// referenceLabels: after these words a row holds the reference, not the
-// result (resultAfter). Normalized, so "Ref." is "ref".
-var referenceLabels = map[string]bool{"ref": true, "referenz": true, "referenzbereich": true, "norm": true, "normbereich": true}
-
 // isReferenceLabel: token k is a reference label, or "min" or "max" in a
 // row with a "Max." label, unless it is the fact's unit ("Dauer 5 min
 // Max. 8 min").
 func (d *document) isReferenceLabel(k int, units []string) bool {
 	switch key := d.tokens[k].key; {
-	case referenceLabels[key]:
+	case d.rules.referenceLabels[key]:
 		return true
 	case key == "min" || key == "max":
 		_, unit := d.matchAnyAt(k, units)
@@ -1278,7 +1163,7 @@ const (
 // entries there belong to testers, so the result holds only categories
 // and counts, never names, values or file names.
 func FactMissReasons(e Entry, r OCRResult) map[string]int {
-	d := newDocument(arrangeRows(r.Words), false)
+	d := newDocument(arrangeRows(r.Words), false, rulesFor(e))
 	out := map[string]int{}
 	if len(d.tokens) == 0 {
 		return out
@@ -1295,7 +1180,7 @@ func FactMissReasons(e Entry, r OCRResult) map[string]int {
 // missReason: the most specific reason over all places of the name.
 func (d *document) missReason(f Fact) string {
 	value := normalizeKey(f.Value)
-	units := factUnits(f)
+	units := d.factUnits(f)
 	places, ambiguous := d.namePlaces(f.Name, hasDigit(value), units)
 	if ambiguous {
 		return MissAmbiguousName
