@@ -338,6 +338,79 @@ For that, 20 s of the read time limit (110 s, in a synchronous upload 50 s)
 are reserved by default (`GEMINI_FALLBACK_RESERVE_SECONDS`); the main model
 gets 90 s or 30 s.
 
+## Kinds of entries
+
+Which kinds of entries there are (`type` in the API) and what to look for in
+each stands in files, not in Go: `internal/core/catalog/<module>/<kind>.json`,
+built into the program. A new kind is a new file and its ID in `area.json`, a new
+module a new folder; neither needs a change in shared code. Shortened from
+`health/infusion.json`:
+
+```json
+{
+  "id": "infusion",
+  "name": { "de": "Infusion", "en": "Infusion" },
+  "icon": "drip",
+  "recognize": "one or more infusions or injections that were given, also a card or list of them",
+  "fields": [
+    {
+      "id": "preparation", "name": { "de": "Präparat", "en": "Preparation" }, "type": "text",
+      "find": "what was given"
+    },
+    {
+      "id": "amount", "name": { "de": "Menge", "en": "Amount" }, "type": "number",
+      "find": "how much of it was given", "units": ["mg", "g", "ml"], "chart": { "name_from": "preparation" }
+    }
+  ],
+  "check": "value",
+  "on": false
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `id` | the value of `type`, the same as the file name |
+| `name` | shown to the user, in every language the backend answers in |
+| `icon` | a short key, which the app maps to a picture |
+| `recognize` | for the reading model, in English: what such a document is. Empty only for `other` |
+| `fields` | the details this kind usually has, in the order for display. Every one is optional in a document |
+| `check` | how a value is checked against the original: `table` (name, value and unit stand in one row) or `value` (the value stands in the document, nobody prints its name) |
+| `no_chart` | `true`: values without a field are not drawn either, such as the doses of a prescription |
+| `on` | `false`: neither the model nor the app is offered the kind. An entry that has it keeps it and its name |
+
+A field has `id`, `name`, `type` (`text`, `number` or `date`, for the
+keyboard) and `find` (for the reading model: what to look for), and if needed
+`units` (the usual ones) and `chart`: `{}` draws it under its own name,
+`name_from` under the value of another field in the same row. Without `chart` it
+is not drawn. The same field `id` means the same thing in every kind.
+
+So far only `id`, `name` and `on` of a kind have an effect. The other keys, and
+the names of the contexts below, are read and checked at the start, and nothing
+uses them yet.
+
+`area.json` in the same folder holds what is the same for the whole module:
+
+- `kinds`: the list of the files, in the order for display. Every module has
+  `other`, for what fits no other kind.
+- `contexts`: what a value can refer to, such as blood or urine (`core.Context`).
+  The model has to choose one, so the list ends with `none`. `[]`: it is not asked.
+- `check_settings`: units, their spellings and other words for the
+  [verification](#verification-text-layer-and-ocr) (`core.checkSettings`, which also
+  explains why a unit is on a list). Left out: only the units of the entry's own
+  values count.
+
+**A definition holds data only:** no conditions, no formulas, no variables. What
+needs logic is a shared rule in Go with tests, which a definition then names, like
+`check`. Otherwise the files become a program without tests.
+
+A mistake stops the program at the start, and every test with it. The message
+names the file and what is wrong with it, for example `catalog:
+health/infusion.json: field "amount": find missing`. That counts for an unknown
+key, a missing name, a field `id` with two types, a file that is not in `kinds`
+and more (`loadCatalog` in `internal/core/catalog.go`). Switching a kind of
+`health` on changes the instruction for the reading model;
+`TestReadPrompt_Unchanged` says what to do then.
+
 ## Verification (text layer and OCR)
 
 A second reader checks the values the vision LLM extracted
@@ -664,7 +737,7 @@ sips -s format png lab_report.pdf --out lab_report.png
 | `internal/sampledata` | The invented seed entries, shared by seed and calibrate |
 | `internal/auth` | Password hashes (bcrypt), tokens, generated passwords, the counter for failed attempts, the client IP, the user in the request context |
 | `internal/config` | Read and check environment variables, mask secrets |
-| `internal/core` | Domain logic without I/O: types, modules, sorting, file type, chunks, checking the extraction, questions, corrections, verification against the original, audio type, loudness check and cleaning of transcripts |
+| `internal/core` | Domain logic without I/O: modules and [kinds of entries](#kinds-of-entries) (`catalog/`), sorting, file type, chunks, checking the extraction, questions, corrections, verification against the original, audio type, loudness check and cleaning of transcripts |
 | `internal/llm` | Replaceable interface to the models (`Reader`, `Embedder`, `Answerer`) |
 | `internal/llm/gemini` | Implementation with Gemini, including retry and fallback model |
 | `internal/llm/fake` | Fake models for tests |
