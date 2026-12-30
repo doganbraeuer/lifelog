@@ -10,7 +10,7 @@
 //     Poppler (subpackage poppler).
 //
 // Pipeline combines them: PDF pages with a text layer are read directly,
-// pages without one and photos go through the engine, several times from
+// pages without one, scans and photos go through the engine, several times from
 // different pictures (Pipeline.Again). The rest of the backend only knows
 // Recognizer and Rereader.
 package ocr
@@ -51,6 +51,9 @@ type PDF interface {
 	// per page (also for pages without text: then Words is empty). Line
 	// counts from 0 within each page; Source is core.SourcePDFText.
 	TextLayer(ctx context.Context, pdf []byte, maxPages int) ([]Page, error)
+	// ScannedPages: which of the pages from TextLayer (number → true) are a
+	// picture of their text? Their text layer comes from the scanner's own OCR.
+	ScannedPages(ctx context.Context, pdf []byte, pages []Page) (map[int]bool, error)
 	// RenderPage renders page number (starting at 1) as a PNG image.
 	RenderPage(ctx context.Context, pdf []byte, number int) ([]byte, error)
 	// Name is program and version, e.g. "pdftotext 26.11.0".

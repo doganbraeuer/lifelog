@@ -2,6 +2,8 @@ package ocr_test
 
 import (
 	"context"
+	"fmt"
+	"image"
 	"strings"
 	"testing"
 	"time"
@@ -105,6 +107,66 @@ func TestPipeline_PlacesOnATiltedPage(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// layer writes the table as text of a PDF, in render mode 0 (drawn) or 3
+// (invisible, as scanners do), every cell where testpage prints it.
+func layer(rows [][]string, mode int) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "BT /F1 40 Tf %d Tr\n", mode)
+	for r, cells := range rows {
+		for c, text := range cells {
+			fmt.Fprintf(&b, "1 0 0 1 %d %d Tm (%s) Tj\n", testpage.Left+c*testpage.ColumnWidth, testpage.Height-testpage.Baseline(r), text)
+		}
+	}
+	return b.String() + "ET"
+}
+
+// The poor text layer of a scanner does not count more than the page itself.
+func TestPipeline_ScanWithATextLayer(t *testing.T) {
+	p := readingsOrSkip(t)
+	t.Parallel()
+	bad := make([][]string, len(table))
+	for i, row := range table {
+		bad[i] = append([]string{row[0], strings.NewReplacer(",", "", ".", "", "1", "l", "8", "B").Replace(row[1])}, row[2:]...)
+	}
+	r, err := p.Recognize(context.Background(), textPDF(t, testpage.PNG(testpage.Page{Rows: table}.Draw()), layer(bad, 3)), core.MimePDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Pages[0].Source != core.SourceOCR || len(r.More) != 3 {
+		t.Errorf("source %q, %d further readings, want ocr and 3", r.Pages[0].Source, len(r.More))
+	}
+	checkClub(t, r)
+}
+
+// A digital page keeps its exact text layer, whatever picture is behind it:
+// paper with a pattern, or a page full of other print.
+func TestPipeline_DigitalPDFOnAPicture(t *testing.T) {
+	p := readingsOrSkip(t)
+	pattern := image.NewGray(image.Rect(0, 0, testpage.Width, testpage.Height))
+	for i := range pattern.Pix {
+		pattern.Pix[i] = uint8(150 + i%testpage.Width/12%2*70)
+	}
+	var other [][]string
+	for range 30 {
+		other = append(other, []string{"Muster", "Verein", "Muster", "Verein"})
+	}
+	for name, picture := range map[string]image.Image{
+		"pattern": pattern, "print": testpage.Page{Rows: other}.Draw(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r, err := p.Recognize(context.Background(), textPDF(t, testpage.PNG(picture), layer(table, 0)), core.MimePDF)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Pages[0].Source != core.SourcePDFText || r.More != nil {
+				t.Errorf("source %q, %d further readings, want pdf_text and none", r.Pages[0].Source, len(r.More))
+			}
+			checkClub(t, r)
+		})
 	}
 }
 

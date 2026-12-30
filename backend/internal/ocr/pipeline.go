@@ -83,7 +83,7 @@ func (p *Pipeline) First(ctx context.Context, data []byte, mimeType string) (r c
 	}
 	return first, func(ctx context.Context) core.OCRResult {
 		all := first
-		all.More = p.again(ctx, len(first.Pages), pictures)
+		all.More = append(p.again(ctx, len(first.Pages), pictures), first.More...)
 		return all
 	}, nil
 }
@@ -115,7 +115,9 @@ func (p *Pipeline) first(ctx context.Context, data []byte, mimeType string) (cor
 	return core.OCRResult{}, nil, fmt.Errorf("%s: %w", mimeType, ErrUnsupported)
 }
 
-// recognizePDF is first for a PDF.
+// recognizePDF is first for a PDF. The text layer of a scanned page is the
+// scanner's own OCR, often a poor one: the page is read like any other scan, and
+// its text layer is one more reading of it (More of the first result).
 func (p *Pipeline) recognizePDF(ctx context.Context, data []byte) (core.OCRResult, map[int][]byte, error) {
 	if p.PDF == nil {
 		return core.OCRResult{}, nil, ErrUnavailable
@@ -133,11 +135,20 @@ func (p *Pipeline) recognizePDF(ctx context.Context, data []byte) (core.OCRResul
 		return core.OCRResult{}, nil, fmt.Errorf("more than %d pages: %w", maxPages, ErrTooManyPages)
 	}
 
-	var r core.OCRResult
+	var scanned map[int]bool
+	if p.Engine != nil && !p.ForceOCR {
+		if scanned, err = p.PDF.ScannedPages(ctx, data, pages); err != nil {
+			slog.Warn("scanned pages not recognized, the text layer counts", "error", err)
+		}
+	}
+
+	var r, layer core.OCRResult
 	usedText := false
 	pictures := map[int][]byte{}
 	for i, page := range pages {
-		if !p.ForceOCR && HasTextLayer(page) {
+		hasText := !p.ForceOCR && HasTextLayer(page)
+		if hasText && !scanned[i+1] {
+			addPage(&layer, Page{}, core.SourcePDFText)
 			addPage(&r, page, core.SourcePDFText)
 			usedText = true
 			continue
@@ -145,17 +156,23 @@ func (p *Pipeline) recognizePDF(ctx context.Context, data []byte) (core.OCRResul
 		if p.Engine == nil {
 			return core.OCRResult{}, nil, fmt.Errorf("page %d has no text layer: %w", i+1, ErrUnavailable)
 		}
-		// Rendered pages are already upright PNGs of a fixed size
-		// (poppler.RenderLongSide) and need no preparing.
-		image, err := p.PDF.RenderPage(ctx, data, i+1)
-		if err != nil {
-			return core.OCRResult{}, nil, fmt.Errorf("render page %d: %w", i+1, err)
+		image, ocrPage, err := p.readPage(ctx, data, i+1)
+		if err != nil && hasText {
+			// Better the scanner's own reading than none, also when the time is over.
+			slog.Warn("scanned page not read, its text layer counts", "page", i+1, "error", err)
+			addPage(&r, page, core.SourcePDFText)
+			addPage(&layer, Page{}, core.SourcePDFText)
+			usedText = true
+			continue
 		}
-		ocrPage, err := p.Engine.RecognizeImage(ctx, image)
 		if err != nil {
-			return core.OCRResult{}, nil, fmt.Errorf("page %d: %w", i+1, err)
+			return core.OCRResult{}, nil, err
 		}
 		addPage(&r, ocrPage, core.SourceOCR)
+		if !hasText {
+			page = Page{} // too little text (a stamp), or ForceOCR
+		}
+		addPage(&layer, page, core.SourcePDFText)
 		pictures[i+1] = image
 	}
 
@@ -167,7 +184,24 @@ func (p *Pipeline) recognizePDF(ctx context.Context, data []byte) (core.OCRResul
 		engines = append(engines, p.Engine.Name())
 	}
 	r.Engine = strings.Join(engines, ", ")
+	if len(layer.Words) > 0 {
+		r.More = [][]core.OCRWord{layer.Words}
+	}
 	return r, pictures, nil
+}
+
+// readPage renders a page and reads it by OCR. Rendered pages are already upright
+// PNGs of a fixed size (poppler.RenderLongSide) and need no preparing.
+func (p *Pipeline) readPage(ctx context.Context, data []byte, number int) ([]byte, Page, error) {
+	image, err := p.PDF.RenderPage(ctx, data, number)
+	if err != nil {
+		return nil, Page{}, fmt.Errorf("render page %d: %w", number, err)
+	}
+	page, err := p.Engine.RecognizeImage(ctx, image)
+	if err != nil {
+		return nil, Page{}, fmt.Errorf("page %d: %w", number, err)
+	}
+	return image, page, nil
 }
 
 // again does the further readings (Pipeline.Again) of the pictures and returns

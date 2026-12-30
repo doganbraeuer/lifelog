@@ -3,6 +3,8 @@ package poppler
 import (
 	"bytes"
 	"context"
+	"image"
+	"image/color"
 	"image/png"
 	"math"
 	"os"
@@ -93,6 +95,50 @@ func TestParseVersion(t *testing.T) {
 	}
 	if got := parseVersion("something else"); got != "unknown" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestPictureAreas(t *testing.T) {
+	list := `page   num  type   width height color comp bpc  enc interp  object ID x-ppi y-ppi size ratio
+--------------------------------------------------------------------------------------------
+   1     0 image    2480  1754  rgb     3   8  jpeg   no         4  0   300   300 1234K 1.0%
+   1     1 image    2480  1754  rgb     3   8  jpeg   no         5  0   300   300 1234K 1.0%
+   1     2 smask    2480  3508  gray    1   8  jpeg   no         6  0   300   300 1234K 1.0%
+   3     3 image     100   100  gray    1   8  image  no         7  0     0     0  10K 1.0%
+   4     4 image     100    50  gray    1   8  image  no   [inline]    100   100  10K 1.0%
+`
+	got := pictureAreas(list)
+	// A scan cut in two strips covers an A4 page; masks do not count, nor does a
+	// picture without a size.
+	if a := got[1]; a < 595*841 || a > 596*843 || len(got) != 2 {
+		t.Errorf("areas %v", got)
+	}
+}
+
+func TestDrawsWords(t *testing.T) {
+	word := func(x float64) core.OCRWord { return core.OCRWord{Box: core.Box{X: x, Y: 0.4, W: 0.2, H: 0.1}} }
+	words := []core.OCRWord{word(0), word(0.3), word(0.6)}
+	blank := image.NewGray(image.Rect(0, 0, 100, 100))
+	page := func(places ...int) *image.Gray {
+		g := image.NewGray(blank.Rect)
+		for _, x := range places {
+			g.SetGray(x, 45, color.Gray{Y: 200})
+		}
+		return g
+	}
+	for name, tt := range map[string]struct {
+		with *image.Gray
+		want bool
+	}{
+		"all words": {page(5, 35, 65), true},
+		"most":      {page(5, 35), true},
+		"one":       {page(5), false}, // a stamp or a page number on a scan
+		"elsewhere": {page(95), false},
+		"none":      {page(), false},
+	} {
+		if got := drawsWords(tt.with, blank, words); got != tt.want {
+			t.Errorf("%s: %v, want %v", name, got, tt.want)
+		}
 	}
 }
 

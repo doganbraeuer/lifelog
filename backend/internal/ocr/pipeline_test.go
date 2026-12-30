@@ -44,6 +44,7 @@ type fakePDF struct {
 	rendered []int
 	maxPages int
 	png      []byte // of every rendered page; empty: "png"
+	scanned  map[int]bool
 }
 
 func (p *fakePDF) TextLayer(_ context.Context, _ []byte, maxPages int) ([]Page, error) {
@@ -52,6 +53,9 @@ func (p *fakePDF) TextLayer(_ context.Context, _ []byte, maxPages int) ([]Page, 
 		return nil, p.err
 	}
 	return p.pages[:min(len(p.pages), maxPages)], nil
+}
+func (p *fakePDF) ScannedPages(context.Context, []byte, []Page) (map[int]bool, error) {
+	return p.scanned, nil
 }
 func (p *fakePDF) RenderPage(_ context.Context, _ []byte, n int) ([]byte, error) {
 	p.rendered = append(p.rendered, n)
@@ -331,5 +335,39 @@ func TestPipeline_DigitalPDFIsReadOnce(t *testing.T) {
 	r, err := p.Recognize(context.Background(), []byte("%PDF"), core.MimePDF)
 	if err != nil || r.More != nil || more.calls != 0 {
 		t.Errorf("%v, %v further readings, %d calls", err, r.More, more.calls)
+	}
+}
+
+// The text layer of a scanned page is its last further reading. If the page
+// cannot be read, the text layer is all there is.
+func TestPipeline_ScanWithATextLayerKeepsIt(t *testing.T) {
+	scan := digital
+	scan.Words = words("Verein Muster Tempo 12,4")
+	pages := []Page{digital, scan}
+	read := Page{Width: 10, Height: 14, Words: words("Tempo 12.4")}
+	pdf := func() *fakePDF {
+		return &fakePDF{pages: pages, scanned: map[int]bool{2: true}, png: tinyPNG(t)}
+	}
+	again := []Reading{{&fakeEngine{page: read}, 1}}
+
+	r, err := (&Pipeline{Engine: &fakeEngine{page: read}, PDF: pdf(), Again: again}).Recognize(context.Background(), []byte("%PDF"), core.MimePDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Pages[0].Source != core.SourcePDFText || r.Pages[1].Source != core.SourceOCR || len(r.More) != 2 {
+		t.Fatalf("pages %+v, %d further readings, want pdf_text, ocr and 2", r.Pages, len(r.More))
+	}
+	for _, w := range r.More[1] {
+		if w.Page != 2 || w.Source != core.SourcePDFText {
+			t.Errorf("text layer: page %d, source %q", w.Page, w.Source)
+		}
+	}
+	if got := textOf(r.More[1]); got != "2:Verein 2:Muster 2:Tempo 2:12,4" {
+		t.Errorf("text layer %q", got)
+	}
+
+	r, err = (&Pipeline{Engine: &fakeEngine{err: errors.New("failed")}, PDF: pdf(), Again: again}).Recognize(context.Background(), []byte("%PDF"), core.MimePDF)
+	if err != nil || r.Pages[1].Source != core.SourcePDFText || !strings.HasSuffix(textOf(r.Words), " 2:Verein 2:Muster 2:Tempo 2:12,4") || r.More != nil {
+		t.Errorf("not readable: %v, pages %+v, words %s", err, r.Pages, textOf(r.Words))
 	}
 }

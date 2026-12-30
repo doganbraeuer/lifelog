@@ -303,6 +303,12 @@ func TestPipeline_TimeLimit(t *testing.T) {
 // which PDF supports directly.
 func imagePDF(t *testing.T, pngData []byte) []byte {
 	t.Helper()
+	return textPDF(t, pngData, "")
+}
+
+// textPDF adds text over the picture: PDF text operators, the font is /F1.
+func textPDF(t *testing.T, pngData []byte, text string) []byte {
+	t.Helper()
 	img, err := png.Decode(bytes.NewReader(pngData))
 	if err != nil {
 		t.Fatal(err)
@@ -332,12 +338,13 @@ func imagePDF(t *testing.T, pngData []byte) []byte {
 	out.WriteString("%PDF-1.4\n")
 	obj("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
 	obj("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n")
-	obj("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n", w, h)
+	obj("3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /XObject << /Im0 4 0 R >> /Font << /F1 6 0 R >> >> /Contents 5 0 R >>\nendobj\n", w, h)
 	obj("4 0 obj\n<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n", w, h, jpg.Len())
 	out.Write(jpg.Bytes())
 	out.WriteString("\nendstream\nendobj\n")
-	content := fmt.Sprintf("q %d 0 0 %d 0 0 cm /Im0 Do Q", w, h)
+	content := fmt.Sprintf("q %d 0 0 %d 0 0 cm /Im0 Do Q\n%s", w, h, text)
 	obj("5 0 obj\n<< /Length %d >>\nstream\n%s\nendstream\nendobj\n", len(content), content)
+	obj("6 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n")
 
 	xref := out.Len()
 	fmt.Fprintf(&out, "xref\n0 %d\n0000000000 65535 f \n", len(offsets)+1)
