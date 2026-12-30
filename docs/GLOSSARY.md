@@ -159,7 +159,7 @@ List response: `eintraege` → `entries`, `anzahl` → `count`.
 | `infos.<id>.wert` | `facts.<id>.value` |
 | `infos.<id>.einheit` | `facts.<id>.unit` |
 | `infos.<id>.name` | `facts.<id>.name` |
-| – | `facts.<id>.context`, `facts.<id>.date`; of a value being added `facts.field`, `facts.value`, `facts.row`, `facts.date` (proposed, 2026-12-26) |
+| – | `facts.<id>.context`, `facts.<id>.date`, `facts.<id>.remove`; of a value being added `facts.field`, `facts.name`, `facts.value`, `facts.row`, `facts.date` (proposed, 2026-12-26) |
 | `volltext` | `fullText` |
 
 The PATCH body uses the same keys as the entry JSON (`type`,
@@ -300,7 +300,8 @@ Display names come from the app's ARB files; German and English are in
 ### Kinds and their fields (proposed, 2026-12-26)
 
 docs/API.md, section 2 "Kinds, rows and own dates" and 3.33. Not built. The
-app would get these names from `GET /kinds`, not from its ARB files.
+app would get these names from `GET /kinds`, not from its ARB files. The
+answer has only the kinds that are switched on.
 
 | German | English | Code | Note |
 |---|---|---|---|
@@ -314,7 +315,25 @@ app would get these names from `GET /kinds`, not from its ARB files.
 | Feld (einer Art) | field | `facts[].field`, `kinds[].fields` | what to look for in a kind |
 | Zeile | row | `facts[].row` | values that belong together, e.g. one infusion of a card |
 | eigenes Datum (eines Werts) | date | `facts[].date` | not `documentDate` |
-| Bezug (Blut, Urin, anderes Material) | context | `facts[].context`: `blood`, `urine`, `other` | what a laboratory value refers to; stored since 2026-12-26, see [MongoDB](#mongodb) |
+| Bezug (Blut, Urin, anderes Material) | context (Blood, Urine, other material) | `facts[].context`: `blood`, `urine`, `other`; the list with names: `contexts` | what a laboratory value refers to; the list belongs to the module; stored since 2026-12-26, see [MongoDB](#mongodb) |
+| Symbol (einer Art) | icon | `kinds[].icon` | a short key, the app maps it to a picture; unknown: the neutral one |
+| Typ (eines Felds) | field type | `kinds[].fields[].type`: `text`, `number`, `date` | for the keyboard; not the `type` of an entry |
+| eingeschaltet | switched on | – | the server offers the kind to the model and the app |
+| Wert ergänzen | add a value | item of `facts` without `id` | `corrections[].recognized` is `null` |
+| ergänzten Wert entfernen | remove an added value | `"remove": true` in an item of `facts` | a recognized value cannot be removed |
+
+| Kind | Code | Icon |
+|---|---|---|
+| Arztbrief | `doctor_letter` | `letter` |
+| Laborbefund | `lab_report` | `lab` |
+| Rezept | `prescription` | `pill` |
+| Arztbesuch | `doctor_visit` | `visit` |
+| Infusion | `infusion` | `drip` |
+| Impfung | `vaccination` | `syringe` |
+| Messwerte | `measurement` | `gauge` |
+| Befinden | `wellbeing` | `mood` |
+| Untersuchung | `examination` | `scan` |
+| Sonstiges | `other` | `file` |
 
 | Field, German | Field, English | Code |
 |---|---|---|
