@@ -42,7 +42,8 @@ func TestNewArea(t *testing.T) {
 		t.Errorf("contexts %q, want %q", contexts, want)
 	}
 
-	// Two pages of a log, each with a run in training and one in a race.
+	// Two pages of a log, each with a run in training and one in a race. They
+	// print "/km" for min/km, which only the settings of the module know.
 	var entries []Entry
 	for i, page := range []struct{ date, training, race string }{{"2026-11-03", "5:42", "4:58"}, {"2026-11-10", "5:36", "4:51"}} {
 		min := "min/km"
@@ -56,11 +57,15 @@ func TestNewArea(t *testing.T) {
 			t.Fatal(err, missing)
 		}
 		e.ID, e.Status = string(rune('a'+i)), EntryReady
-		e.Verification = Verify(e, ocrPage("Pace "+page.training+" min/km", "Startnummer 77", "Pace Wettkampf "+page.race+" min/km"), time.Now())
+		e.Verification = Verify(e, ocrPage("Pace "+page.training+" /km", "Startnummer 77", "Pace Wettkampf "+page.race+" /km"), time.Now())
 		entries = append(entries, e)
 	}
 	if got, want := seriesText(BuildSeries(entries)), "Pace: a=5:42 b=5:36\nPace (Wettkampf): a=4:58 b=4:51\n"; got != want {
 		t.Errorf("chart: got\n%swant\n%s", got, want)
+	}
+	// "Ziel" is a reference label of the module: what follows is no result.
+	if aim := (Fact{Name: "Pace", Value: "5:30", Unit: ptr("min/km")}); moduleConfirms("running", "Pace Ziel 5:30 /km", aim) || !moduleConfirms("running", "Pace 5:30 /km", aim) {
+		t.Error("the aim of the day counts as the result, or the result does not")
 	}
 }
 

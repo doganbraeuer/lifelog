@@ -370,8 +370,8 @@ be the more accurate model of the same language, `deu_best`; without it
 decimal comma less often. Commands to install it: [docs/SERVER.md](../docs/SERVER.md#the-second-language-of-the-ocr). A
 value counts as found if one reading shows it and the others do not contradict it
 (`core/verification_readings.go`). What the check knows about a category (units,
-their spellings, reference labels) are settings of the module (`moduleChecks` in
-`core/module.go`); the rules name none.
+their spellings, reference labels) are settings of the module (`check_settings`
+in `core/catalog/<module>/area.json`); the rules name none.
 
 It runs at the same time as the vision LLM (limit 30 s, in the background
 2 minutes), so an upload does not take longer: the first reading of all pages

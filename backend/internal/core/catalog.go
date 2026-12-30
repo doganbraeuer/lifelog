@@ -71,6 +71,10 @@ type area struct {
 	ID       string    `json:"id"`
 	Order    []string  `json:"kinds"` // in the order for display
 	Contexts []Context `json:"contexts"`
+	// Check: the settings for the comparison with the original. Without them
+	// only the units of the entry's own values count, each in its own spelling
+	// (rulesFor).
+	Check *checkSettings `json:"check_settings"`
 
 	kinds []Kind // in this order
 }
@@ -192,6 +196,25 @@ func (a *area) valid(folder string) error {
 		}
 		if slices.ContainsFunc(a.Contexts[:i], func(o Context) bool { return o.ID == c.ID }) {
 			return fmt.Errorf("context %q twice", c.ID)
+		}
+	}
+	if a.Check != nil {
+		if err := a.Check.valid(); err != nil {
+			return fmt.Errorf("check_settings: %w", err)
+		}
+	}
+	return nil
+}
+
+func (s checkSettings) valid() error {
+	for _, g := range s.UnitGroups {
+		if len(g) < 2 {
+			return fmt.Errorf("unit_groups: %q has no other spelling, it belongs into units", g)
+		}
+	}
+	for _, label := range s.ReferenceLabels {
+		if label == "" || label != normalizeKey(label) {
+			return fmt.Errorf("reference_labels: %q, want %q", label, normalizeKey(label))
 		}
 	}
 	return nil

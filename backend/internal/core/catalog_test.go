@@ -20,7 +20,12 @@ var running = map[string]string{
     { "id": "race", "name": { "de": "Wettkampf", "en": "Race" }, "hint": "a run against others", "label": "Wettkampf",
       "named": true, "words": ["startnummer"], "except": ["startnummernband"] },
     { "id": "none", "hint": "the document does not say" }
-  ]
+  ],
+  "check_settings": {
+    "unit_groups": [["min/km", "/km"]],
+    "units": ["km", "km/h"],
+    "reference_labels": ["ziel"]
+  }
 }`,
 	"running/log.json": `{
   "id": "log",
@@ -70,8 +75,9 @@ func withCatalog(t *testing.T, texts map[string]string) {
 	}
 	for module, a := range c {
 		catalog[module] = a
-		t.Cleanup(func() { delete(catalog, module) })
+		t.Cleanup(func() { delete(catalog, module); delete(moduleRules, module) })
 	}
+	maps.Copy(moduleRules, c.checkRules())
 }
 
 // A mistake in a definition stops the program at the start and every test, so
@@ -104,6 +110,9 @@ func TestLoadCatalog_BrokenFile(t *testing.T) {
 		{"none with a name", area, `"id": "none"`, `"id": "none", "name": { "de": "keins", "en": "none" }`, `running/area.json: context "none": has no name`},
 		{"named without words", area, `"words": ["startnummer"], `, ``, `running/area.json: context "race": named without words`},
 		{"word in upper case", area, `["startnummer"]`, `["Startnummer"]`, `running/area.json: context "race": word "Startnummer"`},
+		{"unknown key of the check", area, `"unit_groups"`, `"groups"`, `running/area.json: json: unknown field "groups"`},
+		{"unit group with one spelling", area, `["min/km", "/km"]`, `["min/km"]`, `running/area.json: check_settings: unit_groups: ["min/km"]`},
+		{"reference label that never matches", area, `["ziel"]`, `["Ziel:"]`, `running/area.json: check_settings: reference_labels: "Ziel:", want "ziel"`},
 		{"file not in the list", "running/race.json", ``, running[log], `running/race.json: not in the list of kinds`},
 		{"another file in the folder", "running/plan.txt", ``, `later`, `running/plan.txt: not in the list of kinds`},
 		{"listed file missing", area, `"plan"`, `"diary"`, `running/diary.json`},
@@ -134,7 +143,7 @@ func TestCatalog_GivesCopies(t *testing.T) {
 	state := func() string {
 		all := map[string]any{}
 		for module, a := range catalog {
-			all[module] = []any{a.Order, a.Contexts, a.kinds}
+			all[module] = []any{a.Order, a.Contexts, a.Check, a.kinds}
 		}
 		text, err := json.Marshal(all)
 		if err != nil {

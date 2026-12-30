@@ -19,14 +19,25 @@ func confirms(t *testing.T, rows, name, value, unit string) bool {
 }
 
 // negativeNames: names whose values are often negative, as documents print
-// them.
+// them. The comments say why they are in the settings of health
+// (often_negative in area.json).
 var negativeNames = []string{
+	// Base excess of a blood gas analysis, reference about -2 to +3: negative
+	// in every metabolic acidosis. The short forms as analyzers print them
+	// (standard, actual, in blood, in vitro, in the extracellular fluid, a
+	// trailing c for calculated).
 	"Basenüberschuss", "Basenüberschuß", "Basenueberschuss", "Basen-Überschuss", "BASENÜBERSCHUSS",
 	"Basenexzess", "Basen-Exzess", "Basenabweichung", "Base Excess", "Base-Excess",
 	"BE", "BE(ecf)", "BE (ecf)", "BE-ecf", "BEecf", "BE(B)", "BEb", "BEact", "BEvt",
 	"SBE", "SBEc", "ABE", "ABEc", "cBase(Ecf)", "cBaseEcf",
+	// Deviation from a mean in standard deviations: about half of all values
+	// are negative, and a low bone density always is.
 	"T-Score", "T Score", "TScore", "Z-Score", "T-Wert", "Z-Wert", "T-Score LWS", "LWS T-Score", "BMI-SDS", "SD-Score", "BMI SD-Score",
+	// Refraction of the eye in dioptres: the sphere is negative for every
+	// short-sighted eye, the cylinder in the usual minus notation.
 	"Sphäre", "Sph", "Sphere", "Zylinder", "Zyl.", "Cylinder", "Cyl",
+	// Strain of the heart muscle in an ultrasound report: it shortens, so the
+	// value is negative.
 	"GLS", "Global Longitudinal Strain", "Longitudinalstrain",
 }
 
