@@ -159,7 +159,7 @@ List response: `eintraege` → `entries`, `anzahl` → `count`.
 | `infos.<id>.wert` | `facts.<id>.value` |
 | `infos.<id>.einheit` | `facts.<id>.unit` |
 | `infos.<id>.name` | `facts.<id>.name` |
-| – | `facts.<id>.context`, `facts.<id>.date`, `facts.<id>.remove`; of a value being added `facts.field`, `facts.name`, `facts.value`, `facts.row`, `facts.date` (proposed, 2026-12-26) |
+| – | `facts.<id>.context`, `facts.<id>.date`, `facts.<id>.remove`; of a value being added `facts.field`, `facts.name`, `facts.value`, `facts.row`, `facts.date`, `facts.context` (proposed, 2026-12-26) |
 | `volltext` | `fullText` |
 
 The PATCH body uses the same keys as the entry JSON (`type`,

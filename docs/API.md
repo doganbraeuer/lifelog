@@ -445,7 +445,7 @@ return an entry:
 | `verification` | Object | Check of the recognized values by a second reader (PDF text layer or OCR), see [verification](#verification). Always present. |
 | `routineSuggestions` | List | (proposal, stage 2, 2026-11-23) Intakes or activities of the user's routines that the model found in the document, not yet confirmed, see [routine suggestions](#routine-suggestions-proposal-stage-2). Always present, `[]` if there are none. |
 | `status` | String | (since 2026-12-03) `processing`, `ready` or `failed`, see [processing status and review](#processing-status-and-review). Not the `status` of `verification`. |
-| `error` | Object or `null` | (since 2026-12-03) Why reading failed; only for `failed`. |
+| `error` | Object or `null` | (since 2026-12-03) Why reading failed; only for `failed` (proposal, 2026-12-26: also for a `ready` entry whose [new reading](#reading-a-ready-entry-again-proposal-2026-12-26) failed). |
 | `needsReview` | Boolean | (since 2026-12-03) `true` if the user should check the recognized values against the original. Computed by the backend. |
 | `reviewReasons` | List | Since 2026-12-22. Why the entry needs a review: items `{ "reason", "field" }`, see [processing status and review](#processing-status-and-review). Always present, `[]` if `needsReview` is `false`. Not in the short form. |
 | `reviewedAt` | String or `null` | (since 2026-12-03) When the user marked the entry as checked (RFC 3339, UTC). |
@@ -1146,7 +1146,7 @@ Every entry gets four fields, in the full entry and in the short form:
 | Field | Type | Note |
 |---|---|---|
 | `status` | String | `processing`: accepted, being read in the background ([3.1](#in-the-background)). `ready`: read and stored, like every entry so far. `failed`: reading failed, see `error`; the original file is kept. Entries stored before, and every synchronous upload, have `ready`. |
-| `error` | Object or `null` | Only for `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload (the app shows its own text per `code`, see [error format](#error-format)). `null` otherwise. |
+| `error` | Object or `null` | Only for `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload (the app shows its own text per `code`, see [error format](#error-format)). `null` otherwise. (Proposal, 2026-12-26: also for a `ready` entry whose [new reading](#reading-a-ready-entry-again-proposal-2026-12-26) failed.) |
 | `needsReview` | Boolean | `true` if the user should check the recognized values against the original, see below. Always `false` for `processing` and `failed`. The full entry also says why: `reviewReasons`, see below. |
 | `reviewedAt` | String or `null` | When the user marked the entry as checked ([3.31](#331-mark-an-entry-as-reviewed)), RFC 3339, UTC. `null` until then. |
 
@@ -2143,19 +2143,23 @@ be added.
   `value`, this is how the user fills an empty field, or `name` and `value`
   for a value the document names itself, e.g. a lab value the model missed:
   `{ "name": "Ferritin", "value": "18", "unit": "µg/l" }`. In both cases
-  `unit`, `row` and `date` if there is one; `context` can be corrected once
-  the value has its ID. With `field`, its `name` is the German name of the
-  field ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26), rule 4).
+  `unit`, `row`, `date` and `context` if there is one; `context` puts its
+  label behind the name, as in a correction. With `field`, its `name` is the
+  German name of the field
+  ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26), rule 4).
   The value stands at the end of `facts` with the next free ID: one above the
   highest ID the entry has when the request arrives. The correction
   `facts.<id>.value` with `"recognized": null` says that a person entered it.
+  It is the only item in `corrections` for this value: if the value is
+  corrected later, `corrected` in it is the new one, and another `unit`,
+  `date` or `context` adds no item, because nothing was recognized there.
   It is checked like a corrected value: `corrected_confirmed` if it is found
   in the original, otherwise `corrected_unconfirmed`. Questions do not find
   it, because they search `fullText`, which stays as it is.
 - **The same addition twice** is stored once, e.g. if the first answer got
-  lost: an item equal in `field` or `name`, `value`, `unit`, `row` and `date`
-  to a value a person added before adds nothing, and the answer is `200` with
-  the entry as it is.
+  lost: an item equal in `field` or `name`, `value`, `unit`, `row`, `date`
+  and `context` to a value a person added before adds nothing, and the answer
+  is `200` with the entry as it is.
 - **Removing an added value:** `{ "id": "f5", "remove": true }` removes a
   value that a person added, with its corrections. Sent again, it is
   `404 FACT_NOT_FOUND`: the value is gone. A recognized value cannot be
@@ -2217,14 +2221,14 @@ everywhere. An added value has no ID yet, so its path has none:
 | `details.field` | Case | `reason` |
 |---|---|---|
 | `facts` | A fact with `id` and none of `value`, `unit`, `context`, `date`, `remove` | `no_change` |
-| `facts.<id>.context` | None of `blood`, `urine`, `other` | `unknown_value` |
+| `facts.<id>.context`, `facts.context` | None of `blood`, `urine`, `other` | `unknown_value` |
 | `facts.<id>.date`, `facts.date` | Not `YYYY-MM-DD`, or the day does not exist | `invalid_format` |
 | `facts.<id>.remove` | Anything but `true` | `wrong_type` |
 | `facts.<id>.<key>` | Any other key beside `remove`, e.g. `facts.f5.value` | `not_allowed` |
 | `facts.field` | The kind of the entry has no such field (if the request changes `type`, the new kind counts) | `unknown_value` |
 | `facts.name` | `field` and `name` in one item | `not_allowed` |
 | `facts.name` | `null`, or empty after trimming | `required` |
-| `facts.context`, `facts.remove` | In an item without `id` | `not_allowed` |
+| `facts.remove` | In an item without `id` | `not_allowed` |
 | `facts.value` | Missing, `null`, or empty after trimming | `required` |
 | `facts.row` | Not a whole number | `wrong_type` |
 | `facts.row` | Below 1 | `out_of_range`, `min` 1 |
@@ -4399,8 +4403,10 @@ the answer `202` are the same as above.
   `importedAt` and the original file stay.
 - **If the new reading fails for good** (after `MODEL_UNAVAILABLE` only when
   the pauses of 3.1, step 4 are over), the entry is `ready` again as it was,
-  with its corrections and `reviewedAt`. It does not become `failed`, and no
-  field says that the new reading failed.
+  with its corrections and `reviewedAt`. It does not become `failed`. `error`
+  then says why the new reading failed (`code` and `message` as for a `failed`
+  entry), until the entry is read again. So the app can tell the user that
+  nothing has changed; an app from before looks at `error` only for `failed`.
 - `processing` stays `409 ENTRY_NOT_FAILED`, so two requests at the same time
   read the entry once.
 - **An app from before** sends this request only for an entry that it last
@@ -4651,9 +4657,14 @@ Not implemented. Until then everything above holds. With the
 - `mg`, `g` and `µg` differ only by a prefix, so they are one series (rule 2
   under "Grouping"). Today the backend only knows the units per volume (g/l,
   mg/dl …) and would make several.
+- If a value with a `field` has no `unit`, and the field has exactly one
+  usual unit (`units` in
+  [3.33](#333-kinds-and-their-fields-proposal-2026-12-26)), the value counts
+  with this unit: a dictated „Puls 68“ is in the series in /min. The `unit`
+  of the point is then this unit; the fact in the entry stays without one.
 - Only here, „zu“ between the two numbers of a `blood_pressure` counts as a
-  slash: „128 zu 82“ in mmHg is the pair 128 and 82. The `value` of the point
-  stays „128 zu 82“.
+  slash: „128 zu 82“ is the pair 128 and 82. The `value` of the point stays
+  „128 zu 82“.
 
 A complete answer for a user whose only entry is
 [examples/entry_infusion_card.json](examples/entry_infusion_card.json):
@@ -5143,8 +5154,8 @@ are agreed.
    the field, so the same request stores the same entry in every language.
    The app shows the name from 3.33.
 6. **„128 zu 82“:** `value` stays as the document says it, so the check finds
-   it. Only the values over time read „zu“ like a slash
-   ([3.32](#fields-and-own-dates-proposal-2026-12-26)).
+   it. Only the values over time read „zu“ like a slash and take mmHg if the
+   text names no unit ([3.32](#fields-and-own-dates-proposal-2026-12-26)).
 7. **Checking a field whose name is not printed:** value and unit have to
    stand in the document and, if the entry has several rows, beside their own
    row ([verification](#values-with-a-field-proposal-2026-12-26)). Lab reports
@@ -5217,7 +5228,7 @@ entries and an app from before keep working, nothing is migrated.
 6. **Values over time**
    ([3.32](#fields-and-own-dates-proposal-2026-12-26)): the own date of a
    value counts, and the field says whether it is drawn. `mg`, `g` and `µg`
-   are one series.
+   are one series. A value without a unit gets the one its field usually has.
 7. **Verification**
    ([values with a field](#values-with-a-field-proposal-2026-12-26)): a value
    with a `field` needs no printed name, but it has to stand beside its own
