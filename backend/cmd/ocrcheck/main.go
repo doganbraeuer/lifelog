@@ -1,5 +1,5 @@
 // ocrcheck checks entries against their originals with the second reader
-// (PDF text layer or OCR, docs/API.md, verification). It never calls a
+// (PDF text layer or OCR with all its readings, docs/API.md, verification). It never calls a
 // model. Start from backend/:
 //
 //	go run ./cmd/ocrcheck                  # show what it would fill in, and measure
@@ -31,6 +31,9 @@
 //     (collection ocr) and the verification. With -recheck it checks every
 //     entry again (e.g. after a change to OCR or the rules), not only the
 //     unchecked ones, and shows old → new; it stores only with -write.
+//     For every entry and in the sum it says how many values were found in
+//     the original, how many of the others both models read the same, and
+//     how many are open.
 //     Each entry is read again right before its check, so an entry
 //     corrected since the run started is checked with its current values.
 //     With -write the words and the verification are stored together, and
@@ -53,7 +56,8 @@
 //     enough or PaddleOCR is needed. If several accounts have a document,
 //     -username names the one whose entries count.
 //
-// Needs Poppler and Tesseract (backend/README.md, verification).
+// Needs Poppler and Tesseract, and uses TESSERACT_LANG and TESSERACT_SECOND_LANG
+// like the server (backend/README.md, verification).
 package main
 
 import (
@@ -78,6 +82,10 @@ import (
 	"lifelog/backend/internal/service"
 	"lifelog/backend/internal/store"
 )
+
+// runTime ends a run. A scan or photo is read three times, so checking all
+// entries again takes a while.
+const runTime = time.Hour
 
 func main() {
 	write := flag.Bool("write", false, "store the verification (default: only show it)")
@@ -136,7 +144,7 @@ func run(o options) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, runTime)
 	defer cancel()
 
 	pipeline, missing := local.New(c.TesseractLang, c.TesseractSecondLang)
@@ -317,6 +325,7 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 	}
 	var missed map[core.MissedUnit]int
 	changed, stored, kept, skippedChanged, skippedDeleted := 0, 0, 0, 0, 0
+	var all shown
 	if units {
 		missed = map[core.MissedUnit]int{}
 		defer func() { printMissedUnits(w, missed) }() // also when an error or the time limit ends the run
@@ -369,6 +378,11 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 			}
 			line += fmt.Sprintf(", %d words", len(words.Words))
 		}
+		if recheck && ver.Status == core.VerificationChecked {
+			one := shownBy(ver)
+			all = shown{all.original + one.original, all.models + one.models, all.open + one.open}
+			line += "; " + one.String()
+		}
 		// Only ID, type and counts: on the server the entries belong to
 		// testers, and file names, dates and values can be health data.
 		fmt.Fprintf(w, "  %s  %-13s %s\n", e.ID, e.Type, line)
@@ -411,6 +425,9 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 		fmt.Fprintf(w, "Stored for %d entries (%d changed).\n", stored, changed)
 	default:
 		fmt.Fprintf(w, "Dry run: nothing was written (%d would change). Run with -write to store these results.\n", changed)
+	}
+	if recheck && len(todo) > 0 {
+		fmt.Fprintf(w, "All values: %s.\n", all)
 	}
 	if kept > 0 {
 		fmt.Fprintf(w, "Kept: the earlier check of %d entries whose original could not be read this time.\n", kept)
@@ -474,6 +491,30 @@ func result(v core.Verification) string {
 		return v.Status + "/" + v.Reason
 	}
 	return fmt.Sprintf("checked via %s, %d of %d confirmed", v.Source, v.Confirmed, v.Total)
+}
+
+// shown says where the values of an entry come from that count as confirmed.
+type shown struct{ original, models, open int }
+
+// shownBy: "original" is found in the original by the OCR or the text layer.
+// Of the others, "models" were read the same by both models (core.SourceModel),
+// and the rest is open.
+func shownBy(v core.Verification) (s shown) {
+	for _, f := range v.Fields {
+		switch {
+		case f.Status != core.FieldConfirmed && f.Status != core.FieldCorrectedConfirmed:
+			s.open++
+		case f.Source == core.SourceModel:
+			s.models++
+		default:
+			s.original++
+		}
+	}
+	return s
+}
+
+func (s shown) String() string {
+	return fmt.Sprintf("found in the original %d, else read the same by both models %d, open %d", s.original, s.models, s.open)
 }
 
 // orphans reports stored words whose entry no longer exists. entries were

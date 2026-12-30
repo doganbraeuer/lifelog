@@ -624,3 +624,46 @@ func TestPrintMissedUnits(t *testing.T) {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
 }
+
+// A recheck says for every entry and in the sum where the values come from: only
+// counts. A value both models read the same is confirmed, but the original does
+// not show it.
+func TestFillIn_SaysWhatIsReallyOpen(t *testing.T) {
+	s := newMemStore()
+	three, one := ldlEntry(1), ldlEntry(2)
+	unit := "mg/dl"
+	three.Facts = append(three.Facts,
+		core.Fact{ID: "f2", Name: "HDL", Value: "48", Unit: &unit},
+		core.Fact{ID: "f3", Name: "Triglyceride", Value: "165", Unit: &unit})
+	three.Verification.CrossCheck = &core.CrossCheck{Model: "m", Agreed: []string{"facts.f1", "facts.f2"}}
+	s.put(three)
+	s.put(one)
+
+	var out bytes.Buffer
+	if _, err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{three, one}, true, false, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"2 of 3 confirmed, 5 words; found in the original 1, else read the same by both models 1, open 1\n",
+		"1 of 1 confirmed, 5 words; found in the original 1, else read the same by both models 0, open 0\n",
+		"All values: found in the original 2, else read the same by both models 1, open 1.\n",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output without %q:\n%s", want, out.String())
+		}
+	}
+	for _, not := range []string{"HDL", "48", "165"} {
+		if strings.Contains(out.String(), not) {
+			t.Errorf("output contains %q:\n%s", not, out.String())
+		}
+	}
+
+	// Filling in old entries says it as before.
+	out.Reset()
+	if _, err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{one}, false, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "open") {
+		t.Errorf("fill in:\n%s", out.String())
+	}
+}
