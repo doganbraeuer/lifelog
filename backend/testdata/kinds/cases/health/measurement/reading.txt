@@ -1,0 +1,12 @@
+date: 2026-08-14
+issuer: Apotheke am Beispielplatz
+looks: clean, scan, photo
+print: leaders
+---
+# Messprotokoll
+Apotheke am Beispielplatz, 14.08.2026, 09:20 Uhr
+Für: Max Mustermann
+
+| Blutdruck | [blood_pressure:134/86 mmHg] |
+| Puls | [pulse:72 /min] |
+| Körpergewicht | [weight:79,6 kg] |

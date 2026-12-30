@@ -1,0 +1,5 @@
+date: 2026-11-18
+issuer:
+looks: note
+---
+Heute früh gemessen: Blutdruck [blood_pressure:138 zu 88=138/88 mmHg], Puls [pulse:74=74 /min], Gewicht [weight:80,5 Kilo=80,5 kg].

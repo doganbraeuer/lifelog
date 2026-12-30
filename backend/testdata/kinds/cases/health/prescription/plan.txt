@@ -1,0 +1,13 @@
+date: 2026-10-20
+issuer: Dr. Erika Beispiel
+looks: clean, scan, photo
+---
+# Medikationsplan
+Dr. Erika Beispiel, Hauptplatz 12, 5000 Beispielstadt, 20.10.2026
+Für: Max Mustermann, geb. 01.01.1990
+
+| Medikament | Stärke | Einnahme | Packung | Grund |
+| [medicine:Musterol] | [strength:400 mg] | [intake:1-0-1-0=1 0 1 0] | [pack:30] | Schmerzen |
+| [medicine:Pressomust] | [strength:5 mg] | [intake:1-0-0-0=1 0 0 0] | [pack:90] | Blutdruck |
+| [medicine:Tyromust] | [strength:75 µg] | [intake:1-0-0-0=1 0 0 0] | [pack:100] | Schilddrüse |
+| [medicine:Magnemust] | [strength:300 mg] | [intake:0-0-1-0=0 0 1 0] | [pack:60] | Krämpfe |

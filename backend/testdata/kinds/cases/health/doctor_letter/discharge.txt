@@ -1,0 +1,14 @@
+date: 2026-06-12
+issuer: Krankenhaus Beispielstadt
+looks: clean, scan, photo
+---
+# Entlassungsbrief
+Krankenhaus Beispielstadt, Abteilung für Innere Medizin, 12.06.2026
+Patient: Max Mustermann, geb. 01.01.1990
+
+| Aufnahmegrund | [reason:Schmerzen im Oberbauch] |
+| Diagnose | [result:Gallensteine ohne Entzündung] |
+| Weitere Diagnose | [result:leichter Eisenmangel] |
+| Therapie | [treatment:Schonkost für zwei Wochen] |
+| Medikation | [treatment:Ferromust 100 mg für drei Monate] |
+| Kontrolle | [next:15.09.2026] |

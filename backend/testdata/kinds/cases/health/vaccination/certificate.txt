@@ -1,0 +1,13 @@
+date: 2026-10-08
+issuer: Impfstelle Beispielstadt
+looks: clean, scan, photo
+print: dotted
+---
+# Impfbestätigung
+Impfstelle Beispielstadt, 08.10.2026
+Name: Max Mustermann, geb. 01.01.1990
+
+| Impfung gegen | [against:Influenza] |
+| Impfstoff | [vaccine:Fluvamust] |
+| Chargennummer | [batch:H2093] |
+| Nächste Impfung | [next:Herbst 2027] |
