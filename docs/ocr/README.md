@@ -274,7 +274,7 @@ shows it and the others do not contradict it
 | | Before | Now |
 |---|---|---|
 | Recorded documents (`demo/`, `testdata/`): right values confirmed | 376 of 489 | **456 of 489** |
-| 50 invented pages: right values confirmed | 621 of 2100 | **1942 of 2100** |
+| 50 invented pages: right values confirmed | 621 of 2100 | **1943 of 2100** |
 | Wrong values confirmed (of 248,164) | 71 | **3** |
 | Wrong units confirmed, without g/l for G/l | 75 | **11** |
 
@@ -283,11 +283,11 @@ lab report; real scans will give other numbers.
 
 - **Without `deu_best`** (`TESSERACT_SECOND_LANG` empty) the two cleaned
   readings come from the same model and lose the same signs: 2 % fewer right
-  values, and 8 wrong ones on the invented pages, seven of them without
+  values, and 9 wrong ones on the invented pages, eight of them without
   their decimal comma (21,2 as 212). So the server should have the file
   ([SERVER.md](../SERVER.md#the-second-language-of-the-ocr)).
 - **`g/l` and `G/l`** are the same for the check, as before. With more values
-  found this happens more often: 223 of the wrong values asked for.
+  found this happens more often: 224 of the wrong values asked for.
 - **`ng` for `µg`:** on pages in Courier the OCR reads an "n" for the "µ"
   itself; then the wrong unit is confirmed and the right one is not.
 - **Still lost:** italics, pale small print, and lab marks that are drawn

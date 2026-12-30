@@ -20,11 +20,11 @@ those the documents were made from. Every value was checked with
 
 | | Recorded, before | Recorded, now | Invented, before | Invented, now | Invented, now, without `deu_best` |
 |---|---|---|---|---|---|
-| Right values confirmed | 376 of 489 | **456 of 489** | 621 of 2100 | **1942 of 2100** | 1905 of 2100 |
-| Wrong value confirmed | 11 | 3 | 60 | **0** | 8 |
+| Right values confirmed | 376 of 489 | **456 of 489** | 621 of 2100 | **1943 of 2100** | 1905 of 2100 |
+| Wrong value confirmed | 11 | 3 | 60 | **0** | 9 |
 | Wrong unit confirmed | 50 | 2 | 25 | 9 | 14 |
 | Without the lab's mark confirmed | 7 | 0 | 77 | 5 | 10 |
-| g/l for G/l (or 10^9/l) and back | 7 | 11 | 43 | 212 | 184 |
+| g/l for G/l (or 10^9/l) and back | 7 | 11 | 43 | 213 | 184 |
 
 No recorded value that was confirmed before is lost, and none of the
 invented pages either (without `deu_best` one: Albumin 32,7 g/l on the page
@@ -69,12 +69,12 @@ Courier in 8.5 to 10.5 points, one of them in bold italics and one in italics.
 |---|---|---|
 | Scan (PDF without a text layer), 22 | 369 of 924 | 863 of 924 |
 | Scan with a bad text layer of the scanner, 8 | 0 of 336 | 315 of 336 |
-| Photo, 20 | 252 of 840 | 764 of 840 |
+| Photo, 20 | 252 of 840 | 765 of 840 |
 | *of these:* nothing between name and value, 17 | 341 of 714 | 661 of 714 |
 | dotted leaders, 13 | 32 of 546 | 483 of 546 |
 | ruled lines, 12 | 189 of 504 | 483 of 504 |
 | leaders and ruled lines, 4 | 14 of 168 | 161 of 168 |
-| every second row grey, 4 | 45 of 168 | 154 of 168 |
+| every second row grey, 4 | 45 of 168 | 155 of 168 |
 
 The photos are partly tilted (1.3 to 3 degrees), dim, pale or small; none is
 a real one.

@@ -294,7 +294,7 @@ Since 2026-12-30 the backend reads a scan or a photo three times
 `deu_best`, the more accurate German model of Tesseract (tessdata_best
 4.1.0, Apache-2.0, 8.6 MB). Without it the normal model reads all three
 times. In the measurement that found 2 % fewer values, and a decimal comma
-that both cleaned readings lost was not noticed (21,2 read as 212; 7 of
+that both cleaned readings lost was not noticed (21,2 read as 212; 8 of
 2100 invented values, none with `deu_best`:
 [docs/ocr](ocr/README.md)). No package of Debian has it, so once per
 server:
