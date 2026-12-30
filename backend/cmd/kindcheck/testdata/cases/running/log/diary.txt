@@ -1,0 +1,14 @@
+date:
+issuer:
+looks: clean, scan, photo
+---
+# Lauftagebuch November 2026
+Name: Max Mustermann
+Ziel: Halbmarathon Beispielstadt im April 2027
+
+| Datum | Strecke | Distanz | Dauer | Puls (/min) |
+| [date:03.11.2026] | [route:Donauweg] | [distance:8,5 km] | [duration:52 min] | [heart_rate:148|/min] |
+| [date:05.11.2026] | [route:Stadtpark] | [distance:5,0 km] | [duration:29 min] | [heart_rate:155|/min] |
+| [date:08.11.2026] | [route:Donauweg] | [distance:12,0 km] | [duration:76 min] | [heart_rate:144|/min] |
+| [date:10.11.2026] | [route:Waldrunde] | [distance:7,2 km] | [duration:46 min] | [heart_rate:151|/min] |
+| [date:14.11.2026] | [route:Donauweg] | [distance:15,5 km] | [duration:101 min] | [heart_rate:142|/min] |
