@@ -327,7 +327,16 @@ func (d spot) cy() float64 { return float64(d.y0+d.y1) / 2 }
 // is no such dot, however well it fits in (decimalPoint).
 func eraseDots(g *image.Gray) {
 	long := max(g.Rect.Dx(), g.Rect.Dy())
-	dots := slices.DeleteFunc(smallSpots(g, long/dotPart), func(d spot) bool { return decimalPoint(g, d) })
+	dots := smallSpots(g, long/dotPart)
+	inSpot := make([]bool, len(g.Pix))
+	for _, d := range dots {
+		for y := d.y0; y <= d.y1; y++ {
+			for x := d.x0; x <= d.x1; x++ {
+				inSpot[y*g.Stride+x] = true
+			}
+		}
+	}
+	dots = slices.DeleteFunc(dots, func(d spot) bool { return decimalPoint(g, inSpot, d) })
 	if len(dots) > maxDots {
 		return
 	}
@@ -379,22 +388,28 @@ func eraseDots(g *image.Gray) {
 	}
 }
 
-// decimalPoint: does print taller than the spot stand close to it on both sides,
-// as in "14.5"? The dots of a leader have other dots there, or a word on one
-// side.
-func decimalPoint(g *image.Gray, d spot) bool {
+// decimalPoint: do digits stand close to the spot on both sides, as in "14.5"?
+// They stand on the same line as it and are taller. The dots of a leader have
+// other dots there, or a word on one side, and those of a dotted line below the
+// text have the text above them only. inSpot: the pixels of all small spots,
+// which are no digits.
+func decimalPoint(g *image.Gray, inSpot []bool, d spot) bool {
 	size := d.size()
-	print := func(from, to int) bool {
-		for y := max(d.y0-2*size, 0); y < d.y0-size/2; y++ {
-			for x := max(from, 0); x <= min(to, g.Rect.Dx()-1); x++ {
-				if g.Pix[y*g.Stride+x] < ink {
+	print := func(x0, x1, y0, y1 int) bool {
+		for y := max(y0, 0); y <= y1; y++ {
+			for x := max(x0, 0); x <= min(x1, g.Rect.Dx()-1); x++ {
+				if i := y*g.Stride + x; g.Pix[i] < ink && !inSpot[i] {
 					return true
 				}
 			}
 		}
 		return false
 	}
-	return print(d.x0-5*size/2, d.x0-1) && print(d.x1+1, d.x1+5*size/2)
+	reach := 5 * size // from the point to the stem of a 1 or a 7 in most fonts
+	digit := func(x0, x1 int) bool {
+		return print(x0, x1, d.y0, d.y1) && print(x0, x1, d.y0-2*size, d.y0-size/2-1)
+	}
+	return digit(d.x0-reach, d.x0-1) && digit(d.x1+1, d.x1+reach)
 }
 
 // line: the straight line y = a + b·x through the dots of a row.

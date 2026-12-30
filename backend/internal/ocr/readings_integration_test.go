@@ -13,13 +13,15 @@ import (
 	"lifelog/backend/internal/ocr/testpage"
 )
 
-// table is an invented page of a running club: name, value, unit, target.
+// table is an invented page of a running club: name, value, unit, target. The
+// zero of its font has a stroke, and some versions of Tesseract read it as an 8:
+// a value with more than one zero says more about the font than about the page.
 var table = [][]string{
 	{"Strecke", "14,5", "km", "10 - 20"},
 	{"Tempo", "12.4", "km/h", "9 - 13"},
 	{"Schritte", "18450", "", ""},
 	{"Puls", "148", "bpm", "90 - 160"},
-	{"Energie", "1040", "kcal", "500 - 1200"},
+	{"Energie", "1145", "kcal", "500 - 1200"},
 	{"Anstieg", "0,75", "%", "0 - 3"},
 	{"Schrittweite", "1,11", "m", "0,9 - 1,3"},
 	{"Pause", "7", "min", "0 - 15"},

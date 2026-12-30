@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/draw"
 	"math"
 	"testing"
 
@@ -48,7 +49,7 @@ func TestCleanPage_LeadersGoPointsStay(t *testing.T) {
 	plain := testpage.Page{Rows: rows}.Draw()
 	page := testpage.Page{Rows: rows, Leaders: true}.Draw()
 	// Without a gap between leader and number.
-	tight := testpage.Page{Rows: [][]string{{"Puls ...................1.5"}, {"Puls ...............0.9 ......"}}}.Draw()
+	tight := testpage.Page{Rows: [][]string{{"Puls ...................1.5"}, {"Puls ...............0.9 ......"}, {"Puls ...............7.1"}}}.Draw()
 
 	g, _ := clean(t, page)
 	want, _ := clean(t, plain)
@@ -63,14 +64,41 @@ func TestCleanPage_LeadersGoPointsStay(t *testing.T) {
 		}
 	}
 	g, _ = clean(t, tight)
-	for r, text := range [][2]string{{"Puls ...................", "1.5"}, {"Puls ...............", "0.9"}} {
+	for r, text := range [][2]string{{"Puls ...................", "1.5"}, {"Puls ...............", "0.9"}, {"Puls ...............", "7.1"}} {
 		from := testpage.TextWidth(text[0])
 		number := cell(r, 0, from+2, from+testpage.TextWidth(text[1]))
-		if a, b := darkIn(g, number), darkIn(tight, number); a < b*9/10 {
-			t.Errorf("row %d: %d of %d dark pixels of the number left", r, a, b)
+		first := from + testpage.TextWidth(text[1][:1])
+		point := cell(r, 0, first, first+testpage.TextWidth("."))
+		for what, area := range map[string]image.Rectangle{"number": number, "point": point} {
+			if a, b := darkIn(g, area), darkIn(tight, area); a < b*9/10 || b == 0 {
+				t.Errorf("row %d: %d of %d dark pixels of the %s left", r, a, b, what)
+			}
 		}
 		if n := darkIn(g, cell(r, 0, testpage.TextWidth("Puls ")+2, from-6)); n > 0 {
 			t.Errorf("row %d: %d dark pixels of the leader left", r, n)
+		}
+	}
+}
+
+// A dotted line below every row, as forms have it: the numbers right above its
+// dots do not make decimal points of them.
+func TestCleanPage_DottedLinesBelowTheTextGo(t *testing.T) {
+	t.Parallel()
+	rows := [][]string{{"Strecke", "14.5", "km"}, {"Takt", "7.4", "km/h"}, {"Dauer", "3.75", "h"}}
+	page := testpage.Page{Rows: rows}.Draw()
+	want, _ := clean(t, page)
+	for r := range rows {
+		for x := testpage.Left; x < testpage.Left+3*testpage.ColumnWidth; x += 16 {
+			draw.Draw(page, image.Rect(x, testpage.Baseline(r)+6, x+4, testpage.Baseline(r)+10), image.Black, image.Point{}, draw.Src)
+		}
+	}
+	g, _ := clean(t, page)
+	for r := range rows {
+		for c := range rows[r] {
+			area := cell(r, c, 0, testpage.ColumnWidth)
+			if a, b := darkIn(g, area), darkIn(want, area); a != b {
+				t.Errorf("row %d, cell %d: %d dark pixels, %d without the dotted line", r, c, a, b)
+			}
 		}
 	}
 }
