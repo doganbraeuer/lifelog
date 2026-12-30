@@ -569,6 +569,9 @@ type readLimits struct {
 	first      time.Time
 	standIn    time.Time
 	crossCheck time.Time
+	// allReadings: wait for the further readings of a scan (ocr.Rereader) up to
+	// ocr. Otherwise they end when the models are done: a client waits.
+	allReadings bool
 }
 
 // syncLimits: the limits of a synchronous upload that started at start.
@@ -614,7 +617,8 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	// before its result is needed, the deferred cancel stops it.
 	ocrCtx, cancelOCR := context.WithTimeout(ctx, lim.ocr)
 	defer cancelOCR()
-	ocrDone := u.startOCR(ocrCtx, in)
+	ocrDone, enough := u.startOCR(ocrCtx, in)
+	defer enough()
 	// The second model reads a photo at the same time (WithSecondReader).
 	secondCtx, cancelSecond := until(ctx, lim.crossCheck)
 	defer cancelSecond()
@@ -696,7 +700,24 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	// Check the values. Only now wait for the second reader: it has had
 	// all the time of the model calls.
 	var words *core.OCRResult
-	entry.Verification, words = u.verify(entry, in, ocrDone, checkedAt)
+	var more <-chan core.OCRResult
+	entry.Verification, words, more = u.verify(entry, in, ocrDone, checkedAt)
+	// checkAgain checks with the further readings of a scan, if there are any.
+	checkAgain := func() {
+		if more == nil {
+			return
+		}
+		if !lim.allReadings {
+			enough()
+		}
+		if all := <-more; len(all.More) > 0 {
+			entry.Verification, words = verificationFrom(entry, all, nil, checkedAt)
+		}
+		more = nil
+	}
+	if words == nil {
+		checkAgain() // the first reading found no text
+	}
 	if !readBySecond && words != nil {
 		checkCtx, cancelCheck := until(ctx, lim.crossCheck)
 		defer cancelCheck()
@@ -707,6 +728,7 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 			entry.Verification = core.Verify(entry, *words, checkedAt)
 		}
 	}
+	checkAgain()
 	// Only IDs and counts, never values or the file name.
 	slog.Info("verification", "entry", entry.ID, "user", in.userID,
 		"status", entry.Verification.Status, "reason", entry.Verification.Reason,
@@ -807,42 +829,60 @@ func (u *Uploader) crossCheck(ctx context.Context, in input, e core.Entry, done 
 	return &c
 }
 
-// ocrOutcome is the result of the second reader.
+// ocrOutcome is the result of the second reader: its first reading, and where
+// the result with all readings arrives (nil if there are no further ones).
 type ocrOutcome struct {
 	result core.OCRResult
 	err    error
+	more   <-chan core.OCRResult
 }
 
 // startOCR starts reading the original in its own goroutine and returns
 // the channel its result arrives on. nil for a text import or if OCR is
-// switched off. The channel is buffered, so the goroutine never blocks,
-// even if nobody waits for it anymore (failed upload).
-func (u *Uploader) startOCR(ctx context.Context, in input) <-chan ocrOutcome {
+// switched off. The channels are buffered, so the goroutine never blocks,
+// even if nobody waits for it anymore (failed upload). enough ends the further
+// readings of a scan (ocr.Rereader); those done so far count.
+func (u *Uploader) startOCR(ctx context.Context, in input) (done <-chan ocrOutcome, enough context.CancelFunc) {
 	if in.text || u.recognizer == nil {
-		return nil
+		return nil, func() {}
 	}
-	done := make(chan ocrOutcome, 1)
+	moreCtx, enough := context.WithCancel(ctx)
+	first := make(chan ocrOutcome, 1)
 	go func() {
-		r, err := u.recognizer.Recognize(ctx, in.data, in.mimeType)
-		done <- ocrOutcome{r, err}
+		rereader, ok := u.recognizer.(ocr.Rereader)
+		if !ok {
+			r, err := u.recognizer.Recognize(ctx, in.data, in.mimeType)
+			first <- ocrOutcome{result: r, err: err}
+			return
+		}
+		r, again, err := rereader.First(ctx, in.data, in.mimeType)
+		if err != nil {
+			first <- ocrOutcome{err: err}
+			return
+		}
+		more := make(chan core.OCRResult, 1)
+		first <- ocrOutcome{result: r, more: more}
+		more <- again(moreCtx)
 	}()
-	return done
+	return first, enough
 }
 
 // verify checks the values (docs/API.md, verification). For a file it
 // waits for the second reader; the time limit of its context ends the
 // wait. If reading failed, the entry is unchecked with the matching reason;
 // the upload goes on. words is what to store for later checks (PATCH), nil
-// if there is nothing to store. now is the time of the check.
-func (u *Uploader) verify(e core.Entry, in input, ocrDone <-chan ocrOutcome, now time.Time) (core.Verification, *core.OCRResult) {
+// if there is nothing to store. more is where the result with the further
+// readings arrives, nil if there are none. now is the time of the check.
+func (u *Uploader) verify(e core.Entry, in input, ocrDone <-chan ocrOutcome, now time.Time) (v core.Verification, words *core.OCRResult, more <-chan core.OCRResult) {
 	if in.text {
-		return core.VerifyText(e, now), nil
+		return core.VerifyText(e, now), nil, nil
 	}
 	if ocrDone == nil {
-		return core.Unchecked(core.ReasonOCRUnavailable), nil
+		return core.Unchecked(core.ReasonOCRUnavailable), nil, nil
 	}
 	out := <-ocrDone
-	return verificationFrom(e, out.result, out.err, now)
+	v, words = verificationFrom(e, out.result, out.err, now)
+	return v, words, out.more
 }
 
 // verificationFrom turns what the second reader returned into the

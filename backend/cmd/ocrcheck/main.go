@@ -74,8 +74,7 @@ import (
 	"lifelog/backend/internal/config"
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/ocr"
-	"lifelog/backend/internal/ocr/poppler"
-	"lifelog/backend/internal/ocr/tesseract"
+	"lifelog/backend/internal/ocr/local"
 	"lifelog/backend/internal/service"
 	"lifelog/backend/internal/store"
 )
@@ -140,18 +139,17 @@ func run(o options) error {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
 
-	pdf, err := poppler.New()
-	if err != nil {
+	pipeline, missing := local.New(c.TesseractLang, c.TesseractSecondLang)
+	if err := errors.Join(missing.PDF, missing.Engine); err != nil {
 		return fmt.Errorf("%w (see backend/README.md, verification)", err)
 	}
-	engine, err := tesseract.New(c.TesseractLang)
-	if err != nil {
-		return fmt.Errorf("%w (see backend/README.md, verification)", err)
+	if missing.Second != nil {
+		fmt.Println("TESSERACT_SECOND_LANG not used:", missing.Second)
 	}
-	images := ocr.DefaultImageOptions()
+	images := pipeline.Image
 	images.MinLongSide, images.MaxLongSide = o.upscale, o.downscale
-	pipeline := &ocr.Pipeline{Engine: engine, PDF: pdf, Image: images}
-	programs := pdf.Name() + ", " + engine.Name()
+	pipeline.Image = images
+	programs := strings.Join(local.Names(pipeline), ", ")
 
 	db, err := store.ConnectConfig(ctx, c)
 	if err != nil {
@@ -559,7 +557,8 @@ func measure(ctx context.Context, p *ocr.Pipeline, entries []core.Entry, demoDir
 		}
 		files = slices.Insert(files, i, x)
 	}
-	forced := &ocr.Pipeline{Engine: p.Engine, PDF: p.PDF, Image: p.Image, ForceOCR: true}
+	forced := *p
+	forced.ForceOCR = true
 
 	refs := map[string]core.Entry{} // document → reference entry
 	var rep report
@@ -596,7 +595,7 @@ func measure(ctx context.Context, p *ocr.Pipeline, entries []core.Entry, demoDir
 				core.OCRResult{Words: core.WordsFromText(ref.FullText)}, time.Since(start)))
 		case "pdf":
 			rep.Rows = append(rep.Rows, measureFile(ctx, p, f, data, core.MimePDF, "pdf", kindPDFText, ref))
-			rep.Rows = append(rep.Rows, measureFile(ctx, forced, f, data, core.MimePDF, "pdf, forced OCR", kindPDFOCR, ref))
+			rep.Rows = append(rep.Rows, measureFile(ctx, &forced, f, data, core.MimePDF, "pdf, forced OCR", kindPDFOCR, ref))
 		default:
 			mime, err := core.DetectFileType(data)
 			if err != nil {

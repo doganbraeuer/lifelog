@@ -26,6 +26,7 @@ const DefaultLanguage = "deu"
 // photos are prepared (upright, sized, grey) by ocr.PrepareImage first.
 type Tesseract struct {
 	path, lang, version string
+	column              bool // Table
 }
 
 // New finds tesseract in PATH and checks that the language pack is
@@ -72,6 +73,14 @@ func hasLanguage(out, lang string) bool {
 	return slices.Contains(lines, lang)
 }
 
+// Table returns the same engine for the cleaned page of a table: it takes the page
+// as one column of text (--psm 4), so a row is not split into columns.
+func (t *Tesseract) Table() *Tesseract {
+	c := *t
+	c.column = true
+	return &c
+}
+
 // Name is e.g. "tesseract 5.5.4 deu".
 func (t *Tesseract) Name() string { return "tesseract " + t.version + " " + t.lang }
 
@@ -82,9 +91,14 @@ func (t *Tesseract) Name() string { return "tesseract " + t.version + " " + t.la
 // A4 page rendered at 3508 pixels and close for the prepared photos.
 const DPI = 300
 
-// RecognizeImage runs `tesseract stdin stdout -l <lang> --dpi 300 tsv`.
+// RecognizeImage runs `tesseract stdin stdout -l <lang> --dpi 300 tsv`, for
+// Table with `--psm 4`.
 func (t *Tesseract) RecognizeImage(ctx context.Context, image []byte) (ocr.Page, error) {
-	cmd := exec.CommandContext(ctx, t.path, "stdin", "stdout", "-l", t.lang, "--dpi", strconv.Itoa(DPI), "tsv")
+	args := []string{"stdin", "stdout", "-l", t.lang, "--dpi", strconv.Itoa(DPI)}
+	if t.column {
+		args = append(args, "--psm", "4")
+	}
+	cmd := exec.CommandContext(ctx, t.path, append(args, "tsv")...)
 	cmd.Stdin = bytes.NewReader(image)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

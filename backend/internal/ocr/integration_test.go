@@ -15,7 +15,7 @@ import (
 
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/ocr"
-	"lifelog/backend/internal/ocr/poppler"
+	"lifelog/backend/internal/ocr/local"
 	"lifelog/backend/internal/ocr/tesseract"
 )
 
@@ -27,17 +27,21 @@ import (
 // only 612 × 792 pixels (72 dpi), too coarse for OCR ("14.18.2976"). How
 // well OCR reads values and units is measured by cmd/ocrcheck, not here.
 
+// pipelineOrSkip reads every page once, readingsOrSkip as often as the server.
 func pipelineOrSkip(t *testing.T) *ocr.Pipeline {
 	t.Helper()
-	pdf, err := poppler.New()
-	if err != nil {
-		t.Skipf("Poppler not installed: %v", err)
+	p := readingsOrSkip(t)
+	p.Again = nil
+	return p
+}
+
+func readingsOrSkip(t *testing.T) *ocr.Pipeline {
+	t.Helper()
+	p, missing := local.New(tesseract.DefaultLanguage, "")
+	if missing.PDF != nil || missing.Engine != nil {
+		t.Skipf("Poppler or Tesseract not installed: %v, %v", missing.PDF, missing.Engine)
 	}
-	engine, err := tesseract.New(tesseract.DefaultLanguage)
-	if err != nil {
-		t.Skipf("Tesseract not installed: %v", err)
-	}
-	return &ocr.Pipeline{Engine: engine, PDF: pdf, Image: ocr.DefaultImageOptions()}
+	return p
 }
 
 // labEntry holds the values of backend/testdata/lab_report.txt.

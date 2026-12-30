@@ -20,8 +20,7 @@ import (
 	"lifelog/backend/internal/llm/claude"
 	"lifelog/backend/internal/llm/gemini"
 	"lifelog/backend/internal/ocr"
-	"lifelog/backend/internal/ocr/poppler"
-	"lifelog/backend/internal/ocr/tesseract"
+	"lifelog/backend/internal/ocr/local"
 	"lifelog/backend/internal/service"
 	"lifelog/backend/internal/speech"
 	"lifelog/backend/internal/speech/ffmpeg"
@@ -289,25 +288,17 @@ func newRecognizer(c config.Config) ocr.Recognizer {
 		slog.Info("verification switched off (OCR_ENGINE=none), files stay unchecked")
 		return nil
 	}
-	p := &ocr.Pipeline{Image: ocr.DefaultImageOptions()}
-	if pdf, err := poppler.New(); err != nil {
-		slog.Warn("Poppler missing, PDFs stay unchecked (backend/README.md, section verification)", "error", err)
-	} else {
-		p.PDF = pdf
+	p, missing := local.New(c.TesseractLang, c.TesseractSecondLang)
+	if missing.PDF != nil {
+		slog.Warn("Poppler missing, PDFs stay unchecked (backend/README.md, section verification)", "error", missing.PDF)
 	}
-	if engine, err := tesseract.New(c.TesseractLang); err != nil {
-		slog.Warn("Tesseract missing, photos and scans stay unchecked (backend/README.md, section verification)", "error", err)
-	} else {
-		p.Engine = engine
+	if missing.Engine != nil {
+		slog.Warn("Tesseract missing, photos and scans stay unchecked (backend/README.md, section verification)", "error", missing.Engine)
 	}
-	var names []string
-	if p.PDF != nil {
-		names = append(names, p.PDF.Name())
+	if missing.Second != nil {
+		slog.Warn("TESSERACT_SECOND_LANG not installed, TESSERACT_LANG is used instead", "error", missing.Second)
 	}
-	if p.Engine != nil {
-		names = append(names, p.Engine.Name())
-	}
-	slog.Info("verification", "programs", names)
+	slog.Info("verification", "programs", local.Names(p))
 	return p
 }
 
