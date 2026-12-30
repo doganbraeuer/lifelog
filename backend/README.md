@@ -373,6 +373,7 @@ need the programs skip themselves if they are missing.
 go run ./cmd/ocrcheck            # show what it would fill in for old entries, and measure demo/
 go run ./cmd/ocrcheck -write     # store the verification of entries that were never checked
 go run ./cmd/ocrcheck -recheck   # show what checking every entry again would change (+ -write: store it)
+go run ./cmd/ocrcheck -units     # as -recheck without -write, and list the units that were not found
 go run ./cmd/ocrcheck -values -out ../docs/ocr/<date>-tesseract.md   # measurement report
 go run ./cmd/ocrcheck -upscale 3000                    # measure another scaling (0 = off)
 go run ./cmd/ocrcheck -downscale 3000                  # measure scaling large photos down (0 = off)
@@ -394,6 +395,22 @@ otherwise it is reported, and `ocrcheck` ends with an error. So `-write`
 may run while the server is in use. If several accounts have the same demo
 document, `-username` names the one whose entries the measurement compares
 with.
+
+`-units` shows which misread units the check does not know yet
+(`docs/API.md`, verification, rule 4). For every fact with the reason
+"unit not in the row" it counts the unit and what was read directly after
+the value, over all entries, most frequent first:
+
+```
+Units not found in the row of their value:
+  µg/l  read as  "wg/l"  12
+  T/l  read as  "TA"  3
+  mg/dl  read as  (other word)  2
+```
+
+Nothing is stored. The entries can belong to testers, so a word is shown
+only if it looks like a unit (with `/` or `%`, or at most 3 characters),
+and never a number (`#` in its place) or a name.
 
 ## Speech (transcription)
 

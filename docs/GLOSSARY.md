@@ -728,6 +728,7 @@ the text layer of a PDF, or OCR for photos and scans.
 | entry field in MongoDB | `verification` (missing in old entries → `unchecked`/`not_run`) |
 | Prüfung suchte jeden Wert nur in der Zeile seines Namens (since 2026-12-03) | `verification.nameRowRule` (BSON only, see [Background uploads](#background-uploads-2026-12-03)) |
 | gängige Verlesung einer Einheit durch die OCR („Hg/l“ für „µg/l“; since 2026-12-30) | misread unit; `core.ocrUnit`, `readUnit`, `readsUnit` |
+| Einheit, die nicht in der Zeile ihres Werts gefunden wurde, und was dort steht (since 2026-12-30) | missed unit; `core.MissedUnit`, `core.MissedUnits`; `cmd/ocrcheck -units` (stores nothing) |
 | Prüfung des erkannten Werts, aufbewahrt, solange eine Korrektur ohne die gelesenen Wörter nicht geprüft werden konnte (since 2026-12-16) | `verification.fields[].recognized` (BSON only, omitempty; not in the API response); Go `core.FieldCheck.Recognized`, `core.VerifyWithoutWords` |
 | Messung der OCR-Qualität, Prüfung nachtragen | `cmd/ocrcheck` (`-write`, `-values`, `-out`, `-demo`, `-upscale`, `-downscale`, `-extra`) |
 | alle Einträge neu prüfen | recheck | `cmd/ocrcheck -recheck` (stores only with `-write`) |

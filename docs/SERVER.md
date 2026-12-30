@@ -298,6 +298,7 @@ upload (`pdftotext`, `tesseract`) and calls no model:
 | `-write` | fills them in |
 | `-recheck` | shows what checking every entry again would change |
 | `-recheck -write` | checks every entry again and stores the result |
+| `-units` | as `-recheck`, and lists the units that were not found next to their value; stores nothing, refused with `-write` |
 
 - **lifelog keeps running.** `ocrcheck` reads each entry right before its
   check and stores the words and the verification together, only if the
@@ -319,9 +320,10 @@ upload (`pdftotext`, `tesseract`) and calls no model:
   has 30 seconds, in the background 2 minutes, and both share the
   processor. `ocrcheck` itself gives every document 2 minutes.
 - The output has only entry IDs, types and counts, no file names or
-  values. Without a `demo` folder, as on the server, it skips its
-  measurement. Exit code 1 with „original missing, not checked“ names
-  entries that have lost their original.
+  values; the list of `-units` has only units and what looks like one.
+  Without a `demo` folder, as on the server, it skips its measurement. Exit
+  code 1 with „original missing, not checked“ names entries that have lost
+  their original.
 
 ## Original files on disk (planned, not yet switched on)
 

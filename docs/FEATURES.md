@@ -847,7 +847,8 @@ Original gefunden“ in its hint. The count in the card stays.
   [correction](#9-correction) the entry is checked again without a new OCR
   run.
 - `go run ./cmd/ocrcheck` fills in old entries (`-write`), rechecks all
-  (`-recheck -write`) and measures OCR on `demo/`.
+  (`-recheck -write`), lists the units that were not found (`-units`) and
+  measures OCR on `demo/`.
 
 ### Limits
 

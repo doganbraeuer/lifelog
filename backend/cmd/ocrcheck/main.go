@@ -6,13 +6,16 @@
 //	go run ./cmd/ocrcheck -write           # fill in the verification of old entries
 //	go run ./cmd/ocrcheck -recheck         # show what checking every entry again would change
 //	go run ./cmd/ocrcheck -recheck -write  # check every entry again and store the result
+//	go run ./cmd/ocrcheck -units           # as -recheck, and list the units that were not found
 //	go run ./cmd/ocrcheck -values -out ../docs/ocr/2026-11-11-tesseract.md
 //
 // Privacy: checking prints only entry ID, type, counts and the kinds of
 // reasons why values were not confirmed, never file names, dates or
 // values, because on the server the entries belong to testers. -values
 // only describes the synthetic demo documents of the measurement, which
-// is skipped where there is no demo folder (the server).
+// is skipped where there is no demo folder (the server). -units prints
+// units and what was read in their place, a word only if it looks like a
+// unit, and never a number or a name (core.MissedUnits).
 //
 //	go run ./cmd/ocrcheck -upscale 0       # measure without scaling small images up
 //	go run ./cmd/ocrcheck -downscale 3000  # measure with large images scaled down to 3000 pixels
@@ -54,11 +57,13 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -78,6 +83,7 @@ import (
 func main() {
 	write := flag.Bool("write", false, "store the verification (default: only show it)")
 	recheck := flag.Bool("recheck", false, "check every entry again, not only those that were never checked")
+	units := flag.Bool("units", false, "check every entry again, store nothing, and list the units that were not found next to their value")
 	demo := flag.String("demo", "../demo", "folder with the demo documents")
 	out := flag.String("out", "", "also write the measurement as Markdown to this file, e.g. ../docs/ocr/2026-11-11-tesseract.md")
 	values := flag.Bool("values", false, "list the fields that were not confirmed, with expected value and OCR row")
@@ -87,7 +93,7 @@ func main() {
 	username := flag.String("username", "", "account whose entries the measurement compares with; needed if several accounts have the same demo document")
 	flag.Parse()
 
-	if err := run(options{write: *write, recheck: *recheck, demoDir: *demo, out: *out, values: *values, upscale: *upscale, downscale: *downscale, extra: *extra, username: *username}); err != nil {
+	if err := run(options{write: *write, recheck: *recheck, units: *units, demoDir: *demo, out: *out, values: *values, upscale: *upscale, downscale: *downscale, extra: *extra, username: *username}); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
@@ -96,6 +102,7 @@ func main() {
 type options struct {
 	write     bool
 	recheck   bool
+	units     bool
 	demoDir   string
 	out       string
 	values    bool
@@ -106,6 +113,9 @@ type options struct {
 }
 
 func run(o options) error {
+	if o.units && o.write {
+		return errors.New("-units stores nothing: use it without -write")
+	}
 	if o.upscale < 0 || o.downscale < 0 {
 		return errors.New("-upscale and -downscale must be 0 or more")
 	}
@@ -161,7 +171,7 @@ func run(o options) error {
 	}
 	fmt.Printf("Database %q: %d entries. Programs: %s. No model is called.\n\n", c.MongoDB, len(entries), programs)
 
-	return parts(ctx, os.Stdout, db, service.NewVerifier(db, pipeline), entries, o.recheck, o.write, func() error {
+	return parts(ctx, os.Stdout, db, service.NewVerifier(db, pipeline), entries, o.recheck, o.write, o.units, func() error {
 		// The measurement needs the synthetic demo files; on the server there
 		// are none, so it is skipped there instead of failing.
 		if _, err := os.Stat(o.demoDir); err != nil {
@@ -198,8 +208,8 @@ type partsStore interface {
 // entry, measure. A missing original does not stop the run: the other parts
 // still run, and only then stillMissing reports it, together with an error
 // of those parts. Any other error stops the run where it happens.
-func parts(ctx context.Context, w io.Writer, db partsStore, v *service.Verifier, entries []core.Entry, recheck, write bool, measurement func() error) error {
-	missing, err := fillIn(ctx, w, db, v, entries, recheck, write)
+func parts(ctx context.Context, w io.Writer, db partsStore, v *service.Verifier, entries []core.Entry, recheck, write, units bool, measurement func() error) error {
+	missing, err := fillIn(ctx, w, db, v, entries, recheck, write, units)
 	if err != nil {
 		return err
 	}
@@ -291,8 +301,11 @@ type entryReader interface {
 // goes on. Skipped entries are counted. An entry that still exists although
 // its original is missing may be in the middle of being deleted: it is
 // returned in missing, for a second look at the end of the run
-// (stillMissing). Output goes to w: only IDs, types and counts.
-func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifier, entries []core.Entry, recheck, write bool) (missing []core.Entry, err error) {
+// (stillMissing). units checks all entries, as recheck does, and lists at
+// the end the units that were not found (printMissedUnits). Output goes to
+// w: only IDs, types and counts, and units in that list.
+func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifier, entries []core.Entry, recheck, write, units bool) (missing []core.Entry, err error) {
+	recheck = recheck || units
 	var todo []core.Entry
 	for _, e := range entries {
 		if recheck || service.NeedsCheck(e) {
@@ -304,7 +317,12 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 	} else {
 		fmt.Fprintf(w, "Fill in: %d of %d entries were never checked (not_run).\n", len(todo), len(entries))
 	}
+	var missed map[core.MissedUnit]int
 	changed, stored, kept, skippedChanged, skippedDeleted := 0, 0, 0, 0, 0
+	if units {
+		missed = map[core.MissedUnit]int{}
+		defer func() { printMissedUnits(w, missed) }() // also when an error or the time limit ends the run
+	}
 	for _, start := range todo {
 		e, found, err := db.GetEntry(ctx, start.UserID, start.ID)
 		if err != nil {
@@ -346,6 +364,11 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 			}
 		}
 		if words != nil {
+			if units {
+				for m, n := range core.MissedUnits(e, *words) {
+					missed[m] += n
+				}
+			}
 			line += fmt.Sprintf(", %d words", len(words.Words))
 		}
 		// Only ID, type and counts: on the server the entries belong to
@@ -403,6 +426,28 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 	}
 	fmt.Fprintln(w)
 	return missing, nil
+}
+
+// printMissedUnits lists the units that were not found next to their value
+// and what was read there, counted over all entries, most frequent first:
+//
+//	µg/l  read as  "wg/l"  12
+func printMissedUnits(w io.Writer, missed map[core.MissedUnit]int) {
+	fmt.Fprintln(w, "Units not found in the row of their value:")
+	list := slices.SortedFunc(maps.Keys(missed), func(a, b core.MissedUnit) int {
+		return cmp.Or(cmp.Compare(missed[b], missed[a]), cmp.Compare(a.Unit, b.Unit), cmp.Compare(a.Read, b.Read))
+	})
+	for _, m := range list {
+		read := m.Read
+		if !strings.HasPrefix(read, "(") {
+			read = `"` + read + `"`
+		}
+		fmt.Fprintf(w, "  %s  read as  %s  %d\n", m.Unit, read, missed[m])
+	}
+	if len(list) == 0 {
+		fmt.Fprintln(w, "  none")
+	}
+	fmt.Fprintln(w)
 }
 
 type reasonCount struct {
