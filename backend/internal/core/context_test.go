@@ -75,6 +75,13 @@ func TestContext_OtherMaterialIsNamed(t *testing.T) {
 		{"03.11.2026 Infusion Vitamin C 7,5 g, Dr. Probe", "Infusion Vitamin C", "Infusion Vitamin C"},
 		{"Appetit gut, Stuhlgang unauffällig. Blutdruck 124/78 mmHg", "Blutdruck", "Blutdruck"},
 		{"Kommt im Rollstuhl. Liquorräume normal weit, Speicheldrüsen frei. Puls 66/min", "Puls", "Puls"},
+		// Materials that are no words of the context on purpose, because
+		// ordinary letters have them: "Haar", "Schweiß", "Fruchtwasser", "semen".
+		{"Haarausfall seit Mai. Puls 66/min", "Puls", "Puls"},
+		{"Kein Nachtschweiß, kein Fieber. Puls 66/min", "Puls", "Puls"},
+		{"Fruchtwasser unauffällig. Blutdruck 124/78 mmHg", "Blutdruck", "Blutdruck"},
+		{"Glukosemenge im Tagesprofil besprochen. Puls 66/min", "Puls", "Puls"},
+		{"Please send the invoice for reimbursement. Pulse 66/min", "Pulse", "Pulse"},
 		{"Stuhlgang breiig. Calprotectin im Stuhl: 45 µg/g", "Calprotectin", "Calprotectin (anderes Material)"},
 		{"STUHLDIAGNOSTIK\nCalprotectin 45 µg/g", "Calprotectin", "Calprotectin (anderes Material)"},
 		{"Glucose (Liquor) 62 mg/dl", "Glucose", "Glucose (anderes Material)"},
@@ -95,12 +102,15 @@ func TestContext_OtherMaterialIsNamed(t *testing.T) {
 // Nothing here knows blood and urine: another module has contexts of its own,
 // or none; then the names stay as printed, whatever the model answers.
 func TestContext_OtherModules(t *testing.T) {
-	for module, contexts := range map[string][]Context{
-		"label": {{ID: "per_100g"}, {ID: "per_portion", Label: "pro Portion"}},
-		"plain": nil,
+	for module, contexts := range map[string]string{
+		"label": `{"id": "per_100g", "name": {"de": "pro 100 g", "en": "per 100 g"}, "hint": "column per 100 g"},
+			{"id": "per_portion", "name": {"de": "pro Portion", "en": "per portion"}, "hint": "column per portion", "label": "pro Portion"}`,
+		"plain": "",
 	} {
-		moduleTypes[module], moduleContexts[module] = []string{"other"}, contexts
-		t.Cleanup(func() { delete(moduleTypes, module); delete(moduleContexts, module) })
+		withCatalog(t, map[string]string{
+			module + "/area.json":  `{"id": "` + module + `", "kinds": ["other"], "contexts": [` + contexts + `]}`,
+			module + "/other.json": running["running/other.json"],
+		})
 		var entries []Entry
 		for i := range 2 {
 			entries = append(entries, contextEntry(t, module, fmt.Sprint("e", i), fmt.Sprintf("2026-11-0%d", i+1),

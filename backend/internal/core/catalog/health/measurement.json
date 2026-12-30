@@ -1,0 +1,22 @@
+{
+  "id": "measurement",
+  "name": { "de": "Messwerte", "en": "Measurements" },
+  "icon": "gauge",
+  "recognize": "values the person measured themselves, also a diary of them",
+  "fields": [
+    {
+      "id": "blood_pressure", "name": { "de": "Blutdruck", "en": "Blood pressure" }, "type": "number",
+      "find": "both numbers as one value", "units": ["mmHg"], "chart": {}
+    },
+    {
+      "id": "pulse", "name": { "de": "Puls", "en": "Pulse" }, "type": "number",
+      "find": "heart rate", "units": ["/min"], "chart": {}
+    },
+    {
+      "id": "weight", "name": { "de": "Gewicht", "en": "Weight" }, "type": "number",
+      "find": "body weight", "units": ["kg"], "chart": {}
+    }
+  ],
+  "check": "value",
+  "on": false
+}

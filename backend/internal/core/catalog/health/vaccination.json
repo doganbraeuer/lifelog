@@ -1,0 +1,30 @@
+{
+  "id": "vaccination",
+  "name": { "de": "Impfung", "en": "Vaccination" },
+  "icon": "syringe",
+  "recognize": "one or more vaccinations, also a page of a vaccination record",
+  "fields": [
+    {
+      "id": "against", "name": { "de": "Impfung gegen", "en": "Vaccination against" }, "type": "text",
+      "find": "the illness"
+    },
+    {
+      "id": "vaccine", "name": { "de": "Impfstoff", "en": "Vaccine" }, "type": "text",
+      "find": "the product"
+    },
+    {
+      "id": "batch", "name": { "de": "Charge", "en": "Batch" }, "type": "text",
+      "find": "the batch or lot number"
+    },
+    {
+      "id": "symptoms", "name": { "de": "Beschwerden", "en": "Symptoms" }, "type": "text",
+      "find": "what the person felt, one detail per symptom"
+    },
+    {
+      "id": "next", "name": { "de": "Nächster Termin", "en": "Next appointment" }, "type": "date",
+      "find": "when the person should come again, in the words of the document"
+    }
+  ],
+  "check": "value",
+  "on": false
+}

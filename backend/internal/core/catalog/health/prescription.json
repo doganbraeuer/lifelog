@@ -1,0 +1,27 @@
+{
+  "id": "prescription",
+  "name": { "de": "Rezept", "en": "Prescription" },
+  "icon": "pill",
+  "recognize": "a prescription, a medication plan or a note about a medicine",
+  "fields": [
+    {
+      "id": "medicine", "name": { "de": "Medikament", "en": "Medicine" }, "type": "text",
+      "find": "the name of the medicine without its strength"
+    },
+    {
+      "id": "strength", "name": { "de": "Stärke", "en": "Strength" }, "type": "number",
+      "find": "how much one piece holds", "units": ["mg", "µg", "ml"]
+    },
+    {
+      "id": "intake", "name": { "de": "Einnahme", "en": "Intake" }, "type": "text",
+      "find": "when and how often, exactly as written, e.g. 1-0-1"
+    },
+    {
+      "id": "pack", "name": { "de": "Packung", "en": "Pack" }, "type": "number",
+      "find": "how many pieces or packs"
+    }
+  ],
+  "check": "value",
+  "no_chart": true,
+  "on": true
+}

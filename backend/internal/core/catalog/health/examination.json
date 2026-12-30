@@ -1,0 +1,22 @@
+{
+  "id": "examination",
+  "name": { "de": "Untersuchung", "en": "Examination" },
+  "icon": "scan",
+  "recognize": "a report of an imaging examination or an operation",
+  "fields": [
+    {
+      "id": "what", "name": { "de": "Art", "en": "Kind of examination" }, "type": "text",
+      "find": "which examination or operation"
+    },
+    {
+      "id": "part", "name": { "de": "Körperteil", "en": "Body part" }, "type": "text",
+      "find": "the part of the body"
+    },
+    {
+      "id": "result", "name": { "de": "Ergebnis", "en": "Result" }, "type": "text",
+      "find": "what was found, one detail per finding"
+    }
+  ],
+  "check": "value",
+  "on": false
+}

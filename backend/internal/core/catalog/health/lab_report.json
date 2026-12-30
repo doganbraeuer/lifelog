@@ -1,0 +1,9 @@
+{
+  "id": "lab_report",
+  "name": { "de": "Laborbefund", "en": "Lab report" },
+  "icon": "lab",
+  "recognize": "a report of a laboratory with measured values",
+  "fields": [],
+  "check": "table",
+  "on": true
+}

@@ -1,0 +1,26 @@
+{
+  "id": "doctor_visit",
+  "name": { "de": "Arztbesuch", "en": "Doctor's visit" },
+  "icon": "visit",
+  "recognize": "the person tells about their own visit to a doctor, a clinic or a therapist; the doctor is the issuer",
+  "fields": [
+    {
+      "id": "reason", "name": { "de": "Grund", "en": "Reason" }, "type": "text",
+      "find": "why the person was there"
+    },
+    {
+      "id": "result", "name": { "de": "Ergebnis", "en": "Result" }, "type": "text",
+      "find": "what was found, one detail per finding"
+    },
+    {
+      "id": "treatment", "name": { "de": "Behandlung", "en": "Treatment" }, "type": "text",
+      "find": "what was done or recommended, one detail each"
+    },
+    {
+      "id": "next", "name": { "de": "Nächster Termin", "en": "Next appointment" }, "type": "date",
+      "find": "when the person should come again, in the words of the document"
+    }
+  ],
+  "check": "value",
+  "on": false
+}

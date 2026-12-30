@@ -2,8 +2,8 @@ package core
 
 import (
 	"errors"
+	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"unicode"
 )
@@ -11,51 +11,20 @@ import (
 // DefaultModule applies when a request names no module.
 const DefaultModule = "health"
 
-// moduleTypes is the module catalog: which modules exist and which types are
-// allowed within each module. A type is only valid in its module, so another
-// module may use the same type code with a different meaning (e.g. "other").
-//
-// Further modules (nutrition, recipes, sport) are added once their types are
-// defined (docs/API.md, section "Modules").
-var moduleTypes = map[string][]string{
-	"health": {"doctor_letter", "lab_report", "prescription", "other"},
-}
-
-// typeNames are the display names of the types per language, exactly as
-// the app shows them (app/lib/l10n/app_de.arb and app_en.arb, keys
-// type…). The answer prompt uses them, so that answers name a document
-// the same way as the app ("Laborbefund", not "Laborbericht").
-var typeNames = map[string]map[string]map[string]string{
-	LanguageGerman: {
-		"health": {
-			"doctor_letter": "Arztbrief",
-			"lab_report":    "Laborbefund",
-			"prescription":  "Rezept",
-			"other":         "Sonstiges",
-		},
-	},
-	LanguageEnglish: {
-		"health": {
-			"doctor_letter": "Doctor's letter",
-			"lab_report":    "Lab report",
-			"prescription":  "Prescription",
-			"other":         "Other",
-		},
-	},
-}
-
 // TypeName returns the display name of a type in its module, in the
-// language. A language without names gets the English name. For an unknown
-// type it returns the code itself, so nothing is lost.
+// language, also of one that is switched off. The answer prompt uses it, so
+// that answers name a document the same way as the app ("Laborbefund", not
+// "Laborbericht"). A language without names gets the English name. For an
+// unknown type it returns the code itself, so nothing is lost.
 func TypeName(module, typ, lang string) string {
-	names, ok := typeNames[lang]
-	if !ok {
-		names = typeNames[LanguageEnglish]
+	k := kindOf(module, typ)
+	if k == nil {
+		return typ
 	}
-	if name, ok := names[module][typ]; ok {
+	if name := k.Name[lang]; name != "" {
 		return name
 	}
-	return typ
+	return k.Name[LanguageEnglish]
 }
 
 // ErrUnknownModule: the value is not a known module.
@@ -67,31 +36,41 @@ func CheckModule(value string) (string, error) {
 	if value == "" {
 		return DefaultModule, nil
 	}
-	if _, ok := moduleTypes[value]; !ok {
+	if catalog[value] == nil {
 		return "", ErrUnknownModule
 	}
 	return value, nil
 }
 
-// AllowedTypes returns the types of a module (a copy, so nobody changes the
-// catalog). For an unknown module the result is empty.
+// AllowedTypes returns the types of a module that are switched on, in the order
+// for display. For an unknown module the result is empty.
 func AllowedTypes(module string) []string {
-	return slices.Clone(moduleTypes[module])
+	var types []string
+	for _, k := range Kinds(module) {
+		types = append(types, k.ID)
+	}
+	return types
 }
 
 // Context is one answer to the question what a value refers to: blood or
 // urine, per 100 g or per portion. Values with the same name and unit but
 // another context are not the same measurement.
 type Context struct {
-	ID    string
-	Hint  string   // explains the ID to the reading model, in English
-	Label string   // stands behind the name ("Kreatinin (Urin)"); "" leaves the name as printed
-	Words []string // lower case; a name with one of these words says it already
+	ID    string            `json:"id"`
+	Name  map[string]string `json:"name"`  // per language, for choosing one; contextNone has none. Nothing uses it yet.
+	Hint  string            `json:"hint"`  // explains the ID to the reading model, in English
+	Label string            `json:"label"` // stands behind the name ("Kreatinin (Urin)"), in every language the same; "" leaves the name as printed
+	Words []string          `json:"words"` // lower case; a name with one of these words says it already
 	// Named: the answer counts only if the document has one of Words, also
 	// inside a longer one ("Stuhlprobe"), but not in one of Except
 	// ("Stuhlgang").
-	Named  bool
-	Except []string
+	Named  bool     `json:"named"`
+	Except []string `json:"except"`
+}
+
+func (c Context) clone() Context {
+	c.Name, c.Words, c.Except = maps.Clone(c.Name), slices.Clone(c.Words), slices.Clone(c.Except)
+	return c
 }
 
 // inText: does the text have one of Words outside Except?
@@ -101,25 +80,6 @@ func (c Context) inText(text string) bool {
 		text = strings.ReplaceAll(text, w, " ")
 	}
 	return slices.ContainsFunc(c.Words, func(w string) bool { return strings.Contains(text, w) })
-}
-
-// moduleContexts: the contexts of a module. For a module without an entry the
-// model is not asked, and the names stay as printed.
-var moduleContexts = map[string][]Context{
-	"health": {
-		{ID: "blood", Hint: "blood, serum or plasma"},
-		{ID: "urine", Hint: "urine, also a urine test strip", Label: "Urin",
-			Words: []string{"urin", "harn", "urine", "spontanurin", "spontanharn", "sammelurin", "sammelharn", "morgenurin", "morgenharn"}},
-		// Named: the model also said "other" for a blood pressure in a letter.
-		// Left out of Words because ordinary letters have them: "Haar"
-		// (Haarausfall), "Schweiß" (Nachtschweiß), "Fruchtwasser", "semen"
-		// (reimbursement, Glukosemenge).
-		{ID: "other", Hint: "any other specimen", Label: "anderes Material", Named: true,
-			Words: []string{"stuhl", "fäzes", "liquor", "speichel", "sputum", "punktat", "abstrich", "ejakulat", "sperma",
-				"stool", "faeces", "feces", "csf", "saliva", "swab", "sperm"},
-			Except: []string{"stuhlgang", "rollstuhl", "liquorräume", "speicheldrüse", "salivary gland"}},
-		{ID: "none", Hint: "the document does not say, or it is no laboratory value"},
-	},
 }
 
 // checkSettings is what the comparison with the original (Verify) knows about
@@ -203,12 +163,17 @@ var moduleChecks = map[string]checkSettings{
 // ReadRules is what a reading model has to know about a module.
 type ReadRules struct {
 	Types    []string  // the allowed types
+	Kinds    []Kind    // the same, with what to look for in each. Nothing uses it yet.
 	Contexts []Context // empty: the module has none
 }
 
-// RulesFor returns the read rules of a module.
+// RulesFor returns the read rules of a module (a copy).
 func RulesFor(module string) ReadRules {
-	return ReadRules{Types: AllowedTypes(module), Contexts: slices.Clone(moduleContexts[module])}
+	r := ReadRules{Types: AllowedTypes(module), Kinds: Kinds(module)}
+	for _, c := range contextsOf(module) {
+		r.Contexts = append(r.Contexts, c.clone())
+	}
+	return r
 }
 
 // inContext returns the name and the context to store for a value the model
@@ -219,11 +184,12 @@ func RulesFor(module string) ReadRules {
 // list of the module counts as none given, and so does one that the text of the
 // document has to name and does not.
 func inContext(module, name, id, text string) (string, string) {
-	i := slices.IndexFunc(moduleContexts[module], func(c Context) bool { return c.ID == id })
+	contexts := contextsOf(module)
+	i := slices.IndexFunc(contexts, func(c Context) bool { return c.ID == id })
 	if i < 0 {
 		return name, ""
 	}
-	c := moduleContexts[module][i]
+	c := contexts[i]
 	if c.Named && !c.inText(text) {
 		return name, ""
 	}
@@ -234,17 +200,11 @@ func inContext(module, name, id, text string) (string, string) {
 	return name + " (" + c.Label + ")", id
 }
 
-// TypeAllowed checks whether typ exists in the module.
+// TypeAllowed checks whether typ exists in the module and is switched on.
 func TypeAllowed(module, typ string) bool {
-	return slices.Contains(moduleTypes[module], typ)
+	k := kindOf(module, typ)
+	return k != nil && k.On
 }
 
 // Modules returns all known modules, sorted alphabetically.
-func Modules() []string {
-	m := make([]string, 0, len(moduleTypes))
-	for name := range moduleTypes {
-		m = append(m, name)
-	}
-	sort.Strings(m)
-	return m
-}
+func Modules() []string { return slices.Sorted(maps.Keys(catalog)) }

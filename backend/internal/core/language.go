@@ -38,7 +38,7 @@ type language struct {
 }
 
 // languages are the supported languages. A new language needs one entry
-// here, type names in typeNames (module.go) and texts in the app.
+// here, names in the files of the catalog and texts in the app.
 var languages = map[string]language{
 	LanguageGerman: {
 		name:        "German",

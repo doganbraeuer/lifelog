@@ -1,0 +1,43 @@
+{
+  "id": "health",
+  "kinds": [
+    "doctor_letter", "lab_report", "prescription", "doctor_visit", "infusion",
+    "vaccination", "measurement", "wellbeing", "examination", "other"
+  ],
+  "contexts": [
+    {
+      "id": "blood",
+      "name": { "de": "Blut", "en": "Blood" },
+      "hint": "blood, serum or plasma"
+    },
+    {
+      "id": "urine",
+      "name": { "de": "Urin", "en": "Urine" },
+      "hint": "urine, also a urine test strip",
+      "label": "Urin",
+      "words": [
+        "urin", "harn", "urine", "spontanurin", "spontanharn", "sammelurin",
+        "sammelharn", "morgenurin", "morgenharn"
+      ]
+    },
+    {
+      "id": "other",
+      "name": { "de": "anderes Material", "en": "other material" },
+      "hint": "any other specimen",
+      "label": "anderes Material",
+      "named": true,
+      "words": [
+        "stuhl", "fäzes", "liquor", "speichel", "sputum", "punktat", "abstrich",
+        "ejakulat", "sperma", "stool", "faeces", "feces", "csf", "saliva",
+        "swab", "sperm"
+      ],
+      "except": [
+        "stuhlgang", "rollstuhl", "liquorräume", "speicheldrüse", "salivary gland"
+      ]
+    },
+    {
+      "id": "none",
+      "hint": "the document does not say, or it is no laboratory value"
+    }
+  ]
+}
