@@ -350,8 +350,9 @@ sudo apt install poppler-utils tesseract-ocr tesseract-ocr-deu   # Debian/Ubuntu
 ```
 
 - PDF pages with a text layer: `pdftotext -bbox-layout` (Poppler).
-- PDF pages without a text layer: `pdftoppm` renders the page, Tesseract
-  (`TESSERACT_LANG`, default `deu`) reads it.
+- Scanned PDF pages, that is without a text layer or with the invisible one of
+  the scanner (`pdfimages`, `poppler.ScannedPages`): `pdftoppm` renders the
+  page, Tesseract (`TESSERACT_LANG`, default `deu`) reads it.
 - Photos (JPEG, PNG, HEIC, WebP) are prepared in Go first
   (`ocr.PrepareImage`): turned upright (EXIF orientation, HEIC rotation),
   scaled to a long side between 2500 (at most twice the size) and 4096
@@ -361,8 +362,20 @@ sudo apt install poppler-utils tesseract-ocr tesseract-ocr-deu   # Debian/Ubuntu
   nothing to install). The settings were chosen by measurement
   (`docs/ocr/README.md`).
 
+Photos and scanned pages are read three times (`Pipeline.Again`): the page as it
+is, then the cleaned page (`ocr.cleanPage`) with `TESSERACT_SECOND_LANG`, and the
+cleaned page at 3/4 of its size with `TESSERACT_LANG`. The second language should
+be the more accurate model of the same language, `deu_best`; without it
+`TESSERACT_LANG` is used, which finds about 2 % fewer values and notices a lost
+decimal comma less often. Commands to install it: [docs/SERVER.md](../docs/SERVER.md#the-second-language-of-the-ocr). A
+value counts as found if one reading shows it and the others do not contradict it
+(`core/verification_readings.go`). What the check knows about a category (units,
+their spellings, reference labels) are settings of the module (`moduleChecks` in
+`core/module.go`); the rules name none.
+
 It runs at the same time as the vision LLM (limit 30 s, in the background
-2 minutes), so an upload does not take longer. The words with their
+2 minutes), so an upload does not take longer: the first reading of all pages
+comes first, and the further ones end when the models are done. The words with their
 positions are stored in the collection `ocr`; PATCH checks corrected values
 against them. If a program is missing, the server still starts and logs a
 warning; the affected entries are stored `unchecked` with
@@ -403,8 +416,8 @@ the value, over all entries, most frequent first:
 
 ```
 Units not found in the row of their value:
-  µg/l  read as  "wg/l"  12
-  T/l  read as  "TA"  3
+  µg/l  read as  "ng/l"  12
+  mm/h  read as  "mm"  3
   mg/dl  read as  (other word)  2
 ```
 

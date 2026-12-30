@@ -230,7 +230,8 @@ shows 86 % instead of 100 %.
 
 Two ways out were proposed. **The second one is built since 2026-12-30**, for
 more confusions than this one (`ocrUnit` in
-`backend/internal/core/verification_ocrunit.go`; rule 4 under
+`backend/internal/core/verification_ocrunit.go`, `unitShape` in
+`verification_unitshape.go`; rule 4 under
 [verification](../API.md#verification)):
 
 1. **Own status "value confirmed, unit uncertain"** (e.g.
@@ -250,6 +251,62 @@ more confusions than this one (`ocrUnit` in
 
 The measurement already shows how many facts fail only because of the
 unit: column "Facts (value only)" in every report.
+
+## 2026-12-30: several readings of a scan
+
+Result: [2026-12-30-tesseract-readings.md](2026-12-30-tesseract-readings.md)
+(measured outside `ocrcheck`, against the values the documents were made
+from: right ones, and for each the same value with mistakes).
+
+One reading of a scan loses whole rows: the dots between a name and its
+value, the ruled lines of a table and a tilted or dim page confuse
+Tesseract. Scaling or other settings only move the mistakes. So a photo or
+scanned page is now read three times, and a value counts if one reading
+shows it and the others do not contradict it
+([verification](../API.md#verification), rule 5):
+
+1. the page as it is, as before (`deu`);
+2. the cleaned page (grey, paper white, lines level, without ruled and
+   dotted lines) with the more accurate model `deu_best`, as one column of
+   text (`--psm 4`);
+3. the cleaned page at 3/4 of its size with `deu`, `--psm 4`.
+
+| | Before | Now |
+|---|---|---|
+| Recorded documents (`demo/`, `testdata/`): right values confirmed | 376 of 489 | **456 of 489** |
+| 50 invented pages: right values confirmed | 621 of 2100 | **1942 of 2100** |
+| Wrong values confirmed (of 248,164) | 71 | **3** |
+| Wrong units confirmed, without g/l for G/l | 75 | **11** |
+
+No value that was confirmed before is lost on these pages. Each invented page is a
+lab report; real scans will give other numbers.
+
+- **Without `deu_best`** (`TESSERACT_SECOND_LANG` empty) the two cleaned
+  readings come from the same model and lose the same signs: 2 % fewer right
+  values, and 8 wrong ones on the invented pages, seven of them without
+  their decimal comma (21,2 as 212). So the server should have the file
+  ([SERVER.md](../SERVER.md#the-second-language-of-the-ocr)).
+- **`g/l` and `G/l`** are the same for the check, as before. With more values
+  found this happens more often: 223 of the wrong values asked for.
+- **`ng` for `µg`:** on pages in Courier the OCR reads an "n" for the "µ"
+  itself; then the wrong unit is confirmed and the right one is not.
+- **Still lost:** italics, pale small print, and lab marks that are drawn
+  (thin arrows).
+
+**Time.** Ten noisy A4 scans in one PDF, on a PC limited to four processors:
+43 s for the first reading, 90 s for all three. The first reading of all
+pages comes first; what is ready after 2 minutes counts. Before, the first
+reading alone took 136 s: `pdftoppm` spent 11 s per page on compressing the
+PNG. It now hands over the bare pixels, the picture is the same. Cleaning
+takes about 1 s per page and up to 70 MB.
+
+**Print behind the page** (3 invented photos, each with the back of the sheet
+shining through and lying on other printed sheets): 175 of 252 right values
+instead of 103, no wrong number or unit but `g/l` for `G/l`. Lying on other
+print only half of the values are found (62 of 126), and 12 that the first
+reading alone confirmed are now open: the sheet around shows the same names
+with other numbers, and nobody can tell which report is meant. One more was
+lost to a misread comma.
 
 ## Adding a real photo
 
