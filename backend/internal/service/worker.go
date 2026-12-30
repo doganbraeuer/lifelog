@@ -52,8 +52,10 @@ const (
 	// entryTimeout: one entry may take this long, as a guard against a
 	// hanging call; one hanging entry must not block the only queue. The
 	// limits inside add up to at most 250 s: reading 110 s, embedding 20 s
-	// and the second model 120 s (stand-in or cross-check, never both); OCR
-	// runs at the same time as reading. The rest is for loading and storing.
+	// and the second model 120 s (stand-in or cross-check, never both). OCR
+	// runs at the same time as reading and embedding and has less time than
+	// both together (BackgroundOCRTimeout, 120 s). The rest is for loading and
+	// storing.
 	entryTimeout = 5 * time.Minute
 	// entryLock: a claimed entry is reserved this long (lockedUntil). Longer
 	// than entryTimeout and cleaning up (cleanupTimeout), so no second
@@ -140,8 +142,9 @@ func (w *UploadWorker) process(ctx context.Context, e core.Entry) bool {
 	}
 	in := w.uploader.inputOf(e, data)
 	in.noRefund = e.ModelWaits > 0 // given back at the first unavailable attempt already
-	// No earlier limits for the model calls: no client is waiting.
-	r, err := w.uploader.read(ectx, in, e, w.now().UTC().Truncate(time.Millisecond), readLimits{})
+	// No client is waiting: no earlier limits for the model calls, and more
+	// time for reading the original.
+	r, err := w.uploader.read(ectx, in, e, w.now().UTC().Truncate(time.Millisecond), readLimits{ocr: BackgroundOCRTimeout})
 	if err != nil {
 		return w.fail(ctx, e, "read", err, start)
 	}

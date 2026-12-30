@@ -810,7 +810,7 @@ succeeds; a failed check is never an HTTP error. `reason`:
 | `reason` | When |
 |---|---|
 | `ocr_unavailable` | Switched off, or a needed program (`pdftotext`, `pdftoppm`, `tesseract`) is not installed on the server |
-| `ocr_failed` | Reading returned an error (e.g. a damaged PDF) or took too long (30 s) |
+| `ocr_failed` | Reading returned an error (e.g. a damaged PDF) or took too long (30 s; since 2026-12-30 in a background upload 2 minutes) |
 | `unsupported_file_type` | The file type cannot be read by OCR. Every allowed type can be read, so this does not happen at the moment. |
 | `too_many_pages` | PDF with more than 10 pages |
 | `image_too_large` | Image with more than 50 megapixels; it is not decoded, to protect the server's memory |
@@ -1359,11 +1359,11 @@ Hausarztpraxis Beispiel
    2026-11-23T23:30:00Z → `2026-11-24`). A file without a date keeps
    `null`.
 6. Check the recognized values (see [verification](#verification)). For a
-   file, reading the original runs **in parallel** to step 4, so the upload
-   does not take longer: a PDF page with a text layer is read directly, a
-   page without one and a photo go through OCR. A photo (JPEG, PNG, HEIC,
-   WebP) is first prepared: turned upright and scaled to a long side
-   between 2500 and 4096 pixels. For a text import the
+   file, reading the original runs **in parallel** to step 4 (for at most
+   30 seconds), so the upload does not take longer: a PDF page with a text
+   layer is read directly, a page without one and a photo go through OCR. A
+   photo (JPEG, PNG, HEIC, WebP) is first prepared: turned upright and
+   scaled to a long side between 2500 and 4096 pixels. For a text import the
    values are compared against the entered text; a date from the import
    day is not checked.
 7. Split the full text into chunks and compute embeddings.
@@ -1528,8 +1528,10 @@ This also works for `text`.
    another, in the order they were accepted, for all users together: steps
    4 to 7 as above, with the same rules but more time (since 2026-12-25):
    the first model may read for 110 seconds and the second one for 120, one
-   entry may take 5 minutes in all. At the end it stores the chunks, the
-   words read from the original and the read values, and sets
+   entry may take 5 minutes in all. Reading the original for the
+   [verification](#verification) may take 2 minutes instead of 30 seconds
+   (since 2026-12-30), for scans with many pages. At the end it stores the
+   chunks, the words read from the original and the read values, and sets
    `status: ready` last. Its chunks can exist a moment before that (and
    after a crash until the next attempt), but a question only names `ready`
    entries as sources, so it never finds an entry that is not read
@@ -4637,11 +4639,11 @@ unless marked as decided.
 
 ## 5. Changes
 
-### 2026-12-30: Units on scans and photos
+### 2026-12-30: Units on scans and photos, more time for a long scan
 
-Facts in a file ([verification](#verification), rule 4). No field, code or
-path is new or different. Stored verifications change only when an entry is
-corrected or checked again.
+[Verification](#verification), rule 4 (facts in a file) and `ocr_failed`. No
+field, code or path is new or different. Stored verifications change only
+when an entry is corrected or checked again.
 
 1. **Confirmed now:** a value whose unit the OCR misread in a common way
    (`Ferritin 58 Hg/l` for `58 µg/l`). Before, it was `unconfirmed` although
@@ -4651,6 +4653,10 @@ corrected or checked again.
 3. **No longer confirmed:** a value in `g/l` (grams) by `/nl` or `10^9/l` in
    its row, which are spellings of `G/l`. Known limit as before: `g/l` and
    `G/l` themselves differ only in case, and case does not count.
+4. **More time in the background** (3.1): reading the original may take
+   2 minutes, before 30 seconds. A scan with many pages could take longer
+   and was stored as `unchecked` (`ocr_failed`). A synchronous upload keeps
+   30 seconds.
 
 Nothing has to be migrated.
 

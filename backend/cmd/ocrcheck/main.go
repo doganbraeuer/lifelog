@@ -576,7 +576,7 @@ func measure(ctx context.Context, p *ocr.Pipeline, entries []core.Entry, demoDir
 }
 
 func measureFile(ctx context.Context, p *ocr.Pipeline, f demoFile, data []byte, mime, variant, kind string, ref core.Entry) row {
-	ctx, cancel := context.WithTimeout(ctx, service.OCRTimeout)
+	ctx, cancel := context.WithTimeout(ctx, service.BackgroundOCRTimeout)
 	defer cancel()
 	start := time.Now()
 	r, err := p.Recognize(ctx, data, mime)

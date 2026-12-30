@@ -106,7 +106,7 @@ type Uploader struct {
 	usage      UsageCounter
 	newID      func() string
 	now        func() time.Time
-	ocrTimeout time.Duration
+	ocrTimeout time.Duration // of a synchronous upload: OCRTimeout; shorter in tests
 	// storeTimeout is the constant of that name; shorter in tests.
 	storeTimeout time.Duration
 	// second is the second reading model (WithSecondReader); nil: none.
@@ -230,11 +230,19 @@ func (u *Uploader) secondReads(data []byte, mimeType string) bool {
 	return true
 }
 
-// OCRTimeout: reading the original (text layer or OCR) may take this long.
-// It runs while the vision LLM reads, so usually it costs no extra time. If
-// it takes longer, the entry is stored unchecked (ocr_failed); the upload
-// never fails because of it.
-const OCRTimeout = 30 * time.Second
+// Reading the original (text layer or OCR) may take this long. It runs while
+// the vision LLM reads, so usually it costs no extra time. If it takes longer,
+// the entry is stored unchecked (ocr_failed); the upload never fails because
+// of it.
+//
+//   - OCRTimeout: a synchronous upload, whose client waits.
+//   - BackgroundOCRTimeout: where nobody waits, the worker and cmd/ocrcheck. A
+//     scan of up to 10 pages (ocr.DefaultMaxPages) can need more than 30 s. It
+//     is part of the sum in worker.go, entryTimeout.
+const (
+	OCRTimeout           = 30 * time.Second
+	BackgroundOCRTimeout = 2 * time.Minute
+)
 
 // Limits of reading in a synchronous upload, from the start of the upload
 // (API.md 3.1: a client waits at least 90 seconds). The models' own limits
@@ -431,7 +439,7 @@ func (u *Uploader) process(ctx context.Context, in input, background bool, now t
 	if background {
 		return u.accept(ctx, base, in.data)
 	}
-	r, err := u.read(ctx, in, base, base.ImportedAt, syncLimits(start))
+	r, err := u.read(ctx, in, base, base.ImportedAt, u.syncLimits(start))
 	if err != nil {
 		return core.Entry{}, err
 	}
@@ -554,17 +562,18 @@ type readResult struct {
 	words  *core.OCRResult
 }
 
-// readLimits: when a model call is canceled (SyncReadLimit). The zero
-// value has no limits (the worker).
+// readLimits: when a model call is canceled (SyncReadLimit; zero: never, the
+// worker), and how long reading the original may take (OCRTimeout).
 type readLimits struct {
+	ocr        time.Duration
 	first      time.Time
 	standIn    time.Time
 	crossCheck time.Time
 }
 
 // syncLimits: the limits of a synchronous upload that started at start.
-func syncLimits(start time.Time) readLimits {
-	return readLimits{first: start.Add(SyncReadLimit), standIn: start.Add(SyncStandInLimit), crossCheck: start.Add(SyncCrossCheckLimit)}
+func (u *Uploader) syncLimits(start time.Time) readLimits {
+	return readLimits{ocr: u.ocrTimeout, first: start.Add(SyncReadLimit), standIn: start.Add(SyncStandInLimit), crossCheck: start.Add(SyncCrossCheckLimit)}
 }
 
 // until returns ctx ending at deadline, or ctx with only a cancel if
@@ -590,8 +599,9 @@ func (u *Uploader) refundUpload(ctx context.Context, in input, err error) error 
 // synchronous upload and the worker use exactly this function, with the
 // same time limits for every model call; only the synchronous upload also
 // cancels them earlier, at a time counted from its start (lim,
-// SyncReadLimit). If the model is unavailable, the upload is given back
-// to the daily limit (refundIfUnavailable). Nothing is stored here.
+// SyncReadLimit), and has less time for reading the original (OCRTimeout).
+// If the model is unavailable, the upload is given back to the daily limit
+// (refundIfUnavailable). Nothing is stored here.
 func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedAt time.Time, lim readLimits) (readResult, error) {
 	module := in.module
 	if in.second != nil && !u.secondAllowed(ctx, in.userID) {
@@ -602,7 +612,7 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	// 4. Read. The second reader starts first and runs at the same time as
 	// the vision LLM, so the upload does not take longer. If reading fails
 	// before its result is needed, the deferred cancel stops it.
-	ocrCtx, cancelOCR := context.WithTimeout(ctx, u.ocrTimeout)
+	ocrCtx, cancelOCR := context.WithTimeout(ctx, lim.ocr)
 	defer cancelOCR()
 	ocrDone := u.startOCR(ocrCtx, in)
 	// The second model reads a photo at the same time (WithSecondReader).

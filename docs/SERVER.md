@@ -316,7 +316,8 @@ upload (`pdftotext`, `tesseract`) and calls no model:
   stays. `-write` alone goes on with the rest the next time; `-recheck`
   starts again with the first entry.
 - Better not while many documents are being uploaded: the OCR of an upload
-  has 30 seconds, and both share the processor.
+  has 30 seconds, in the background 2 minutes, and both share the
+  processor. `ocrcheck` itself gives every document 2 minutes.
 - The output has only entry IDs, types and counts, no file names or
   values. Without a `demo` folder, as on the server, it skips its
   measurement. Exit code 1 with „original missing, not checked“ names

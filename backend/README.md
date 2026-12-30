@@ -203,7 +203,8 @@ entry with `status: processing` and answers `202 Accepted` at once. Without
   steps as a synchronous upload. An accept or a retry wakes it; otherwise
   it looks every 30 s. Nobody waits for it, so a long document has more
   time: 110 s for the first model (synchronous: 50 s), 120 s for the
-  second one, at most 5 minutes per entry.
+  second one, 2 minutes for reading the original (synchronous: 30 s), at
+  most 5 minutes per entry.
 - It stores the chunks, the words read from the original and then the
   entry with `status: ready`, last and only if the entry still exists and
   is still `processing`. If it was deleted meanwhile, the worker removes
@@ -360,13 +361,13 @@ sudo apt install poppler-utils tesseract-ocr tesseract-ocr-deu   # Debian/Ubuntu
   nothing to install). The settings were chosen by measurement
   (`docs/ocr/README.md`).
 
-It runs at the same time as the vision LLM (limit 30 s), so an upload does
-not take longer. The words with their positions are stored in the
-collection `ocr`; PATCH checks corrected values against them. If a program
-is missing, the server still starts and logs a warning; the affected
-entries are stored `unchecked` with `reason: ocr_unavailable`. `OCR_ENGINE=none`
-switches the check off. The tests that need the programs skip themselves if
-they are missing.
+It runs at the same time as the vision LLM (limit 30 s, in the background
+2 minutes), so an upload does not take longer. The words with their
+positions are stored in the collection `ocr`; PATCH checks corrected values
+against them. If a program is missing, the server still starts and logs a
+warning; the affected entries are stored `unchecked` with
+`reason: ocr_unavailable`. `OCR_ENGINE=none` switches the check off. The tests that
+need the programs skip themselves if they are missing.
 
 ```sh
 go run ./cmd/ocrcheck            # show what it would fill in for old entries, and measure demo/
@@ -385,7 +386,7 @@ since the run started is checked with its current values. With `-write`
 it stores the words and the verification together, and only if the entry
 did not change during its check; otherwise it stores nothing for it and
 counts it as skipped. If an original cannot be read this time (e.g. the
-limit of 30 s), an earlier check of its entry stays and is counted as kept.
+limit of 2 minutes), an earlier check of its entry stays and is counted as kept.
 An entry whose original is missing is looked at
 again at the end of the run, after the report on stored words without an
 entry and the measurement: deleted in the meantime, it is not mentioned;
