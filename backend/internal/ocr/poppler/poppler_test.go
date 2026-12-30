@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"strconv"
 	"testing"
 
 	"lifelog/backend/internal/core"
@@ -200,5 +201,52 @@ func TestRenderPage(t *testing.T) {
 	}
 	if max(cfg.Width, cfg.Height) != RenderLongSide {
 		t.Errorf("size %d×%d, want long side %d", cfg.Width, cfg.Height, RenderLongSide)
+	}
+}
+
+// The page of RenderPage is, pixel for pixel, the PNG pdftoppm would write.
+func TestRenderPage_SamePixels(t *testing.T) {
+	p := newOrSkip(t)
+	pdf, err := os.ReadFile("../../../testdata/lab_report.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := strconv.Itoa(RenderLongSide)
+	theirs, err := run(context.Background(), pdf, p.pdftoppm, "-q", "-png", "-scale-to", n, "-f", "1", "-l", "1", "-singlefile", "-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ours, err := p.RenderPage(context.Background(), pdf, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := png.Decode(bytes.NewReader(theirs))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := png.Decode(bytes.NewReader(ours))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Bounds() != b.Bounds() || a.ColorModel() != b.ColorModel() {
+		t.Fatalf("%v %T, want %v %T", b.Bounds(), b, a.Bounds(), a)
+	}
+	for y := range a.Bounds().Dy() {
+		for x := range a.Bounds().Dx() {
+			if a.At(x, y) != b.At(x, y) {
+				t.Fatalf("pixel %d,%d: %v, want %v", x, y, b.At(x, y), a.At(x, y))
+			}
+		}
+	}
+}
+
+func TestDecodePNM_Refuses(t *testing.T) {
+	for _, data := range []string{"", "P6\n2 1\n255\n12345", "P6\n2 1\n255\n1234567", "P4\n2 1\n255\n12", "P5\n-2 -1\n255\n12", "P5\n2 1\n65535\n12"} {
+		if _, err := decodePNM([]byte(data)); err == nil {
+			t.Errorf("%q: no error", data)
+		}
+	}
+	if img, err := decodePNM([]byte("P5\n2 1\n255\n\n ")); err != nil || img.Bounds().Dx() != 2 || img.At(0, 0) != (color.Gray{Y: 10}) {
+		t.Errorf("pixels that look like white space: %v %v", img, err)
 	}
 }

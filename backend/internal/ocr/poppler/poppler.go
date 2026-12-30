@@ -1,8 +1,8 @@
 // Package poppler reads PDFs with the Poppler command line tools:
 // pdftotext for the text layer, pdftoppm for rendering a page as an image,
-// pdfimages to recognize scans. They run as external programs without a shell; the PDF goes in via stdin
-// and the result comes out via stdout, so no temporary file with health
-// data is written.
+// pdfimages to recognize scans. They run as external programs without a shell;
+// the PDF goes in via stdin and the result comes out via stdout, so no
+// temporary file with health data is written.
 //
 // Install: macOS `brew install poppler`, Debian/Ubuntu
 // `apt install poppler-utils`.
@@ -14,7 +14,6 @@ import (
 	"encoding/xml"
 	"fmt"
 	"image"
-	"image/draw"
 	"image/png"
 	"os/exec"
 	"slices"
@@ -148,17 +147,19 @@ func pictureAreas(list string) map[int]float64 {
 // gray draws a small grey picture of a page, with or without its fonts.
 func (p *Poppler) gray(ctx context.Context, pdf []byte, number int, fonts string) (*image.Gray, error) {
 	n := strconv.Itoa(number)
-	out, err := run(ctx, pdf, p.pdftoppm, "-q", "-png", "-gray", "-freetype", fonts,
+	out, err := run(ctx, pdf, p.pdftoppm, "-q", "-gray", "-freetype", fonts,
 		"-scale-to", strconv.Itoa(checkLongSide), "-f", n, "-l", n, "-singlefile", "-")
 	if err != nil {
 		return nil, fmt.Errorf("pdftoppm: small page %d: %w", number, err)
 	}
-	img, err := png.Decode(bytes.NewReader(out))
+	img, err := decodePNM(out)
 	if err != nil {
 		return nil, fmt.Errorf("pdftoppm: small page %d: %w", number, err)
 	}
-	g := image.NewGray(img.Bounds())
-	draw.Draw(g, g.Rect, img, g.Rect.Min, draw.Src)
+	g, ok := img.(*image.Gray)
+	if !ok {
+		return nil, fmt.Errorf("pdftoppm: small page %d: not grey", number)
+	}
 	return g, nil
 }
 
@@ -191,18 +192,53 @@ func differ(a, b *image.Gray, place image.Rectangle, by int) bool {
 	return false
 }
 
-// RenderPage runs pdftoppm for one page and returns it as PNG.
+// RenderPage runs pdftoppm for one page and returns it as PNG. The PNG is made
+// here: pdftoppm takes 11 s to compress the page of a scan with some noise.
 func (p *Poppler) RenderPage(ctx context.Context, pdf []byte, number int) ([]byte, error) {
 	n := strconv.Itoa(number)
 	out, err := run(ctx, pdf, p.pdftoppm,
-		"-q", "-png", "-scale-to", strconv.Itoa(RenderLongSide), "-f", n, "-l", n, "-singlefile", "-")
+		"-q", "-scale-to", strconv.Itoa(RenderLongSide), "-f", n, "-l", n, "-singlefile", "-")
 	if err != nil {
 		return nil, fmt.Errorf("pdftoppm: %w", err)
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("pdftoppm: page %d: no image", number)
 	}
-	return out, nil
+	img, err := decodePNM(out)
+	if err != nil {
+		return nil, fmt.Errorf("pdftoppm: page %d: %w", number, err)
+	}
+	var page bytes.Buffer
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := enc.Encode(&page, img); err != nil {
+		return nil, fmt.Errorf("page %d: %w", number, err)
+	}
+	return page.Bytes(), nil
+}
+
+// decodePNM reads what pdftoppm writes without -png: "P6" (colour) or "P5"
+// (grey), width, height, 255, then the pixels.
+func decodePNM(data []byte) (image.Image, error) {
+	var kind string
+	var w, h, depth int
+	r := bytes.NewReader(data)
+	if _, err := fmt.Fscanf(r, "%2s\n%d %d\n%d\n", &kind, &w, &h, &depth); err != nil {
+		return nil, fmt.Errorf("image header: %w", err)
+	}
+	colours := map[string]int{"P5": 1, "P6": 3}[kind]
+	pix := data[len(data)-r.Len():]
+	if colours == 0 || depth != 255 || w <= 0 || h <= 0 || len(pix) != w*h*colours {
+		return nil, fmt.Errorf("image: kind %q, %d×%d, %d bytes", kind, w, h, len(pix))
+	}
+	if colours == 1 {
+		return &image.Gray{Pix: pix, Stride: w, Rect: image.Rect(0, 0, w, h)}, nil
+	}
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for i := range w * h {
+		copy(img.Pix[4*i:], pix[3*i:3*i+3])
+		img.Pix[4*i+3] = 255
+	}
+	return img, nil
 }
 
 // run starts the program with stdin and returns stdout. On an error, the
