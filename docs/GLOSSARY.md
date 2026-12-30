@@ -215,6 +215,7 @@ docs/API.md, section 1 "Language of a request".
 | – | `details.logId` (since 2026-11-23, for `ROUTINE_LOG_EXISTS`) |
 | – | `details.suggestionId` (proposed, stage 2, for `ROUTINE_SUGGESTION_NOT_FOUND`) |
 | – | `details.status` (since 2026-12-03; for `ENTRY_NOT_READY`, `ENTRY_NOT_FAILED` and `DUPLICATE`: the status of the entry) |
+| – | `details.count` (proposed, 2026-12-26, for `ENTRY_HAS_CORRECTIONS`: the number of items in `corrections`) |
 
 ### Error codes
 
@@ -255,6 +256,7 @@ docs/API.md, section 1 "Language of a request".
 | 409 | – | `ROUTINE_LIMIT_REACHED` (since 2026-11-23) |
 | 409 | – | `ENTRY_NOT_READY` (since 2026-12-03) |
 | 409 | – | `ENTRY_NOT_FAILED` (since 2026-12-03) |
+| 409 | – | `ENTRY_HAS_CORRECTIONS` (proposed, 2026-12-26) |
 | 503 | – | `UPLOAD_TIMEOUT` (since 2026-12-17) |
 
 ### App-only error codes
@@ -321,6 +323,7 @@ answer has only the kinds that are switched on.
 | eingeschaltet | switched on | – | the server offers the kind to the model and the app |
 | Wert ergänzen | add a value | item of `facts` without `id` | `corrections[].recognized` is `null` |
 | ergänzten Wert entfernen | remove an added value | `"remove": true` in an item of `facts` | a recognized value cannot be removed |
+| erneut lesen (ein gelesener Eintrag) | read again | `POST /entries/{id}/retry` for a `ready` entry; `discardCorrections` | discards corrections only after the user agreed |
 
 | Kind | Code | Icon |
 |---|---|---|

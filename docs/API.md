@@ -14,7 +14,7 @@ suggestions on entries
 ([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29). The
 proposal of 2026-12-26 are the kinds of entries and their fields
 ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26) and its
-[check](#values-with-a-field-proposal-2026-12-26), 3.2, 3.5, 3.32,
+[check](#values-with-a-field-proposal-2026-12-26), 3.2, 3.5, 3.30, 3.32,
 [3.33](#333-kinds-and-their-fields-proposal-2026-12-26)).
 
 The larger parts that came after the first version:
@@ -287,7 +287,8 @@ language:
 | 409 | `ROUTINE_NAME_TAKEN` | (since 2026-11-23) The user already has a routine with this name in the module; `details.routineId`. `message`: „Eine Routine mit diesem Namen gibt es schon.“ |
 | 409 | `ROUTINE_LIMIT_REACHED` | (since 2026-11-23) Too many routines, pauses or logs (3.16); `details.limit` (`routines`, `pauses`, `logs`) and `details.max`. `message` e.g.: „Du hast schon 50 Routinen. Lösche eine, bevor du eine neue anlegst.“ |
 | 409 | `ENTRY_NOT_READY` | (since 2026-12-03) The entry is still being read or reading it failed, so it cannot be corrected or marked as reviewed; `details.status` (`processing` or `failed`). `message`: „Dieser Eintrag wird noch verarbeitet.“ or „Dieser Eintrag konnte nicht verarbeitet werden.“ |
-| 409 | `ENTRY_NOT_FAILED` | (since 2026-12-03) Retry of an entry whose reading did not fail; `details.status` (`processing` or `ready`). `message`: „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
+| 409 | `ENTRY_NOT_FAILED` | (since 2026-12-03) Retry of an entry whose reading did not fail; `details.status` (`processing` or `ready`; proposal, 2026-12-26: only `processing`, see [3.30](#reading-a-ready-entry-again-proposal-2026-12-26)). `message`: „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
+| 409 | `ENTRY_HAS_CORRECTIONS` | (proposal, 2026-12-26) Reading a `ready` entry again would lose its corrections and added values ([3.30](#reading-a-ready-entry-again-proposal-2026-12-26)); `details.count` says how many. `message`: „Beim erneuten Lesen gehen deine Korrekturen verloren.“ An app from before does not know the code: in German it shows this `message`, in another language its general text with the code. |
 | 413 | `FILE_TOO_LARGE` | File or recording larger than 10 MB, or text longer than 100,000 characters |
 | 413 | `AUDIO_TOO_LONG` | Recording longer than 5 minutes (since 2026-11-12) |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Upload: not JPEG, PNG, HEIC, WebP or PDF. Transcription: not one of the audio formats in 3.9 |
@@ -343,7 +344,7 @@ an exact text in its own language instead of the German `message`.
 Rule of thumb: a wrong JSON type is always `wrong_type`, a string in the
 wrong format always `invalid_format`. The assignment per endpoint is in
 the error tables of 3.1, 3.5, 3.6, 3.9, 3.13, 3.14, 3.15, 3.18, 3.20,
-3.21 and 3.26 (3.28 as 3.26).
+3.21 and 3.26 (3.28 as 3.26; proposal, 2026-12-26: also 3.30).
 
 ### Important rules
 
@@ -1112,8 +1113,10 @@ How a value of a field is checked against the original:
 [verification](#values-with-a-field-proposal-2026-12-26).
 
 Upload, review, questions and routines do not change. An entry from before
-has no `field`, `row` or `date` and stays as it is; nothing is migrated. An
-app from before shows an unknown kind as its code with the neutral icon,
+has no `field`, `row` or `date` and stays as it is; nothing is migrated. The
+user can have it
+[read again](#reading-a-ready-entry-again-proposal-2026-12-26). An app from
+before shows an unknown kind as its code with the neutral icon,
 and of a fact only `name`, `value` and `unit`. So it shows the rows of a
 card without their dates.
 
@@ -1381,7 +1384,7 @@ Since 2026-12-03 the short form also carries `status`,
 | `DELETE` | `/api/v1/routines/{id}/logs/{logId}` | (since 2026-11-23) Delete a log |
 | `POST` | `/api/v1/entries/{id}/routine-suggestions/{suggestionId}/confirm` | (proposal, stage 2) Confirm a routine suggestion; creates a log |
 | `DELETE` | `/api/v1/entries/{id}/routine-suggestions/{suggestionId}` | (proposal, stage 2) Reject a routine suggestion |
-| `POST` | `/api/v1/entries/{id}/retry` | (since 2026-12-03) Read a failed entry again |
+| `POST` | `/api/v1/entries/{id}/retry` | (since 2026-12-03) Read a failed entry again; (proposal, 2026-12-26) also a ready one |
 | `PUT` | `/api/v1/entries/{id}/review` | (since 2026-12-03) Mark an entry as checked by the user |
 | `GET` | `/api/v1/series` | (since 2026-12-10) Lab values over time, grouped into series |
 | `GET` | `/api/v1/kinds` | (proposal, 2026-12-26) The kinds of entries of a module, with their fields |
@@ -4360,6 +4363,46 @@ No body. For an entry with status `failed`, e.g. after
 | 429 | `LIMIT_REACHED` | Daily limit reached, `details.limit`: `uploads` |
 | 500 | `INTERNAL_ERROR` | |
 
+#### Reading a ready entry again (proposal, 2026-12-26)
+
+Not implemented. Until then a `ready` entry is `409 ENTRY_NOT_FAILED`. An
+entry from before the [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26)
+has no fields, and uploading its file again is `409 DUPLICATE`. So this
+request also takes an entry that is `ready`. The daily limit, the queue and
+the answer `202` are the same as above.
+
+- **Body:** none, `{}` or `{ "discardCorrections": true }`; `false` counts
+  as missing.
+- **Corrections:** if the entry has corrections or added values, reading it
+  again would lose them. The answer is then `409 ENTRY_HAS_CORRECTIONS`, and
+  nothing changes; `details.count` is the number of items in `corrections`,
+  where an added value has one too. The app asks the user and sends the
+  request again with `{ "discardCorrections": true }`.
+- **While it is read** the entry has its `processing` form like any other
+  one ([3.1](#in-the-background)): `type` is `null`, `facts` is empty, it
+  cannot be corrected, and questions and the values over time leave it out.
+- **The old reading stays stored** until the new one is complete. Then
+  everything recognized is replaced in one step: `type`, `documentDate`,
+  `issuer`, `fullText`, `facts` and `verification`. `corrections` is `[]` and
+  `reviewedAt` is `null`, because nobody has checked the new values. `id`,
+  `importedAt` and the original file stay.
+- **If the new reading fails for good** (after `MODEL_UNAVAILABLE` only when
+  the pauses of 3.1, step 4 are over), the entry is `ready` again as it was,
+  with its corrections and `reviewedAt`. It does not become `failed`, and no
+  field says that the new reading failed.
+- `processing` stays `409 ENTRY_NOT_FAILED`, so two requests at the same time
+  read the entry once.
+- **An app from before** sends this request only for an entry that it last
+  saw as `failed`. If the entry has become `ready` in the meantime, it is
+  read again.
+
+More errors:
+
+| HTTP | Code | Note |
+|---|---|---|
+| 400 | `INVALID_REQUEST` | The body is not a JSON object; an unknown key (`details.reason` `unknown_field`); `discardCorrections` neither `true` nor `false` (`wrong_type`) |
+| 409 | `ENTRY_HAS_CORRECTIONS` | The entry has corrections or added values, and the body does not say `"discardCorrections": true`; `details.count` |
+
 ### 3.31 Mark an entry as reviewed
 
 ```http
@@ -5097,6 +5140,9 @@ are agreed.
 Still open:
 
 - Amounts from routines in the same chart (4).
+- Reading an entry again as another kind that the user names. The
+  proposal ([3.30](#reading-a-ready-entry-again-proposal-2026-12-26)) lets
+  the model choose the kind again.
 
 ---
 
@@ -5156,9 +5202,14 @@ entries and an app from before keep working, nothing is migrated.
    ([values with a field](#values-with-a-field-proposal-2026-12-26)): a value
    with a `field` needs no printed name, but it has to stand beside its own
    row.
+8. **Read again**
+   ([3.30](#reading-a-ready-entry-again-proposal-2026-12-26)): retry also
+   takes a `ready` entry, so that an entry from before gets its kind and
+   fields. Nothing is lost if the new reading fails.
 
-No new error code and no new `reason`; `wrong_type`, `unknown_value` and
-`not_allowed` get new cases. The answers to the open questions are in
+One new error code, `ENTRY_HAS_CORRECTIONS` (3.30). No new `reason`;
+`wrong_type`, `unknown_value` and `not_allowed` get new cases. The answers to
+the open questions are in
 [section 4](#answers-on-kinds-and-fields-proposed-on-2026-12-30-agreed-with-the-merge).
 
 ### 2026-12-26: Values from blood and from urine
