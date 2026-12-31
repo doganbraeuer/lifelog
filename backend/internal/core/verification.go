@@ -150,6 +150,10 @@ func newReadings(e Entry, r OCRResult) *document {
 	if len(readings) == 0 {
 		return nil
 	}
+	leading := leadingColumns(readings)
+	for _, r := range readings {
+		r.leading = leading
+	}
 	readings[0].more = readings[1:]
 	return readings[0]
 }
@@ -191,8 +195,9 @@ type document struct {
 	// nameRow: facts are checked by the strict rule (findFactNameRow) and
 	// the result carries NameRowRule. Files only.
 	nameRow bool
-	rules   *checkRules // of the module of the entry
-	more    []*document // further readings of the same file (OCRResult.More)
+	rules   *checkRules     // of the module of the entry
+	more    []*document     // further readings of the same file (OCRResult.More)
+	leading []leadingColumn // of all readings
 }
 
 func newDocument(words []OCRWord, text bool, rules *checkRules) *document {

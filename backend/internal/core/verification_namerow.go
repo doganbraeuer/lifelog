@@ -499,10 +499,17 @@ func nameStartsWord(token, word string) bool {
 // ("nüchtern" in "Glukose nüchtern 110", "60 min" in "Glukose 60 min
 // 155"), so the row names more than the name. After a unit, the fact's or
 // another known one, a number is the result, not a time ("HDL-Cholesterin
-// mg/dl 58 Min. 40").
+// mg/dl 58 Min. 40"). Right behind the name in a column of references that
+// stands before the results, the result is the number behind it
+// (leadingResult).
 func (d *document) resultAfter(end int, units []string) (r rowResult, further bool) {
 	clean := true // only the unit, letter marks and colons so far: a bound may follow
 	unit := false // a unit stands between the name and k: a number is then the result
+	if k := end + 1; k < len(d.tokens) && d.tokensOnSameLine(end, k) {
+		if r, ok := d.leadingResult(k, units); ok {
+			return r, false
+		}
+	}
 	for k := end + 1; k < len(d.tokens) && d.tokensOnSameLine(end, k); k++ {
 		if d.placeholderBefore(k) {
 			clean = false
