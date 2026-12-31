@@ -290,7 +290,8 @@ lab report; real scans will give other numbers.
   found this happens more often: 224 of the wrong values asked for.
 - **`ng` for `µg`:** on pages in Courier the OCR reads an "n" for the "µ"
   itself; then the wrong unit is confirmed and the right one is not.
-- **Still lost:** italics, pale small print, and lab marks that are drawn
+- **Still lost:** italics ([since 2026-12-31](#2026-12-31-italics-references-before-the-result-narrow-rows)
+  mostly found), pale small print, and lab marks that are drawn
   (thin arrows).
 
 **Time.** Ten noisy A4 scans in one PDF, on a PC limited to four processors:
@@ -342,6 +343,55 @@ The 7 dictated notes are counted apart, 27 of 27: a text is compared with itself
 Tesseract uses one processor there (`OMP_THREAD_LIMIT=1`) and as many documents are
 read at once as there are processors: on four, that takes less than half the time
 of one document after the other.
+
+## 2026-12-31: italics, references before the result, narrow rows
+
+Three causes kept many right values of a scan open that the pages above hardly show
+([verification](../API.md#verification), rules 4 and 5):
+
+- **Values in italics:** both further readings read a leaning `1` as `7`, so two
+  readings spoke against the right one. The cleaned page now has its leaning words
+  set upright (`backend/internal/ocr/upright.go`); the first reading stays the page
+  as it is.
+- **The reference before the result** (`Hämoglobin 12,0-16,0 g/dl 13,8`): such a
+  table had no result for the check, and took the bound of `<4` for one.
+- **Narrow rows:** one word read too high joined two rows, and then neither had one
+  result.
+
+Measured like the [day before](#2026-12-30-several-readings-of-a-scan), three
+readings with `deu_best` before and after:
+
+| | Before | Now |
+|---|---|---|
+| Recorded documents: right values confirmed | 456 of 489 | **456 of 489** |
+| 50 invented pages: right values confirmed | 1943 of 2100 | **1945 of 2100** |
+| Wrong values confirmed (of 248,164) | 3 | **3** |
+| Wrong units confirmed, without g/l for G/l | 11 | **11** |
+| g/l for G/l (or 10^9/l) and back | 224 | 229 |
+
+These pages hardly show the three causes: four values are found
+that were not, and two on a page in italics are lost (GOT 49 U/l and GPT 53 U/l;
+both further readings now have `Un` for `U/l` there).
+
+So the free exam (`go run ./cmd/kindcheck -kind lab_report`) has two more invented
+lab reports, `ward` with the reference first and `italics`. Each of the three
+reports as a PDF, a scan and a photo, the last row with `-vary 6`:
+
+| | Before | Now |
+|---|---|---|
+| `deu` | 45 of 72 | **66 of 72** |
+| `deu_best` as the second language | 45 of 72 | **67 of 72** |
+| `deu`, 63 documents | 313 of 504 | **467 of 504** |
+| Wrong values accepted in these 63 (of 4944) | 1 | **0** |
+
+The one was `76` for a printed `16` in italics. What must not happen in return is an
+upright 7 read as a 1: on 20 drawn pages in ten fonts, with some values in italics
+beside upright ones like 7, 77 and 71, no value with a 1 for a 7 is confirmed, and
+none with a 7 for a 1.
+
+**Still lost:** on photos about a fifth of the values of these reports, fewer than
+three words in italics on a page (they are left as they are), and a reference before
+the result in a table of fewer than three rows.
 
 ## Adding a real photo
 
