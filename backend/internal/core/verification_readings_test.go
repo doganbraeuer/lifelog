@@ -65,6 +65,10 @@ func TestVerify_SeveralReadings(t *testing.T) {
 
 		// another unit
 		{"two show another unit", []string{"Wert 5 mg/dl", "Wert 5 mg/l", "Wert 5 mg/l"}, "5", "mg/dl", nil, false},
+		{"two show another unit at the number", []string{"Wert 5 mg/dl", "Wert 5mg/l", "Wert 5mg/l"}, "5", "mg/dl", nil, false},
+		{"two show it at the number", []string{"Wert 5 mg/dl", "Wert 5mg/l", "Wert 5mg/l"}, "5", "mg/l", nil, true},
+		{"per cent at the number", []string{"Wert 5 fl", "Wert 5%", "Wert 5 %"}, "5", "fl", nil, false},
+		{"a mark at the number", []string{"Wert 5 kg", "Wert 5h kg", "Wert 5 kg"}, "5", "kg", nil, true},
 		{"one shows another unit", []string{"Wert 5 mg/dl", "Wert 5 mg/l", "Wert 5 mg/dl"}, "5", "mg/dl", nil, true},
 		{"one each, not in the first", []string{"Wert 5 mg/dl", "Wert 5 mg/l"}, "5", "mg/l", nil, false},
 

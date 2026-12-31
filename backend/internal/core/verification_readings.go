@@ -230,10 +230,22 @@ func onlyDigits(s string) string {
 	}, s)
 }
 
-// unitSeen: the unit right after the number (its first key), the fact's or
-// another known one; "" if none stands there, or one
+// unitSeen: the unit written together with the number ("5mg/l", "5%") or right after
+// it (its first key), the fact's or another known one; "" if none stands there, or one
 // that is rather a misreading (checkSettings.Misreadings).
 func (d *document) unitSeen(m match, units []string) string {
+	key := d.tokens[m.last].key
+	// A single letter can be a mark of the lab: "5h".
+	if glued := key[strings.LastIndexAny(key, "0123456789")+1:]; len(glued) > 1 || glued == "%" {
+		if slices.Contains(units, glued) {
+			return units[0]
+		}
+		for _, g := range d.rules.units {
+			if slices.Contains(g, glued) {
+				return g[0]
+			}
+		}
+	}
 	end := len(d.tokens)
 	if _, ok := d.unitAfter(m, units, end); ok && len(units) > 0 {
 		return units[0]
