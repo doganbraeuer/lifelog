@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/math/fixed"
+	"golang.org/x/image/vector"
 	"golang.org/x/text/encoding/charmap"
 
 	"lifelog/backend/internal/core"
@@ -113,11 +114,63 @@ func (p sheet) picture(dpi float64) *image.Gray {
 		}
 	}
 	for _, t := range p.texts {
+		if t.italics {
+			drawItalics(g, t, s, dpi)
+			continue
+		}
 		d := font.Drawer{Dst: g, Src: image.Black, Face: newFace(t.font, t.size, dpi),
 			Dot: fixed.Point26_6{X: fixed.Int26_6(t.x * s * 64), Y: fixed.Int26_6(t.y * s * 64)}}
 		d.DrawString(t.s)
 	}
 	return g
+}
+
+// slant of italics: to the right by this part of the height, 17 degrees.
+const slant = 0.3057
+
+// drawItalics prints a text upright on a sheet of its own, slants that and lays it
+// onto the page.
+func drawItalics(g *image.Gray, t text, s, dpi float64) {
+	face, em := newFace(t.font, t.size, dpi), t.size*s
+	left, base := int(em), int(em*1.2)
+	w, h := font.MeasureString(face, t.s).Ceil()+2*left, base+left/2
+	one := image.NewGray(image.Rect(0, 0, w, h))
+	draw.Draw(one, one.Rect, image.White, image.Point{}, draw.Src)
+	d := font.Drawer{Dst: one, Src: image.Black, Face: face, Dot: fixed.P(left, base)}
+	for _, r := range t.s {
+		if r == '1' {
+			drawOne(one, float64(d.Dot.X)/64, float64(base), em)
+			d.Dot.X += font.MeasureString(face, "1")
+			continue
+		}
+		d.DrawString(string(r))
+	}
+	one = warp(one, w, h, 255, func(x, y float64) (float64, float64) { return x - (float64(base)-y)*slant, y })
+	x0, y0 := int(t.x*s)-left, int(t.y*s)-base
+	for y := range h {
+		for x := range w {
+			if image.Pt(x0+x, y0+y).In(g.Rect) {
+				i := (y0+y)*g.Stride + x0 + x
+				g.Pix[i] = min(g.Pix[i], one.Pix[y*one.Stride+x])
+			}
+		}
+	}
+}
+
+// drawOne prints a 1 without a foot, as many italics have it. The text recognition
+// takes it for a 7 when it leans. The 1 of the font has a foot and shows nothing.
+func drawOne(g *image.Gray, x, base, em float64) {
+	z := vector.NewRasterizer(g.Rect.Dx(), g.Rect.Dy())
+	for i, p := range [][2]float64{{0.39, 0}, {0.39, 0.72}, {0.28, 0.72}, {0.20, 0.61}, {0.08, 0.54}, {0.08, 0.41}, {0.18, 0.45}, {0.25, 0.52}, {0.25, 0}} {
+		px, py := float32(x+p[0]*em), float32(base-p[1]*em)
+		if i == 0 {
+			z.MoveTo(px, py)
+		} else {
+			z.LineTo(px, py)
+		}
+	}
+	z.ClosePath()
+	z.Draw(g, g.Rect, image.Black, image.Point{})
 }
 
 // warp draws every pixel of a new picture from the place in g that from says.
@@ -223,7 +276,11 @@ func (p sheet) pdf() []byte {
 		if t.font == bold {
 			name = "F2"
 		}
-		fmt.Fprintf(&b, "BT /%s %.2f Tf %.2f %.2f Td (%s) Tj ET\n", name, t.size, t.x, pageHeight-t.y, winAnsi(t.s))
+		lean := 0.0
+		if t.italics {
+			lean = slant
+		}
+		fmt.Fprintf(&b, "BT /%s %.2f Tf 1 0 %g 1 %.2f %.2f Tm (%s) Tj ET\n", name, t.size, lean, t.x, pageHeight-t.y, winAnsi(t.s))
 	}
 	return pdfFile(b.String(), nil, 0, 0)
 }

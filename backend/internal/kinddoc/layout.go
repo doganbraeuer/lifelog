@@ -37,9 +37,10 @@ const (
 	printRuled   = "ruled"   // tables with ruled lines, the usual one
 	printDotted  = "dotted"  // a dotted line right below every row, as forms have it
 	printLeaders = "leaders" // dots from a cell to the number in the next one, ending right at it
+	printItalics = "italics" // as ruled, the marked values in bold italics, their units upright
 )
 
-var prints = []string{printRuled, printDotted, printLeaders}
+var prints = []string{printRuled, printDotted, printLeaders, printItalics}
 
 const footer = "TESTDOKUMENT – alle Angaben sind erfunden (synthetische Daten)."
 
@@ -62,6 +63,7 @@ type text struct {
 	x, y, size float64
 	font       *opentype.Font
 	s          string
+	italics    bool
 }
 
 type rule struct {
@@ -177,16 +179,21 @@ func (p *sheet) table(rows []line, print string, y, size float64) (float64, erro
 	for _, w := range wide {
 		xs = append(xs, xs[len(xs)-1]+w+free)
 	}
+	ruled := print == printRuled || print == printItalics
 	gap := size * 1.9
 	border := y - size*1.2 // above the first row
 	top := border
 	for _, row := range rows {
-		if print == printRuled {
+		if ruled {
 			p.rules = append(p.rules, rule{margin, border, pageWidth - margin, border, false})
 		}
 		for k, s := range row.cells {
 			x := xs[k] + cellPadding
-			p.texts = append(p.texts, text{x: x, y: y, size: size, font: fontOf(row), s: s})
+			if v := row.values[k]; print == printItalics && v.to > v.from {
+				p.italics(s, v, x, y, size)
+			} else {
+				p.texts = append(p.texts, text{x: x, y: y, size: size, font: fontOf(row), s: s})
+			}
 			if print == printLeaders && k > 0 && !row.heading && startsWithNumber(s) {
 				p.leader(xs[k-1]+cellPadding+width(row.cells[k-1], fontOf(row), size)+size*0.3, x, y, size)
 			}
@@ -197,13 +204,28 @@ func (p *sheet) table(rows []line, print string, y, size float64) (float64, erro
 		y += gap
 		border += gap
 	}
-	if print == printRuled {
+	if ruled {
 		p.rules = append(p.rules, rule{margin, border, pageWidth - margin, border, false})
 		for _, x := range xs {
 			p.rules = append(p.rules, rule{x, top, x, border, false})
 		}
 	}
 	return y, nil
+}
+
+// italics prints a cell with the value in bold italics.
+func (p *sheet) italics(s string, value span, x, y, size float64) {
+	for _, t := range []text{
+		{font: regular, s: s[:value.from]},
+		{font: bold, s: s[value.from:value.to], italics: true},
+		{font: regular, s: s[value.to:]},
+	} {
+		if t.s != "" {
+			t.x, t.y, t.size = x, y, size
+			p.texts = append(p.texts, t)
+			x += width(t.s, t.font, size)
+		}
+	}
 }
 
 // leader prints dots between two places, the last one right at the second.

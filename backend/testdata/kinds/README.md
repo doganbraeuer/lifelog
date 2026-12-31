@@ -65,7 +65,7 @@ Name: Max Mustermann, ausgestellt am 30.11.2026
 | `date` | the date of the document, `YYYY-MM-DD`; empty if it has none, for example if every row has its own. It has to be printed too |
 | `issuer` | who wrote it, as printed; may be empty |
 | `looks` | `clean` (a PDF with its text), `scan` (a PDF with a tilted grey picture), `photo` (a JPEG from the side), `note` (typed or dictated text; no tables) |
-| `print` | `ruled` (tables with lines; if the key is missing), `dotted` (a dotted line right below every row, as forms have it), `leaders` (dots from a cell to the number in the next one, ending right at it) |
+| `print` | `ruled` (tables with lines; if the key is missing), `dotted` (a dotted line right below every row, as forms have it), `leaders` (dots from a cell to the number in the next one, ending right at it), `italics` (as `ruled`, the marked details in bold italics and the unit behind them upright) |
 | `now` | for a note: the day it is entered, if it is not `date` ("gestern") |
 
 | Mark | Meaning |

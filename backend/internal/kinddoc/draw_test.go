@@ -5,6 +5,7 @@ import (
 	"image/jpeg"
 	"math"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -128,6 +129,34 @@ func TestLayout_Dotted(t *testing.T) {
 		if below := r.y0 - p.texts[2*i].y; !r.dotted || below <= 0 || below > normalSize/2 {
 			t.Errorf("row %d: %+v, %.1f below its text", i, r, below)
 		}
+	}
+}
+
+// The marked detail of a cell is in bold italics, what stands beside it is not.
+func TestLayout_Italics(t *testing.T) {
+	c := mustParse(t, "looks: clean, scan\nprint: italics\n---\n| Weg | Distanz |\n| [route:Park] | ca. [distance:17,1|km] km |\n", 0)
+	p, err := c.layout(normalSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	at := 0.0
+	for _, tx := range p.texts[:len(p.texts)-1] { // without the footer
+		s := tx.s
+		if tx.italics {
+			s = "/" + s + "/"
+			if tx.font != bold {
+				t.Errorf("%q is not bold", tx.s)
+			}
+		}
+		if tx.s == " km" && math.Abs(tx.x-at) > 0.1 {
+			t.Errorf("the unit begins at %.2f, the number ends at %.2f", tx.x, at)
+		}
+		at = tx.x + width(tx.s, tx.font, tx.size)
+		got = append(got, s)
+	}
+	if want := []string{"Weg", "Distanz", "/Park/", "ca. ", "/17,1/", " km"}; !slices.Equal(got, want) {
+		t.Errorf("printed %q, want %q", got, want)
 	}
 }
 
