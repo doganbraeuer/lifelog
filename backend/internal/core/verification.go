@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -205,12 +206,25 @@ func newDocument(words []OCRWord, text bool, rules *checkRules) *document {
 	d := &document{words: words, text: text, rules: rules}
 	for i, w := range words {
 		d.scan = d.scan || w.Source == SourceOCR
-		if k := normalizeWord(w.Text); k != "" {
-			d.tokens = append(d.tokens, token{key: k, word: i, unit: readUnit(w)})
+		k := normalizeWord(w.Text)
+		if k == "" {
+			continue
+		}
+		star := !text && starNumber.MatchString(k)
+		if star {
+			k = strings.TrimLeft(k, "*")
+		}
+		d.tokens = append(d.tokens, token{key: k, word: i, unit: readUnit(w)})
+		if star { // as if it stood behind the number, where most print it
+			d.tokens = append(d.tokens, token{key: "*", word: i})
 		}
 	}
 	return d
 }
+
+// starNumber: a mark of the lab printed right before the number: "*6.2", "*6%",
+// "*15mg/l". Not a power ("*10^9/l"), nor a whole number alone: "*1" is a footnote.
+var starNumber = regexp.MustCompile(`^\*{1,2}(\d+\.\d+(%|\pL.*)?|\d+(%|\pL+/\pL.*))$`)
 
 // match is a run of tokens, first and last inclusive.
 type match struct{ first, last int }

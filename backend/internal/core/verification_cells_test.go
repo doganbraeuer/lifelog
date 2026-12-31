@@ -170,3 +170,29 @@ func TestNameRowRule_NameBehindADash(t *testing.T) {
 		t.Error("Cholesterin 212 not confirmed")
 	}
 }
+
+// A star right before the number is the lab's mark, like one behind it.
+func TestNameRowRule_StarBeforeTheNumber(t *testing.T) {
+	for _, c := range []struct {
+		rows, name, value, unit, flag string
+		want                          bool
+	}{
+		{"HbA1c  *6,2  %  4,0 - 6,0", "HbA1c", "6,2", "%", "*", true},
+		{"HbA1c  *6,2  %  4,0 - 6,0", "HbA1c", "6,2", "%", "", false}, // the mark is missing
+		{"Eosinophile  *6%  0 - 4", "Eosinophile", "6", "%", "*", true},
+		{"CRP  *15mg/l  0 - 5", "CRP", "15", "mg/l", "*", true},
+
+		{"Leukozyten  6,8 *10^9/l  4,0 - 10,0", "Leukozyten", "6,8", "*10^9/l", "", true},
+		{"Kalium *1  4,1  mmol/l", "Kalium", "1", "mmol/l", "*", false},
+		{"Kalium *1)  4,1  mmol/l", "Kalium", "4,1", "mmol/l", "", true},
+	} {
+		f := Fact{ID: "f1", Name: c.name, Value: c.value, Unit: &c.unit}
+		if c.flag != "" {
+			f.Flag = &c.flag
+		}
+		v := Verify(Entry{Facts: []Fact{f}}, tablePage(c.rows), checkTime)
+		if got := field(t, v, "facts.f1").Status == FieldConfirmed; got != c.want {
+			t.Errorf("{%s, %s %s, mark %q} in %q: confirmed = %v, want %v", c.name, c.value, c.unit, c.flag, c.rows, got, c.want)
+		}
+	}
+}
