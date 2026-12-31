@@ -143,3 +143,30 @@ func TestNameRowRule_UnitBesideTheValue(t *testing.T) {
 		{"Kalium  5,4  mmol/l H", "Kalium", "5,4", "mmol/l", false},
 	})
 }
+
+// A name behind a dash is part of another one, if it has a row of its own.
+func TestNameRowRule_NameBehindADash(t *testing.T) {
+	both := "Cholesterin  212  mg/dl|HDL - Cholesterin  61  mg/dl"
+	checkCells(t, []cellCase{
+		{both, "Cholesterin", "212", "mg/dl", true},
+		{both, "Cholesterin", "61", "mg/dl", false},
+		{both, "HDL - Cholesterin", "61", "mg/dl", true},
+		{"HDL- Cholesterin  61  mg/dl|Cholesterin  212  mg/dl", "Cholesterin", "212", "mg/dl", true},
+		{"Cholesterin  mg/dl|HDL - Cholesterin  61  mg/dl", "Cholesterin", "61", "mg/dl", false}, // its result is lost
+
+		// Without a row of its own it is the name after a heading or a note.
+		{"Blutabnahme - Kalium 4,1 mmol/l", "Kalium", "4,1", "mmol/l", true},
+		// A list sign.
+		{"- Cholesterin  212  mg/dl|HDL - Cholesterin  61  mg/dl", "Cholesterin", "212", "mg/dl", true},
+		{"Triglyceride  90  mg/dl|- Cholesterin  212  mg/dl", "Cholesterin", "212", "mg/dl", true},
+	})
+	// One reading has lost the row of its own.
+	lost := "HDL - Cholesterin 61 mg/dl"
+	full := "Cholesterin 212 mg/dl|" + lost
+	if scanConfirms("Cholesterin", "61", "mg/dl", lost, full, lost) {
+		t.Error("Cholesterin 61 confirmed, but another reading shows its own row")
+	}
+	if !scanConfirms("Cholesterin", "212", "mg/dl", full, lost, full) {
+		t.Error("Cholesterin 212 not confirmed")
+	}
+}

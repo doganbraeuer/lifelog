@@ -349,10 +349,19 @@ func nameWords(name string) []string {
 // signs that look the same (readsName).
 func (d *document) placesOf(words []string, number bool, units []string, look bool) (places []namePlace, ambiguous bool) {
 	var all, complete, best, blank []namePlace
+	checked, own := false, false
 	for i := range d.tokens {
 		p, ok := d.nameAt(i, words, units, look)
 		if !ok {
 			continue
+		}
+		if d.behindDash(i) {
+			if !checked {
+				checked, own = true, d.hasOwnRow(words, units, look)
+			}
+			if own {
+				continue
+			}
 		}
 		if p.result.kind == resultNumber && d.signOpen(i, p, words, units) {
 			p.result.kind = resultSign
@@ -393,6 +402,41 @@ func (d *document) placesOf(words []string, number bool, units []string, look bo
 		}
 	}
 	return places, false
+}
+
+// behindDash: does the word at token i go on with a name that a dash connects, as
+// "Cholesterin" in "HDL - Cholesterin"? A dash at the start of a row is a list sign.
+func (d *document) behindDash(i int) bool {
+	if i == 0 || !d.sameCell(i-1, i) {
+		return false
+	}
+	if before := d.tokens[i-1].key; before != "-" {
+		return strings.HasSuffix(before, "-") && d.isWord(i-1, nil)
+	}
+	return i > 1 && d.sameCell(i-2, i-1) && d.isWord(i-2, nil)
+}
+
+// hasOwnRow: does the name have a row of its own in any reading of the file? Then a
+// place behind a dash is the row of another name. A comment ("Kalium erhöht") is no
+// such row.
+func (d *document) hasOwnRow(words, units []string, look bool) bool {
+	readings := d.file
+	if readings == nil {
+		readings = []*document{d}
+	}
+	for _, r := range readings {
+		for i := range r.tokens {
+			p, ok := r.nameAt(i, words, units, look)
+			if !ok || !p.every || r.behindDash(i) {
+				continue
+			}
+			if p.result.kind == resultNumber || p.result.kind == resultMark ||
+				p.end+1 < len(r.tokens) && r.tokensOnSameLine(p.end, p.end+1) && !r.sameCell(p.end, p.end+1) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // nameAt: does the name start at token i? The words must stand in order on

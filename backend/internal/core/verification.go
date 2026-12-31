@@ -152,7 +152,7 @@ func newReadings(e Entry, r OCRResult) *document {
 	}
 	leading := leadingColumns(readings)
 	for _, r := range readings {
-		r.leading = leading
+		r.leading, r.file = leading, readings
 	}
 	readings[0].more = readings[1:]
 	return readings[0]
@@ -197,6 +197,7 @@ type document struct {
 	nameRow bool
 	rules   *checkRules     // of the module of the entry
 	more    []*document     // further readings of the same file (OCRResult.More)
+	file    []*document     // all readings of it, this one too; nil for a text
 	leading []leadingColumn // of all readings
 }
 
