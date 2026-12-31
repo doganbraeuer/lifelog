@@ -196,3 +196,31 @@ func TestNameRowRule_StarBeforeTheNumber(t *testing.T) {
 		}
 	}
 }
+
+// A single letter in a cell of its own is what the OCR made of a line or a spot: no
+// second result beside a number.
+func TestNameRowRule_SingleLetterOnAScan(t *testing.T) {
+	const rows = "Kalium  e|Kalium  4,1  mmol/l"
+	page := tablePage(rows)
+	unit := "mmol/l"
+	e := Entry{Facts: []Fact{{ID: "f1", Name: "Kalium", Value: "4,1", Unit: &unit}}}
+	if got := field(t, Verify(e, page, checkTime), "facts.f1").Status; got == FieldConfirmed {
+		t.Error("printed in a PDF, the letter is a result: 4,1 must stay open")
+	}
+	for i := range page.Words {
+		page.Words[i].Source = SourceOCR
+	}
+	if got := field(t, Verify(e, page, checkTime), "facts.f1").Status; got != FieldConfirmed {
+		t.Errorf("%s on a scan: 4,1 is %s", rows, got)
+	}
+	// A word is a result, and so is another number.
+	for _, other := range []string{"Kalium  folgt|Kalium  4,1  mmol/l", "Kalium  5|Kalium  4,1  mmol/l"} {
+		page := tablePage(other)
+		for i := range page.Words {
+			page.Words[i].Source = SourceOCR
+		}
+		if got := field(t, Verify(e, page, checkTime), "facts.f1").Status; got == FieldConfirmed {
+			t.Errorf("%s: 4,1 confirmed", other)
+		}
+	}
+}

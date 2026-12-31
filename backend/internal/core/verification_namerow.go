@@ -381,7 +381,11 @@ func (d *document) placesOf(words []string, number bool, units []string, look bo
 		}
 	}
 	if number {
-		text := func(p namePlace) bool { return d.sameCell(p.end, p.result.first) }
+		// Running text, or a single letter the OCR made of a line or a spot.
+		text := func(p namePlace) bool {
+			return d.sameCell(p.end, p.result.first) ||
+				utf8.RuneCountInString(p.result.key) == 1 && d.words[d.tokens[p.result.first].word].Source == SourceOCR
+		}
 		if slices.ContainsFunc(complete, func(p namePlace) bool { return p.result.kind != resultWord && !text(p) }) {
 			complete = slices.DeleteFunc(complete, func(p namePlace) bool { return p.result.kind == resultWord && text(p) })
 		}
