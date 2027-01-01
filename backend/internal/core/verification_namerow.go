@@ -1135,8 +1135,8 @@ func (d *document) matchAnyAt(i int, keys []string) (match, bool) {
 }
 
 // unitAt: matchAt for the first of the unit's keys that matches at i. If none does, a
-// word the OCR read may be a common misreading of the unit (readsUnit) or look like it
-// (looksLikeUnit). A single letter in front of a slash is only the beginning of a unit
+// word the OCR read may be a common misreading of the unit (readsUnit, readsWords) or look
+// like it (looksLikeUnit). A single letter in front of a slash is only the beginning of a unit
 // (splitUnit).
 func (d *document) unitAt(i int, keys []string) (match, bool) {
 	if len(keys) == 0 {
@@ -1152,6 +1152,9 @@ func (d *document) unitAt(i int, keys []string) (match, bool) {
 	}
 	if d.readsUnit(i, keys) && !split {
 		return match{i, i}, true
+	}
+	if m, ok := d.readsWords(i, keys); ok {
+		return m, true
 	}
 	return d.looksLikeUnit(i, keys)
 }

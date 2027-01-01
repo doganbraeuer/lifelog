@@ -44,6 +44,7 @@
     "unit_groups": [
       ["µg/dl", "ug/dl", "mcg/dl"],
       ["µg/l", "ug/l", "mcg/l", "ng/ml"],
+      ["µg/g Kreatinin", "ug/g Kreatinin", "mcg/g Kreatinin"],
       ["ng/l", "pg/ml"],
       [
         "G/l", "Gi/l", "x10^9/l", "10^9/l", "x10⁹/l", "10⁹/l", "/nl", "Gpt/l",
@@ -59,7 +60,8 @@
     ],
     "units": [
       "%", "g/dl", "mg/dl", "mg/l", "g/l", "mmol/l", "µmol/l", "nmol/l", "pmol/l",
-      "mmol/mol", "pg", "ng/dl", "ml/min", "ml/min/1,73m²", "mval/l", "mosm/kg"
+      "mmol/mol", "pg", "ng/dl", "ml/min", "ml/min/1,73m²", "mval/l", "mosm/kg",
+      "mg/g Kreatinin"
     ],
     "doubtful": { "/µl": ["G/l", "/nl", "/pl"] },
     "misreadings": ["/nl", "/pl"],
