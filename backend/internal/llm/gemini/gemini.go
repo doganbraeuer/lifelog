@@ -13,6 +13,7 @@ import (
 
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
+	"lifelog/backend/internal/llm/reading"
 )
 
 // Total limits per operation, including retries and the fallback model.
@@ -119,7 +120,7 @@ func (g *Gemini) ReadDocument(ctx context.Context, data []byte, mimeType string,
 // issuer, type and facts. FullText stays empty and Readable is true; the
 // full text is the entered text, which the caller sets. Same retries, same
 // fallback and same limit as ReadDocument. now is the time of the import:
-// the instruction names its day for relative dates (textInstruction).
+// the instruction names its day for relative dates (reading.TextInstruction).
 func (g *Gemini) ReadText(ctx context.Context, text string, rules core.ReadRules, now time.Time) (core.Extraction, error) {
 	contents, cfg := textRequest(text, rules, now)
 	resp, err := g.generateWithFallback(ctx, g.readTimeout, "read text", contents, cfg)
@@ -130,7 +131,7 @@ func (g *Gemini) ReadText(ctx context.Context, text string, rules core.ReadRules
 	if err != nil {
 		return core.Extraction{}, err
 	}
-	return textExtractionFromText(answer)
+	return reading.ParseText(answer)
 }
 
 // Answer answers a question only from the sources, in the language lang.
@@ -209,9 +210,9 @@ func readRequest(data []byte, mimeType string, rules core.ReadRules) ([]*genai.C
 		genai.NewPartFromText("Transcribe this document into JSON following the rules."),
 	}, genai.RoleUser)}
 	cfg := &genai.GenerateContentConfig{
-		SystemInstruction:  genai.NewContentFromText(readInstruction(rules), genai.RoleUser),
+		SystemInstruction:  genai.NewContentFromText(reading.Instruction(rules), genai.RoleUser),
 		ResponseMIMEType:   "application/json",
-		ResponseJsonSchema: readSchema(rules),
+		ResponseJsonSchema: reading.Schema(rules),
 		// Transcribing needs little "thinking". In the AI Studio playground
 		// (2026-11-04, same PDF): LOW 3.4 s, MEDIUM 5.9 s.
 		ThinkingConfig: &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevelLow},
@@ -228,9 +229,9 @@ func textRequest(text string, rules core.ReadRules, now time.Time) ([]*genai.Con
 		genai.NewPartFromText(text),
 	}, genai.RoleUser)}
 	cfg := &genai.GenerateContentConfig{
-		SystemInstruction:  genai.NewContentFromText(textInstruction(rules, now), genai.RoleUser),
+		SystemInstruction:  genai.NewContentFromText(reading.TextInstruction(rules, now), genai.RoleUser),
 		ResponseMIMEType:   "application/json",
-		ResponseJsonSchema: textSchema(rules),
+		ResponseJsonSchema: reading.TextSchema(rules),
 		ThinkingConfig:     &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevelLow},
 	}
 	return contents, cfg

@@ -11,6 +11,7 @@ import (
 
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
+	"lifelog/backend/internal/llm/reading"
 )
 
 // transcribeTimeout limits one transcription including retries and the
@@ -126,7 +127,7 @@ type transcriptJSON struct {
 // pipeline answers NO_SPEECH then. Errors never quote the text.
 func transcriptFromText(text string) (string, error) {
 	var t transcriptJSON
-	if err := json.Unmarshal([]byte(withoutCodeBlock(text)), &t); err != nil {
+	if err := json.Unmarshal([]byte(reading.WithoutCodeBlock(text)), &t); err != nil {
 		return "", fmt.Errorf("transcript is no valid JSON: %w", llm.ErrInvalidResponse)
 	}
 	if t.Speech == nil || t.Text == nil {

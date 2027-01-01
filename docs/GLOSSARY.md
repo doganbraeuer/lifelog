@@ -715,7 +715,7 @@ Until 2026-11-11 outside the repository in `lifelog-demo` and
 | Lese-, Text-, Antwort-Anweisung | read, text, answer instruction (prompt) |
 | `lesbar` (schema field) | `readable` |
 | heutiges Datum im Text-Prompt (since 2026-11-23) | today in the text instruction | `textInstruction(rules, now)`; `Reader.ReadText(…, now)` |
-| Schutz des kalibrierten Datei-Prompts | read prompt guard | `readPromptSHA256`, `TestReadPrompt_Unchanged` (`internal/llm/gemini/prompt_guard_test.go`) |
+| Schutz des kalibrierten Datei-Prompts | read prompt guard | `readPromptSHA256`, `TestReadPrompt_Unchanged` (`internal/llm/reading/prompt_guard_test.go`) |
 
 ## Verification (OCR)
 

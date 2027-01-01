@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"go/build"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -173,6 +175,23 @@ func TestAccepts(t *testing.T) {
 	for _, tt := range tests {
 		if got := c.Accepts(tt.data, tt.mime); got != tt.want {
 			t.Errorf("%s: Accepts = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+// The two reading models share the task (internal/llm/reading), not each other:
+// either of them can be replaced alone.
+func TestReadersDoNotKnowEachOther(t *testing.T) {
+	const llm = "lifelog/backend/internal/llm/"
+	for dir, not := range map[string][]string{".": {llm + "gemini"}, "../gemini": {llm + "claude"}, "../reading": {llm + "gemini", llm + "claude"}} {
+		p, err := build.ImportDir(dir, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range not {
+			if slices.Contains(p.Imports, name) {
+				t.Errorf("%s imports %s", p.Name, name)
+			}
 		}
 	}
 }

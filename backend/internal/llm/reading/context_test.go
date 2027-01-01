@@ -1,4 +1,4 @@
-package gemini
+package reading
 
 import (
 	"crypto/sha256"
@@ -28,7 +28,7 @@ func TestContexts_BloodAndUrineApart(t *testing.T) {
 			p := strings.Fields(f)
 			facts = append(facts, fmt.Sprintf(`{"name": %q, "value": %q, "unit": %q, "flag": null, "reference": null, "context": %q}`, p[0], p[1], p[2], p[3]))
 		}
-		x, err := extractionFromText(fmt.Sprintf(`{"readable": true, "documentDate": %q, "issuer": null, "type": "lab_report", "fullText": "x", "facts": [%s]}`,
+		x, err := Parse(fmt.Sprintf(`{"readable": true, "documentDate": %q, "issuer": null, "type": "lab_report", "fullText": "x", "facts": [%s]}`,
 			r.date, strings.Join(facts, ", ")))
 		if err != nil {
 			t.Fatal(err)
@@ -68,8 +68,8 @@ func TestContexts_AskedForEveryValue(t *testing.T) {
 		instruction string
 		schema      map[string]any
 	}{
-		"file": {readInstruction(rules), readSchema(rules)},
-		"text": {textInstruction(rules, testNow), textSchema(rules)},
+		"file": {Instruction(rules), Schema(rules)},
+		"text": {TextInstruction(rules, testNow), TextSchema(rules)},
 	} {
 		raw, err := json.Marshal(r.schema)
 		if err != nil {
@@ -102,11 +102,11 @@ func TestContexts_AskedForEveryValue(t *testing.T) {
 // they existed.
 func TestContexts_ModuleWithoutThem(t *testing.T) {
 	rules := core.ReadRules{Types: core.AllowedTypes("health")}
-	schema, err := json.Marshal(readSchema(rules))
+	schema, err := json.Marshal(Schema(rules))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sum := sha256.Sum256(append([]byte(readInstruction(rules)+"\n"), schema...))
+	sum := sha256.Sum256(append([]byte(Instruction(rules)+"\n"), schema...))
 	if got := hex.EncodeToString(sum[:]); got != "7c98cafb17373475194af709725689e03207cc60eefda8373d0cd9b76580cda0" {
 		t.Errorf("another instruction than before the contexts (SHA-256 %s)", got)
 	}

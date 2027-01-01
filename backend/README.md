@@ -742,7 +742,9 @@ sips -s format png lab_report.pdf --out lab_report.png
 | `internal/config` | Read and check environment variables, mask secrets |
 | `internal/core` | Domain logic without I/O: modules and [kinds of entries](#kinds-of-entries) (`catalog/`), sorting, file type, chunks, checking the extraction, questions, corrections, verification against the original, audio type, loudness check and cleaning of transcripts |
 | `internal/llm` | Replaceable interface to the models (`Reader`, `Embedder`, `Answerer`) |
+| `internal/llm/reading` | What every reading model gets: the instruction and the schema of the answer, built from the [kinds of entries](#kinds-of-entries), and the parsing of the answer. Calls no model |
 | `internal/llm/gemini` | Implementation with Gemini, including retry and fallback model |
+| `internal/llm/claude` | The second reading model |
 | `internal/llm/fake` | Fake models for tests |
 | `internal/ocr` | Replaceable second reader: `Recognizer` (file), `Engine` (image), `PDF`; `Pipeline` uses the text layer where possible and OCR where needed |
 | `internal/ocr/poppler`, `internal/ocr/tesseract` | Implementations with the command line programs (stdin/stdout, no temporary files) |
