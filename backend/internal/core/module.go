@@ -153,7 +153,7 @@ type checkSettings struct {
 // ReadRules is what a reading model has to know about a module.
 type ReadRules struct {
 	Types    []string  // the allowed types
-	Kinds    []Kind    // the same, with what to look for in each. Nothing uses it yet.
+	Kinds    []Kind    // the same, with what to look for in each
 	Contexts []Context // empty: the module has none
 }
 

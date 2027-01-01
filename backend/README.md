@@ -394,8 +394,9 @@ so its `name`, `type`, `find` and `units` are the same in all of them.
 `GET /kinds` gives the app the kinds that are on, with their names, icons and
 fields, and the names of the contexts below. Every read value is checked against
 the fields of its kind (`core.CheckExtraction`). `chart` and `no_chart` say what
-is drawn (`core.BuildSeries`). `recognize`, `find` and `check` are read and checked
-at the start, and nothing uses them yet.
+is drawn (`core.BuildSeries`). The instruction for the reading models is built from
+`recognize`, `fields`, `find` and `units` (`internal/llm/reading`). `check` is read and
+checked at the start, and nothing uses it yet.
 
 `area.json` in the same folder holds what is the same for the whole module:
 

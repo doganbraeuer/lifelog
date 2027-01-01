@@ -20,8 +20,10 @@ import (
 	"lifelog/backend/internal/llm"
 )
 
-// Instruction is the system instruction for the vision LLM. The allowed
-// types and the contexts are inserted because they depend on the module.
+// Instruction is the system instruction for the vision LLM. The kinds of
+// entries with their fields and the contexts are inserted because they depend on
+// the module. They come from the definitions (core.Kind), so a new kind needs no
+// change here, and none of them is named in this package.
 //
 // Four things matter:
 //   - only transcribe, assess nothing (CLAUDE.md: no medical assessments),
@@ -104,18 +106,81 @@ func baseRules(where string) string {
 // fieldRules: date, issuer, type and facts, the same for documents and
 // texts.
 func fieldRules(rules core.ReadRules, where, how string) string {
-	typeRule := "exactly one of these values: " + strings.Join(rules.Types, ", ") + "."
-	if slices.Contains(rules.Types, "other") {
-		typeRule += ` If none fits with certainty: "other".`
-	}
 	return `- documentDate: the date on which the document was issued or the report was created, in the format YYYY-MM-DD (e.g. 2026-10-14). Not a person's date of birth. null if no such date is recognizable.
 - issuer: the issuing body (practice, laboratory, clinic or person) as written ` + where + `. null if not recognizable.
-- type: ` + typeRule + `
+- type: ` + typeRule(rules) + `
 - facts: concrete details ` + where + `, e.g. measurements, lab values, medications, dosages. For each detail name, value and unit.
   - value always as text, exactly as ` + how + `, with decimal comma and comparison signs (e.g. "14,2", "<0,5", "positiv").
   - unit separate from the value (e.g. "g/dl"), null if none is given.
   - reference: the reference range printed for this value, exactly as ` + how + ` (e.g. "12,0 - 16,0", "< 35"), null if none is given. Not as a separate detail.
-  - flag: the mark ` + where + ` next to this value that shows it is outside the reference range (e.g. "H", "L", "+", "*", "↑"), exactly as ` + how + `; null if there is none. Never decide this yourself by comparing value and reference range.` + contextRule(rules.Contexts)
+  - flag: the mark ` + where + ` next to this value that shows it is outside the reference range (e.g. "H", "L", "+", "*", "↑"), exactly as ` + how + `; null if there is none. Never decide this yourself by comparing value and reference range.` + contextRule(rules.Contexts) + placeRules(rules.Kinds, where)
+}
+
+// typeRule: the kinds to choose from, each with what it is and the IDs of its
+// fields. Rules that only name the types give a plain list.
+func typeRule(rules core.ReadRules) string {
+	none := ""
+	if slices.Contains(rules.Types, "other") {
+		none = ` If none fits with certainty: "other".`
+	}
+	if len(rules.Kinds) == 0 {
+		return "exactly one of these values: " + strings.Join(rules.Types, ", ") + "." + none
+	}
+	rule := "what the whole is, exactly one of these kinds." + none
+	for _, k := range rules.Kinds {
+		rule += "\n  - " + k.ID
+		if k.Recognize != "" {
+			rule += ": " + k.Recognize
+		}
+		if len(k.Fields) > 0 {
+			rule += ". Its details: " + strings.Join(fieldIDs([]core.Kind{k}), ", ")
+		}
+	}
+	return rule
+}
+
+// placeRules: which field of its kind a value is, its row and its own date. Every
+// field stands there once, also if several kinds have it: the same ID means the
+// same thing in all of them. Kinds without fields, or none, give no such rules.
+func placeRules(kinds []core.Kind, where string) string {
+	ids := fieldIDs(kinds)
+	if len(ids) == 0 {
+		return ""
+	}
+	rules := `
+  - field: which of the details below this one is, only one that the chosen type has. Leave it out if it is none of them. Give these details also if no name for them stands ` + where + `: then name is "". Their value is short, in the words used there.`
+	for _, id := range ids {
+		f := fieldOf(kinds, id)
+		rules += "\n    - " + f.ID + ": " + f.Find
+		if len(f.Units) > 0 {
+			rules += " (usually in " + strings.Join(f.Units, ", ") + ")"
+		}
+	}
+	return rules + `
+  - row: if the same thing is listed several times ` + where + ` (e.g. one line per day), number the lines from 1 and give every detail the number of its line. Leave it out if there is only one.
+  - date: the date of this detail itself, in the format YYYY-MM-DD, if one stands beside it. Leave it out if only the date of the whole is given. Never inside the name.`
+}
+
+// fieldIDs: every field of the kinds once, in their order.
+func fieldIDs(kinds []core.Kind) []string {
+	var ids []string
+	for _, k := range kinds {
+		for _, f := range k.Fields {
+			if !slices.Contains(ids, f.ID) {
+				ids = append(ids, f.ID)
+			}
+		}
+	}
+	return ids
+}
+
+func fieldOf(kinds []core.Kind, id string) core.Field {
+	for _, k := range kinds {
+		if f, ok := k.FieldOf(id); ok {
+			return f
+		}
+	}
+	return core.Field{}
 }
 
 // contextRule: what a value refers to, chosen from the module's list. A
@@ -167,6 +232,12 @@ func TextSchema(rules core.ReadRules) map[string]any {
 		fact["context"] = map[string]any{"type": "string", "enum": ids}
 		required = append(required, "context")
 	}
+	// Not required: most values have none of the three.
+	if ids := fieldIDs(rules.Kinds); len(ids) > 0 {
+		fact["field"] = map[string]any{"type": "string", "enum": ids}
+		fact["row"] = map[string]any{"type": "integer", "description": "From 1; only if there are several"}
+		fact["date"] = map[string]any{"type": "string", "description": "Own date of this detail in the format YYYY-MM-DD"}
+	}
 	return map[string]any{
 		"type": "object",
 		"properties": map[string]any{
@@ -203,7 +274,23 @@ type extractionJSON struct {
 		Flag      *string `json:"flag"`
 		Reference *string `json:"reference"`
 		Context   string  `json:"context"`
+		Field     string  `json:"field"`
+		Row       rowJSON `json:"row"`
+		Date      *string `json:"date"`
 	} `json:"facts"`
+}
+
+// rowJSON is a row number. Anything else counts as none: a wrong number must not
+// cost the whole document.
+type rowJSON int
+
+func (r *rowJSON) UnmarshalJSON(raw []byte) error {
+	var n int
+	if json.Unmarshal(raw, &n) != nil {
+		n = 0
+	}
+	*r = rowJSON(n)
+	return nil
 }
 
 // Parse reads the JSON text when reading a file. Error messages
@@ -256,7 +343,8 @@ func parseExtractionJSON(text string) (extractionJSON, error) {
 func (a extractionJSON) toExtraction() core.Extraction {
 	facts := make([]core.ExtractedFact, 0, len(a.Facts))
 	for _, f := range a.Facts {
-		facts = append(facts, core.ExtractedFact{Name: f.Name, Value: f.Value, Unit: f.Unit, Flag: f.Flag, Reference: f.Reference, Context: f.Context})
+		facts = append(facts, core.ExtractedFact{Name: f.Name, Value: f.Value, Unit: f.Unit, Flag: f.Flag, Reference: f.Reference, Context: f.Context,
+			Field: f.Field, Row: int(f.Row), Date: f.Date})
 	}
 	return core.Extraction{
 		DocumentDate: a.DocumentDate,
