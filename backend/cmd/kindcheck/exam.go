@@ -106,36 +106,30 @@ func examineOne(ctx context.Context, p *ocr.Pipeline, d document) result {
 }
 
 // measure takes the right answers as those of a perfect model and counts what the
-// check finds. Then it changes one value at a time and counts what is accepted, and
-// gives the right value every other unit the check knows.
+// check finds. Then it counts what is accepted of wrong answers: another value at one
+// detail, and the right value with every other unit the check knows.
 func measure(d document, verify func(core.Entry) core.Verification) result {
 	r := result{document: d, score: score{docs: 1}}
 	e := entryOf(d.Case)
 	found := confirmed(verify(e))
 	for i, detail := range d.Details {
-		id := e.Facts[i].ID
 		r.all++
-		if found[id] {
+		if found[e.Facts[i].ID] {
 			r.found++
 		} else {
 			r.missing = append(r.missing, label(detail))
 		}
 		for _, wrong := range wrongValues(d.Details, i) {
-			changed := e
-			changed.Facts = slices.Clone(e.Facts)
-			changed.Facts[i].Value = wrong
-			r.wrong++
-			if confirmed(verify(changed))[id] {
-				r.score.accepted++
-				r.accepted = append(r.accepted, fmt.Sprintf("%q instead of %s", wrong, label(detail)))
-			}
+			facts := slices.Clone(e.Facts)
+			facts[i].Value = wrong
+			r.try(verify, e, facts, []int{i}, fmt.Sprintf("%q instead of", wrong))
 		}
 	}
 	// Every detail is checked for itself: all the other units fit into one entry.
 	asked, labels := e, map[string]string{}
 	asked.Facts = slices.Clone(e.Facts)
 	for i, detail := range d.Details {
-		for _, unit := range wrongUnits(core.UnitsOf(d.Module), d.Details, i) {
+		for _, unit := range wrongUnits(unitsOf(d.Case), d.Details, i) {
 			f := e.Facts[i]
 			f.ID, f.Unit = fmt.Sprint("u", len(labels)), &unit
 			asked.Facts = append(asked.Facts, f)
@@ -153,20 +147,53 @@ func measure(d document, verify func(core.Entry) core.Verification) result {
 	return r
 }
 
-// entryOf is the entry a perfect model would give. A fact does not know its field,
-// its row and its own date yet: they are left out here, and the check looks for the
-// German name of the field instead, which most documents do not print. When
-// core.Fact has them, this is the place to fill them from the detail.
+// try asks the check for wrong facts and counts which of the details at wrong it
+// accepts.
+func (r *result) try(verify func(core.Entry) core.Verification, e core.Entry, facts []core.Fact, wrong []int, what string) {
+	e.Facts = facts
+	found := confirmed(verify(e))
+	r.wrong += len(wrong)
+	for _, i := range wrong {
+		if found[facts[i].ID] {
+			r.score.accepted++
+			r.accepted = append(r.accepted, what+" "+label(r.Details[i]))
+		}
+	}
+}
+
+// unitsOf returns the units the check of the kind knows: those of the module, and of
+// the fields what it does not have.
+func unitsOf(c kinddoc.Case) [][]string {
+	units := core.UnitsOf(c.Module)
+	kind, _ := kindOf(c.Module, c.Kind)
+	for _, f := range kind.Fields {
+		for _, u := range f.Units {
+			if !slices.ContainsFunc(units, func(spellings []string) bool { return slices.Contains(spellings, u) }) {
+				units = append(units, []string{u})
+			}
+		}
+	}
+	return units
+}
+
+// entryOf is the entry a perfect model would give. The name of a detail with a field
+// is the German name of the field, as the server gives it.
 func entryOf(c kinddoc.Case) core.Entry {
 	kind, _ := kindOf(c.Module, c.Kind)
 	e := core.Entry{Module: c.Module, Type: c.Kind}
+	if c.Date != "" {
+		e.DocumentDate = &c.Date
+	}
 	for i, d := range c.Details {
-		f := core.Fact{ID: fmt.Sprint("f", i+1), Name: d.Name, Value: d.Value}
+		f := core.Fact{ID: fmt.Sprint("f", i+1), Field: d.Field, Name: d.Name, Value: d.Value, Row: d.Row}
 		if field, ok := kind.FieldOf(d.Field); ok {
 			f.Name = field.Name[core.LanguageGerman]
 		}
 		if d.Unit != "" {
 			f.Unit = &d.Unit
+		}
+		if d.Date != "" {
+			f.Date = &d.Date
 		}
 		e.Facts = append(e.Facts, f)
 	}
@@ -187,8 +214,12 @@ func confirmed(v core.Verification) map[string]bool {
 // misreadDigits: digits the text recognition takes for each other.
 var misreadDigits = []string{"17", "38", "56", "08", "27", "49", "83", "65"}
 
+// unitDigits: digits the text recognition takes a unit for, if it stands alone.
+var unitDigits = map[string]string{"g": "9", "l": "1"}
+
 // wrongValues returns the mistakes that are tried for a detail: the value of
-// another row or place, one digit misread, the last digit lost.
+// another row or place, one digit misread, the last digit lost, the unit read as one
+// digit more.
 func wrongValues(details []kinddoc.Detail, i int) []string {
 	d := details[i]
 	var values []string
@@ -220,6 +251,9 @@ func wrongValues(details []kinddoc.Detail, i int) []string {
 	}
 	for _, c := range misreadDigits {
 		try(strings.Replace(d.Value, c[:1], c[1:], 1))
+	}
+	if digit := unitDigits[d.Unit]; digit != "" {
+		try(d.Value + digit)
 	}
 	return values
 }

@@ -50,20 +50,20 @@ func casesOf(t *testing.T, dir string, vary int) []document {
 }
 
 // reached is the share of the details in printed documents, in percent, that the
-// check finds at least. It may only go up; the goal is 95 for every kind. It is so
-// low because the check looks for a printed name beside every value, and nobody
-// prints "Grund" beside a reason (entryOf). A few details of room are left below
-// the measured share, because other versions of Tesseract read a little differently.
+// check finds at least. It may only go up; the goal is 95 for every kind. A few details
+// of room are left below the measured share, because other versions of Tesseract read a
+// little differently. The kind of the invented module is not in the catalog, so the
+// check looks there for the names of the values, which the cases do not print.
 var reached = map[string]float64{
-	"health/doctor_letter": 9,
-	"health/doctor_visit":  8,
-	"health/examination":   0,
-	"health/infusion":      8,
+	"health/doctor_letter": 90,
+	"health/doctor_visit":  90,
+	"health/examination":   90,
+	"health/infusion":      90,
 	"health/lab_report":    84,
-	"health/measurement":   5,
-	"health/prescription":  6,
-	"health/vaccination":   8,
-	"health/wellbeing":     9,
+	"health/measurement":   90,
+	"health/prescription":  90,
+	"health/vaccination":   90,
+	"health/wellbeing":     85,
 	"running/log":          5,
 }
 
@@ -192,7 +192,7 @@ func TestMeasure(t *testing.T) {
 	}
 	// A check that accepts everything finds all, and accepts every wrong value.
 	r := measure(d, accept(func(f core.Fact) bool {
-		if f.Name == "Menge" && !slices.Contains(seen, f.Value) {
+		if f.Name == "Menge" && f.Field == "amount" && f.Row > 0 && !slices.Contains(seen, f.Value) {
 			seen = append(seen, f.Value)
 		}
 		return true
@@ -209,11 +209,15 @@ func TestMeasure(t *testing.T) {
 	if slices.Contains(seen, "7") || slices.Contains(seen, "7,") {
 		t.Errorf("7 is no wrong value for 7,0: %q", seen)
 	}
-	// The amounts are asked for with every other unit, the preparations with none.
-	if n := 2 * len(core.UnitsOf("health")); n == 0 || r.wrongUnits != n || r.score.units != n || len(r.units) != n {
+	// The amounts are asked for with every other unit, the preparations with none. Of the
+	// units of the field mg and g are not among those of the module; one of them is right.
+	if n := 2 * (len(core.UnitsOf("health")) + 2); r.wrongUnits != n || r.score.units != n || len(r.units) != n {
 		t.Errorf("%d other units asked for, %d accepted, want %d", r.wrongUnits, r.score.units, n)
 	}
 	if want := `"%" as the unit of amount 250 mg (row 1)`; !slices.Contains(r.units, want) {
+		t.Errorf("%q is not in %q", want, r.units)
+	}
+	if want := `"g" as the unit of amount 250 mg (row 1)`; !slices.Contains(r.units, want) {
 		t.Errorf("%q is not in %q", want, r.units)
 	}
 	// A check that refuses everything finds nothing, and accepts nothing.
@@ -242,6 +246,7 @@ func TestWrongValues(t *testing.T) {
 		{"the same row is right", []kinddoc.Detail{d("symptoms", "Kopfweh", 1), d("symptoms", "Fieber", 1), d("symptoms", "Kopfweh", 2)}, nil},
 		{"another right way", []kinddoc.Detail{d("intake", "1-0-0", 0, "7-0-0"), d("intake", "7-0-0", 2)}, []string{"1-0", "1-8-0"}},
 		{"a word less is no misread number", []kinddoc.Detail{d("place", "Raum 7", 0)}, nil},
+		{"the unit as a digit", []kinddoc.Detail{{Field: "amount", Way: kinddoc.Way{Value: "40", Unit: "g"}}}, []string{"4", "48", "90", "409"}},
 	} {
 		if got := wrongValues(tc.details, 0); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
