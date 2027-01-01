@@ -55,6 +55,7 @@ const (
 	maxSkew   = 8.0
 	rulePart  = 35     // a ruled line is at least this part of the long side long (8 mm on A4)
 	ruleThick = 350    // and at most this part of it thick (0.8 mm)
+	stemPart  = 4      // in this part of a run the ink goes on beyond it: letters. Lines had a fifth at most, letters a quarter at least
 	minDots   = 8      // dots of a leader
 	dotPart   = 280    // a dot is smaller than this part of the long side (12 pixels at 300 dpi)
 	maxDots   = 50_000 // more small spots are the noise of a photo, not leaders
@@ -248,7 +249,7 @@ func tiltBack(p *Page, degrees float64) {
 }
 
 // eraseRules removes the ruled lines of tables: dark runs of at least minRun
-// pixels that are at most thick pixels wide.
+// pixels that are at most thick pixels wide. The tops of small letters stay.
 func eraseRules(g *image.Gray, minRun, thick int, vertical bool) {
 	w, h := g.Rect.Dx(), g.Rect.Dy()
 	n, m := w, h // n lines next to each other, m pixels along each
@@ -266,10 +267,28 @@ func eraseRules(g *image.Gray, minRun, thick int, vertical bool) {
 		side := max(g.Pix[at(max(a-reach, 0), l)], g.Pix[at(min(a+reach, n-1), l)])
 		return int(side)-v >= 50
 	}
+	// A row of small letters close to each other is a dark run as well, at their
+	// tops. Below a line is paper, below the top of a letter its stem.
+	letters := func(a, from, to int) bool {
+		stems := 0
+		for l := from; l < to; l++ {
+			high := 0
+			for k := a; k < n && high <= thick && g.Pix[at(k, l)] < 200; k++ {
+				high++
+			}
+			for k := a - 1; k >= 0 && high <= thick && g.Pix[at(k, l)] < 200; k-- {
+				high++
+			}
+			if high > thick {
+				stems++
+			}
+		}
+		return stems*stemPart >= to-from
+	}
 	for a := 0; a < n; a++ {
 		start, gap := -1, 0
 		end := func(l int) {
-			if start >= 0 && l-start >= minRun {
+			if start >= 0 && l-start >= minRun && (vertical || !letters(a, start, l)) {
 				for k := start; k < l; k++ {
 					mark[at(a, k)] = true
 				}

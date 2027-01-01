@@ -113,6 +113,37 @@ func TestCleanPage_RulesGoLettersStay(t *testing.T) {
 	}
 }
 
+// Small letters close to each other are a dark run at their tops, as long as a
+// short ruled line. They stay whole in every size of the picture, and the lines
+// around them still go.
+func TestCleanPage_TopsOfSmallLettersAreNoRule(t *testing.T) {
+	t.Parallel()
+	rows := [][]string{{"Sommerwanderung", "nummeriert", "zusammen"}, {"Vereinsraum", "unverändert", "erneuern"}, {"Anmeldenummer", "immer warm", "nur innen"}}
+	for _, long := range []int{1400, 1754, 2339, 2900, 3508, 4000} {
+		by := float64(long) / testpage.Height
+		want := scale(testpage.Page{Rows: rows}.Draw(), by)
+		plain, _ := clean(t, want)
+		ruled, _ := clean(t, scale(testpage.Page{Rows: rows, Rules: true}.Draw(), by))
+		contrast(want)
+		for r := range rows {
+			for c := range rows[r] {
+				at := cell(r, c, 0, testpage.ColumnWidth-30)
+				at = image.Rect(int(float64(at.Min.X)*by), int(float64(at.Min.Y)*by), int(float64(at.Max.X)*by), int(float64(at.Max.Y)*by))
+				printed := darkIn(want, at)
+				if a := darkIn(plain, at); a < printed*97/100 {
+					t.Errorf("%d pixels, %q: %d of %d dark pixels left", long, rows[r][c], a, printed)
+				}
+				if a := darkIn(ruled, at); a < printed*97/100 || a > printed*103/100 {
+					t.Errorf("%d pixels, %q between lines: %d dark pixels, %d printed", long, rows[r][c], a, printed)
+				}
+			}
+		}
+		if a, b := darkIn(ruled, ruled.Rect), darkIn(plain, plain.Rect); a > b*103/100 {
+			t.Errorf("%d pixels: %d dark pixels, %d without ruled lines", long, a, b)
+		}
+	}
+}
+
 func TestCleanPage_LevelsAndBrightens(t *testing.T) {
 	t.Parallel()
 	rows := make([][]string, 20)

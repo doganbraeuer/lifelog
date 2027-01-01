@@ -443,6 +443,39 @@ Three readings with `deu_best` before and after, the exam as
 No value that was confirmed before is lost. Known limit: a unit that is not usual for its name and
 looks like a usual one stays open, for example a ferritin really printed in `ng/l`.
 
+## 2027-01-01: small letters stay whole
+
+To take out the ruled lines of a table, the cleaned page loses every dark run that is
+long and thin. In a small picture the tops of the letters `mm`, `nn` or `ur` touch each
+other, and such a word lost them: both further readings had `Hännuglubur` for
+`Hämoglobin`. The first reading had the name but often not the last column, so name
+and number never stood in one reading.
+
+Now a level run stays if in a quarter of it the ink goes on below or above: stems of
+letters, not paper. Words cut before and now, of 600 drawn in ten fonts of 7 to 12
+points, by the long side of the picture:
+
+| Pixels | 1200 | 1400 | 1700 | 2000 | 2339 | 2800 | 3000 | 3300 and more |
+|---|---|---|---|---|---|---|---|---|
+| Before | 469 | 420 | 256 | 128 | 38 | 3 | 2 | 0 |
+| Now | 48 | 39 | 11 | 2 | 0 | 0 | 0 | 0 |
+
+So it happened on small photos and hardly on the 3508 pixels of a rendered PDF page.
+What is left are mostly words in Courier, whose letters have feet on the line.
+
+Measured as above, on top of the usual units:
+
+| | Before | Now |
+|---|---|---|
+| Exam: right values confirmed | 889 of 936 | **926 of 936** |
+| Recorded documents: right values confirmed | 461 of 489 | **463 of 489** |
+| 50 invented pages: right values confirmed | 1972 of 2100 | **1979 of 2100** |
+| Wrong values, wrong units confirmed | 3, 0 | **3, 0** |
+
+No value that was confirmed before is lost with `deu_best`. With `deu` alone one is: the
+glucose on the photo `01_lab_report_2026-01-20_phone.heic`, where a reading now has
+`7099` for the reference `70-99`. Ten scanned pages take as long as before.
+
 ## Adding a real photo
 
 Print a demo document, photograph it with a phone and save the photo
