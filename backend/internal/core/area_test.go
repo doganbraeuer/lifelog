@@ -91,7 +91,16 @@ func TestNewArea(t *testing.T) {
 	}; !slices.Equal(read, want) {
 		t.Errorf("facts %q, want %q", read, want)
 	}
+
+	// The distance is drawn under the name of its route, although the page has
+	// no date and nothing in Go knows a run.
+	e.ID, e.Status, e.ReviewedAt = "c", EntryReady, ptrTime(time.Now())
+	if got, want := seriesText(BuildSeries([]Entry{e})), "Seerunde: c=8,2 c=8,4\n"; got != want {
+		t.Errorf("chart of the distances: got\n%swant\n%s", got, want)
+	}
 }
+
+func ptrTime(t time.Time) *time.Time { return &t }
 
 // A kind that is switched off is offered to nobody. An entry that has it, for
 // example from before it was switched off, keeps it and its name.

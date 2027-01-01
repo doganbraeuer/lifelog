@@ -224,3 +224,15 @@ func TestEntry_Example(t *testing.T) {
 	}
 	checkExample(t, "entry_infusion_card.json", rec.Body.Bytes())
 }
+
+// The values of this entry over time are the example of the contract: one series
+// in g with a value converted from mg. The second preparation has one value only,
+// and so has the lab value.
+func TestSeries_Example(t *testing.T) {
+	e := infusionCard()
+	rec := get(t, &fakeStore{entries: map[string]core.Entry{e.ID: e}}, "/api/v1/series?module=health")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	checkExample(t, "series_infusion_card.json", rec.Body.Bytes())
+}

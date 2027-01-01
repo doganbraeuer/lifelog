@@ -32,7 +32,7 @@ type Kind struct {
 	Fields    []Field           `json:"fields"`
 	Check     string            `json:"check"` // CheckTable or CheckValue
 	// NoChart: values without a field are no measurements (the doses of a
-	// prescription). Nothing uses it yet.
+	// prescription), so they are not drawn.
 	NoChart bool `json:"no_chart"`
 	On      bool `json:"on"` // false: not offered to the model and the app yet
 }
@@ -44,7 +44,7 @@ type Field struct {
 	Type  string            `json:"type"` // text, number or date: for the keyboard
 	Find  string            `json:"find"` // for the reading model
 	Units []string          `json:"units"`
-	Chart *FieldChart       `json:"chart"` // nil: not drawn. So far only GET /kinds says so.
+	Chart *FieldChart       `json:"chart"` // nil: not drawn
 }
 
 // FieldChart: how the values of a field are drawn.

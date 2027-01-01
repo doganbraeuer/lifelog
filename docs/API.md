@@ -14,7 +14,7 @@ suggestions on entries
 ([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29). The
 proposal of 2026-12-26 are the kinds of entries and their fields
 ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26) and its
-[check](#values-with-a-field-proposal-2026-12-26), 3.5, 3.30, 3.32); what of
+[check](#values-with-a-field-proposal-2026-12-26), 3.5, 3.30); what of
 it is built says the note in section 2.
 
 The larger parts that came after the first version:
@@ -1092,8 +1092,9 @@ or a quote.
 >
 > Built since 2027-01-01: the backend checks, stores and returns `field`,
 > `row`, `date` and `context` of a value, `GET /kinds`
-> ([3.33](#333-kinds-and-their-fields)) and the filter by `type`
-> ([3.2](#32-list-entries-for-the-timeline)). Not yet: the models are not asked
+> ([3.33](#333-kinds-and-their-fields)), the filter by `type`
+> ([3.2](#32-list-entries-for-the-timeline)) and the values over time
+> ([3.32](#fields-and-own-dates)). Not yet: the models are not asked
 > for a field, a row or a date, so no entry has one, and the six new kinds are
 > switched off.
 
@@ -4536,7 +4537,9 @@ builds the series from the entries on every request.
 
 - Only facts of the user's own `ready` entries of the module, never of a
   prescription (`type: prescription`): a dose like „Ibuprofen 400 mg“ is
-  no lab value.
+  no lab value. Since 2027-01-01 the definition of the
+  [kind](#kinds-rows-and-own-dates-proposal-2026-12-26) says so, and a value
+  with a `field` follows [fields and own dates](#fields-and-own-dates).
 - Only values the app may show as checked: the field is `confirmed` or
   `corrected_confirmed` in [`verification`](#verification), or the user
   marked the entry as reviewed (`reviewedAt` set, [3.31](#331-mark-an-entry-as-reviewed)).
@@ -4547,9 +4550,11 @@ builds the series from the entries on every request.
   so is a `confirmed` one that the second model read differently
   (`read_differently` in `reviewReasons`, since 2026-12-25).
 - A fact whose `value` is `""` is never a point.
-- Only entries with a `documentDate` (the chart needs a date).
+- Only entries with a `documentDate` (the chart needs a date), or since
+  2027-01-01 values with a `date` of their own.
 - The current value counts: after a correction ([3.5](#35-correct-recognized-values)) the corrected one.
-- One entry gives at most one point per series. If two of its values fall
+- One entry gives at most one point per series, without the values that have a
+  `date` of their own. If two of its values fall
   into the same series (e.g. „Kreatinin“ from blood and from urine in an
   entry from before 2026-12-26, both in mg/dl), both are left out: which
   one belongs to the course is ambiguous.
@@ -4696,9 +4701,9 @@ in its language.
 - Values from routines (amounts) in the same chart.
 - Converting between kinds of units (mg/dl ↔ mmol/l).
 
-#### Fields and own dates (proposal, 2026-12-26)
+#### Fields and own dates
 
-Not implemented. Until then everything above holds. With the
+Implemented since 2027-01-01 (proposal of 2026-12-26). With the
 [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26):
 
 - The `date` of a point is the `date` of the fact, otherwise the
@@ -4710,17 +4715,21 @@ Not implemented. Until then everything above holds. With the
 - A fact with a `field` is a point only if the field has `"chart": true`
   ([3.33](#333-kinds-and-their-fields)). A fact without
   one counts as above, so never in a prescription. The fields of a
-  prescription are not drawn, so its doses stay out of the charts.
+  prescription are not drawn, so its doses stay out of the charts. A `field`
+  that the kind does not have (after a correction of `type`) counts as none.
+- The series has the German name of the field, and the synonyms of rule 1
+  apply to it: a „Puls“ and a printed „Herzfrequenz“ are one series.
 - An `amount` belongs to the `preparation` in its row, and the series has
   the name that stands there: „Ferromust“ in mg. Two preparations are two
   series. If no value has a `row`, the only `preparation` of the entry
-  counts; without one, or with several, the amount is left out.
+  counts; without one, or with several, the amount is left out. The
+  `preparation` has to be checked like the amount, because it is the name of
+  the series.
 - This name stays as it stands: the list of synonyms (rule 1 under
   "Grouping") is for names of lab values and does not apply to it. Case and
   spaces do not matter, as there.
 - `mg`, `g` and `µg` differ only by a prefix, so they are one series (rule 2
-  under "Grouping"). Today the backend only knows the units per volume (g/l,
-  mg/dl …) and would make several.
+  under "Grouping"), like the units per volume (g/l, mg/dl …).
 - If a value with a `field` has no `unit`, and the field has exactly one
   usual unit (`units` in
   [3.33](#333-kinds-and-their-fields)), the value counts
@@ -5220,7 +5229,7 @@ are agreed.
    The app shows the name from 3.33.
 6. **„128 zu 82“:** `value` stays as the document says it, so the check finds
    it. Only the values over time read „zu“ like a slash and take mmHg if the
-   text names no unit ([3.32](#fields-and-own-dates-proposal-2026-12-26)).
+   text names no unit ([3.32](#fields-and-own-dates)).
 7. **Checking a field whose name is not printed:** value and unit have to
    stand in the document and, if the entry has several rows, beside their own
    row ([verification](#values-with-a-field-proposal-2026-12-26)). Lab reports
@@ -5243,6 +5252,17 @@ Still open:
 ---
 
 ## 5. Changes
+
+### 2027-01-01: Values over time with fields and own dates (Dogan)
+
+The next part of the [proposal of 2026-12-26](#kinds-rows-and-own-dates-proposal-2026-12-26):
+[fields and own dates](#fields-and-own-dates) in 3.32. An infusion card or a
+blood pressure diary gives one point per row. The answer has no new field.
+
+Different for entries of today: `mg`, `g` and `µg` without a volume are one
+series (so far one each), and `converted` says which points were converted.
+Everything else needs a `field` or a `date`, which no entry has until the
+models are asked for them.
 
 ### 2027-01-01: Kinds in the API, the place of a value, filter by kind (Dogan)
 
@@ -5330,7 +5350,7 @@ entries and an app from before keep working, nothing is migrated.
    and removing a value that a person added.
 5. **List** (3.2): filter by `type`.
 6. **Values over time**
-   ([3.32](#fields-and-own-dates-proposal-2026-12-26)): the own date of a
+   ([3.32](#fields-and-own-dates)): the own date of a
    value counts, and the field says whether it is drawn. `mg`, `g` and `µg`
    are one series. A value without a unit gets the one its field usually has.
 7. **Verification**

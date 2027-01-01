@@ -212,7 +212,7 @@ func TestCatalog_GivesCopies(t *testing.T) {
 	}
 }
 
-// What the definitions say about drawing is read, although no code uses it yet.
+// What the definitions say about drawing.
 func TestCatalog_Chart(t *testing.T) {
 	withCatalog(t, running)
 	log, _ := KindOf("running", "log")
