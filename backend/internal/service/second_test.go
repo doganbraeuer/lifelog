@@ -455,3 +455,36 @@ func TestSecond_OnlyWithConsent(t *testing.T) {
 		t.Error("lookup failed: the second model must not read")
 	}
 }
+
+// The second model takes the letter for something else, a kind without these
+// fields. Its values still count as those of the entry's kind: a value without a
+// printed name would be dropped otherwise.
+func TestSecond_AnotherKind(t *testing.T) {
+	x := correctExtraction()
+	x.Type = "doctor_letter"
+	x.Facts = append(x.Facts, core.ExtractedFact{Value: "in 3 Monaten", Field: "next"})
+	other := x
+	other.Type = "other"
+	s := newSetup()
+	s.reader.Extraction = x
+	s = withSecond(s, &fake.Reader{Extraction: other})
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := e.Verification.CrossCheck; c == nil || !slices.Contains(c.Agreed, "facts.f3") || c.Extra != 0 {
+		t.Errorf("crossCheck %+v, want f3 agreed", c)
+	}
+	if e.Type != "doctor_letter" {
+		t.Errorf("type %q, want the one of the first model", e.Type)
+	}
+
+	// An answer outside the module is still no reading.
+	other.Type = "kochrezept"
+	s = newSetup()
+	s.reader.Extraction = x
+	s = withSecond(s, &fake.Reader{Extraction: other})
+	if e, err = s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"}); err != nil || e.Verification.CrossCheck != nil {
+		t.Errorf("%v, crossCheck %+v, want none", err, e.Verification.CrossCheck)
+	}
+}

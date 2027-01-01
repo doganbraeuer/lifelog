@@ -1301,8 +1301,10 @@ missing on the server; since 2026-12-16): the entry stays `unchecked`, so a
 second reading would change nothing. A date or issuer counts as read the
 same if both models read it and it is equal (the issuer normalized as for
 the check). A fact counts if the second model read a fact of the same name
-(paired as for the check) with the same value, unit and lab mark (H/L),
-compared strictly:
+(paired as for the check) with the same value, unit and lab mark (H/L). A
+fact with a `field` or a `date` of its own is paired by field, date and row
+first (since 2027-01-01), and another date or row is another reading. Values
+are compared strictly:
 only Unicode NFKC, whitespace at the edges, runs of whitespace inside (one
 space), a decimal comma between two digits (`14,2` = `14.2`) and, in a
 value, spaces after a comparison sign (`< 0,5` = `<0,5`, since 2026-12-26)

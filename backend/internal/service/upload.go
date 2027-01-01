@@ -814,6 +814,11 @@ func (u *Uploader) crossCheck(ctx context.Context, in input, e core.Entry, done 
 	if strings.TrimSpace(out.extraction.FullText) == "" {
 		out.extraction.FullText = e.FullText
 	}
+	// The fields depend on the kind. If the second model sees another one, its
+	// values are still compared as those of the kind the entry has.
+	if core.TypeAllowed(in.module, out.extraction.Type) {
+		out.extraction.Type = e.Type
+	}
 	second, _, err := core.CheckExtraction(out.extraction, in.module)
 	if err != nil {
 		var xe *core.ExtractionError
