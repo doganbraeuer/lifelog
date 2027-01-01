@@ -287,14 +287,23 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 		by, best, all := d.inAnyReading(func(r *document) (best, all []match) { return r.findIssuer(*e.Issuer) })
 		add("issuer", by, best, all, false)
 	}
+	var values *valueCheck
+	if d.nameRow {
+		values = newValueCheck(e, d)
+	}
 	for _, f := range e.Facts {
 		var all []match
 		by, signOpen := d, false
-		if d.nameRow {
+		switch {
+		case values.checks(f):
+			by, all, _ = values.find(f)
+			add("facts."+f.ID, by, all, all, f.Value == "")
+			continue
+		case d.nameRow:
 			var reason string
 			by, all, reason = d.findInReadings(f, corrected(e, "facts."+f.ID))
 			signOpen = reason == MissSign
-		} else {
+		default:
 			all = d.findFact(f)
 		}
 		add("facts."+f.ID, by, head(all), all, signOpen || f.Value == "")

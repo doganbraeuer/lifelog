@@ -1283,8 +1283,8 @@ const (
 	MissDecimal         = "a whole number beside a reference with decimals"
 )
 
-// FactMissReasons counts, per reason, the facts of e that the strict rule
-// does not confirm in r. For measuring on the server (cmd/ocrcheck): the
+// FactMissReasons counts, per reason, the facts of e that Verify does not
+// find in r. For measuring on the server (cmd/ocrcheck): the
 // entries there belong to testers, so the result holds only categories
 // and counts, never names, values or file names.
 func FactMissReasons(e Entry, r OCRResult) map[string]int {
@@ -1293,8 +1293,18 @@ func FactMissReasons(e Entry, r OCRResult) map[string]int {
 	if d == nil {
 		return out
 	}
+	values := newValueCheck(e, d)
 	for _, f := range e.Facts {
-		if _, _, reason := d.findInReadings(f, corrected(e, "facts."+f.ID)); reason != "" && normalizeKey(f.Value) != "" {
+		if normalizeKey(f.Value) == "" {
+			continue
+		}
+		var reason string
+		if values.checks(f) {
+			_, _, reason = values.find(f)
+		} else {
+			_, _, reason = d.findInReadings(f, corrected(e, "facts."+f.ID))
+		}
+		if reason != "" {
 			out[reason]++
 		}
 	}
