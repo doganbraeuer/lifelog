@@ -8,6 +8,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -150,8 +151,8 @@ func TestKinds_Errors(t *testing.T) {
 }
 
 // infusionCard is the entry of docs/examples/entry_infusion_card.json: three
-// rows with two preparations, a lab value without a field, and a value that a
-// person added. Everything in it is invented.
+// rows with two preparations, one of them with a misread day, a lab value without a
+// field, and a value that a person added. Everything in it is invented.
 func infusionCard() core.Entry {
 	at := func(hms string) time.Time {
 		d, err := time.Parse(time.RFC3339, "2026-12-30T"+hms+"Z")
@@ -160,15 +161,10 @@ func infusionCard() core.Entry {
 		}
 		return d
 	}
-	checked := at("09:24:31")
 	fact := func(id, name, value string, unit *string, field string, row int, date string) core.Fact {
 		return core.Fact{ID: id, Name: name, Value: value, Unit: unit, Field: field, Row: row, Date: &date}
 	}
-	found := func(field string, x, y, w, h float64) core.FieldCheck {
-		return core.FieldCheck{Field: field, Status: core.FieldConfirmed, Source: core.SourcePDFText,
-			Locations: []core.Location{{Page: 1, Box: core.Box{X: x, Y: y, W: w, H: h}}}}
-	}
-	return core.Entry{
+	e := core.Entry{
 		ID: "677265a8c2b4e5d6f7a8b9c0", Module: "health", Type: "infusion",
 		DocumentDateSource: core.DateSourceDocument, ImportedAt: at("09:20:08"),
 		Issuer: ptr("Ordination Dr. Erika Beispiel"),
@@ -191,27 +187,45 @@ func infusionCard() core.Entry {
 		},
 		File: core.File{ID: "677265a8c2b4e5d6f7a8b9c1", FileName: "infusionskarte.pdf", MimeType: core.MimePDF, Size: 1654,
 			Sha256: "c4aabd839d981a61bfcc3c109d27cf7ead46f24603341e940476893e6fbb5fbd"},
-		Corrections: []core.Correction{{Field: "facts.f11.value", Corrected: ptr("Kopfschmerzen"), CorrectedAt: checked}},
-		Verification: core.Verification{
-			Status: core.VerificationChecked, Source: core.SourcePDFText, Engine: "pdftotext 26.11.0", CheckedAt: &checked,
-			Confirmed: 11, Corrected: 1, Total: 12, NameRowRule: true,
-			Fields: []core.FieldCheck{
-				found("issuer", 0.084, 0.0617, 0.2955, 0.0154),
-				found("facts.f1", 0.2521, 0.1791, 0.0505, 0.011),
-				found("facts.f2", 0.2521, 0.2433, 0.0766, 0.011),
-				found("facts.f3", 0.437, 0.2433, 0.0561, 0.011),
-				found("facts.f4", 0.605, 0.2433, 0.0775, 0.011),
-				found("facts.f5", 0.2521, 0.267, 0.0766, 0.011),
-				found("facts.f6", 0.437, 0.267, 0.0234, 0.011),
-				found("facts.f7", 0.605, 0.267, 0.0775, 0.011),
-				found("facts.f8", 0.2521, 0.2908, 0.0878, 0.011),
-				found("facts.f9", 0.437, 0.2908, 0.0561, 0.011),
-				found("facts.f10", 0.605, 0.2908, 0.0747, 0.011),
-				{Field: "facts.f11", Status: core.FieldCorrectedUnconfirmed},
-			},
-		},
-		Status: core.EntryReady,
+		Corrections: []core.Correction{{Field: "facts.f11.value", Corrected: ptr("Kopfschmerzen"), CorrectedAt: at("09:24:31")}},
+		Status:      core.EntryReady,
 	}
+	e.Verification = checkCard(e, at("09:24:31"))
+	return e
+}
+
+// checkCard is the real check of the card, so its examples promise nothing else. Its
+// text takes the place of the PDF; only where a value stands is known from the PDF.
+func checkCard(e core.Entry, at time.Time) core.Verification {
+	page := core.OCRResult{Engine: "pdftotext 26.11.0"}
+	for l, line := range strings.Split(e.FullText, "\n") {
+		for i, w := range strings.Fields(line) {
+			page.Words = append(page.Words, core.OCRWord{Text: w, Source: core.SourcePDFText, Page: 1, Line: l,
+				Box: core.Box{X: 0.1 * float64(i), Y: 0.05 * float64(l), W: 0.09, H: 0.02}})
+		}
+	}
+	v := core.Verify(e, page, at)
+	for i, f := range v.Fields {
+		if len(f.Locations) > 0 {
+			v.Fields[i].Locations = []core.Location{{Page: 1, Box: cardPlaces[f.Field]}}
+		}
+	}
+	return v
+}
+
+var cardPlaces = map[string]core.Box{
+	"issuer":    {X: 0.084, Y: 0.0617, W: 0.2955, H: 0.0154},
+	"facts.f1":  {X: 0.2521, Y: 0.1791, W: 0.0505, H: 0.011},
+	"facts.f2":  {X: 0.2521, Y: 0.2433, W: 0.0766, H: 0.011},
+	"facts.f3":  {X: 0.437, Y: 0.2433, W: 0.0561, H: 0.011},
+	"facts.f4":  {X: 0.605, Y: 0.2433, W: 0.0775, H: 0.011},
+	"facts.f5":  {X: 0.2521, Y: 0.267, W: 0.0766, H: 0.011},
+	"facts.f6":  {X: 0.437, Y: 0.267, W: 0.0234, H: 0.011},
+	"facts.f7":  {X: 0.605, Y: 0.267, W: 0.0775, H: 0.011},
+	"facts.f8":  {X: 0.2521, Y: 0.2908, W: 0.0878, H: 0.011},
+	"facts.f9":  {X: 0.437, Y: 0.2908, W: 0.0561, H: 0.011},
+	"facts.f10": {X: 0.605, Y: 0.2908, W: 0.0747, H: 0.011},
+	"facts.f12": {X: 0.2176, Y: 0.3264, W: 0.0841, H: 0.011},
 }
 
 // The full entry is the example of the contract. Its kind is still switched off:

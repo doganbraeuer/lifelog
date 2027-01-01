@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -251,6 +252,41 @@ func TestWrongValues(t *testing.T) {
 		if got := wrongValues(tc.details, 0); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
+	}
+}
+
+// Right values at a wrong place: with another date, and in the row of another one.
+func TestWrongRows(t *testing.T) {
+	d := func(field, value string, row int, date string) kinddoc.Detail {
+		return kinddoc.Detail{Field: field, Way: kinddoc.Way{Value: value}, Row: row, Date: date}
+	}
+	describe := func(details []kinddoc.Detail) []string {
+		var all []string
+		for _, w := range wrongRows(details) {
+			s := w.what
+			for _, i := range w.wrong {
+				s += fmt.Sprintf(" %s=%d/%s", details[i].Value, w.places[i].row, w.places[i].date)
+			}
+			all = append(all, s)
+		}
+		return all
+	}
+	got := describe([]kinddoc.Detail{d("preparation", "Ferromust", 1, "2026-02-02"), d("amount", "200", 1, "2026-02-02"),
+		d("preparation", "Ferromust", 2, "2026-05-05"), d("amount", "500", 2, "2026-05-05"), d("place", "Raum 3", 0, "")})
+	for _, want := range []string{
+		"2026-05-05 as the date of 200=1/2026-05-05",                  // the date of the other row
+		"2026-07-02 as the date of Ferromust=1/2026-07-02",            // a digit misread
+		"2026-02-02 as the date of the whole row of 500=2/2026-02-02", // Ferromust was given on this day too
+		"2026-06-05 as the date of the whole row of Ferromust=2/2026-06-05 500=2/2026-06-05",
+		"rows 1 and 2 exchanged: 200=2/2026-05-05 500=1/2026-02-02",
+	} {
+		if !slices.Contains(got, want) {
+			t.Errorf("%q is not in %q", want, got)
+		}
+	}
+	// Without dates the number of a row means nothing, and a date alone has no other one.
+	if got := describe([]kinddoc.Detail{d("medicine", "Musterol", 1, ""), d("medicine", "Beispielan", 2, "")}); len(got) > 0 {
+		t.Errorf("rows without dates: %q", got)
 	}
 }
 

@@ -972,6 +972,21 @@ checked like this:
 3. A number of up to three characters without a unit counts only by point 2,
    because `30` stands somewhere on many pages. In an entry without several
    rows it stays unconfirmed.
+4. A value with a `date` of its own counts only together with this date: it
+   stands in the line of the value, or else in the nearest line above that
+   shows a date, like a title. Another date there speaks against it, and in a
+   table whose lines show their dates only the line itself counts. So a misread
+   day stays `unconfirmed`, also in a digital PDF, which only one model reads. A
+   date may be printed without its year (`09.03.`, `9. März`). Then the year is
+   the one that the nearest line above shows by itself („Infusionspass 2026“;
+   the year of a full date, such as a date of birth, is none), or else the one
+   of `documentDate`. If that line shows two years, the date counts as not
+   found.
+
+A value of a lab report or without a `field` can have a `date` too. It is looked
+for in the row of its name as ever, and its date has to stand somewhere on the
+same page. In both cases the date is not asked for if a person corrected it or
+added the value.
 
 What this does not notice: a right word in the wrong field of an entry with
 one row.

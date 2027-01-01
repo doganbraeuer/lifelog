@@ -1302,7 +1302,7 @@ func FactMissReasons(e Entry, r OCRResult) map[string]int {
 		if values.checks(f) {
 			_, _, reason = values.find(f)
 		} else {
-			_, _, reason = d.findInReadings(f, corrected(e, "facts."+f.ID))
+			_, _, reason = d.findByName(e, f)
 		}
 		if reason != "" {
 			out[reason]++

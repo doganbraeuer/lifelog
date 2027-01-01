@@ -115,3 +115,113 @@ func isMonth(key string) bool {
 		return slices.ContainsFunc(names, func(n string) bool { return normalizeKey(n) == key })
 	})
 }
+
+// MissOwnDate: the value is found, but not with its own date (FactMissReasons).
+const MissOwnDate = "own date not with the value"
+
+// keepsDay: does a person vouch for the own date of the fact? Then it is not searched,
+// like the value a person typed: the status says whether value and unit were found.
+func keepsDay(e Entry, f Fact) bool {
+	return f.Date == nil || isAdded(e, f.ID) || slices.ContainsFunc(e.Corrections, func(c Correction) bool {
+		return c.Field == "facts."+f.ID+".date"
+	})
+}
+
+// findByName is findInReadings for a fact that can have its own date: that has to stand
+// somewhere on the page of the value.
+func (d *document) findByName(e Entry, f Fact) (by *document, all []match, reason string) {
+	by, all, reason = d.findInReadings(f, corrected(e, "facts."+f.ID))
+	if len(all) > 0 && !d.dayOnPage(e, f, by.page(all[0].first)) {
+		return d, nil, MissOwnDate
+	}
+	return by, all, reason
+}
+
+func (d *document) dayOnPage(e Entry, f Fact, page int) bool {
+	if keepsDay(e, f) {
+		return true
+	}
+	c := readingsOf(e, d)
+	return slices.ContainsFunc(c.readings, func(r *valueReading) bool {
+		return slices.ContainsFunc(c.daysOf(r, *f.Date), func(day match) bool { return r.page(day.first) == page })
+	})
+}
+
+// ownDayHolds: do more readings show the value with its own date than with another one?
+func (c *valueCheck) ownDayHolds(f Fact) bool {
+	if keepsDay(c.entry, f) {
+		return true
+	}
+	yes, no := 0, 0
+	for _, r := range c.readings {
+		if _, places := c.ownPlaces(r, f); len(places) > 0 {
+			own, other := c.dayOf(r, f, places[0])
+			if own {
+				yes++
+			} else if other {
+				no++
+			}
+		}
+	}
+	return yes > no
+}
+
+// dayOf: does the value at place p stand with its own date, or with another one? The
+// dates of its line count, and without any the nearest line above that has one: a title.
+// Not if the table prints the dates in its lines: then the one above is that of another
+// row, and the own one was not read.
+func (c *valueCheck) dayOf(r *valueReading, f Fact, p place) (own, other bool) {
+	days := c.daysOf(r, *f.Date)
+	in := func(l int) (own, other bool) {
+		if slices.ContainsFunc(days, func(m match) bool { return r.lineOf[m.first] == l }) {
+			return true, false
+		}
+		for t := r.lines[l][0]; t <= r.lines[l][1]; t++ {
+			other = other || r.isDate(t)
+		}
+		return false, other
+	}
+	for _, m := range p.runs {
+		if own, other = in(r.lineOf[m.first]); own || other {
+			return own, other
+		}
+	}
+	line := r.lineOf[p.value.first]
+	for _, o := range c.readings {
+		if o == r {
+			continue
+		}
+		if l, ok := r.sameLineIn(o, line); ok && slices.ContainsFunc(c.daysOf(o, *f.Date), func(m match) bool { return o.lineOf[m.first] == l }) {
+			return true, false
+		}
+	}
+	if c.inRows(f) && c.datesInLines(r) {
+		return false, false
+	}
+	for l := line - 1; l >= 0; l-- {
+		if own, other = in(l); own || other {
+			return own, other
+		}
+	}
+	return false, false
+}
+
+// datesInLines: does a line show a value of a row beside the date of that row?
+func (c *valueCheck) datesInLines(r *valueReading) bool {
+	for _, details := range c.detailsOf(r) {
+		for _, x := range details {
+			if x.fact == "" && slices.ContainsFunc(details, func(o rowDetail) bool { return o.row == x.row && o.fact != "" }) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+var fullDate = regexp.MustCompile(`^(\d{1,2}\.\d{1,2}\.(\d\d|\d{4})?|\d{4}-\d\d-\d\d|\d{1,2}[/-]\d{1,2}[/-]\d{4})$`)
+
+// isDate: does a date stand at token t, whichever it is?
+func (d *document) isDate(t int) bool {
+	return fullDate.MatchString(strings.Trim(d.printedAt(t), ",;:|()")) ||
+		isMonth(d.tokens[t].key) && t > 0 && dayNumber.MatchString(d.tokens[t-1].key) && d.tokensOnSameLine(t-1, t)
+}

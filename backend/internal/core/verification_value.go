@@ -137,12 +137,14 @@ func (c *valueCheck) find(f Fact) (by *document, runs []match, reason string) {
 		return first, nil, MissValueRow
 	case c.disagree(f, from, at) || at.letter && !c.letterHolds(f, from, at):
 		return first, nil, MissReadings
+	case !c.ownDayHolds(f):
+		return first, nil, MissOwnDate
 	}
 	return from.document, at.runs, ""
 }
 
 // ownPlaces returns the places of the value in reading r, and those of them that are
-// beside its row.
+// beside its row, the ones with its own date first.
 func (c *valueCheck) ownPlaces(r *valueReading, f Fact) (places, own []place) {
 	places = c.placesOf(r, f)
 	if len(places) == 0 {
@@ -152,6 +154,13 @@ func (c *valueCheck) ownPlaces(r *valueReading, f Fact) (places, own []place) {
 		if c.besideItsRow(r, f, p) {
 			own = append(own, p)
 		}
+	}
+	if len(own) > 1 && !keepsDay(c.entry, f) {
+		slices.SortStableFunc(own, func(a, b place) int {
+			withA, _ := c.dayOf(r, f, a)
+			withB, _ := c.dayOf(r, f, b)
+			return boolRank(withB) - boolRank(withA)
+		})
 	}
 	return places, own
 }

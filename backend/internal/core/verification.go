@@ -301,7 +301,7 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 			continue
 		case d.nameRow:
 			var reason string
-			by, all, reason = d.findInReadings(f, corrected(e, "facts."+f.ID))
+			by, all, reason = d.findByName(e, f)
 			signOpen = reason == MissSign
 		default:
 			all = d.findFact(f)
