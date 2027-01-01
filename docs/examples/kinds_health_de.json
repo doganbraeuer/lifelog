@@ -1,0 +1,99 @@
+{
+  "module": "health",
+  "kinds": [
+    {
+      "id": "doctor_letter",
+      "name": "Arztbrief",
+      "icon": "letter",
+      "fields": [
+        { "id": "reason", "name": "Grund", "type": "text", "units": [], "chart": false },
+        { "id": "result", "name": "Ergebnis", "type": "text", "units": [], "chart": false },
+        { "id": "treatment", "name": "Behandlung", "type": "text", "units": [], "chart": false },
+        { "id": "next", "name": "Nächster Termin", "type": "date", "units": [], "chart": false }
+      ]
+    },
+    { "id": "lab_report", "name": "Laborbefund", "icon": "lab", "fields": [] },
+    {
+      "id": "prescription",
+      "name": "Rezept",
+      "icon": "pill",
+      "fields": [
+        { "id": "medicine", "name": "Medikament", "type": "text", "units": [], "chart": false },
+        { "id": "strength", "name": "Stärke", "type": "number", "units": ["mg", "µg", "ml"], "chart": false },
+        { "id": "intake", "name": "Einnahme", "type": "text", "units": [], "chart": false },
+        { "id": "pack", "name": "Packung", "type": "number", "units": [], "chart": false }
+      ]
+    },
+    {
+      "id": "doctor_visit",
+      "name": "Arztbesuch",
+      "icon": "visit",
+      "fields": [
+        { "id": "reason", "name": "Grund", "type": "text", "units": [], "chart": false },
+        { "id": "result", "name": "Ergebnis", "type": "text", "units": [], "chart": false },
+        { "id": "treatment", "name": "Behandlung", "type": "text", "units": [], "chart": false },
+        { "id": "next", "name": "Nächster Termin", "type": "date", "units": [], "chart": false }
+      ]
+    },
+    {
+      "id": "infusion",
+      "name": "Infusion",
+      "icon": "drip",
+      "fields": [
+        { "id": "preparation", "name": "Präparat", "type": "text", "units": [], "chart": false },
+        { "id": "amount", "name": "Menge", "type": "number", "units": ["mg", "g", "ml"], "chart": true },
+        { "id": "place", "name": "Ort", "type": "text", "units": [], "chart": false },
+        { "id": "symptoms", "name": "Beschwerden", "type": "text", "units": [], "chart": false },
+        { "id": "next", "name": "Nächster Termin", "type": "date", "units": [], "chart": false }
+      ]
+    },
+    {
+      "id": "vaccination",
+      "name": "Impfung",
+      "icon": "syringe",
+      "fields": [
+        { "id": "against", "name": "Impfung gegen", "type": "text", "units": [], "chart": false },
+        { "id": "vaccine", "name": "Impfstoff", "type": "text", "units": [], "chart": false },
+        { "id": "batch", "name": "Charge", "type": "text", "units": [], "chart": false },
+        { "id": "symptoms", "name": "Beschwerden", "type": "text", "units": [], "chart": false },
+        { "id": "next", "name": "Nächster Termin", "type": "date", "units": [], "chart": false }
+      ]
+    },
+    {
+      "id": "measurement",
+      "name": "Messwerte",
+      "icon": "gauge",
+      "fields": [
+        { "id": "blood_pressure", "name": "Blutdruck", "type": "number", "units": ["mmHg"], "chart": true },
+        { "id": "pulse", "name": "Puls", "type": "number", "units": ["/min"], "chart": true },
+        { "id": "weight", "name": "Gewicht", "type": "number", "units": ["kg"], "chart": true }
+      ]
+    },
+    {
+      "id": "wellbeing",
+      "name": "Befinden",
+      "icon": "mood",
+      "fields": [
+        { "id": "sleep", "name": "Schlaf", "type": "number", "units": ["h"], "chart": true },
+        { "id": "mood", "name": "Stimmung", "type": "text", "units": [], "chart": false },
+        { "id": "symptoms", "name": "Beschwerden", "type": "text", "units": [], "chart": false }
+      ]
+    },
+    {
+      "id": "examination",
+      "name": "Untersuchung",
+      "icon": "scan",
+      "fields": [
+        { "id": "what", "name": "Art", "type": "text", "units": [], "chart": false },
+        { "id": "part", "name": "Körperteil", "type": "text", "units": [], "chart": false },
+        { "id": "result", "name": "Ergebnis", "type": "text", "units": [], "chart": false }
+      ]
+    },
+    { "id": "other", "name": "Sonstiges", "icon": "file", "fields": [] }
+  ],
+  "contexts": [
+    { "id": "blood", "name": "Blut" },
+    { "id": "urine", "name": "Urin" },
+    { "id": "other", "name": "anderes Material" }
+  ]
+}

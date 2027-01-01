@@ -1,0 +1,129 @@
+{
+  "id": "677265a8c2b4e5d6f7a8b9c0",
+  "module": "health",
+  "type": "infusion",
+  "documentDate": null,
+  "documentDateSource": "document",
+  "importedAt": "2026-12-30T09:20:08Z",
+  "issuer": "Ordination Dr. Erika Beispiel",
+  "fullText": "Ordination Dr. Erika Beispiel\nInfusionskarte\nMax Mustermann, geb. 01.01.1990\n\nBlutwert vor Beginn\nFerritin 18 µg/l L 30 - 400\n\nDatum Präparat Menge Ort\n12.01.2026 Ferromust 500 mg Ordination\n10.03.2026 Ferromust 1 g Ordination\n15.06.2026 Magnemust 200 mg Ambulanz\n\nNächster Termin: 07.09.2026",
+  "facts": [
+    { "id": "f1", "name": "Ferritin", "value": "18", "unit": "µg/l", "flag": "L", "reference": "30 - 400", "context": "blood" },
+    { "id": "f2", "name": "Präparat", "value": "Ferromust", "field": "preparation", "row": 1, "date": "2026-01-12" },
+    { "id": "f3", "name": "Menge", "value": "500", "unit": "mg", "field": "amount", "row": 1, "date": "2026-01-12" },
+    { "id": "f4", "name": "Ort", "value": "Ordination", "field": "place", "row": 1, "date": "2026-01-12" },
+    { "id": "f5", "name": "Präparat", "value": "Ferromust", "field": "preparation", "row": 2, "date": "2026-03-10" },
+    { "id": "f6", "name": "Menge", "value": "1", "unit": "g", "field": "amount", "row": 2, "date": "2026-03-10" },
+    { "id": "f7", "name": "Ort", "value": "Ordination", "field": "place", "row": 2, "date": "2026-03-10" },
+    { "id": "f8", "name": "Präparat", "value": "Magnemust", "field": "preparation", "row": 3, "date": "2026-06-16" },
+    { "id": "f9", "name": "Menge", "value": "200", "unit": "mg", "field": "amount", "row": 3, "date": "2026-06-16" },
+    { "id": "f10", "name": "Ort", "value": "Ambulanz", "field": "place", "row": 3, "date": "2026-06-16" },
+    { "id": "f11", "name": "Beschwerden", "value": "Kopfschmerzen", "field": "symptoms", "row": 1, "date": "2026-01-12" }
+  ],
+  "file": {
+    "id": "677265a8c2b4e5d6f7a8b9c1",
+    "fileName": "infusionskarte.pdf",
+    "mimeType": "application/pdf",
+    "size": 1654,
+    "sha256": "c4aabd839d981a61bfcc3c109d27cf7ead46f24603341e940476893e6fbb5fbd"
+  },
+  "corrections": [
+    { "field": "facts.f11.value", "recognized": null, "corrected": "Kopfschmerzen", "correctedAt": "2026-12-30T09:24:31Z" }
+  ],
+  "verification": {
+    "status": "checked",
+    "reason": null,
+    "source": "pdf_text",
+    "engine": "pdftotext 26.11.0",
+    "checkedAt": "2026-12-30T09:24:31Z",
+    "confirmed": 11,
+    "corrected": 1,
+    "total": 12,
+    "matchPercent": 92,
+    "fields": [
+      {
+        "field": "issuer",
+        "status": "confirmed",
+        "source": "pdf_text",
+        "confidence": null,
+        "locations": [{ "page": 1, "x": 0.084, "y": 0.0617, "width": 0.2955, "height": 0.0154 }]
+      },
+      {
+        "field": "facts.f1",
+        "status": "confirmed",
+        "source": "pdf_text",
+        "confidence": null,
+        "locations": [{ "page": 1, "x": 0.2521, "y": 0.1791, "width": 0.0505, "height": 0.011 }]
+      },
+      {
+        "field": "facts.f2",
+        "status": "confirmed",
+        "source": "pdf_text",
+        "confidence": null,
+        "locations": [{ "page": 1, "x": 0.2521, "y": 0.2433, "width": 0.0766, "height": 0.011 }]
+      },
+      {
+        "field": "facts.f3",
+        "status": "confirmed",
+        "source": "pdf_text",
+        "confidence": null,
+        "locations": [{ "page": 1, "x": 0.437, "y": 0.2433, "width": 0.0561, "height": 0.011 }]
+      },
+      {
+        "field": "facts.f4",
+        "status": "confirmed",
+        "source": "pdf_text",
+        "confidence": null,
+        "locations": [{ "page": 1, "x": 0.605, "y": 0.2433, "width": 0.0775, "height": 0.011 }]
+      },
+      {
+        "field": "facts.f5",
+        "status": "confirmed",
+        "source": "pdf_text",
+        "confidence": null,
+        "locations": [{ "page": 1, "x": 0.2521, "y": 0.267, "width": 0.0766, "height": 0.011 }]
+      },
+      {
+        "field": "facts.f6",
+        "status": "confirmed",
+        "source": "pdf_text",
+        "confidence": null,
+        "locations": [{ "page": 1, "x": 0.437, "y": 0.267, "width": 0.0234, "height": 0.011 }]
+      },
+      {
+        "field": "facts.f7",
+        "status": "confirmed",
+        "source": "pdf_text",
+        "confidence": null,
+        "locations": [{ "page": 1, "x": 0.605, "y": 0.267, "width": 0.0775, "height": 0.011 }]
+      },
+      {
+        "field": "facts.f8",
+        "status": "confirmed",
+        "source": "pdf_text",
+        "confidence": null,
+        "locations": [{ "page": 1, "x": 0.2521, "y": 0.2908, "width": 0.0878, "height": 0.011 }]
+      },
+      {
+        "field": "facts.f9",
+        "status": "confirmed",
+        "source": "pdf_text",
+        "confidence": null,
+        "locations": [{ "page": 1, "x": 0.437, "y": 0.2908, "width": 0.0561, "height": 0.011 }]
+      },
+      {
+        "field": "facts.f10",
+        "status": "confirmed",
+        "source": "pdf_text",
+        "confidence": null,
+        "locations": [{ "page": 1, "x": 0.605, "y": 0.2908, "width": 0.0747, "height": 0.011 }]
+      },
+      { "field": "facts.f11", "status": "corrected_unconfirmed", "source": null, "confidence": null, "locations": [] }
+    ]
+  },
+  "status": "ready",
+  "error": null,
+  "needsReview": true,
+  "reviewReasons": [{ "reason": "not_found", "field": "facts.f11" }],
+  "reviewedAt": null
+}

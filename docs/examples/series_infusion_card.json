@@ -1,0 +1,41 @@
+{
+  "series": [
+    {
+      "key": "~ferromust|g",
+      "name": "Ferromust",
+      "unit": "g",
+      "points": [
+        {
+          "entryId": "677265a8c2b4e5d6f7a8b9c0",
+          "factId": "f3",
+          "date": "2026-01-12",
+          "value": "500",
+          "unit": "mg",
+          "reference": null,
+          "flag": null,
+          "number": 0.5,
+          "number2": null,
+          "low": null,
+          "high": null,
+          "converted": true,
+          "issuer": "Ordination Dr. Erika Beispiel"
+        },
+        {
+          "entryId": "677265a8c2b4e5d6f7a8b9c0",
+          "factId": "f6",
+          "date": "2026-03-10",
+          "value": "1",
+          "unit": "g",
+          "reference": null,
+          "flag": null,
+          "number": 1,
+          "number2": null,
+          "low": null,
+          "high": null,
+          "converted": false,
+          "issuer": "Ordination Dr. Erika Beispiel"
+        }
+      ]
+    }
+  ]
+}
