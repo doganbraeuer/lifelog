@@ -302,8 +302,8 @@ Display names come from the app's ARB files; German and English are in
 ### Kinds and their fields (proposed, 2026-12-26)
 
 docs/API.md, section 2 "Kinds, rows and own dates" and 3.33. Built
-since 2027-01-01: `GET /kinds`, the filter and the keys of a fact; the rest is
-proposed. The app gets these names from `GET /kinds`, not from its ARB files.
+since 2027-01-01: `GET /kinds`, the filter, the keys of a fact and the charts; the
+rest is proposed. The app gets these names from `GET /kinds`, not from its ARB files.
 The answer has only the kinds that are switched on.
 
 | German | English | Code | Note |
