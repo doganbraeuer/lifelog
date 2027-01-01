@@ -5,9 +5,11 @@ every German name used so far to its English replacement, so that the
 backend (Dogan) and the app (Dylan) use the same names. docs/API.md is the
 contract; this glossary only lists names.
 
-Names marked "proposed" (routine suggestions, stage 2, 2026-11-23) are a
-proposal that is not built yet; the routine names of stage 1 are binding
-since 2026-11-23. See [Routines](#routines-2026-11-23).
+Names marked "proposed" (routine suggestions, stage 2, 2026-11-23; kinds of
+entries and their fields, 2026-12-26) are proposals that are not built yet;
+the routine names of stage 1 are binding since 2026-11-23. See
+[Routines](#routines-2026-11-23) and
+[Kinds and their fields](#kinds-and-their-fields-proposed-2026-12-26).
 
 Everything else is built: also the uploads in the background and the review
 by the user (since 2026-12-03, see
@@ -98,6 +100,7 @@ Base path stays `/api/v1`.
 | – | `POST /entries/{id}/routine-suggestions/{suggestionId}/confirm`, `DELETE /entries/{id}/routine-suggestions/{suggestionId}` (proposed, stage 2) |
 | – | `POST /entries/{id}/retry`, `PUT /entries/{id}/review` (since 2026-12-03) |
 | – | `GET /series` (since 2026-12-10, see "Values over time") |
+| – | `GET /kinds` (proposed, 2026-12-26, see "Kinds and their fields") |
 
 ### Upload (multipart form fields)
 
@@ -118,6 +121,7 @@ The stored file name for a text import stays `text.txt`.
 | `sortierung=dokumentdatum` / `importdatum` | `sort=documentDate` / `importedAt` |
 | `richtung=absteigend` / `aufsteigend` | `order=desc` / `asc` |
 | – | `status=ready` / `all` (since 2026-12-03) |
+| – | `type=<kind>,<kind>` (proposed, 2026-12-26) |
 
 ### Entry JSON
 
@@ -141,6 +145,7 @@ The stored file name for a text import stays `text.txt`.
 | – | `routineSuggestions` (proposed, stage 2, 2026-11-23, see "Routines") |
 | – | `status`: `processing`, `ready`, `failed`; `error` (`code`, `message`); `needsReview`; `reviewedAt` (since 2026-12-03; full entry and short form) |
 | – | `fileName` in the short form (since 2026-12-03; same value as `file.fileName`) |
+| – | `facts[].field`, `row`, `date`, `context` (proposed, 2026-12-26, see "Kinds and their fields") |
 
 List response: `eintraege` → `entries`, `anzahl` → `count`.
 
@@ -154,6 +159,7 @@ List response: `eintraege` → `entries`, `anzahl` → `count`.
 | `infos.<id>.wert` | `facts.<id>.value` |
 | `infos.<id>.einheit` | `facts.<id>.unit` |
 | `infos.<id>.name` | `facts.<id>.name` |
+| – | `facts.<id>.context`, `facts.<id>.date`, `facts.<id>.remove`; of a value being added `facts.field`, `facts.name`, `facts.value`, `facts.row`, `facts.date`, `facts.context` (proposed, 2026-12-26) |
 | `volltext` | `fullText` |
 
 The PATCH body uses the same keys as the entry JSON (`type`,
@@ -209,6 +215,7 @@ docs/API.md, section 1 "Language of a request".
 | – | `details.logId` (since 2026-11-23, for `ROUTINE_LOG_EXISTS`) |
 | – | `details.suggestionId` (proposed, stage 2, for `ROUTINE_SUGGESTION_NOT_FOUND`) |
 | – | `details.status` (since 2026-12-03; for `ENTRY_NOT_READY`, `ENTRY_NOT_FAILED` and `DUPLICATE`: the status of the entry) |
+| – | `details.count` (proposed, 2026-12-26, for `ENTRY_HAS_CORRECTIONS`: the number of items in `corrections`) |
 
 ### Error codes
 
@@ -249,6 +256,7 @@ docs/API.md, section 1 "Language of a request".
 | 409 | – | `ROUTINE_LIMIT_REACHED` (since 2026-11-23) |
 | 409 | – | `ENTRY_NOT_READY` (since 2026-12-03) |
 | 409 | – | `ENTRY_NOT_FAILED` (since 2026-12-03) |
+| 409 | – | `ENTRY_HAS_CORRECTIONS` (proposed, 2026-12-26) |
 | 503 | – | `UPLOAD_TIMEOUT` (since 2026-12-17) |
 
 ### App-only error codes
@@ -290,6 +298,70 @@ Display names come from the app's ARB files; German and English are in
 | `laborbefund` | `lab_report` | Laborbefund |
 | `rezept` | `prescription` | Rezept |
 | `sonstiges` | `other` | Sonstiges |
+
+### Kinds and their fields (proposed, 2026-12-26)
+
+docs/API.md, section 2 "Kinds, rows and own dates" and 3.33. Not built. The
+app would get these names from `GET /kinds`, not from its ARB files. The
+answer has only the kinds that are switched on.
+
+| German | English | Code | Note |
+|---|---|---|---|
+| Art (eines Eintrags) | kind | value of `type` | exactly one per entry; the four types above are four of the ten |
+| Arztbesuch | Doctor's visit | `doctor_visit` | the person tells about it; the letter is `doctor_letter` |
+| Infusion | Infusion | `infusion` | |
+| Impfung | Vaccination | `vaccination` | |
+| Messwerte | Measurements | `measurement` | measured by the person, not by a laboratory |
+| Befinden | Wellbeing | `wellbeing` | |
+| Untersuchung | Examination | `examination` | e.g. MRI, X-ray |
+| Feld (einer Art) | field | `facts[].field`, `kinds[].fields` | what to look for in a kind |
+| Zeile | row | `facts[].row` | values that belong together, e.g. one infusion of a card |
+| eigenes Datum (eines Werts) | date | `facts[].date` | not `documentDate` |
+| Bezug (Blut, Urin, anderes Material) | context (Blood, Urine, other material) | `facts[].context`: `blood`, `urine`, `other`; the list with names: `contexts` | what a laboratory value refers to; the list belongs to the module; stored since 2026-12-26, see [MongoDB](#mongodb) |
+| Symbol (einer Art) | icon | `kinds[].icon` | a short key, the app maps it to a picture; unknown: the neutral one |
+| Typ (eines Felds) | field type | `kinds[].fields[].type`: `text`, `number`, `date` | for the keyboard; not the `type` of an entry |
+| eingeschaltet | switched on | – | the server offers the kind to the model and the app |
+| Wert ergänzen | add a value | item of `facts` without `id` | `corrections[].recognized` is `null` |
+| ergänzten Wert entfernen | remove an added value | `"remove": true` in an item of `facts` | a recognized value cannot be removed |
+| erneut lesen (ein gelesener Eintrag) | read again | `POST /entries/{id}/retry` for a `ready` entry; `discardCorrections` | discards corrections only after the user agreed |
+
+| Kind | Code | Icon |
+|---|---|---|
+| Arztbrief | `doctor_letter` | `letter` |
+| Laborbefund | `lab_report` | `lab` |
+| Rezept | `prescription` | `pill` |
+| Arztbesuch | `doctor_visit` | `visit` |
+| Infusion | `infusion` | `drip` |
+| Impfung | `vaccination` | `syringe` |
+| Messwerte | `measurement` | `gauge` |
+| Befinden | `wellbeing` | `mood` |
+| Untersuchung | `examination` | `scan` |
+| Sonstiges | `other` | `file` |
+
+| Field, German | Field, English | Code |
+|---|---|---|
+| Grund | Reason | `reason` |
+| Ergebnis | Result | `result` |
+| Behandlung | Treatment | `treatment` |
+| Nächster Termin | Next appointment | `next` |
+| Medikament | Medicine | `medicine` |
+| Stärke | Strength | `strength` |
+| Einnahme | Intake | `intake` |
+| Packung | Pack | `pack` |
+| Präparat | Preparation | `preparation` |
+| Menge | Amount | `amount` |
+| Ort | Place | `place` |
+| Beschwerden | Symptoms | `symptoms` |
+| Impfung gegen | Vaccination against | `against` |
+| Impfstoff | Vaccine | `vaccine` |
+| Charge | Batch | `batch` |
+| Blutdruck | Blood pressure | `blood_pressure` |
+| Puls | Pulse | `pulse` |
+| Gewicht | Weight | `weight` |
+| Schlaf | Sleep | `sleep` |
+| Stimmung | Mood | `mood` |
+| Art (der Untersuchung) | Kind of examination | `what` |
+| Körperteil | Body part | `part` |
 
 ## App checklist (Dylan)
 
@@ -547,7 +619,7 @@ Tight places: tab labels about 10 characters, the large button
 | – | `routines`: index `user_module` on `(userId, module)`; unique index `user_module_name_unique` on `(userId, module, nameKey)` (`nameKey`: the name in lower case, for the uniqueness check) (since 2026-11-23) |
 | – | `routineLogs`: unique index `routine_due_unique` on `(userId, routineId, dueLocal)`, partial `{dueLocal: {$type: "string"}}` (only logs with an occurrence; a log without one has no `dueLocal` at all; `dueLocal`: local date and time of the occurrence in the log's `timeZone`, e.g. `2026-11-23T08:00`); index `user_routine_taken` on `(userId, routineId, takenAt)` (since 2026-11-23); index `user_entry` on `(userId, entryId)` (deleting an entry; proposed, comes with stage 2) |
 | – | field `timeZone` on `users` (since 2026-11-23; missing = `Europe/Vienna`) |
-| – | fields `status`, `error`, `reviewedAt` on `entries` (since 2026-12-03; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 5 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
+| – | fields `status`, `error`, `reviewedAt` on `entries` (since 2026-12-03; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 7 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
 | – | field `revision` on `entries` (internal only, since 2026-12-17; `core.Entry.Revision`): raised by every write of the values or the verification (`SaveCorrection`, `SaveCheck`, `CompleteEntry`); a correction and `cmd/ocrcheck -write` store only if the entry still has the revision they read; missing = 0, no migration (API.md 4, concurrent corrections) |
 | – | field `facts.context` on `entries` (internal only, since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other` (only if the document names such a material, `core.Context.Named`), `none`; missing = no answer, also in every entry from before; no migration. The API shows only the label behind the `name` (API.md 2, `facts`) |
 
