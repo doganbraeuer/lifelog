@@ -496,6 +496,65 @@ words, the dots of an `i` and the points of numbers stay.
 All 29 new ones are on the three invented pages with such leaders. One is lost, on a
 page with grey rows: an iron value whose lab mark `L` one reading now has as `LE`.
 
+## 2027-01-01: real scans, and numbers that lost a digit
+
+Counted on 31 scanned reports of a tester, 1035 values written down by eye, only as
+counts (three readings, Tesseract 5.3.4). "Before" is without the usual units, "after"
+with them and with the two steps above, but without what follows here:
+
+| | Before | After |
+|---|---|---|
+| Right values confirmed, 30 reports with a table | 919 of 1001 | **920 of 1001** |
+| Right values confirmed, a doctor's letter of ten pages | 0 of 34 | 0 of 34 |
+| Made-up wrong ones confirmed | 117 of 117,444 | **112 of 117,444** |
+
+In the letter the name of a value is a heading and no row has it beside its number.
+What else these scans and ten invented reports nobody had seen showed:
+
+- **A number that lost its decimal sign or a digit in every reading.** A whole number
+  stays open now if all bounds of its reference have decimals (`Monozyten 72 %
+  3,3 - 11,7`), or if another reading has one digit more at the same place (`3`
+  beside `37`). Known limits: `7` for 71 stays confirmed if no reading has the digit,
+  and a right whole number beside a reference with decimals stays open.
+- **Two narrow rows read as one** (`MCH MCV 88,4 31,2 pg`) confirm nothing now.
+- **Filled bars beside the units**, filled grey or in colour, 3 to 4 cm long: they go like
+  the ruled lines. Of 576 values on 32 drawn pages with such bars (four fonts, 1700 and
+  3508 pixels, bars of 4 to 8 times a ruled line) 573 are confirmed instead of 560.
+- **Names as laboratories print them.** The table knew 420 of the 900 names with a unit.
+  It now has 167 entries, and `name_additions` in `area.json` lists the words that make no
+  other value of a name (`im Serum`, `37C`, `IFCC`).
+- **Units of several words** (`µg/g Kreatinin`) count also if the first one is misread.
+- `G /l` behind the reference is one unit again; the table had taken `/l` for another one.
+
+The units added to values of the table are from
+Gesundheits-Lexikon ([IgE](https://www.gesundheits-lexikon.com/Labormedizin-Labordiagnostik/Immunglobuline/Immunglobulin-E-IgE),
+[CA 125](https://www.gesundheits-lexikon.com/Labormedizin-Labordiagnostik/Krebserkrankungen-Tumormarker/CA-125-Cancer-Antigen-125),
+[CA 15-3](https://www.gesundheits-lexikon.com/Labormedizin-Labordiagnostik/Krebserkrankungen-Tumormarker/CA-15-3-Cancer-Antigen-15-3),
+[D-dimer](https://www.gesundheits-lexikon.com/Labormedizin-Labordiagnostik/Blutgerinnung/D-Dimere),
+[selenium](https://www.gesundheits-lexikon.com/Labormedizin-Labordiagnostik/Spurenelemente/Selen)),
+DocCheck ([CA 19-9](https://flexikon.doccheck.com/de/CA_19-9),
+[haptoglobin](https://flexikon.doccheck.com/de/Haptoglobin),
+[alpha-1-antitrypsin](https://flexikon.doccheck.com/de/Alpha-1-Antitrypsin),
+[reticulocytes](https://flexikon.doccheck.com/de/Retikulozytenzahl)),
+[Karolinska](https://www.karolinska.se/pta/klinisk-kemi/ceruloplasmin-s-/) (coeruloplasmin) and
+[GPnotebook](https://gpnotebook.com/en-GB/pages/gynaecology/dehydroepiandrosterone/reference-ranges) (DHEA-S).
+
+Measured as above, on top of the leaders. The ten unseen reports have 360 values, the
+exam with the variants 13 to 20 another 576:
+
+| | `deu_best` before | `deu_best` now | `deu` alone before | `deu` alone now |
+|---|---|---|---|---|
+| Exam: right values confirmed, of 936 | 926 | 922 | 916 | 912 |
+| Exam, variants 13 to 20, of 576 | 574 | 574 | 572 | 572 |
+| Recorded documents, of 489 | 463 | 463 | 461 | 461 |
+| 50 invented pages, of 2100 | 2007 | 2006 | 1969 | 1968 |
+| Ten unseen reports, of 360 | 274 | 274 | 271 | 271 |
+| Wrong values confirmed: recorded, invented, unseen | 3, 0, 5 | **3, 0, 2** | 3, 8, 5 | **3, 3, 2** |
+
+The five right values lost are whole numbers in which another reading has a digit
+too many: `23` beside `283`, `133` beside `4133`. On the real scans this guard would have
+cost none of 375 confirmed whole numbers. Nothing wrong is new.
+
 ## Adding a real photo
 
 Print a demo document, photograph it with a phone and save the photo
