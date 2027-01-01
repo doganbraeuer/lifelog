@@ -215,5 +215,22 @@ func TypeAllowed(module, typ string) bool {
 	return k != nil && k.On
 }
 
+// UnitsOf returns the units the check knows for a module (a copy), each with all
+// of its spellings; nil for a module without settings.
+func UnitsOf(module string) [][]string {
+	a := catalog[module]
+	if a == nil || a.Check == nil {
+		return nil
+	}
+	var units [][]string
+	for _, g := range a.Check.UnitGroups {
+		units = append(units, slices.Clone(g))
+	}
+	for _, u := range a.Check.Units {
+		units = append(units, []string{u})
+	}
+	return units
+}
+
 // Modules returns all known modules, sorted alphabetically.
 func Modules() []string { return slices.Sorted(maps.Keys(catalog)) }

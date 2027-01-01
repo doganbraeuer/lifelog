@@ -422,7 +422,7 @@ in `kinds` and more (`loadCatalog` in `internal/core/catalog.go`). Switching a k
 
 **A new kind has to pass an exam** before it is switched on. `go run ./cmd/kindcheck`
 makes invented documents from the texts in `testdata/kinds/cases`, reads them like
-an upload and counts what the check finds and which wrong values it accepts,
+an upload and counts what the check finds and which wrong values and units it accepts,
 without a model. How to add a kind and write its documents:
 [testdata/kinds/README.md](testdata/kinds/README.md).
 

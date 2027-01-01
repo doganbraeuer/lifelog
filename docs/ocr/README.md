@@ -339,6 +339,11 @@ before it is switched on, so the check has to learn to do without the name first
 
 The 7 dictated notes are counted apart, 27 of 27: a text is compared with itself.
 
+Since 2027-01-01 the exam also asks for every right value with each other unit the
+check knows, one spelling of each. Of the three lab reports with `-vary 12 -second
+deu_best` (117 documents) it accepted 72 of 21,528 such questions, all of them `g/l`
+for `G/l`: the check compares units without upper and lower case.
+
 **Time.** 36 scans and photos take about half a minute on 12 processors. Every
 Tesseract uses one processor there (`OMP_THREAD_LIMIT=1`) and as many documents are
 read at once as there are processors: on four, that takes less than half the time

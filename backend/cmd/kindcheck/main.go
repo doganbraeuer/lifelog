@@ -3,8 +3,9 @@
 // documents of testdata/kinds/cases in memory, as a PDF, a scan, a photo or a note,
 // reads them with the text recognition of the server, and takes their right answers
 // as those of a perfect model. Per kind it counts what the check finds in the
-// original and which wrong values it accepts: the value of another row, one digit
-// misread, the last digit lost. How to write a case: testdata/kinds/README.md.
+// original and what it accepts that is wrong: the value of another row, one digit
+// misread, the last digit lost, the right value with another unit. How to write a
+// case: testdata/kinds/README.md.
 //
 //	go run ./cmd/kindcheck
 //	go run ./cmd/kindcheck -kind infusion -look scan -show
@@ -165,17 +166,20 @@ func exam(ctx context.Context, w io.Writer, p *ocr.Pipeline, documents []documen
 			for _, a := range r.accepted {
 				fmt.Fprintf(w, "%s %s %d %s: ACCEPTED: %s\n", kind, r.Name, r.Variant, r.look, a)
 			}
+			for _, u := range r.units {
+				fmt.Fprintf(w, "%s %s %d %s: UNIT ACCEPTED: %s\n", kind, r.Name, r.Variant, r.look, u)
+			}
 		}
 	})
 	if show {
 		fmt.Fprintln(w)
 	}
-	fmt.Fprintf(w, "%-24s %-8s %5s %14s %7s %16s %14s\n", "kind", "look", "docs", "found", "", "wrong accepted", "time per doc")
+	fmt.Fprintf(w, "%-24s %-8s %5s %14s %7s %16s %16s %14s\n", "kind", "look", "docs", "found", "", "wrong accepted", "wrong units", "time per doc")
 	for _, kind := range append(kinds, "all") {
 		for _, look := range append(slices.Clone(kinddoc.Looks), "printed") {
 			if s := sums[key{kind, look}]; s != nil {
-				fmt.Fprintf(w, "%-24s %-8s %5d %5d of %5d %5.0f %% %6d of %6d %12.1f s\n", kind, look, s.docs, s.found, s.all, s.percent(),
-					s.accepted, s.wrong, s.took.Seconds()/float64(s.docs))
+				fmt.Fprintf(w, "%-24s %-8s %5d %5d of %5d %5.0f %% %6d of %6d %6d of %6d %12.1f s\n", kind, look, s.docs, s.found, s.all, s.percent(),
+					s.accepted, s.wrong, s.units, s.wrongUnits, s.took.Seconds()/float64(s.docs))
 			}
 		}
 	}
