@@ -20,7 +20,7 @@ real one: look it up first.
 3. **Free exam:** `go run ./cmd/kindcheck -kind <kind> -show`. No model, no key,
    no cost. It reads the documents with the text recognition of the server, takes
    the right answers as those of a perfect model, and counts what the check finds
-   in the original and which wrong values it accepts.
+   in the original and which wrong values and units it accepts.
 4. **Reading exam:** `go run ./cmd/kindcheck -kind <kind> -out <folder>` writes
    the documents and their truth files, `go run ./cmd/readcheck -dir <folder>`
    lets the models read them. This costs one call per document and model.
@@ -33,7 +33,7 @@ real one: look it up first.
 | Pass mark | Free exam | Reading exam |
 |---|---|---|
 | found | 95 of 100 details, PDF, scan and photo together | 95 of 100 details |
-| wrong | no wrong value accepted | nothing that is not in the document |
+| wrong | no wrong value or unit accepted | nothing that is not in the document |
 | kind | – | right in 95 of 100 documents |
 
 **Today no kind with fields passes the free exam,** also not `doctor_letter` and
@@ -41,6 +41,7 @@ real one: look it up first.
 beside every value, and nobody prints "Grund" beside a reason. It
 finds about 11 of 100 details ([result](../../../docs/ocr/README.md#2026-12-30-the-free-exam-of-the-kinds)).
 `TestExam` in `cmd/kindcheck` holds the share each kind reaches; it may only go up.
+No right value may be accepted with a wrong unit there.
 
 ## A case
 
@@ -95,8 +96,10 @@ go run ./cmd/kindcheck -second deu_best                 # as the server, with it
 ```
 
 A wrong value is the value of another row or place, one digit misread or the last
-digit lost. `-vary` changes the digits, the size of the print and the tilt: use it
-after every change of the check, a single page shows too little.
+digit lost. The right value is asked for with every other unit the check knows as
+well; `-show` lists these as `UNIT ACCEPTED`. `-vary` changes the digits, the size
+of the print and the tilt: use it after every change of the check, a single page
+shows too little.
 `infusion/trap.txt` really prints amounts like `7,59 g`, which look like a misread
 `7,5 g`. Notes are counted apart: a typed text is compared with itself.
 

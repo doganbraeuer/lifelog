@@ -328,6 +328,14 @@ func (d *document) onlyNumber(first, last int, units []string, anyWord bool) (r 
 	return r, ok
 }
 
+// leadingColumnAt: the column of references before the results in which the word stands,
+// -1 if in none.
+func (d *document) leadingColumnAt(at OCRWord) int {
+	return slices.IndexFunc(d.leading, func(c leadingColumn) bool {
+		return at.Page == c.page && overlapX(at.Box, c.box) && at.Box.Y <= c.box.Y+c.box.H && at.Box.Y+at.Box.H >= c.box.Y
+	})
+}
+
 // leadingResult: does token k right behind a name stand in a column of references
 // that stands before the results? Then the result is the one number behind it, or
 // none.
@@ -336,9 +344,7 @@ func (d *document) leadingResult(k int, units []string) (r rowResult, leading bo
 	if key := d.tokens[k].key; !isBound(key) && !unicode.IsDigit([]rune(key)[0]) {
 		return rowResult{}, false
 	}
-	i := slices.IndexFunc(d.leading, func(c leadingColumn) bool {
-		return at.Page == c.page && overlapX(at.Box, c.box) && at.Box.Y <= c.box.Y+c.box.H && at.Box.Y+at.Box.H >= c.box.Y
-	})
+	i := d.leadingColumnAt(at)
 	if i < 0 {
 		return rowResult{}, false
 	}

@@ -200,6 +200,10 @@ type document struct {
 	more    []*document     // further readings of the same file (OCRResult.More)
 	file    []*document     // all readings of it, this one too; nil for a text
 	leading []leadingColumn // of all readings
+	// usual: the units that are usual for the name the document is read for, and what its
+	// words count as by them (forName). Empty: the module has no table, or not this name.
+	usual []*usualUnit
+	reads []usualRead
 }
 
 func newDocument(words []OCRWord, text bool, rules *checkRules) *document {

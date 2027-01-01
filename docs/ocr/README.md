@@ -339,6 +339,11 @@ before it is switched on, so the check has to learn to do without the name first
 
 The 7 dictated notes are counted apart, 27 of 27: a text is compared with itself.
 
+Since 2027-01-01 the exam also asks for every right value with each other unit the
+check knows, one spelling of each. Of the three lab reports with `-vary 12 -second
+deu_best` (117 documents) it accepted 72 of 21,528 such questions, all of them `g/l`
+for `G/l`: the check compares units without upper and lower case.
+
 **Time.** 36 scans and photos take about half a minute on 12 processors. Every
 Tesseract uses one processor there (`OMP_THREAD_LIMIT=1`) and as many documents are
 read at once as there are processors: on four, that takes less than half the time
@@ -392,6 +397,163 @@ none with a 7 for a 1.
 **Still lost:** on photos about a fifth of the values of these reports, fewer than
 three words in italics on a page (they are left as they are), and a reference before
 the result in a table of fewer than three rows.
+
+## 2027-01-01: the units that are usual for a name
+
+On a scan the unit is often too damaged to tell which one it was. On 144 pages drawn
+for this (14 fonts of 8 to 11 points, 1300 to 3508 pixels high, 17,000 readings) the
+OCR made `un` of every seventh `U/l`, `Tsd/pl` of every second `Tsd/µl`, and a `p` of 6
+in 100 micro signs: `pg/l`, `pmol/l`. Every tenth `/µl` became `/pl` or `/nl`.
+
+So a module can now list its measured values with their names and usual units
+(`usual_units.json`, 141 in `health`; 30 of them are also the names of the charts,
+unchanged). A misread word behind the number counts as the one usual unit that has
+such signs ([rules](../../backend/internal/core/verification_usual.go)). `ng/l` where
+`µg/l` is usual confirms nothing and speaks against nothing, and so does a single letter
+that is not usual: the OCR also makes an `S` of a `%`. A scan does not tell `g/l`
+from `G/l`: now the one counts that is usual for the name. Everything else is as
+before, and so is a name that is not in the table.
+
+The names and units are from public lists: the manual of a hospital laboratory in Vienna
+([Klinik Ottakring, 2025](https://klinik-ottakring.gesundheitsverbund.at/wp-content/uploads/sites/4/2025/11/klinik-ottakring-labormappe-11-2025.pdf)),
+the reference ranges of a German one
+([MHH, 2025](https://www.mhh.de/fileadmin/mhh/zentrallabor-zla/downloads/LVZ_ZLA_Referenzbereiche.pdf))
+and of [Medicover](https://www.medicover.de/upload/probenstabilitaet-referenzwerte.pdf),
+the sample report of the
+[Austrian health portal](https://www.gesundheit.gv.at/dam/jcr:f497f826-378e-457d-8803-46b47728a0a5/Laborbefund.pdf),
+the list of the [German state exam](https://www.amboss.com/media/de/pdf/laborwertliste),
+and for other units of the same value
+[Diagnosticum](https://www.diagnosticum.eu/fachbereiche/untersuchungsmaterial_praeanalytik/umrechnungsfaktoren/),
+[Wikibooks](https://de.wikibooks.org/wiki/Labormedizin:_Normalwerte),
+[DocCheck](https://flexikon.doccheck.com/de/Thrombozytenzahl) and
+[Apotheken Umschau](https://www.apotheken-umschau.de/laborwerte/testosteron).
+
+Three readings with `deu_best` before and after, the exam as
+`go run ./cmd/kindcheck -kind lab_report -vary 12 -second deu_best`:
+
+| | Before | Now |
+|---|---|---|
+| Exam: right values confirmed | 861 of 936 | **889 of 936** |
+| Exam: right values accepted with another unit | 72 of 21,528 | **0** |
+| Recorded documents: right values confirmed | 456 of 489 | **461 of 489** |
+| 50 invented pages: right values confirmed | 1945 of 2100 | **1972 of 2100** |
+| Wrong units confirmed on these two | 240 | **0** |
+| Wrong values confirmed | 3 | **3** |
+
+No value that was confirmed before is lost. Known limit: a unit that is not usual for its name and
+looks like a usual one stays open, for example a ferritin really printed in `ng/l`.
+
+## 2027-01-01: small letters stay whole
+
+To take out the ruled lines of a table, the cleaned page loses every dark run that is
+long and thin. In a small picture the tops of the letters `mm`, `nn` or `ur` touch each
+other, and such a word lost them: both further readings had `Hännuglubur` for
+`Hämoglobin`. The first reading had the name but often not the last column, so name
+and number never stood in one reading.
+
+Now a level run stays if in a quarter of it the ink goes on below or above: stems of
+letters, not paper. Words cut before and now, of 600 drawn in ten fonts of 7 to 12
+points, by the long side of the picture:
+
+| Pixels | 1200 | 1400 | 1700 | 2000 | 2339 | 2800 | 3000 | 3300 and more |
+|---|---|---|---|---|---|---|---|---|
+| Before | 469 | 420 | 256 | 128 | 38 | 3 | 2 | 0 |
+| Now | 48 | 39 | 11 | 2 | 0 | 0 | 0 | 0 |
+
+So it happened on small photos and hardly on the 3508 pixels of a rendered PDF page.
+What is left are mostly words in Courier, whose letters have feet on the line.
+
+Measured as above, on top of the usual units:
+
+| | Before | Now |
+|---|---|---|
+| Exam: right values confirmed | 889 of 936 | **926 of 936** |
+| Recorded documents: right values confirmed | 461 of 489 | **463 of 489** |
+| 50 invented pages: right values confirmed | 1972 of 2100 | **1979 of 2100** |
+| Wrong values, wrong units confirmed | 3, 0 | **3, 0** |
+
+No value that was confirmed before is lost with `deu_best`. With `deu` alone one is: the
+glucose on the photo `01_lab_report_2026-01-20_phone.heic`, where a reading now has
+`7099` for the reference `70-99`. Ten scanned pages take as long as before.
+
+## 2027-01-01: leaders with dots far apart
+
+A typewriter font prints a leader as `. . . .`, its dots 50 pixels apart on a page of
+3508. Only dots up to 35 apart were taken out; of the others the OCR made zeros and
+letters, or lost the number behind them: `Leukozyten . ..0..0..0. 4,1`.
+
+Now dots up to twice as far apart go too, and as few as four in a row, if they are
+print and only paper is between them, also a little above and below. So points between
+words, the dots of an `i` and the points of numbers stay.
+
+| | Before | Now |
+|---|---|---|
+| Exam: right values confirmed | 926 of 936 | 926 of 936 |
+| Recorded documents: right values confirmed | 463 of 489 | 463 of 489 |
+| 50 invented pages: right values confirmed | 1979 of 2100 | **2007 of 2100** |
+| Wrong values, wrong units confirmed | 3, 0 | **3, 0** |
+
+All 29 new ones are on the three invented pages with such leaders. One is lost, on a
+page with grey rows: an iron value whose lab mark `L` one reading now has as `LE`.
+
+## 2027-01-01: real scans, and numbers that lost a digit
+
+Counted on 31 scanned reports of a tester, 1035 values written down by eye, only as
+counts (three readings, Tesseract 5.3.4). "Before" is without the usual units, "after"
+with them and with the two steps above, but without what follows here:
+
+| | Before | After |
+|---|---|---|
+| Right values confirmed, 30 reports with a table | 919 of 1001 | **920 of 1001** |
+| Right values confirmed, a doctor's letter of ten pages | 0 of 34 | 0 of 34 |
+| Made-up wrong ones confirmed | 117 of 117,444 | **112 of 117,444** |
+
+In the letter the name of a value is a heading and no row has it beside its number.
+What else these scans and ten invented reports nobody had seen showed:
+
+- **A number that lost its decimal sign or a digit in every reading.** A whole number
+  stays open now if all bounds of its reference have decimals (`Monozyten 72 %
+  3,3 - 11,7`), or if another reading has one digit more at the same place (`3`
+  beside `37`). Known limits: `7` for 71 stays confirmed if no reading has the digit,
+  and a right whole number beside a reference with decimals stays open.
+- **Two narrow rows read as one** (`MCH MCV 88,4 31,2 pg`) confirm nothing now.
+- **Filled bars beside the units**, filled grey or in colour, 3 to 4 cm long: they go like
+  the ruled lines. Of 576 values on 32 drawn pages with such bars (four fonts, 1700 and
+  3508 pixels, bars of 4 to 8 times a ruled line) 573 are confirmed instead of 560.
+- **Names as laboratories print them.** The table knew 420 of the 900 names with a unit.
+  It now has 167 entries, and `name_additions` in `area.json` lists the words that make no
+  other value of a name (`im Serum`, `37C`, `IFCC`).
+- **Units of several words** (`µg/g Kreatinin`) count also if the first one is misread.
+- `G /l` behind the reference is one unit again; the table had taken `/l` for another one.
+
+The units added to values of the table are from
+Gesundheits-Lexikon ([IgE](https://www.gesundheits-lexikon.com/Labormedizin-Labordiagnostik/Immunglobuline/Immunglobulin-E-IgE),
+[CA 125](https://www.gesundheits-lexikon.com/Labormedizin-Labordiagnostik/Krebserkrankungen-Tumormarker/CA-125-Cancer-Antigen-125),
+[CA 15-3](https://www.gesundheits-lexikon.com/Labormedizin-Labordiagnostik/Krebserkrankungen-Tumormarker/CA-15-3-Cancer-Antigen-15-3),
+[D-dimer](https://www.gesundheits-lexikon.com/Labormedizin-Labordiagnostik/Blutgerinnung/D-Dimere),
+[selenium](https://www.gesundheits-lexikon.com/Labormedizin-Labordiagnostik/Spurenelemente/Selen)),
+DocCheck ([CA 19-9](https://flexikon.doccheck.com/de/CA_19-9),
+[haptoglobin](https://flexikon.doccheck.com/de/Haptoglobin),
+[alpha-1-antitrypsin](https://flexikon.doccheck.com/de/Alpha-1-Antitrypsin),
+[reticulocytes](https://flexikon.doccheck.com/de/Retikulozytenzahl)),
+[Karolinska](https://www.karolinska.se/pta/klinisk-kemi/ceruloplasmin-s-/) (coeruloplasmin) and
+[GPnotebook](https://gpnotebook.com/en-GB/pages/gynaecology/dehydroepiandrosterone/reference-ranges) (DHEA-S).
+
+Measured as above, on top of the leaders. The ten unseen reports have 360 values, the
+exam with the variants 13 to 20 another 576:
+
+| | `deu_best` before | `deu_best` now | `deu` alone before | `deu` alone now |
+|---|---|---|---|---|
+| Exam: right values confirmed, of 936 | 926 | 922 | 916 | 912 |
+| Exam, variants 13 to 20, of 576 | 574 | 574 | 572 | 572 |
+| Recorded documents, of 489 | 463 | 463 | 461 | 461 |
+| 50 invented pages, of 2100 | 2007 | 2006 | 1969 | 1968 |
+| Ten unseen reports, of 360 | 274 | 274 | 271 | 271 |
+| Wrong values confirmed: recorded, invented, unseen | 3, 0, 5 | **3, 0, 2** | 3, 8, 5 | **3, 3, 2** |
+
+The five right values lost are whole numbers in which another reading has a digit
+too many: `23` beside `283`, `133` beside `4133`. On the real scans this guard would have
+cost none of 375 confirmed whole numbers. Nothing wrong is new.
 
 ## Adding a real photo
 

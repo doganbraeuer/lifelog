@@ -23,6 +23,7 @@ type document struct {
 // score counts what the check did with the right and the wrong values.
 type score struct {
 	docs, found, all, accepted, wrong int
+	units, wrongUnits                 int           // accepted and asked for: the right number with another unit
 	took                              time.Duration // of the text recognition
 }
 
@@ -32,6 +33,8 @@ func (s *score) add(o score) {
 	s.all += o.all
 	s.accepted += o.accepted
 	s.wrong += o.wrong
+	s.units += o.units
+	s.wrongUnits += o.wrongUnits
 	s.took += o.took
 }
 
@@ -48,6 +51,7 @@ type result struct {
 	score
 	missing  []string // right values that were not found
 	accepted []string // wrong ones that were
+	units    []string // right ones that were with another unit
 	err      error
 }
 
@@ -102,7 +106,8 @@ func examineOne(ctx context.Context, p *ocr.Pipeline, d document) result {
 }
 
 // measure takes the right answers as those of a perfect model and counts what the
-// check finds. Then it changes one value at a time and counts what is accepted.
+// check finds. Then it changes one value at a time and counts what is accepted, and
+// gives the right value every other unit the check knows.
 func measure(d document, verify func(core.Entry) core.Verification) result {
 	r := result{document: d, score: score{docs: 1}}
 	e := entryOf(d.Case)
@@ -124,6 +129,25 @@ func measure(d document, verify func(core.Entry) core.Verification) result {
 				r.score.accepted++
 				r.accepted = append(r.accepted, fmt.Sprintf("%q instead of %s", wrong, label(detail)))
 			}
+		}
+	}
+	// Every detail is checked for itself: all the other units fit into one entry.
+	asked, labels := e, map[string]string{}
+	asked.Facts = slices.Clone(e.Facts)
+	for i, detail := range d.Details {
+		for _, unit := range wrongUnits(core.UnitsOf(d.Module), d.Details, i) {
+			f := e.Facts[i]
+			f.ID, f.Unit = fmt.Sprint("u", len(labels)), &unit
+			asked.Facts = append(asked.Facts, f)
+			labels[f.ID] = fmt.Sprintf("%q as the unit of %s", unit, label(detail))
+		}
+	}
+	r.score.wrongUnits = len(labels)
+	found = confirmed(verify(asked))
+	for _, f := range asked.Facts[len(e.Facts):] {
+		if found[f.ID] {
+			r.score.units++
+			r.units = append(r.units, labels[f.ID])
 		}
 	}
 	return r
@@ -198,6 +222,31 @@ func wrongValues(details []kinddoc.Detail, i int) []string {
 		try(strings.Replace(d.Value, c[:1], c[1:], 1))
 	}
 	return values
+}
+
+// wrongUnits returns the units that are tried for a detail: one spelling of every
+// known one that the document does not give for this value.
+func wrongUnits(known [][]string, details []kinddoc.Detail, i int) []string {
+	d := details[i]
+	if d.Unit == "" {
+		return nil
+	}
+	right := []string{d.Unit}
+	for _, w := range d.Other {
+		right = append(right, w.Unit)
+	}
+	for _, o := range details {
+		if o.Field == d.Field && o.Name == d.Name && o.Value == d.Value {
+			right = append(right, o.Unit)
+		}
+	}
+	var units []string
+	for _, spellings := range known {
+		if !slices.ContainsFunc(spellings, func(u string) bool { return slices.Contains(right, u) }) {
+			units = append(units, spellings[0])
+		}
+	}
+	return units
 }
 
 func label(d kinddoc.Detail) string {

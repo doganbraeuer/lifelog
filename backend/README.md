@@ -408,6 +408,20 @@ at the start, and nothing uses them yet.
   explains why a unit is on a list). Left out: only the units of the entry's own
   values count.
 
+`usual_units.json` beside it is optional: the values documents of the module print
+(`core.usualValue`), one per line, each with
+
+- `names`: as printed, in lower case, and only ones that can mean nothing else. Words
+  that make no other value of a name (`im Serum`, `37 °C`, `absolut`) are not repeated
+  here: they are the `name_additions` of `check_settings`;
+- `units`: the ones it usually has, in a spelling of `check_settings`. On a scan they
+  tell which unit a misread word is (`un` behind a GPT is `U/l`);
+- `id`: under this name its values are drawn over time. Without one the names are for
+  the check only.
+
+An entry needs a public source, not a page on which it would help. Leave out what is
+doubtful: a name that is missing is checked as without the file.
+
 **A definition holds data only:** no conditions, no formulas, no variables. What
 needs logic is a shared rule in Go with tests, which a definition then names, like
 `check`. Otherwise the files become a program without tests.
@@ -422,7 +436,7 @@ in `kinds` and more (`loadCatalog` in `internal/core/catalog.go`). Switching a k
 
 **A new kind has to pass an exam** before it is switched on. `go run ./cmd/kindcheck`
 makes invented documents from the texts in `testdata/kinds/cases`, reads them like
-an upload and counts what the check finds and which wrong values it accepts,
+an upload and counts what the check finds and which wrong values and units it accepts,
 without a model. How to add a kind and write its documents:
 [testdata/kinds/README.md](testdata/kinds/README.md).
 
@@ -458,8 +472,9 @@ be the more accurate model of the same language, `deu_best`; without it
 decimal comma less often. Commands to install it: [docs/SERVER.md](../docs/SERVER.md#the-second-language-of-the-ocr). A
 value counts as found if one reading shows it and the others do not contradict it
 (`core/verification_readings.go`). What the check knows about a category (units,
-their spellings, reference labels) are settings of the module (`check_settings`
-in `core/catalog/<module>/area.json`); the rules name none.
+their spellings, reference labels, the usual units of a name) are settings of the
+module (`check_settings` in `core/catalog/<module>/area.json`, and
+`usual_units.json`); the rules name none.
 
 It runs at the same time as the vision LLM (limit 30 s, in the background
 2 minutes), so an upload does not take longer: the first reading of all pages

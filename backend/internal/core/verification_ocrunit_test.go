@@ -126,3 +126,24 @@ func TestOCRUnit_KeepsUnitsApart(t *testing.T) {
 		}
 	}
 }
+
+// A unit of several words: the first one can be misread, the others have to be there.
+func TestVerify_UnitOfSeveralWords(t *testing.T) {
+	for row, units := range map[string][2][]string{
+		"Histamin 21,3 ug/g Kreatinin":            {{"µg/g Kreatinin"}, {"mg/g Kreatinin", "ng/g Kreatinin"}},
+		"Histamin 21,3 Hg/g Kreatinin 10 - 50":    {{"µg/g Kreatinin"}, {"mg/g Kreatinin", "ng/g Kreatinin"}},
+		"Histamin 21,3 (10 - 50) µg/g Kreatinin":  {{"µg/g Kreatinin"}, {"mg/g Kreatinin"}},
+		"Histamin 21,3 mg/g Kreatinin":            {{"mg/g Kreatinin"}, {"µg/g Kreatinin", "ng/g Kreatinin"}},
+		"Histamin 21,3 ug/g Kreatin":              {nil, {"µg/g Kreatinin"}},
+		"Histamin 21,3 ug/g":                      {nil, {"µg/g Kreatinin"}},
+		"Histamin 21,3 ug/g|Kreatinin 0,87 mg/dl": {nil, {"µg/g Kreatinin"}},
+	} {
+		for i, want := range []bool{true, false} {
+			for _, u := range units[i] {
+				if got := readingsConfirm("21,3", u, row); got != want {
+					t.Errorf("%q, 21,3 %s: confirmed %v", row, u, got)
+				}
+			}
+		}
+	}
+}

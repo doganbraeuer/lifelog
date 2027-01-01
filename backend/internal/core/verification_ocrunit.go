@@ -103,3 +103,21 @@ func (d *document) readsUnit(i int, keys []string) bool {
 		return form == ocrUnit(k)
 	})
 }
+
+// readsWords is readsUnit for a unit of several words: "Hg/g Kreatinin". The first one
+// can be misread, the others have to follow as they are.
+func (d *document) readsWords(i int, keys []string) (match, bool) {
+	form := d.tokens[i].unit
+	if !strings.Contains(form, "/") {
+		return match{}, false
+	}
+	for _, k := range keys {
+		rest, ok := strings.CutPrefix(ocrUnit(k), form)
+		for j := i + 1; ok && rest != "" && j < len(d.tokens) && d.tokensOnSameLine(i, j) && len(d.tokens[j].key) > 1; j++ {
+			if rest, ok = strings.CutPrefix(rest, ocrL.Replace(d.tokens[j].key)); ok && rest == "" {
+				return match{i, j}, true
+			}
+		}
+	}
+	return match{}, false
+}

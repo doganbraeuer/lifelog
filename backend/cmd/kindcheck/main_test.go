@@ -67,8 +67,8 @@ var reached = map[string]float64{
 	"running/log":          5,
 }
 
-// The exam of all kinds, as the server reads and checks. No wrong value may be
-// accepted.
+// The exam of all kinds, as the server reads and checks. No wrong value and no right
+// value with another unit may be accepted.
 func TestExam(t *testing.T) {
 	if testing.Short() {
 		t.Skip("reads about 40 pages")
@@ -86,6 +86,9 @@ func TestExam(t *testing.T) {
 		}
 		for _, a := range r.accepted {
 			t.Errorf("%s %s %s: accepted %s", r.Kind, r.Name, r.look, a)
+		}
+		for _, u := range r.units {
+			t.Errorf("%s %s %s: accepted %s", r.Kind, r.Name, r.look, u)
 		}
 		if r.look == kinddoc.LookNote {
 			if len(r.missing) > 0 {
@@ -206,9 +209,16 @@ func TestMeasure(t *testing.T) {
 	if slices.Contains(seen, "7") || slices.Contains(seen, "7,") {
 		t.Errorf("7 is no wrong value for 7,0: %q", seen)
 	}
+	// The amounts are asked for with every other unit, the preparations with none.
+	if n := 2 * len(core.UnitsOf("health")); n == 0 || r.wrongUnits != n || r.score.units != n || len(r.units) != n {
+		t.Errorf("%d other units asked for, %d accepted, want %d", r.wrongUnits, r.score.units, n)
+	}
+	if want := `"%" as the unit of amount 250 mg (row 1)`; !slices.Contains(r.units, want) {
+		t.Errorf("%q is not in %q", want, r.units)
+	}
 	// A check that refuses everything finds nothing, and accepts nothing.
 	r = measure(d, accept(func(core.Fact) bool { return false }))
-	if r.found != 0 || len(r.missing) != 4 || r.score.accepted != 0 || r.missing[1] != "amount 250 mg (row 1)" {
+	if r.found != 0 || len(r.missing) != 4 || r.score.accepted != 0 || r.score.units != 0 || r.missing[1] != "amount 250 mg (row 1)" {
 		t.Errorf("nothing accepted: %+v %q", r.score, r.missing)
 	}
 }
@@ -234,6 +244,33 @@ func TestWrongValues(t *testing.T) {
 		{"a word less is no misread number", []kinddoc.Detail{d("place", "Raum 7", 0)}, nil},
 	} {
 		if got := wrongValues(tc.details, 0); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// Another spelling of the unit is none, nor what the document gives as well.
+func TestWrongUnits(t *testing.T) {
+	known := [][]string{{"km/h", "kmh"}, {"m/s"}, {"km"}, {"min"}}
+	d := func(field, value, unit string, row int, other ...string) kinddoc.Detail {
+		x := kinddoc.Detail{Field: field, Way: kinddoc.Way{Value: value, Unit: unit}, Row: row}
+		for _, o := range other {
+			x.Other = append(x.Other, kinddoc.Way{Value: value, Unit: o})
+		}
+		return x
+	}
+	for _, tc := range []struct {
+		name    string
+		details []kinddoc.Detail // the first one is asked for
+		want    []string
+	}{
+		{"every other unit", []kinddoc.Detail{d("speed", "12", "kmh", 1), d("speed", "9", "m/s", 2)}, []string{"m/s", "km", "min"}},
+		{"a unit nobody knows", []kinddoc.Detail{d("steps", "900", "Schritte", 0)}, []string{"km/h", "m/s", "km", "min"}},
+		{"another right way", []kinddoc.Detail{d("speed", "12", "km/h", 0, "km")}, []string{"m/s", "min"}},
+		{"the same number in another row", []kinddoc.Detail{d("way", "12", "km", 1), d("way", "12", "min", 2)}, []string{"km/h", "m/s"}},
+		{"no unit", []kinddoc.Detail{d("speed", "12", "", 0)}, nil},
+	} {
+		if got := wrongUnits(known, tc.details, 0); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
 	}
