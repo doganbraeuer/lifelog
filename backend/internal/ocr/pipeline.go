@@ -3,7 +3,9 @@ package ocr
 import (
 	"context"
 	"fmt"
+	"image"
 	"log/slog"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -47,6 +49,8 @@ type Pipeline struct {
 type Reading struct {
 	Engine Engine
 	Scale  float64 // size of the picture, 1 as it is
+	// Upright: words in italics are set upright (upright).
+	Upright bool
 }
 
 // CanRead: is a program for this file type set up? Photos need the OCR
@@ -251,8 +255,12 @@ func (p *Pipeline) clean(ctx context.Context, data []byte) *cleanedPage {
 			break
 		}
 		picture := g
+		if way.Upright {
+			picture = &image.Gray{Pix: slices.Clone(g.Pix), Stride: g.Stride, Rect: g.Rect}
+			upright(picture)
+		}
 		if way.Scale != 1 {
-			picture = scale(g, way.Scale)
+			picture = scale(picture, way.Scale)
 		}
 		var encoded []byte
 		encoded, c.err = encodeGray(picture)

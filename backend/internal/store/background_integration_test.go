@@ -628,3 +628,59 @@ func TestIntegrationBackground_Reread(t *testing.T) {
 		t.Errorf("deleted entry: chunks %q, words %q stored", texts, words)
 	}
 }
+
+// A check is stored only on a ready entry, also on one without a status (stored
+// before 2026-12-02). While an entry is read again, its check, the comparison of
+// the two models and its words stay, so RestoreEntry gives them back.
+func TestIntegrationBackground_SaveCheckWhileReadAgain(t *testing.T) {
+	s, ctx := testStore(t)
+	e := saveWithStatus(t, s, ctx, userA, "h-c", core.EntryReady, 1)
+	if _, err := s.entries.UpdateByID(ctx, mustOID(t, e.ID), bson.D{{Key: "$unset", Value: bson.D{{Key: "status", Value: ""}}}}); err != nil {
+		t.Fatal(err)
+	}
+	get := func() core.Entry {
+		t.Helper()
+		got, found, err := s.GetEntry(ctx, userA, e.ID)
+		if err != nil || !found {
+			t.Fatalf("GetEntry: %v, %v", found, err)
+		}
+		return got
+	}
+	checked := sampleVerification()
+	checked.CrossCheck = &core.CrossCheck{Model: "second-model", Agreed: []string{"facts.f1"}}
+	oldWords, newWords := reading("old", "14,2"), reading("new", "11,2")
+	if found, err := s.SaveCheck(ctx, userA, e.ID, 0, checked, &oldWords); err != nil || !found {
+		t.Fatalf("SaveCheck without a status: %v, %v", found, err)
+	}
+	before := get()
+	if !reflect.DeepEqual(before.Verification, checked) {
+		t.Fatalf("verification\n%+v\nwant\n%+v", before.Verification, checked)
+	}
+
+	now := time.Date(2026, 12, 3, 11, 0, 0, 0, time.UTC)
+	if found, err := s.RereadEntry(ctx, userA, e.ID, before.Revision, now); err != nil || !found {
+		t.Fatalf("RereadEntry: %v, %v", found, err)
+	}
+	// The check of an entry without values, at the revision it has now, and a
+	// check that began before it was read again.
+	empty := core.Verification{Status: core.VerificationChecked, Source: core.SourceOCR, Engine: "new", CheckedAt: &now, Fields: []core.FieldCheck{}}
+	for _, words := range []*core.OCRResult{&newWords, nil} {
+		for _, revision := range []int{get().Revision, before.Revision} {
+			if found, err := s.SaveCheck(ctx, userA, e.ID, revision, empty, words); err != nil || found {
+				t.Errorf("while it is read again, revision %d, with words %v: found %v, %v", revision, words != nil, found, err)
+			}
+		}
+	}
+
+	if found, err := s.RestoreEntry(ctx, userA, e.ID, core.EntryErrorUnreadable); err != nil || !found {
+		t.Fatalf("RestoreEntry: %v, %v", found, err)
+	}
+	got, want := get(), before
+	want.Error, want.Revision = &core.EntryErrorUnreadable, before.Revision+1 // raised only by RereadEntry
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("after RestoreEntry\n%+v\nwant\n%+v", got, want)
+	}
+	if w, _, err := s.GetOCR(ctx, userA, e.ID); err != nil || !reflect.DeepEqual(w, oldWords) {
+		t.Errorf("words after RestoreEntry: %q, %v; want the old ones", w.Engine, err)
+	}
+}

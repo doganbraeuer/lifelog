@@ -148,6 +148,31 @@ type checkSettings struct {
 	// ReferenceLabels: after these words a row holds the reference, not the
 	// result. Normalized, so "Ref." is "ref".
 	ReferenceLabels []string `json:"reference_labels"`
+	// NameAdditions: words a document prints before or behind the name of a value that
+	// do not make another value of it: how or in what it was measured. A name with them
+	// has the usual units of the name without them (usualFor).
+	NameAdditions []nameAddition `json:"name_additions"`
+}
+
+// nameAddition: words as in usualValue.Names, they also count in brackets.
+type nameAddition struct {
+	Words []string `json:"words"`
+	// Without: usual units the value does not have with one of these words, as a number
+	// of cells is no share of them. In the spelling of usualValue.Units.
+	Without []string `json:"without"`
+}
+
+// usualValue is a measured value as documents of a module print it (usualUnitsFile).
+type usualValue struct {
+	// ID: values with one are drawn over time under it, whatever of its names a
+	// document prints (SeriesSynonyms). Without one the names are for the check only.
+	ID string `json:"id"`
+	// Names as in SeriesSynonyms: lower case, and only names that can mean nothing else.
+	Names []string `json:"names"`
+	// Units that are usual for the value. On a scan they help to tell which unit a
+	// misread word is (usualAt). Spellings as in checkSettings; one of a group stands
+	// for the group.
+	Units []string `json:"units"`
 }
 
 // ReadRules is what a reading model has to know about a module.
@@ -213,6 +238,23 @@ func (c Context) labelled(name string) string {
 func TypeAllowed(module, typ string) bool {
 	k := kindOf(module, typ)
 	return k != nil && k.On
+}
+
+// UnitsOf returns the units the check knows for a module (a copy), each with all
+// of its spellings; nil for a module without settings.
+func UnitsOf(module string) [][]string {
+	a := catalog[module]
+	if a == nil || a.Check == nil {
+		return nil
+	}
+	var units [][]string
+	for _, g := range a.Check.UnitGroups {
+		units = append(units, slices.Clone(g))
+	}
+	for _, u := range a.Check.Units {
+		units = append(units, []string{u})
+	}
+	return units
 }
 
 // Modules returns all known modules, sorted alphabetically.

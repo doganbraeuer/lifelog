@@ -300,11 +300,11 @@ type entryReader interface {
 // entries) and, with write, stores the result. entries were read at the
 // start; each one is read again right before its check, so an entry
 // corrected since the start is checked with its current values. An entry
-// deleted since the start is skipped, in fill-in mode also one checked
-// since the start. With write, the words and the verification are stored
-// together, and only if the entry did not change during its check
-// (service.Verifier.Save); otherwise nothing is stored for it and the run
-// goes on. Skipped entries are counted. An entry that still exists although
+// deleted since the start or being read again is skipped, in fill-in mode
+// also one checked since the start. With write, the words and the
+// verification are stored together, and only if the entry did not change
+// during its check (service.Verifier.Save); otherwise nothing is stored for
+// it and the run goes on. Skipped entries are counted. An entry that still exists although
 // its original is missing may be in the middle of being deleted: it is
 // returned in missing, for a second look at the end of the run
 // (stillMissing). units checks all entries, as recheck does, and lists at
@@ -338,6 +338,13 @@ func fillIn(ctx context.Context, w io.Writer, db entryReader, v *service.Verifie
 		if !found {
 			skippedDeleted++
 			fmt.Fprintf(w, "  %s  deleted since the run started, skipped\n", start.ID)
+			continue
+		}
+		if core.StatusOrReady(e.Status) != core.EntryReady {
+			// Being read again (API.md 3.30): it has no values now, and its old
+			// check has to stay in case the new reading fails.
+			skippedChanged++
+			fmt.Fprintf(w, "  %s  being read again, skipped\n", e.ID)
 			continue
 		}
 		if !recheck && !service.NeedsCheck(e) {

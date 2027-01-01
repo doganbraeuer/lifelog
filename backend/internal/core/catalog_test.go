@@ -139,6 +139,42 @@ func TestLoadCatalog_BrokenFile(t *testing.T) {
 	}
 }
 
+// The same for the table of usual units, which a module may have.
+func TestLoadCatalog_BrokenUsualUnits(t *testing.T) {
+	const good = `{ "id": "pace", "names": ["tempo", "pace"], "units": ["min/km"] }`
+	load := func(table string) error {
+		texts := maps.Clone(running)
+		texts["running/usual_units.json"] = table
+		_, err := loadCatalog(filesOf(texts))
+		return err
+	}
+	for _, c := range []struct{ name, table, want string }{
+		{"unknown key", `[{ "names": ["tempo"], "unit": ["min/km"] }]`, `json: unknown field "unit"`},
+		{"no name", `[{ "names": [], "units": ["min/km"] }]`, `no name`},
+		{"name that is never looked up", `[{ "names": ["Tempo"], "units": ["min/km"] }]`, `name "Tempo", want "tempo"`},
+		{"name twice", `[` + good + `, { "names": ["pace"], "units": ["km/h"] }]`, `name "pace" twice`},
+		{"id twice", `[` + good + `, { "id": "pace", "names": ["zeit"], "units": ["km/h"] }]`, `id "pace" twice`},
+		{"id with a space", `[{ "id": "my pace", "names": ["tempo"] }]`, `id: only a-z`},
+		{"neither id nor units", `[{ "names": ["tempo"] }]`, `neither id nor units`},
+		{"unit twice", `[{ "names": ["tempo"], "units": ["km/h", "km/h"] }]`, `unit "km/h"`},
+	} {
+		err := load(c.table)
+		if err == nil || !strings.HasPrefix(err.Error(), "running/usual_units.json: ") || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.name, err, c.want)
+		}
+	}
+	if err := load(`[` + good + `, { "names": ["zeit"], "units": ["km/h"] }, { "id": "steps", "names": ["schritte"] }]`); err != nil {
+		t.Errorf("the table without a mistake: %v", err)
+	}
+	// Without check_settings no value is looked up by a unit.
+	texts := maps.Clone(running)
+	texts["running/area.json"] = `{ "id": "running", "kinds": ["log", "plan", "other"] }`
+	texts["running/usual_units.json"] = `[` + good + `]`
+	if _, err := loadCatalog(filesOf(texts)); err == nil || !strings.Contains(err.Error(), "area.json has no check_settings") {
+		t.Errorf("a table without check_settings: %v", err)
+	}
+}
+
 // Every module names its fields for itself: "distance" of another one may be
 // something else.
 func TestLoadCatalog_FieldsOfAnotherModule(t *testing.T) {

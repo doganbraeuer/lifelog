@@ -51,8 +51,10 @@ func NewCorrector(s CorrectionStore) *Corrector {
 //  1. Check the user and the ID, load the user's entry. An entry of another
 //     user is "not found", and nothing is changed. An entry that is not
 //     ready (processing, failed) has nothing to correct yet:
-//     *core.EntryNotReadyError (409 ENTRY_NOT_READY). A ready entry stays
-//     ready, so no later step can meet another status.
+//     *core.EntryNotReadyError (409 ENTRY_NOT_READY). If a ready entry
+//     starts to be read again after this step, its revision goes up
+//     (store.RereadEntry): step 5 stores nothing, and the next attempt
+//     finds it processing here.
 //  2. core.Correct: check everything, then apply rules 1–4.
 //  3. If nothing changed: write nothing, return the entry unchanged
 //     (API.md 3.5).

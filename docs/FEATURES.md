@@ -2665,6 +2665,7 @@ a file before it has sent it.
 | Topic | Command | Reports |
 |---|---|---|
 | OCR (verification) | `go run ./cmd/ocrcheck` | [docs/ocr/README.md](ocr/README.md) and the dated reports there |
+| Kinds of entries (free exam, no model) | `go run ./cmd/kindcheck` | [docs/ocr/README.md](ocr/README.md#2026-12-30-the-free-exam-of-the-kinds) |
 | Reading models (Gemini, Claude) | `go run ./cmd/readcheck` | [docs/ocr/README.md](ocr/README.md), "Reading models"; the latest is [2026-12-26-blood-urine.md](ocr/2026-12-26-blood-urine.md) |
 | Speech recognition | `go run ./cmd/speechcheck` | [docs/speech/README.md](speech/README.md) and the dated reports there |
 | Search threshold | `go run ./cmd/calibrate` | [docs/calibration/](calibration/) |

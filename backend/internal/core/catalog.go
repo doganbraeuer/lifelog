@@ -17,7 +17,8 @@ import (
 
 // The catalog says which modules there are and which kinds of entries each of
 // them has. It is data: one folder per module with area.json, and one file per
-// kind. A new kind is a new file, and no shared code knows a word of it. The
+// kind. A new kind is a new file, and no shared code knows a word of it. A module
+// can also have a table of its measured values (usualUnitsFile). The
 // keys are explained in backend/README.md, "Kinds of entries".
 
 //go:embed catalog
@@ -76,7 +77,8 @@ type area struct {
 	// (rulesFor).
 	Check *checkSettings `json:"check_settings"`
 
-	kinds []Kind // in this order
+	kinds []Kind       // in this order
+	usual []usualValue // from usualUnitsFile, nil without one
 }
 
 type catalogData map[string]*area
@@ -114,6 +116,9 @@ func loadCatalog(files fs.FS) (catalogData, error) {
 		if err := a.loadKinds(files); err != nil {
 			return nil, err
 		}
+		if err := a.loadUsual(files); err != nil {
+			return nil, err
+		}
 		c[a.ID] = a
 	}
 	return c, nil
@@ -138,8 +143,31 @@ func (a *area) loadKinds(files fs.FS) error {
 	}
 	for _, f := range found {
 		id, isJSON := strings.CutSuffix(f.Name(), ".json")
-		if f.Name() != "area.json" && (!isJSON || !slices.Contains(a.Order, id)) {
+		if f.Name() != "area.json" && f.Name() != usualUnitsFile && (!isJSON || !slices.Contains(a.Order, id)) {
 			return fmt.Errorf("%s: not in the list of kinds in area.json", path.Join(a.ID, f.Name()))
+		}
+	}
+	return nil
+}
+
+// usualUnitsFile: the names of the measured values and the units they usually have.
+const usualUnitsFile = "usual_units.json"
+
+func (a *area) loadUsual(files fs.FS) error {
+	name := path.Join(a.ID, usualUnitsFile)
+	if _, err := fs.Stat(files, name); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err := readJSON(files, name, &a.usual); err != nil {
+		return err
+	}
+	if a.Check == nil {
+		return fmt.Errorf("%s: area.json has no check_settings", name)
+	}
+	seen := map[string]bool{}
+	for _, v := range a.usual {
+		if err := v.valid(seen); err != nil {
+			return fmt.Errorf("%s: %q: %w", name, v.Names, err)
 		}
 	}
 	return nil
@@ -215,6 +243,43 @@ func (s checkSettings) valid() error {
 	for _, label := range s.ReferenceLabels {
 		if label == "" || label != normalizeKey(label) {
 			return fmt.Errorf("reference_labels: %q, want %q", label, normalizeKey(label))
+		}
+	}
+	for _, a := range s.NameAdditions {
+		for _, w := range a.Words {
+			if w == "" || w != normalizeName(w) {
+				return fmt.Errorf("name_additions: %q, want %q", w, normalizeName(w))
+			}
+		}
+	}
+	return nil
+}
+
+// valid checks an entry of usualUnitsFile. seen: the names and IDs of the ones before it.
+func (v usualValue) valid(seen map[string]bool) error {
+	switch {
+	case len(v.Names) == 0:
+		return errors.New("no name")
+	case v.ID != "" && !idPattern.MatchString(v.ID):
+		return errors.New("id: only a-z, 0-9 and _")
+	case v.ID != "" && seen["="+v.ID]:
+		return fmt.Errorf("id %q twice", v.ID)
+	case v.ID == "" && len(v.Units) == 0:
+		return errors.New("neither id nor units")
+	}
+	seen["="+v.ID] = true
+	for _, n := range v.Names {
+		if n == "" || n != normalizeName(n) {
+			return fmt.Errorf("name %q, want %q", n, normalizeName(n))
+		}
+		if seen["~"+n] {
+			return fmt.Errorf("name %q twice", n)
+		}
+		seen["~"+n] = true
+	}
+	for i, u := range v.Units {
+		if normalizeKey(u) == "" || slices.Contains(v.Units[:i], u) {
+			return fmt.Errorf("unit %q empty or twice", u)
 		}
 	}
 	return nil

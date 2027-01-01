@@ -1,0 +1,18 @@
+date: 2026-07-21
+issuer: Labor Beispiel
+looks: clean, scan, photo
+print: italics
+---
+# Labor Beispiel
+Musterstraße 3, 5020 Beispielstadt
+Befund vom 21.07.2026, Erika Musterfrau, geb. 01.01.1980
+
+| Analyse | Ergebnis | Normalwert |
+| [name:Leukozyten] | [value:12,1|G/l] G/l | 4,0 - 10,0 |
+| [name:Harnstoff] | [value:17|mg/dl] mg/dl | 17 - 43 |
+| [name:Kreatinin] | [value:1,17|mg/dl] mg/dl | 0,50 - 0,90 |
+| [name:Natrium] | [value:141|mmol/l] mmol/l | 135 - 145 |
+| [name:Triglyceride] | [value:171|mg/dl] mg/dl | 0 - 150 |
+| [name:Ferritin] | [value:112|ng/ml] ng/ml | 15 - 150 |
+| [name:Eisen] | [value:71|µg/dl] µg/dl | 37 - 145 |
+| [name:Calcium] | [value:2,17|mmol/l] mmol/l | 2,20 - 2,55 |

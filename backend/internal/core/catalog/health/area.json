@@ -44,9 +44,10 @@
     "unit_groups": [
       ["µg/dl", "ug/dl", "mcg/dl"],
       ["µg/l", "ug/l", "mcg/l", "ng/ml"],
+      ["µg/g Kreatinin", "ug/g Kreatinin", "mcg/g Kreatinin"],
       ["ng/l", "pg/ml"],
       [
-        "G/l", "x10^9/l", "10^9/l", "x10⁹/l", "10⁹/l", "/nl", "Gpt/l",
+        "G/l", "Gi/l", "x10^9/l", "10^9/l", "x10⁹/l", "10⁹/l", "/nl", "Gpt/l",
         "10^3/µl", "10³/µl", "x10^3/µl", "x10³/µl", "Tsd/µl", "Tsd./µl", "K/µl"
       ],
       [
@@ -59,7 +60,8 @@
     ],
     "units": [
       "%", "g/dl", "mg/dl", "mg/l", "g/l", "mmol/l", "µmol/l", "nmol/l", "pmol/l",
-      "mmol/mol", "pg", "ng/dl", "ml/min", "ml/min/1,73m²", "mval/l", "mosm/kg"
+      "mmol/mol", "pg", "ng/dl", "ml/min", "ml/min/1,73m²", "mval/l", "mosm/kg",
+      "mg/g Kreatinin"
     ],
     "doubtful": { "/µl": ["G/l", "/nl", "/pl"] },
     "misreadings": ["/nl", "/pl"],
@@ -70,6 +72,16 @@
       "Sphäre", "Sphere", "Sph", "Zylinder", "Zyl", "Cylinder", "Cyl",
       "GLS", "Strain", "Longitudinalstrain"
     ],
-    "reference_labels": ["ref", "referenz", "referenzbereich", "norm", "normbereich"]
+    "reference_labels": ["ref", "referenz", "referenzbereich", "norm", "normbereich"],
+    "name_additions": [
+      {
+        "words": [
+          "37c", "37 c", "37°c", "37 °c", "im serum", "i. s.", "i.s.", "serum", "im plasma", "plasma",
+          "nüchtern", "quantitativ", "ifcc", "ngsp", "hplc", "clia", "eclia", "cmia", "elisa", "turbidimetrisch",
+          "nephelometrisch", "photometrisch", "enzymatisch", "jaffé", "jaffe", "clauss", "friedewald"
+        ]
+      },
+      { "words": ["absolut", "abs."], "without": ["%", "‰"] }
+    ]
   }
 }

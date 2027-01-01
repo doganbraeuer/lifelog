@@ -1,0 +1,6 @@
+date: 2026-10-20
+now: 2026-10-21
+issuer:
+looks: note
+---
+Gestern habe ich mich gegen [against:Grippe=Influenza] impfen lassen, in der Apotheke. [symptoms:Der Arm tut noch ein bisschen weh=Arm weh=Armschmerzen]. [next:Nächstes Jahr im Herbst] wieder.

@@ -1,0 +1,5 @@
+date: 2026-11-19
+issuer:
+looks: note
+---
+Heute hatte ich wieder eine Infusion mit [preparation:Ferromust], [amount:500 Milligramm=500 mg], [place:in der Ordination=Ordination]. Hat eine halbe Stunde gedauert, mir war danach [symptoms:ein bisschen schwindlig=schwindlig=Schwindel]. Die nächste ist [next:in zwei Wochen].

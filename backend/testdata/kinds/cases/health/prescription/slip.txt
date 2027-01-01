@@ -1,0 +1,12 @@
+date: 2026-11-09
+issuer: Dr. Lisa Muster
+looks: clean, scan, photo
+---
+# Rezept
+Dr. Lisa Muster, Hauptplatz 3, 5000 Beispielstadt
+09.11.2026
+Für: Max Mustermann, geb. 01.01.1990
+
+Rp.
+[medicine:Musterol] [strength:400 mg], Packung zu [pack:30 Stück]
+Einnahme: [intake:dreimal täglich nach dem Essen]

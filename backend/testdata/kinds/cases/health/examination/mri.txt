@@ -1,0 +1,14 @@
+date: 2026-08-21
+issuer: Radiologie Beispielstadt
+looks: clean, scan, photo
+---
+# Radiologie Beispielstadt
+Befund vom 21.08.2026, Max Mustermann, geb. 01.01.1990
+
+Untersuchung: [what:MRT] des [part:rechten Kniegelenks]
+Fragestellung: Meniskusriss?
+
+Beurteilung:
+[result:Kein Meniskusriss]
+[result:Geringer Gelenkserguss]
+[result:Leichte Reizung der Patellasehne]

@@ -409,6 +409,20 @@ checked at the start, and nothing uses it yet.
   explains why a unit is on a list). Left out: only the units of the entry's own
   values count.
 
+`usual_units.json` beside it is optional: the values documents of the module print
+(`core.usualValue`), one per line, each with
+
+- `names`: as printed, in lower case, and only ones that can mean nothing else. Words
+  that make no other value of a name (`im Serum`, `37 °C`, `absolut`) are not repeated
+  here: they are the `name_additions` of `check_settings`;
+- `units`: the ones it usually has, in a spelling of `check_settings`. On a scan they
+  tell which unit a misread word is (`un` behind a GPT is `U/l`);
+- `id`: under this name its values are drawn over time. Without one the names are for
+  the check only.
+
+An entry needs a public source, not a page on which it would help. Leave out what is
+doubtful: a name that is missing is checked as without the file.
+
 **A definition holds data only:** no conditions, no formulas, no variables. What
 needs logic is a shared rule in Go with tests, which a definition then names, like
 `check`. Otherwise the files become a program without tests.
@@ -420,6 +434,12 @@ key, a missing name, a field that differs between two kinds, a file that is not
 in `kinds` and more (`loadCatalog` in `internal/core/catalog.go`). Switching a kind of
 `health` on changes the instruction for the reading model;
 `TestReadPrompt_Unchanged` says what to do then.
+
+**A new kind has to pass an exam** before it is switched on. `go run ./cmd/kindcheck`
+makes invented documents from the texts in `testdata/kinds/cases`, reads them like
+an upload and counts what the check finds and which wrong values and units it accepts,
+without a model. How to add a kind and write its documents:
+[testdata/kinds/README.md](testdata/kinds/README.md).
 
 ## Verification (text layer and OCR)
 
@@ -453,8 +473,9 @@ be the more accurate model of the same language, `deu_best`; without it
 decimal comma less often. Commands to install it: [docs/SERVER.md](../docs/SERVER.md#the-second-language-of-the-ocr). A
 value counts as found if one reading shows it and the others do not contradict it
 (`core/verification_readings.go`). What the check knows about a category (units,
-their spellings, reference labels) are settings of the module (`check_settings`
-in `core/catalog/<module>/area.json`); the rules name none.
+their spellings, reference labels, the usual units of a name) are settings of the
+module (`check_settings` in `core/catalog/<module>/area.json`, and
+`usual_units.json`); the rules name none.
 
 It runs at the same time as the vision LLM (limit 30 s, in the background
 2 minutes), so an upload does not take longer: the first reading of all pages
@@ -482,7 +503,9 @@ It reads each entry again right before its check, so an entry corrected
 since the run started is checked with its current values. With `-write`
 it stores the words and the verification together, and only if the entry
 did not change during its check; otherwise it stores nothing for it and
-counts it as skipped. If an original cannot be read this time (e.g. the
+counts it as skipped. An entry that is being read again is skipped too,
+without opening its original: if the new reading fails, it has the check it
+had. If an original cannot be read this time (e.g. the
 limit of 2 minutes), an earlier check of its entry stays and is counted as kept.
 An entry whose original is missing is looked at
 again at the end of the run, after the report on stored words without an
@@ -742,6 +765,7 @@ sips -s format png lab_report.pdf --out lab_report.png
 | `cmd/calibrate` | Measure vector search scores for fixed questions (threshold) |
 | `cmd/models` | List available Gemini models |
 | `cmd/ocrcheck` | Fill in (`-write`) or redo (`-recheck -write`) the verification of stored entries, measure OCR on `demo/` |
+| `cmd/kindcheck` | The free exam of the [kinds of entries](#kinds-of-entries): what the check finds in invented documents, without a model |
 | `cmd/speechcheck` | Measure the transcription on the sentences in `demo/speech/` (key terms, speed, silence) |
 | `scripts/whisper-server.sh`, `.ps1` | Download and verify the Whisper models, start whisper-server |
 | `internal/sampledata` | The invented seed entries, shared by seed and calibrate |
@@ -756,6 +780,7 @@ sips -s format png lab_report.pdf --out lab_report.png
 | `internal/ocr` | Replaceable second reader: `Recognizer` (file), `Engine` (image), `PDF`; `Pipeline` uses the text layer where possible and OCR where needed |
 | `internal/ocr/poppler`, `internal/ocr/tesseract` | Implementations with the command line programs (stdin/stdout, no temporary files) |
 | `internal/ocr/fake` | Fake second reader for tests |
+| `internal/kinddoc` | Makes the test documents of the kinds of entries from texts with marks; only for `cmd/kindcheck` and tests |
 | `internal/speech` | Replaceable speech recognition: `Transcriber`, `Converter` (audio → 16 kHz PCM), `Engine`; `Pipeline` checks length and loudness and cleans the text |
 | `internal/speech/ffmpeg`, `internal/speech/whisper` | Implementations: ffmpeg (one temporary file, deleted right after), whisper-server over HTTP |
 | `internal/speech/fake` | Fake transcriber for tests |

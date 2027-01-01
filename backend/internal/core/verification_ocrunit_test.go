@@ -29,6 +29,7 @@ func TestOCRUnit_CommonMisreadings(t *testing.T) {
 		{"T/l", "T/I"}, {"G/l", "G/!"}, {"kU/l", "KU/I"}, {"mIU/ml", "miU/mi"}, {"ml/min", "mi/min"}, {"ml/min", "mli/min"},
 		{"/µl", "/yl"}, {"/nl", "/ni"}, {"/nl", "Inl"}, {"10^9/l", "10*9/I"}, {"10^9/l", "10/9/l"}, {"10^9/l", "10”9/1"},
 		{"10³/µl", "103/yl"}, {"Tsd/µl", "Tsd/yl"}, {"Mio/µl", "Mio/yl"}, {"fl", "fi"}, {"fl", "fI"},
+		{"pg", "p9"}, {"mg/dl", "m9/dl"}, {"µg/dl", "µ9/di"}, {"ng/ml", "n9/ml"},
 	} {
 		row := "Ferritin 58,3 " + c.read + " 30 - 400"
 		if !rowConfirms(SourceOCR, row, "58,3", c.unit) {
@@ -67,9 +68,9 @@ func TestOCRUnit_NotTheUnit(t *testing.T) {
 		{"Eiweiß 6,3 /nl", "6,3", "g/l"}, {"Eiweiß 6,3 Tsd/yl", "6,3", "g/L"}, {"Zellen 6,3 mg/dI", "6,3", "G/l"},
 		{"Zellen 6,3 g/l", "6,3", "Tsd/µl"}, {"Zellen 6,3 g/I", "6,3", "G/l"}, {"Eiweiß 63 G/I", "63", "g/l"},
 		// a micro sign the OCR did not recognize
-		{"Eisen 52 Mg/dI", "52", "mg/dl"}, {"Eisen 52 Mg/dl", "52", "mg/dl"}, {"Kreatinin 80 Mmol/I", "80", "mmol/l"}, {"Zellen 25 /pl", "25", "Mio/µl"},
+		{"Eisen 52 Mg/dI", "52", "mg/dl"}, {"Eisen 52 Mg/dl", "52", "mg/dl"}, {"Kreatinin 80 Mmol/I", "80", "mmol/l"}, {"Zellen 25 /pl", "25", "Mio/µl"}, {"Eisen 52 M9/dl", "52", "mg/dl"}, {"Eisen 52 m9/dl", "52", "µg/dl"},
 		// a value, or a range, with the unit written together
-		{"Zellen 10,9/l 5", "5", "10^9/l"}, {"Zellen 10,3/ul 5", "5", "G/l"}, {"Zellen 10-12/l 5", "5", "T/l"}, {"GPT 1U/l 35", "35", "U/l"},
+		{"Zellen 10,9/l 5", "5", "10^9/l"}, {"Zellen 10,3/ul 5", "5", "G/l"}, {"Zellen 10-12/l 5", "5", "T/l"}, {"GPT 1U/l 35", "35", "U/l"}, {"GPT 35 ul", "35", "U/l"},
 		// lab marks and list signs
 		{"Volumen 3,8 H", "3,8", "l"}, {"Volumen 3,8 L", "3,8", "l"}, {"Volumen 3,8 1", "3,8", "l"}, {"Volumen 3,8 i", "3,8", "l"},
 		{"Volumen 3,8 I", "3,8", "l"}, {"Volumen 3,8 II", "3,8", "l"}, {"Volumen 3,8 ll", "3,8", "l"}, {"GOT 24 H/L", "24", "U/l"},
@@ -121,6 +122,27 @@ func TestOCRUnit_KeepsUnitsApart(t *testing.T) {
 		for _, b := range units[:i] {
 			if ocrUnit(normalizeKey(a)) == ocrUnit(normalizeKey(b)) && !same(a, b) {
 				t.Errorf("%s and %s have the same form %q", a, b, ocrUnit(normalizeKey(a)))
+			}
+		}
+	}
+}
+
+// A unit of several words: the first one can be misread, the others have to be there.
+func TestVerify_UnitOfSeveralWords(t *testing.T) {
+	for row, units := range map[string][2][]string{
+		"Histamin 21,3 ug/g Kreatinin":            {{"µg/g Kreatinin"}, {"mg/g Kreatinin", "ng/g Kreatinin"}},
+		"Histamin 21,3 Hg/g Kreatinin 10 - 50":    {{"µg/g Kreatinin"}, {"mg/g Kreatinin", "ng/g Kreatinin"}},
+		"Histamin 21,3 (10 - 50) µg/g Kreatinin":  {{"µg/g Kreatinin"}, {"mg/g Kreatinin"}},
+		"Histamin 21,3 mg/g Kreatinin":            {{"mg/g Kreatinin"}, {"µg/g Kreatinin", "ng/g Kreatinin"}},
+		"Histamin 21,3 ug/g Kreatin":              {nil, {"µg/g Kreatinin"}},
+		"Histamin 21,3 ug/g":                      {nil, {"µg/g Kreatinin"}},
+		"Histamin 21,3 ug/g|Kreatinin 0,87 mg/dl": {nil, {"µg/g Kreatinin"}},
+	} {
+		for i, want := range []bool{true, false} {
+			for _, u := range units[i] {
+				if got := readingsConfirm("21,3", u, row); got != want {
+					t.Errorf("%q, 21,3 %s: confirmed %v", row, u, got)
+				}
 			}
 		}
 	}

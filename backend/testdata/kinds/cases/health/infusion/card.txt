@@ -1,0 +1,15 @@
+date:
+issuer: Ordination Dr. Erika Beispiel
+looks: clean, scan, photo
+---
+# Infusionspass 2026
+Ordination Dr. Erika Beispiel, Hauptplatz 12, 5000 Beispielstadt
+Name: Max Mustermann, geb. 01.01.1990
+
+| Datum | Präparat | Menge | Unterschrift |
+| [date:12.01.2026] | [preparation:Ferromust] | [amount:200 mg] | E. Beispiel |
+| [date:26.01.2026] | [preparation:Ferromust] | [amount:250 mg] | E. Beispiel |
+| [date:09.03.2026] | [preparation:Ferromust] | [amount:500 mg] | E. Beispiel |
+| [date:18.05.2026] | [preparation:Vitamin C] | [amount:7,5 g] | E. Beispiel |
+| [date:07.09.2026] | [preparation:Ferromust] | [amount:300 mg] | E. Beispiel |
+| [date:03.11.2026] | [preparation:Vitamin C] | [amount:15 g] | E. Beispiel |

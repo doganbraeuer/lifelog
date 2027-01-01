@@ -661,6 +661,7 @@ Tight places: tab labels about 10 characters, the large button
 | – | `cmd/users` (since 2026-11-18, see "Accounts and login") |
 | – | `cmd/ocrcheck` (see "Verification") |
 | – | `cmd/readcheck` (compares reading models on synthetic documents and texts whose content is known; see "Second reading model") |
+| – | `cmd/kindcheck` (the free exam of the kinds of entries; see "Verification", Backend) |
 | – | `cmd/files` (moves the original files from MongoDB to `FILES_DIR`; `-remove` deletes each one there after its copy was checked) |
 | – | `cmd/seed --username`, `cmd/calibrate --username` (since 2026-11-18: required, the account whose entries they use) |
 
@@ -735,7 +736,7 @@ the text layer of a PDF, or OCR for photos and scans.
 | OCR-Ergebnis | OCR result | `OCRResult` |
 | erkanntes Wort | OCR word | `OCRWord` |
 | Lesung (einmal Lesen einer Seite; ein Foto oder Scan wird mehrmals gelesen, since 2026-12-30) | reading | `ocr.Reading` (engine, scale), `Pipeline.Again`; further readings: `OCRResult.More`; `core.readings` |
-| bereinigte Seite (Papier weiß, Zeilen gerade, Linien und Punktlinien entfernt) | cleaned page | `ocr.cleanPage` |
+| bereinigte Seite (Papier weiß, Zeilen gerade, Linien, Punktlinien und gefüllte Balken entfernt) | cleaned page | `ocr.cleanPage` |
 | Seite, die nur ein Bild ihres Texts ist (Textebene vom Scanner) | scanned page | `PDF.ScannedPages` |
 | Seite / Zeile | page / line | `OCRPage`, `Page`, `Line` |
 | sichtbare Zeile (aus Positionen gebildet) | row | `arrangeRows` |
@@ -807,9 +808,14 @@ the text layer of a PDF, or OCR for photos and scans.
 | entry field in MongoDB | `verification` (missing in old entries → `unchecked`/`not_run`) |
 | Prüfung suchte jeden Wert nur in der Zeile seines Namens (since 2026-12-03) | `verification.nameRowRule` (BSON only, see [Background uploads](#background-uploads-2026-12-03)) |
 | gängige Verlesung einer Einheit durch die OCR („Hg/l“ für „µg/l“; since 2026-12-30) | misread unit; `core.ocrUnit`, `readUnit`, `readsUnit` |
-| Form einer Einheit, in der ähnliche Striche gleich sind (since 2026-12-30) | unit shape | `core.unitShape`, `looksLikeUnit` |
+| Form einer Einheit, in der ähnliche Striche gleich sind (since 2026-12-30) | unit shape; `core.unitShape`, `looksLikeUnit` |
 | Definition einer Art von Einträgen (since 2026-12-30) | definition, a file in `backend/internal/core/catalog/<module>/`; `core.Kind`, `core.Field`; all of them: catalog, `core.Kinds`, `core.KindOf` |
-| Einstellungen eines Moduls für die Prüfung (Einheiten, Schreibweisen, Referenzwörter; since 2026-12-30) | check settings | `core.checkSettings`, `check_settings` in `area.json` |
+| Einstellungen eines Moduls für die Prüfung (Einheiten, Schreibweisen, Referenzwörter; since 2026-12-30) | check settings; `core.checkSettings`, `check_settings` in `area.json` |
+| Messwert mit seinen Namen und den Einheiten, die er üblicherweise hat (since 2027-01-01) | usual units; `core.usualValue` in `usual_units.json` of the module, `core.forName`, `usualAt` |
+| Prüfung einer Art von Einträgen an erfundenen Dokumenten (since 2026-12-30) | exam of a kind; without a model: free exam, `cmd/kindcheck`, `TestExam`; with one: reading exam, `cmd/readcheck` |
+| Text, aus dem ein Testdokument entsteht, mit markierten richtigen Antworten (since 2026-12-30) | case, a file in `backend/testdata/kinds/cases/<module>/<kind>/`; `kinddoc.Case`; a marked answer: detail, `kinddoc.Detail` |
+| Aussehen eines Testdokuments (since 2026-12-30) | look: `clean`, `scan`, `photo`, `note` (`looks` in a case); how it is printed: `ruled`, `dotted`, `leaders` (`print`) |
+| Anteil, den eine Art in der Prüfung mindestens erreicht (since 2026-12-30) | `reached` in `cmd/kindcheck` (tests); may only go up |
 | Einheit, die nicht in der Zeile ihres Werts gefunden wurde, und was dort steht (since 2026-12-30) | missed unit; `core.MissedUnit`, `core.MissedUnits`; `cmd/ocrcheck -units` (stores nothing) |
 | Prüfung des erkannten Werts, aufbewahrt, solange eine Korrektur ohne die gelesenen Wörter nicht geprüft werden konnte (since 2026-12-16) | `verification.fields[].recognized` (BSON only, omitempty; not in the API response); Go `core.FieldCheck.Recognized`, `core.VerifyWithoutWords` |
 | Messung der OCR-Qualität, Prüfung nachtragen | `cmd/ocrcheck` (`-write`, `-values`, `-out`, `-demo`, `-upscale`, `-downscale`, `-extra`) |

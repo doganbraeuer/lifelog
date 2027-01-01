@@ -1,0 +1,12 @@
+date: 2026-05-06
+issuer: Dr. Erika Beispiel
+looks: clean, scan, photo
+print: dotted
+---
+# Mein Arztbesuch
+Datum: 06.05.2026, bei Dr. Erika Beispiel
+
+| Warum war ich dort? | [reason:Husten seit vier Wochen] |
+| Was wurde festgestellt? | [result:Bronchien gereizt] |
+| Was soll ich tun? | [treatment:viel trinken, zweimal am Tag inhalieren] |
+| Wann wieder? | [next:20.05.2026] |

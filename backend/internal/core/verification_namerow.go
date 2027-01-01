@@ -67,7 +67,8 @@ import (
 //     in one table cell (wholeNumber): "245 000" shows no 245, "1 1/2" and
 //     "1 : 160" no 1, "3 x 2" no 3.
 //  2. The unit (or a common other spelling, checkSettings.UnitGroups, and
-//     on a scan a common misreading, ocrUnit and looksLikeUnit) is
+//     on a scan a common misreading, ocrUnit and looksLikeUnit, or what is left of the
+//     one usual unit of the name, usualAt) is
 //     somewhere in that line, before or after the value, or written
 //     together with it ("14,2g/dl"). If the
 //     line holds two or more different known units ("HbA1c 5,4 % 36
@@ -194,6 +195,9 @@ func (d *document) resultSpells(r rowResult, value string, units []string) (m ma
 	}
 	if m, ok := d.matchAt(r.first, value); ok && m.last == r.last {
 		return m, false, true
+	}
+	if u := d.usualGlued(r.last); u != nil {
+		return match{r.first, r.last}, true, r.key == value && u.is(units)
 	}
 	for _, u := range units {
 		if m, ok := d.matchAt(r.first, value+u); ok && m.last == r.last {
@@ -322,6 +326,8 @@ type rowResult struct {
 // erniedrigt"), is no second result next to a table row whose number has a
 // cell of its own.
 //
+// A place in two rows that were read as one (joinedRows) does not count.
+//
 // Only if no row has the name does one count whose signs look the same.
 func (d *document) namePlaces(name string, number bool, units []string) (places []namePlace, ambiguous bool) {
 	words := nameWords(name)
@@ -349,10 +355,22 @@ func nameWords(name string) []string {
 // signs that look the same (readsName).
 func (d *document) placesOf(words []string, number bool, units []string, look bool) (places []namePlace, ambiguous bool) {
 	var all, complete, best, blank []namePlace
+	checked, own := false, false
 	for i := range d.tokens {
 		p, ok := d.nameAt(i, words, units, look)
 		if !ok {
 			continue
+		}
+		if d.joinedRows(i, p) {
+			continue
+		}
+		if d.behindDash(i) {
+			if !checked {
+				checked, own = true, d.hasOwnRow(words, units, look)
+			}
+			if own {
+				continue
+			}
 		}
 		if p.result.kind == resultNumber && d.signOpen(i, p, words, units) {
 			p.result.kind = resultSign
@@ -372,7 +390,11 @@ func (d *document) placesOf(words []string, number bool, units []string, look bo
 		}
 	}
 	if number {
-		text := func(p namePlace) bool { return d.sameCell(p.end, p.result.first) }
+		// Running text, or a single letter the OCR made of a line or a spot.
+		text := func(p namePlace) bool {
+			return d.sameCell(p.end, p.result.first) ||
+				utf8.RuneCountInString(p.result.key) == 1 && d.words[d.tokens[p.result.first].word].Source == SourceOCR
+		}
 		if slices.ContainsFunc(complete, func(p namePlace) bool { return p.result.kind != resultWord && !text(p) }) {
 			complete = slices.DeleteFunc(complete, func(p namePlace) bool { return p.result.kind == resultWord && text(p) })
 		}
@@ -393,6 +415,41 @@ func (d *document) placesOf(words []string, number bool, units []string, look bo
 		}
 	}
 	return places, false
+}
+
+// behindDash: does the word at token i go on with a name that a dash connects, as
+// "Cholesterin" in "HDL - Cholesterin"? A dash at the start of a row is a list sign.
+func (d *document) behindDash(i int) bool {
+	if i == 0 || !d.sameCell(i-1, i) {
+		return false
+	}
+	if before := d.tokens[i-1].key; before != "-" {
+		return strings.HasSuffix(before, "-") && d.isWord(i-1, nil)
+	}
+	return i > 1 && d.sameCell(i-2, i-1) && d.isWord(i-2, nil)
+}
+
+// hasOwnRow: does the name have a row of its own in any reading of the file? Then a
+// place behind a dash is the row of another name. A comment ("Kalium erhöht") is no
+// such row.
+func (d *document) hasOwnRow(words, units []string, look bool) bool {
+	readings := d.file
+	if readings == nil {
+		readings = []*document{d}
+	}
+	for _, r := range readings {
+		for i := range r.tokens {
+			p, ok := r.nameAt(i, words, units, look)
+			if !ok || !p.every || r.behindDash(i) {
+				continue
+			}
+			if p.result.kind == resultNumber || p.result.kind == resultMark ||
+				p.end+1 < len(r.tokens) && r.tokensOnSameLine(p.end, p.end+1) && !r.sameCell(p.end, p.end+1) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // nameAt: does the name start at token i? The words must stand in order on
@@ -499,10 +556,17 @@ func nameStartsWord(token, word string) bool {
 // ("nüchtern" in "Glukose nüchtern 110", "60 min" in "Glukose 60 min
 // 155"), so the row names more than the name. After a unit, the fact's or
 // another known one, a number is the result, not a time ("HDL-Cholesterin
-// mg/dl 58 Min. 40").
+// mg/dl 58 Min. 40"). Right behind the name in a column of references that
+// stands before the results, the result is the number behind it
+// (leadingResult).
 func (d *document) resultAfter(end int, units []string) (r rowResult, further bool) {
 	clean := true // only the unit, letter marks and colons so far: a bound may follow
 	unit := false // a unit stands between the name and k: a number is then the result
+	if k := end + 1; k < len(d.tokens) && d.tokensOnSameLine(end, k) {
+		if r, ok := d.leadingResult(k, units); ok {
+			return r, false
+		}
+	}
 	for k := end + 1; k < len(d.tokens) && d.tokensOnSameLine(end, k); k++ {
 		if d.placeholderBefore(k) {
 			clean = false
@@ -776,14 +840,7 @@ func numberEnd(s string) int {
 // knownUnitAt: does a known unit (checkRules.units) start at token k and
 // end in its row? A number after it is the result, not a time ("mg/dl" in
 // "HDL-Cholesterin mg/dl 58 Min. 40": 58, then the label "Min.").
-func (d *document) knownUnitAt(k int) bool {
-	for _, g := range d.rules.units {
-		if u, ok := d.matchAnyAt(k, g); ok && d.tokensOnSameLine(k, u.last) {
-			return true
-		}
-	}
-	return false
-}
+func (d *document) knownUnitAt(k int) bool { return len(d.knownUnitsAt(k, len(d.tokens))) > 0 }
 
 // isWord: a token with a letter that does not start a number and is no
 // reference label, letter mark or the fact's unit.
@@ -1056,26 +1113,32 @@ func (d *document) unitsInLine(m match, stop int) int {
 	for first > 0 && d.tokensOnSameLine(first-1, m.first) {
 		first--
 	}
-	seen := 0
-	for _, g := range d.rules.units {
-		for t := first; t < stop && d.tokensOnSameLine(t, m.first); t++ {
-			if t >= m.first && t <= m.last {
-				continue
-			}
-			if u, ok := d.matchAnyAt(t, g); ok && u.last < stop && d.tokensOnSameLine(t, u.last) {
-				seen++
-				break
-			}
+	seen := map[string]bool{}
+	for t := first; t < stop && d.tokensOnSameLine(t, m.first); t++ {
+		if t >= m.first && t <= m.last {
+			continue
+		}
+		for _, u := range d.knownUnitsAt(t, stop) {
+			seen[u] = true
 		}
 	}
-	return seen
+	return len(seen)
 }
 
-// matchAnyAt: matchAt for the first of the unit's keys (unitKeys) that matches
-// at i. If none does, a word the OCR read may be a common misreading of the
-// unit (readsUnit) or look like it (looksLikeUnit). A single letter in front of
-// a slash is only the beginning of a unit (splitUnit).
+// matchAnyAt: does the unit with these keys (unitKeys) start at token i? The usual
+// units of the name decide first (usualAt).
 func (d *document) matchAnyAt(i int, keys []string) (match, bool) {
+	if r := d.usualAt(i); r != nil {
+		return r.at, r.is(keys)
+	}
+	return d.unitAt(i, keys)
+}
+
+// unitAt: matchAt for the first of the unit's keys that matches at i. If none does, a
+// word the OCR read may be a common misreading of the unit (readsUnit, readsWords) or look
+// like it (looksLikeUnit). A single letter in front of a slash is only the beginning of a unit
+// (splitUnit).
+func (d *document) unitAt(i int, keys []string) (match, bool) {
 	if len(keys) == 0 {
 		return match{}, false
 	}
@@ -1089,6 +1152,9 @@ func (d *document) matchAnyAt(i int, keys []string) (match, bool) {
 	}
 	if d.readsUnit(i, keys) && !split {
 		return match{i, i}, true
+	}
+	if m, ok := d.readsWords(i, keys); ok {
+		return m, true
 	}
 	return d.looksLikeUnit(i, keys)
 }
@@ -1214,6 +1280,7 @@ const (
 	MissSign            = "sign open: a lone dash or \"minus\" next to the value"
 	MissAmbiguousName   = "several rows of the name with different values"
 	MissReadings        = "the readings of the page show different values"
+	MissDecimal         = "a whole number beside a reference with decimals"
 )
 
 // FactMissReasons counts, per reason, the facts of e that the strict rule

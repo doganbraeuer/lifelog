@@ -1,0 +1,5 @@
+date: 2026-10-02
+issuer:
+looks: note
+---
+Heute war das [what:Röntgen] vom [part:linken Handgelenk=Handgelenk links]. [result:Nichts gebrochen=kein Bruch], es ist nur [result:eine Prellung=Prellung].

@@ -21,6 +21,7 @@ import (
 //   - an l becomes I, |, !, 1 or i, or gets a second stroke ("mg/di", "mli/min");
 //   - the slash in front of a unit becomes a letter ("Inl"), or gets a j
 //     before it ("mUj/l");
+//   - the g behind the first letter becomes a 9 ("p9", "m9/dl");
 //   - the ^ of a power becomes any sign ("10*9/l"). A decimal sign, a range or
 //     a comparison is none: "10,9/l" is the value 10,9.
 //
@@ -34,6 +35,7 @@ func ocrUnit(s string) string {
 	s = strings.Trim(foldWord(s), `.,:;?()[]{}"'`)
 	s = strings.ReplaceAll(s, ",", ".")
 	s = strings.ReplaceAll(s, "\u03bc", "u") // what NFKC makes of the micro sign
+	s = ocrGram.ReplaceAllString(s, "${1}g$2")
 	s = ocrMicro.ReplaceAllString(s, "u$1")
 	s = ocrMicroliter.ReplaceAllString(s, "/ul")
 	s = ocrPower.ReplaceAllString(s, "$1$2/")
@@ -45,6 +47,7 @@ func ocrUnit(s string) string {
 }
 
 var (
+	ocrGram       = regexp.MustCompile(`^(\pL)9(/|$)`)
 	ocrMicro      = regexp.MustCompile(`^[hy](g|mol|u)`)
 	ocrMicroliter = regexp.MustCompile(`/[hy][il1|!]$`)
 	ocrPower      = regexp.MustCompile(`^(x?10)(?:[^0-9a-z.:+<>=≤≥-]|r)+(3|6|9|12)/`)
@@ -80,7 +83,7 @@ func readUnit(w OCRWord) string {
 // misreadMicro: "Mg", "Mmol" on a scan are no "mg", "mmol": the M is what the OCR
 // makes of the micro sign.
 func misreadMicro(text string) bool {
-	return strings.HasPrefix(text, "Mg") || strings.HasPrefix(text, "Mmol")
+	return strings.HasPrefix(text, "Mg") || strings.HasPrefix(text, "M9") || strings.HasPrefix(text, "Mmol")
 }
 
 const (
@@ -99,4 +102,22 @@ func (d *document) readsUnit(i int, keys []string) bool {
 		}
 		return form == ocrUnit(k)
 	})
+}
+
+// readsWords is readsUnit for a unit of several words: "Hg/g Kreatinin". The first one
+// can be misread, the others have to follow as they are.
+func (d *document) readsWords(i int, keys []string) (match, bool) {
+	form := d.tokens[i].unit
+	if !strings.Contains(form, "/") {
+		return match{}, false
+	}
+	for _, k := range keys {
+		rest, ok := strings.CutPrefix(ocrUnit(k), form)
+		for j := i + 1; ok && rest != "" && j < len(d.tokens) && d.tokensOnSameLine(i, j) && len(d.tokens[j].key) > 1; j++ {
+			if rest, ok = strings.CutPrefix(rest, ocrL.Replace(d.tokens[j].key)); ok && rest == "" {
+				return match{i, j}, true
+			}
+		}
+	}
+	return match{}, false
 }

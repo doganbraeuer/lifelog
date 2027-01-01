@@ -15,10 +15,10 @@ import (
 
 // cleanPage prepares a scanned page or a photo for the engine: grey, the paper
 // white and the print dark, the lines of text level, and without the ruled and
-// dotted lines of tables. The engine reads those as letters ("|g/l" as "Ig/l")
-// or loses the whole row to them ("Hämoglobin ........ 14,5"). It returns the
-// page and the angle it was turned by (tiltBack). It stops between its steps
-// when ctx ends.
+// dotted lines of tables and the bars beside their units. The engine reads those
+// as letters ("|g/l" as "Ig/l") or loses the whole row to them
+// ("Hämoglobin ........ 14,5"). It returns the page and the angle it was turned
+// by (tiltBack). It stops between its steps when ctx ends.
 //
 // Memory: about 7 bytes per pixel, 60 MB for a page rendered at 3508 pixels.
 func cleanPage(ctx context.Context, data []byte) (*image.Gray, float64, error) {
@@ -30,6 +30,7 @@ func cleanPage(ctx context.Context, data []byte) (*image.Gray, float64, error) {
 	g := image.NewGray(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(g, g.Bounds(), src, b.Min, draw.Src)
 	src = nil
+	eraseBars(g)
 	contrast(g)
 	if ctx.Err() != nil {
 		return nil, 0, ctx.Err()
@@ -55,7 +56,9 @@ const (
 	maxSkew   = 8.0
 	rulePart  = 35     // a ruled line is at least this part of the long side long (8 mm on A4)
 	ruleThick = 350    // and at most this part of it thick (0.8 mm)
+	stemPart  = 4      // in this part of a run the ink goes on beyond it: letters. Lines had a fifth at most, letters a quarter at least
 	minDots   = 8      // dots of a leader
+	minFree   = 4      // dots of a leader with only paper between them
 	dotPart   = 280    // a dot is smaller than this part of the long side (12 pixels at 300 dpi)
 	maxDots   = 50_000 // more small spots are the noise of a photo, not leaders
 )
@@ -248,7 +251,7 @@ func tiltBack(p *Page, degrees float64) {
 }
 
 // eraseRules removes the ruled lines of tables: dark runs of at least minRun
-// pixels that are at most thick pixels wide.
+// pixels that are at most thick pixels wide. The tops of small letters stay.
 func eraseRules(g *image.Gray, minRun, thick int, vertical bool) {
 	w, h := g.Rect.Dx(), g.Rect.Dy()
 	n, m := w, h // n lines next to each other, m pixels along each
@@ -266,10 +269,28 @@ func eraseRules(g *image.Gray, minRun, thick int, vertical bool) {
 		side := max(g.Pix[at(max(a-reach, 0), l)], g.Pix[at(min(a+reach, n-1), l)])
 		return int(side)-v >= 50
 	}
+	// A row of small letters close to each other is a dark run as well, at their
+	// tops. Below a line is paper, below the top of a letter its stem.
+	letters := func(a, from, to int) bool {
+		stems := 0
+		for l := from; l < to; l++ {
+			high := 0
+			for k := a; k < n && high <= thick && g.Pix[at(k, l)] < 200; k++ {
+				high++
+			}
+			for k := a - 1; k >= 0 && high <= thick && g.Pix[at(k, l)] < 200; k-- {
+				high++
+			}
+			if high > thick {
+				stems++
+			}
+		}
+		return stems*stemPart >= to-from
+	}
 	for a := 0; a < n; a++ {
 		start, gap := -1, 0
 		end := func(l int) {
-			if start >= 0 && l-start >= minRun {
+			if start >= 0 && l-start >= minRun && (vertical || !letters(a, start, l)) {
 				for k := start; k < l; k++ {
 					mark[at(a, k)] = true
 				}
@@ -323,8 +344,9 @@ func (d spot) cx() float64 { return float64(d.x0+d.x1) / 2 }
 func (d spot) cy() float64 { return float64(d.y0+d.y1) / 2 }
 
 // eraseDots removes dotted leaders ("Hämoglobin ........ 14,5"): rows of at
-// least minDots small dots of the same size and distance. The point of a number
-// is no such dot, however well it fits in (decimalPoint).
+// least minDots small dots of the same size and distance, and of minFree if only
+// paper is between them (". . . ."). The point of a number is no such dot,
+// however well it fits in (decimalPoint).
 func eraseDots(g *image.Gray) {
 	long := max(g.Rect.Dx(), g.Rect.Dy())
 	dots := smallSpots(g, long/dotPart)
@@ -341,7 +363,7 @@ func eraseDots(g *image.Gray) {
 		return
 	}
 	slices.SortFunc(dots, func(a, b spot) int { return a.x0 - b.x0 })
-	maxPitch := float64(long) / 100
+	closePitch, maxPitch := float64(long)/100, float64(long)/50
 
 	used := make([]bool, len(dots))
 	for i := range dots {
@@ -366,7 +388,7 @@ func eraseDots(g *image.Gray) {
 				break
 			}
 		}
-		if len(row) < minDots {
+		if (len(row) < minDots || pitch > closePitch) && (len(row) < minFree || !free(g, inSpot, dots, row)) {
 			continue
 		}
 		a, b := line(dots, row)
@@ -388,6 +410,22 @@ func eraseDots(g *image.Gray) {
 	}
 }
 
+// free: are these dots print, with only paper from one to the next, also above and
+// below them? Under the dots of letters stand their stems, and before a point at
+// the end of a word its letters. The specks of a grey field are no print.
+func free(g *image.Gray, inSpot []bool, dots []spot, row []int) bool {
+	for k, i := range row {
+		d := dots[i]
+		if !anyIn(g, nil, ink, d.x0, d.x1, d.y0, d.y1) {
+			return false
+		}
+		if k > 0 && anyIn(g, inSpot, 200, dots[row[k-1]].x0, d.x1, d.y0-3*d.size(), d.y1+3*d.size()) {
+			return false
+		}
+	}
+	return true
+}
+
 // decimalPoint: do digits stand close to the spot on both sides, as in "14.5"?
 // They stand on the same line as it and are taller. The dots of a leader have
 // other dots there, or a word on one side, and those of a dotted line below the
@@ -395,21 +433,23 @@ func eraseDots(g *image.Gray) {
 // which are no digits.
 func decimalPoint(g *image.Gray, inSpot []bool, d spot) bool {
 	size := d.size()
-	print := func(x0, x1, y0, y1 int) bool {
-		for y := max(y0, 0); y <= y1; y++ {
-			for x := max(x0, 0); x <= min(x1, g.Rect.Dx()-1); x++ {
-				if i := y*g.Stride + x; g.Pix[i] < ink && !inSpot[i] {
-					return true
-				}
-			}
-		}
-		return false
-	}
 	reach := 5 * size // from the point to the stem of a 1 or a 7 in most fonts
 	digit := func(x0, x1 int) bool {
-		return print(x0, x1, d.y0, d.y1) && print(x0, x1, d.y0-2*size, d.y0-size/2-1)
+		return anyIn(g, inSpot, ink, x0, x1, d.y0, d.y1) && anyIn(g, inSpot, ink, x0, x1, d.y0-2*size, d.y0-size/2-1)
 	}
 	return digit(d.x0-reach, d.x0-1) && digit(d.x1+1, d.x1+reach)
+}
+
+// anyIn: is anything in this part of the page darker than tone, besides small spots?
+func anyIn(g *image.Gray, inSpot []bool, tone uint8, x0, x1, y0, y1 int) bool {
+	for y := max(y0, 0); y <= min(y1, g.Rect.Dy()-1); y++ {
+		for x := max(x0, 0); x <= min(x1, g.Rect.Dx()-1); x++ {
+			if i := y*g.Stride + x; g.Pix[i] < tone && (inSpot == nil || !inSpot[i]) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // line: the straight line y = a + b·x through the dots of a row.

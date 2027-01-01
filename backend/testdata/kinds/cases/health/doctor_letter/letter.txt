@@ -1,0 +1,15 @@
+date: 2026-09-17
+issuer: Dr. Lisa Muster
+looks: clean, scan, photo
+---
+# Dr. Lisa Muster
+Fachärztin für Innere Medizin, Hauptplatz 3, 5000 Beispielstadt
+17.09.2026
+
+Betrifft: Max Mustermann, geb. 01.01.1990
+
+Vorstellung wegen [reason:Müdigkeit seit drei Monaten].
+Diagnosen: [result:Eisenmangel ohne Anämie], [result:Vitamin-D-Mangel]
+[name:Blutdruck] [value:128/82 mmHg], [name:Puls] [value:68 /min]
+Therapie: [treatment:Ferromust 500 mg als Infusion], [treatment:Vitamust D3 Tropfen]
+Kontrolle [next:in drei Monaten]

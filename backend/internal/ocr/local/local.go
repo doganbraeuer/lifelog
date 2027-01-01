@@ -45,7 +45,7 @@ func New(lang, secondLang string) (*ocr.Pipeline, Missing) {
 		}
 	}
 	// Measured on scans (docs/ocr/README.md): the two find different values.
-	p.Again = []ocr.Reading{{Engine: second.Table(), Scale: 1}, {Engine: engine.Table(), Scale: 0.75}}
+	p.Again = []ocr.Reading{{Engine: second.Table(), Scale: 1, Upright: true}, {Engine: engine.Table(), Scale: 0.75, Upright: true}}
 	return p, missing
 }
 

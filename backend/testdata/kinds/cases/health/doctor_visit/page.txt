@@ -1,0 +1,9 @@
+date: 2026-11-04
+issuer: Dr. Muster
+looks: clean, scan, photo
+---
+Besuch bei Dr. Muster am 04.11.2026
+Grund war [reason:Knieschmerzen rechts nach dem Laufen].
+Ergebnis: [result:Reizung der Sehne, kein Riss].
+Empfohlen: [treatment:zwei Wochen Laufpause und Dehnen].
+Wieder hin am [next:25.11.2026].
