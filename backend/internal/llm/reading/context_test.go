@@ -1,8 +1,6 @@
 package reading
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -98,16 +96,17 @@ func TestContexts_AskedForEveryValue(t *testing.T) {
 	}
 }
 
-// A module without contexts gets the instruction and the schema from before
-// they existed.
+// A module without contexts is not asked for one, neither in the instruction nor
+// in the schema.
 func TestContexts_ModuleWithoutThem(t *testing.T) {
 	rules := core.ReadRules{Types: core.AllowedTypes("health")}
 	schema, err := json.Marshal(Schema(rules))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sum := sha256.Sum256(append([]byte(Instruction(rules)+"\n"), schema...))
-	if got := hex.EncodeToString(sum[:]); got != "7c98cafb17373475194af709725689e03207cc60eefda8373d0cd9b76580cda0" {
-		t.Errorf("another instruction than before the contexts (SHA-256 %s)", got)
+	for name, text := range map[string]string{"instruction": Instruction(rules), "schema": string(schema)} {
+		if strings.Contains(text, "context") {
+			t.Errorf("%s asks for a context:\n%s", name, text)
+		}
 	}
 }

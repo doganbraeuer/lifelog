@@ -107,9 +107,9 @@ func baseRules(where string) string {
 // texts.
 func fieldRules(rules core.ReadRules, where, how string) string {
 	return `- documentDate: the date on which the document was issued or the report was created, in the format YYYY-MM-DD (e.g. 2026-10-14). Not a person's date of birth. null if no such date is recognizable.
-- issuer: the issuing body (practice, laboratory, clinic or person) as written ` + where + `. null if not recognizable.
+- issuer: who issued it, an organization or a person, as written ` + where + `. null if not recognizable.
 - type: ` + typeRule(rules) + `
-- facts: concrete details ` + where + `, e.g. measurements, lab values, medications, dosages. For each detail name, value and unit.
+- facts: concrete details ` + where + `, e.g. measured values, amounts, results. For each detail name, value and unit.
   - value always as text, exactly as ` + how + `, with decimal comma and comparison signs (e.g. "14,2", "<0,5", "positiv").
   - unit separate from the value (e.g. "g/dl"), null if none is given.
   - reference: the reference range printed for this value, exactly as ` + how + ` (e.g. "12,0 - 16,0", "< 35"), null if none is given. Not as a separate detail.
@@ -157,7 +157,7 @@ func placeRules(kinds []core.Kind, where string) string {
 		}
 	}
 	return rules + `
-  - row: if the same thing is listed several times ` + where + ` (e.g. one line per day), number the lines from 1 and give every detail the number of its line. Leave it out if there is only one.
+  - row: only for details with a field. If the same thing is listed several times ` + where + ` (e.g. one line per day), number the lines from 1 and give every such detail the number of its line. Leave it out if there is only one.
   - date: the date of this detail itself, in the format YYYY-MM-DD, if one stands beside it. Leave it out if only the date of the whole is given. Never inside the name.`
 }
 

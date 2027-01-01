@@ -224,10 +224,15 @@ func TestNewArea(t *testing.T) {
 			`exactly one of these kinds. If none fits with certainty: "other".`,
 			"\n  - log: one or more trips that were made. Its details: route, distance\n  - ticket: a ticket. Its details: distance\n  - other\n",
 			"\n    - route: from where to where\n    - distance: how far it was (usually in km, mi)\n  - row: ",
-			`then name is ""`, "number the lines from 1", "Never inside the name.",
+			`then name is ""`, "only for details with a field", "number the lines from 1", "Never inside the name.",
 		} {
 			if !strings.Contains(a, must) {
 				t.Errorf("%s: instruction does not contain %q:\n%s", name, must, a)
+			}
+		}
+		for _, not := range []string{"laborator", "lab value", "clinic", "practice", "medication", "dosage"} {
+			if strings.Contains(strings.ToLower(a), not) {
+				t.Errorf("%s: instruction says %q, a word of another area", name, not)
 			}
 		}
 		if n := strings.Count(a, "how far it was"); n != 1 {
