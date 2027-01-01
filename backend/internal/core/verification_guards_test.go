@@ -49,6 +49,37 @@ func TestVerify_LostDecimalSign(t *testing.T) {
 	checkColumns(t, SourcePDFText, []string{table}, columnsCase{"Eosinophile", "25", "%", true})
 }
 
+// One reading has a digit that the others lost: the whole number stays open, however
+// many readings show it.
+func TestVerify_LostDigit(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		readings []string
+		value    string
+		unit     string
+		want     bool
+	}{
+		{"the last digit", []string{"IgE 3 U/ml", "IgE 37 U/ml", "IgE 3 U/ml"}, "3", "U/ml", false},
+		{"one of two", []string{"Neutrophile 1 %", "Neutrophile 11 %", "Neutrophile 1 %"}, "1", "%", false},
+		{"the one with both digits", []string{"Neutrophile 1 %", "Neutrophile 11 %", "Neutrophile 1 %"}, "11", "%", false},
+		{"in the middle", []string{"Ferritin 147 µg/l", "Ferritin 147 µg/l", "Ferritin 1487 µg/l"}, "147", "µg/l", false},
+		{"the name misread beside it", []string{"IgE 3 U/ml", "lgF 37 U/ml", "IgE 3 U/ml"}, "3", "U/ml", false},
+		{"the unit written together", []string{"IgE 3 U/ml", "IgE 37U/ml", "IgE 3 U/ml"}, "3", "U/ml", false},
+
+		{"another digit", []string{"IgE 31 U/ml", "IgE 37 U/ml", "IgE 31 U/ml"}, "31", "U/ml", true},
+		{"two digits more", []string{"IgE 3 U/ml", "IgE 371 U/ml", "IgE 3 U/ml"}, "3", "U/ml", true},
+		{"another order", []string{"IgE 31 U/ml", "IgE 713 U/ml", "IgE 31 U/ml"}, "31", "U/ml", true},
+		{"another reading lost the digit", []string{"IgE 37 U/ml", "IgE 3 U/ml", "IgE 37 U/ml"}, "37", "U/ml", true},
+		{"a border read as a 1, with a decimal sign", []string{"Quotient 12,45 %", "Quotient 2,45 %", "Quotient 2,45 %"}, "2,45", "%", true},
+		{"another row of a longer name", []string{"Natrium 141 mmol/l|Natrium im Vollblut 1741 mg/l", "Natriun|Natrium im Vollblut 1741 mg/l"}, "141", "mmol/l", true},
+		{"a number elsewhere in the row", []string{"IgE 31 U/ml", "IgE 31 U/ml 310"}, "31", "U/ml", true},
+	} {
+		if got := factConfirmed(c.value, c.unit, scanned(c.readings...)); got != c.want {
+			t.Errorf("%s: %q, %s %s: confirmed %v", c.name, c.readings, c.value, c.unit, got)
+		}
+	}
+}
+
 // factConfirmed: is the value confirmed for the first word of the page?
 func factConfirmed(value, unit string, r OCRResult) bool {
 	e := Entry{Module: "health", Facts: []Fact{{ID: "f1", Name: r.Words[0].Text, Value: value, Unit: &unit}}}

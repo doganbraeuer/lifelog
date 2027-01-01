@@ -35,6 +35,35 @@ func (d *document) decimalLost(f Fact, by *document, m match) bool {
 	return false
 }
 
+// digitLost: does another reading show, at the place of the number m of reading by, a
+// whole number with one digit more and the others the same ("37" for 3)? The OCR loses
+// a digit more often than it invents one. In a number with a decimal sign the digit
+// more can be the border of the table.
+func (d *document) digitLost(f Fact, by *document, m match) bool {
+	value := normalizeKey(f.Value)
+	if !by.guarded(value, m) {
+		return false
+	}
+	for _, r := range d.readings() {
+		if t, ok := r.numberAt(by, m); ok && oneDigitMore(r.numberResult(t, t, d.factUnits(f)).key, value) {
+			return true
+		}
+	}
+	return false
+}
+
+// oneDigitMore: is number the whole number value with one digit more, anywhere in it?
+func oneDigitMore(number, value string) bool {
+	if !plainInteger.MatchString(number) || len(number) != len(value)+1 {
+		return false
+	}
+	same := 0
+	for same < len(value) && number[same] == value[same] {
+		same++
+	}
+	return number[same+1:] == value[same:]
+}
+
 // numberAt returns the token in d that starts a number and covers the same spot as the
 // number m of reading r, also if one of them has more digits or its unit with it.
 func (d *document) numberAt(r *document, m match) (int, bool) {

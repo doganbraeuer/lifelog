@@ -39,7 +39,7 @@ func (d *document) findInReadings(f Fact, corrected bool) (by *document, all []m
 		by, unitBy, all = d.unitElsewhere(f, corrected)
 	}
 	if len(all) > 0 {
-		if d.readingsDisagree(f, corrected, by, unitBy, all[0]) {
+		if d.readingsDisagree(f, corrected, by, unitBy, all[0]) || d.digitLost(f, by, all[0]) {
 			return d, nil, MissReadings
 		}
 		if d.decimalLost(f, by, all[0]) {
