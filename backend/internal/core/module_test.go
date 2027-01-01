@@ -59,3 +59,77 @@ func TestTypeName_EveryTypeHasAName(t *testing.T) {
 		t.Error("unknown types keep their code")
 	}
 }
+
+// The filter of the timeline: one type or several, only those that are offered.
+func TestParseTypes(t *testing.T) {
+	for _, c := range []struct {
+		value   string
+		want    []string
+		unknown string
+		ok      bool
+	}{
+		{"", nil, "", true},
+		{"lab_report", []string{"lab_report"}, "", true},
+		{"prescription,lab_report", []string{"prescription", "lab_report"}, "", true},
+		{"kochrezept", nil, "kochrezept", false},
+		{"lab_report,kochrezept", nil, "kochrezept", false},
+		{"infusion", nil, "infusion", false}, // in the catalog, but not switched on
+		{"Lab_report", nil, "Lab_report", false},
+		{"lab_report, prescription", nil, " prescription", false},
+		{"lab_report,", nil, "", false},
+		{",", nil, "", false},
+	} {
+		types, unknown, ok := ParseTypes("health", c.value)
+		if !slices.Equal(types, c.want) || unknown != c.unknown || ok != c.ok {
+			t.Errorf("%q: %q, %q, %v; want %q, %q, %v", c.value, types, unknown, ok, c.want, c.unknown, c.ok)
+		}
+	}
+}
+
+func TestOfTypes(t *testing.T) {
+	entries := func() []EntrySummary {
+		return []EntrySummary{
+			{ID: "a", Type: "lab_report", Status: EntryReady},
+			{ID: "b", Type: "prescription"}, // stored before the status existed
+			{ID: "c", Status: EntryProcessing},
+			{ID: "d", Type: "lab_report", Status: EntryProcessing}, // is read again
+			{ID: "e", Status: EntryFailed},
+			{ID: "f", Type: "infusion", Status: EntryReady}, // its kind was switched off
+		}
+	}
+	for _, c := range []struct {
+		types []string
+		want  string
+	}{
+		{nil, "abcdef"},
+		{[]string{"lab_report"}, "a"},
+		{[]string{"lab_report", "prescription"}, "ab"},
+		{[]string{"other"}, ""},
+	} {
+		got := ""
+		for _, e := range OfTypes(entries(), c.types) {
+			got += e.ID
+		}
+		if got != c.want {
+			t.Errorf("%q: %q, want %q", c.types, got, c.want)
+		}
+	}
+}
+
+// What a person can choose: every context with a name, and a copy of it.
+func TestContexts(t *testing.T) {
+	var ids []string
+	for _, c := range Contexts("health") {
+		ids = append(ids, c.ID)
+		c.Name["de"] = "broken"
+	}
+	if want := []string{"blood", "urine", "other"}; !slices.Equal(ids, want) {
+		t.Errorf("contexts %q, want %q", ids, want)
+	}
+	if name := Contexts("health")[0].Name["de"]; name != "Blut" {
+		t.Errorf("name %q: the catalog was changed through the returned list", name)
+	}
+	if got := Contexts("sport"); len(got) != 0 {
+		t.Errorf("contexts of an unknown module: %v", got)
+	}
+}

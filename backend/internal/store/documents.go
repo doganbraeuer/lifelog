@@ -123,6 +123,9 @@ type factDoc struct {
 	Flag      *string `bson:"flag,omitempty"`
 	Reference *string `bson:"reference,omitempty"`
 	Context   string  `bson:"context,omitempty"`
+	Field     string  `bson:"field,omitempty"`
+	Row       int     `bson:"row,omitempty"`
+	Date      *string `bson:"date,omitempty"`
 }
 
 type fileDoc struct {

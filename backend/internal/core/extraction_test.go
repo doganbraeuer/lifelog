@@ -280,3 +280,84 @@ func showPtr(s *string) string {
 	}
 	return *s
 }
+
+// Field, row and own date: what does not fit is left out, and the value always
+// stays. The letter has the fields reason, result, treatment and next.
+func TestCheckExtraction_FieldRowDate(t *testing.T) {
+	type got struct {
+		name, field string
+		row         int
+		date        string // "" for none
+	}
+	for _, c := range []struct {
+		name    string
+		fact    ExtractedFact
+		want    got
+		missing []string
+	}{
+		{"everything given", ExtractedFact{Name: "Kontrolle", Value: "in 3 Monaten", Field: "next", Row: 2, Date: ptr("2026-03-09")},
+			got{"Kontrolle", "next", 2, "2026-03-09"}, nil},
+		{"nothing given", ExtractedFact{Name: "Puls", Value: "68"}, got{"Puls", "", 0, ""}, nil},
+		{"spaces at the edges", ExtractedFact{Name: "Kontrolle", Value: "x", Field: " next ", Date: ptr(" 2026-03-09 ")},
+			got{"Kontrolle", "next", 0, "2026-03-09"}, nil},
+
+		{"field of another kind", ExtractedFact{Name: "Menge", Value: "500", Field: "amount"}, got{"Menge", "", 0, ""}, nil},
+		{"field in another case", ExtractedFact{Name: "Kontrolle", Value: "x", Field: "Next"}, got{"Kontrolle", "", 0, ""}, nil},
+		{"field that is the name", ExtractedFact{Name: "Kontrolle", Value: "x", Field: "Nächster Termin"}, got{"Kontrolle", "", 0, ""}, nil},
+
+		{"no name, known field", ExtractedFact{Name: " ", Value: "in 3 Monaten", Field: "next"}, got{"Nächster Termin", "next", 0, ""}, nil},
+		{"no name and no value, known field", ExtractedFact{Field: "next"}, got{"Nächster Termin", "next", 0, ""}, []string{"facts[0].value"}},
+
+		{"row 0", ExtractedFact{Name: "Puls", Value: "68", Row: 0}, got{"Puls", "", 0, ""}, nil},
+		{"row below 0", ExtractedFact{Name: "Puls", Value: "68", Row: -1}, got{"Puls", "", 0, ""}, nil},
+		{"first row", ExtractedFact{Name: "Puls", Value: "68", Row: 1}, got{"Puls", "", 1, ""}, nil},
+
+		{"empty date", ExtractedFact{Name: "Puls", Value: "68", Date: ptr(" ")}, got{"Puls", "", 0, ""}, nil},
+		{"no such day", ExtractedFact{Name: "Puls", Value: "68", Date: ptr("2026-02-30")}, got{"Puls", "", 0, ""}, []string{"facts[0].date"}},
+		{"date as printed", ExtractedFact{Name: "Puls", Value: "68", Date: ptr("09.03.2026")}, got{"Puls", "", 0, ""}, []string{"facts[0].date"}},
+		{"only a month", ExtractedFact{Name: "Puls", Value: "68", Date: ptr("2026-03")}, got{"Puls", "", 0, ""}, []string{"facts[0].date"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			x := valid()
+			x.Type, x.Facts = "doctor_letter", []ExtractedFact{c.fact}
+			e, missing, err := CheckExtraction(x, "health")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(missing, c.missing) {
+				t.Errorf("missing %q, want %q", missing, c.missing)
+			}
+			if len(e.Facts) != 1 {
+				t.Fatalf("facts %+v, want the value kept", e.Facts)
+			}
+			f := e.Facts[0]
+			date := ""
+			if f.Date != nil {
+				date = *f.Date
+			}
+			if g := (got{f.Name, f.Field, f.Row, date}); g != c.want || f.Value != strings.TrimSpace(c.fact.Value) {
+				t.Errorf("got %+v with value %q, want %+v", g, f.Value, c.want)
+			}
+		})
+	}
+}
+
+// Without a name a field that the kind does not have helps nobody: the value is
+// dropped as before, and its date is not reported on top.
+func TestCheckExtraction_NoNameAndNoField(t *testing.T) {
+	x := valid()
+	x.Facts = []ExtractedFact{
+		{Value: "500", Field: "amount", Date: ptr("gestern")}, // a lab report has no fields
+		{Name: "CRP", Value: "<0,5"},
+	}
+	e, missing, err := CheckExtraction(x, "health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(e.Facts) != 1 || e.Facts[0].ID != "f1" || e.Facts[0].Name != "CRP" {
+		t.Errorf("facts %+v, want only CRP as f1", e.Facts)
+	}
+	if want := []string{"facts[0].name"}; !slices.Equal(missing, want) {
+		t.Errorf("missing %q, want %q", missing, want)
+	}
+}

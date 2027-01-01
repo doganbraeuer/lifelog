@@ -211,6 +211,10 @@ func TestList_InvalidParameters(t *testing.T) {
 		{"?module=Health", "module", "Health"},
 		{"?status=processing", "status", "processing"},
 		{"?status=ALL", "status", "ALL"},
+		{"?type=kochrezept", "type", "kochrezept"},
+		{"?type=infusion", "type", "infusion"}, // in the catalog, but not switched on
+		{"?type=lab_report,kochrezept", "type", "kochrezept"},
+		{"?type=lab_report,", "type", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.query, func(t *testing.T) {

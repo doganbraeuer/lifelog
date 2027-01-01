@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -66,6 +67,29 @@ func TestNewArea(t *testing.T) {
 	// "Ziel" is a reference label of the module: what follows is no result.
 	if aim := (Fact{Name: "Pace", Value: "5:30", Unit: ptr("min/km")}); moduleConfirms("running", "Pace Ziel 5:30 /km", aim) || !moduleConfirms("running", "Pace 5:30 /km", aim) {
 		t.Error("the aim of the day counts as the result, or the result does not")
+	}
+
+	// Two runs on one page: every value keeps its field, its row and its day.
+	page := Extraction{Readable: true, Type: "log", FullText: "03.11.2026 Seerunde 8,2 km\n05.11.2026 Seerunde 8,4 km",
+		Facts: []ExtractedFact{
+			{Value: "Seerunde", Field: "route", Row: 1, Date: ptr("2026-11-03")},
+			{Value: "8,2", Unit: ptr("km"), Field: "distance", Row: 1, Date: ptr("2026-11-03")},
+			{Value: "Seerunde", Field: "route", Row: 2, Date: ptr("2026-11-05")},
+			{Value: "8,4", Unit: ptr("km"), Field: "distance", Row: 2, Date: ptr("2026-11-05")},
+		}}
+	e, missing, err := CheckExtraction(page, "running")
+	if err != nil || len(missing) > 0 {
+		t.Fatal(err, missing)
+	}
+	var read []string
+	for _, f := range e.Facts {
+		read = append(read, fmt.Sprintf("%s %s=%s %d %s", f.Name, f.Field, f.Value, f.Row, *f.Date))
+	}
+	if want := []string{
+		"Strecke route=Seerunde 1 2026-11-03", "Distanz distance=8,2 1 2026-11-03",
+		"Strecke route=Seerunde 2 2026-11-05", "Distanz distance=8,4 2 2026-11-05",
+	}; !slices.Equal(read, want) {
+		t.Errorf("facts %q, want %q", read, want)
 	}
 }
 

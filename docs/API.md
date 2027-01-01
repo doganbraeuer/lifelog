@@ -1,6 +1,6 @@
 # Lifelog REST API (prototype)
 
-Status: 2026-12-30 · Version `v1`
+Status: 2027-01-01 · Version `v1`
 (Changes: see [section 5](#5-changes))
 
 This document defines the interface between the Flutter app (`app/`) and the
@@ -14,8 +14,8 @@ suggestions on entries
 ([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29). The
 proposal of 2026-12-26 are the kinds of entries and their fields
 ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26) and its
-[check](#values-with-a-field-proposal-2026-12-26), 3.2, 3.5, 3.30, 3.32,
-[3.33](#333-kinds-and-their-fields-proposal-2026-12-26)).
+[check](#values-with-a-field-proposal-2026-12-26), 3.5, 3.30, 3.32); what of
+it is built says the note in section 2.
 
 The larger parts that came after the first version:
 
@@ -198,8 +198,7 @@ What the language controls:
 - the language of the answer to a question and of the fixed sentence for
   "nothing found" ([3.6](#36-ask-a-question)),
 - the language hint for the transcription ([3.9](#39-transcribe-a-recording)),
-- (proposal, 2026-12-26) the names in
-  [3.33](#333-kinds-and-their-fields-proposal-2026-12-26).
+- the names in [3.33](#333-kinds-and-their-fields) (since 2027-01-01).
 
 What it does not control: `message` in errors (see
 [error format](#error-format)), the codes (error codes, reason codes,
@@ -455,15 +454,15 @@ return an entry:
 | Field | Type | Note |
 |---|---|---|
 | `id` | String | Stable ID within the entry (`f1`, `f2`, …). Assigned by the backend on upload, without gaps even if it drops incomplete facts (see 3.1). Facts are corrected via this ID. |
-| `name` | String | Label, e.g. `"Hämoglobin"`. Since 2026-12-26 it also says what the value refers to if that is not blood: `"Kreatinin (Urin)"`, `"Kreatinin (anderes Material)"`. The vision LLM takes this from the document (title, heading, column or row), and the backend puts the label behind the name, always in German. `"(anderes Material)"` only if the document names such a material, e.g. stool, saliva or a swab. No label: a blood value, a document that does not say it, and a name that says it itself (`"Kreatinin im Harn"`). (Proposal, 2026-12-26: a value of a field for which the document prints no name has the German name of the field, `"Menge"`, see [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26), rule 4.) |
+| `name` | String | Label, e.g. `"Hämoglobin"`. Since 2026-12-26 it also says what the value refers to if that is not blood: `"Kreatinin (Urin)"`, `"Kreatinin (anderes Material)"`. The vision LLM takes this from the document (title, heading, column or row), and the backend puts the label behind the name, always in German. `"(anderes Material)"` only if the document names such a material, e.g. stool, saliva or a swab. No label: a blood value, a document that does not say it, and a name that says it itself (`"Kreatinin im Harn"`). Since 2027-01-01 a value of a field for which the document prints no name has the German name of the field, `"Menge"`, see [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26), rule 4. |
 | `value` | String | Always a string, exactly as on the document (`"14,2"`, `"<0,5"`, `"positiv"`). Nothing is lost by converting to numbers. Since 2026-12-25 it can be `""`: the model named the fact but read no value for it. The app then shows „nicht erkannt“; the user can enter the value ([3.5](#35-correct-recognized-values)). |
 | `unit` | String, optional | Missing if the document names no unit |
 | `flag` | String, optional | The lab's own mark next to the value for "outside the reference range", exactly as printed (`"H"`, `"L"`, `"+"`, `"*"`, `"↑"`; at most 3 characters). Missing if none is printed. Never computed by the backend or the model (no assessment of values). Since 2026-12-03 (plan of 30.11., point H). The app shows it in the values over time ([3.32](#332-values-over-time)): „Vom Labor markiert: H“. Still open: showing it in the entry, as „vom Labor als außerhalb des Referenzbereichs markiert“ with the fixed sentence „Besprich markierte Werte mit deiner Ärztin oder deinem Arzt.“ |
 | `reference` | String, optional | Reference range as printed (`"12,0 - 16,0"`, `"< 35"`). Missing if none is printed. |
-| `field` | String, optional | (proposal, 2026-12-26) ID of a field of the entry's kind, e.g. `amount`, see [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26). Missing: the value belongs to no field. It is kept and shown as today. |
-| `row` | Number, optional | (proposal, 2026-12-26) From 1. Values with the same `row` belong together, e.g. one infusion of a card or one medicine of a plan. Missing if the document has only one. |
-| `date` | String, optional | (proposal, 2026-12-26) `YYYY-MM-DD`, only if the document gives this value a date of its own. Missing: `documentDate` counts. |
-| `context` | String, optional | (proposal, 2026-12-26) What a laboratory value refers to: `blood`, `urine` or `other`. Missing: the document does not say, or it is no laboratory value. The backend stores the answer since 2026-12-26, but does not return it yet. |
+| `field` | String, optional | Since 2027-01-01. ID of a field of the entry's kind, e.g. `amount`, see [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26). Missing: the value belongs to no field. It is kept and shown as today. |
+| `row` | Number, optional | Since 2027-01-01. From 1. Values with the same `row` belong together, e.g. one infusion of a card or one medicine of a plan. Missing if the document has only one. |
+| `date` | String, optional | Since 2027-01-01. `YYYY-MM-DD`, only if the document gives this value a date of its own. Missing: `documentDate` counts. |
+| `context` | String, optional | Since 2027-01-01, for values read since 2026-12-26. What a laboratory value refers to: `blood`, `urine` or `other`. Missing: the document does not say, or it is no laboratory value. |
 
 **`file`**
 
@@ -1084,12 +1083,19 @@ or a quote.
 
 ### Kinds, rows and own dates (proposal, 2026-12-26)
 
-> **Proposal of 2026-12-26 (Dylan), extended on 2026-12-30. Nothing of it is
-> implemented.** With the merge of pull request #103 it is agreed between
-> Dylan and Dogan, with the answers in
+> **Proposal of 2026-12-26 (Dylan), extended on 2026-12-30, built in parts.**
+> With the merge of pull request #103 it is agreed between Dylan and Dogan,
+> with the answers in
 > [section 4](#answers-on-kinds-and-fields-proposed-on-2026-12-30-agreed-with-the-merge).
 > The marks "(proposal, 2026-12-26)" stay: the pull request that builds a
 > part takes its mark away.
+>
+> Built since 2027-01-01: the backend checks, stores and returns `field`,
+> `row`, `date` and `context` of a value, `GET /kinds`
+> ([3.33](#333-kinds-and-their-fields)) and the filter by `type`
+> ([3.2](#32-list-entries-for-the-timeline)). Not yet: the models are not asked
+> for a field, a row or a date, so no entry has one, and the six new kinds are
+> switched off.
 
 `type` becomes the **kind** of an entry. It says which details to look for:
 its **fields**. The vision LLM (for a text import the language model)
@@ -1109,12 +1115,12 @@ chooses exactly one kind, and the user can correct it.
 | `other` | Sonstiges / Other | none |
 
 The names, units and types of the fields are in
-[3.33](#333-kinds-and-their-fields-proposal-2026-12-26). The same ID means
+[3.33](#333-kinds-and-their-fields). The same ID means
 the same thing in every kind.
 
 **The kinds come one by one.** The server offers a kind only when it is
 switched on; the four types of today are on from the start.
-[`GET /kinds`](#333-kinds-and-their-fields-proposal-2026-12-26) lists only
+[`GET /kinds`](#333-kinds-and-their-fields) lists only
 the kinds that are on, the model chooses only among them, and `type` takes
 only them: any other one is `unknown_value` in [3.5](#35-correct-recognized-values)
 and `INVALID_PARAMETER` in [3.2](#32-list-entries-for-the-timeline). An entry
@@ -1159,7 +1165,7 @@ Rules:
    no name for a value of a field, and for a value that a person added to a
    field, `name` is the German name of the field, whatever the language of
    the request. For a value with a `field` the app shows the name from
-   [3.33](#333-kinds-and-their-fields-proposal-2026-12-26), otherwise `name`.
+   [3.33](#333-kinds-and-their-fields), otherwise `name`.
 5. A field of the type `date` keeps the words of the document in `value`
    („in drei Monaten“, „10/2036“, „19.11.2026“). Nothing is computed from
    them.
@@ -1448,7 +1454,7 @@ Since 2026-12-03 the short form also carries `status`,
 | `POST` | `/api/v1/entries/{id}/retry` | (since 2026-12-03) Read a failed entry again; (proposal, 2026-12-26) also a ready one |
 | `PUT` | `/api/v1/entries/{id}/review` | (since 2026-12-03) Mark an entry as checked by the user |
 | `GET` | `/api/v1/series` | (since 2026-12-10) Lab values over time, grouped into series |
-| `GET` | `/api/v1/kinds` | (proposal, 2026-12-26) The kinds of entries of a module, with their fields |
+| `GET` | `/api/v1/kinds` | (since 2027-01-01) The kinds of entries of a module, with their fields |
 
 ### 3.1 Upload and extract a file or text
 
@@ -1852,7 +1858,7 @@ GET /api/v1/entries?module=health&sort=documentDate&order=desc
 | `sort` | `documentDate`, `importedAt` | `documentDate` |
 | `order` | `desc`, `asc` | `desc` |
 | `status` | (since 2026-12-03) `ready`, `all` | `ready` |
-| `type` | (proposal, 2026-12-26) one kind, or several with commas between them (`infusion,lab_report`) | all |
+| `type` | (since 2027-01-01) one kind, or several with commas between them (`infusion,lab_report`) | all |
 
 All parameters are optional. The list only contains the user's own entries
 of the chosen module, never those of other users (see
@@ -1920,12 +1926,12 @@ of `sort` and `order`, the newest first by `importedAt` (with the same
 `importedAt`, the larger `id` first): they have no date yet, and a failed
 entry needs the user. `count` counts all entries in the list.
 
-(Proposal, 2026-12-26: with `type`, the list only contains entries of these
+With `type` (since 2027-01-01), the list only contains entries of these
 [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26). An entry that is not
 read yet has no type, so it is left out as soon as `type` is given, also
 with `status=all`. An unknown kind, or one that is not switched on, is
-`400 INVALID_PARAMETER` with `details.parameter` `type` and `details.value`.
-The short form does not change.)
+`400 INVALID_PARAMETER` with `details.parameter` `type` and `details.value`,
+the first kind of the list that is not allowed. The short form does not change.
 
 **Errors**
 
@@ -4702,7 +4708,7 @@ Not implemented. Until then everything above holds. With the
   and of one day, in the order of the document. For values without one, the
   rule above stays: two in the same series are both left out.
 - A fact with a `field` is a point only if the field has `"chart": true`
-  ([3.33](#333-kinds-and-their-fields-proposal-2026-12-26)). A fact without
+  ([3.33](#333-kinds-and-their-fields)). A fact without
   one counts as above, so never in a prescription. The fields of a
   prescription are not drawn, so its doses stay out of the charts.
 - An `amount` belongs to the `preparation` in its row, and the series has
@@ -4717,7 +4723,7 @@ Not implemented. Until then everything above holds. With the
   mg/dl …) and would make several.
 - If a value with a `field` has no `unit`, and the field has exactly one
   usual unit (`units` in
-  [3.33](#333-kinds-and-their-fields-proposal-2026-12-26)), the value counts
+  [3.33](#333-kinds-and-their-fields)), the value counts
   with this unit: a dictated „Puls 68“ is in the series in /min. The `unit`
   of the point is then this unit; the fact in the entry stays without one.
 - Only here, „zu“ between the two numbers of a `blood_pressure` counts as a
@@ -4730,10 +4736,11 @@ A complete answer for a user whose only entry is
 has one series, „Ferromust“ in g with a value converted from mg. The second
 preparation has only one value, so it has no series.
 
-### 3.33 Kinds and their fields (proposal, 2026-12-26)
+### 3.33 Kinds and their fields
 
-> **Proposal of 2026-12-26 (Dylan), to be agreed with Dogan. Not
-> implemented:** today this path is `404 NOT_FOUND`.
+> **Implemented since 2027-01-01** (proposal of 2026-12-26). Switched on are
+> the four kinds from before. A backend from before answers
+> `404 NOT_FOUND`.
 
 ```http
 GET /api/v1/kinds?module=health
@@ -4927,7 +4934,7 @@ Planned behaviour:
   Adding a value, and removing one that a person added, is proposed since
   2026-12-26 ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)).
   Still open: removing a recognized value.
-- **Filter by `type`** in the timeline. Proposed since 2026-12-26
+- **Filter by `type`** in the timeline: done on 2027-01-01
   ([3.2](#32-list-entries-for-the-timeline)).
 - **Further modules** (nutrition, recipes, sport): upload, list and question
   already accept `module` (see [modules](#modules)). A `type` only ever
@@ -5197,7 +5204,7 @@ unless marked as decided.
 
 The proposal of 2026-12-26
 ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26), 3.2, 3.5, 3.32,
-[3.33](#333-kinds-and-their-fields-proposal-2026-12-26)) had ten open
+[3.33](#333-kinds-and-their-fields)) had ten open
 questions. These are the answers; with the merge of pull request #103 they
 are agreed.
 
@@ -5219,7 +5226,7 @@ are agreed.
    row ([verification](#values-with-a-field-proposal-2026-12-26)). Lab reports
    stay as strict as today.
 8. **`context` outside lab reports:** one list per module, next to `kinds`
-   ([3.33](#333-kinds-and-their-fields-proposal-2026-12-26)).
+   ([3.33](#333-kinds-and-their-fields)).
 9. **The same addition twice** is stored once
    ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)).
 10. **What adding could not do:** a value the document names itself, e.g. a
@@ -5236,6 +5243,21 @@ Still open:
 ---
 
 ## 5. Changes
+
+### 2027-01-01: Kinds in the API, the place of a value, filter by kind (Dogan)
+
+The first part of the [proposal of 2026-12-26](#kinds-rows-and-own-dates-proposal-2026-12-26).
+Additive: an entry from before looks as it did, except for `context`, and
+nothing is migrated.
+
+1. **New endpoint** `GET /kinds` ([3.33](#333-kinds-and-their-fields)).
+2. **Facts** ([section 2](#2-data-model-entry)): `field`, `row`, `date` and
+   `context`, each missing if there is nothing to say. What a model answers is
+   checked: a field the kind does not have, a row below 1 and a date that is no
+   valid day are left out, and the value stays. Until the models are asked for
+   them, only `context` occurs.
+3. **List** ([3.2](#32-list-entries-for-the-timeline)): filter by `type`, one
+   kind or several.
 
 ### 2026-12-30: Several readings of a scan
 
@@ -5300,7 +5322,7 @@ entries and an app from before keep working, nothing is migrated.
    its values gets into a chart
    ([measurement](ocr/2026-12-26-kinds.md)).
 3. **New endpoint** `GET /kinds`
-   ([3.33](#333-kinds-and-their-fields-proposal-2026-12-26)): the kinds with
+   ([3.33](#333-kinds-and-their-fields)): the kinds with
    an icon key and their fields, for the app. `contexts` belongs to the
    module.
 4. **Correct** ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)):

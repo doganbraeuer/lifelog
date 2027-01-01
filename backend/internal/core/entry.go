@@ -107,9 +107,28 @@ type Fact struct {
 	// nil if none.
 	Reference *string
 	// Context: what the value refers to, an ID from ReadRules.Contexts; "" if
-	// the model was not asked or gave no answer of the list. Internal, not part
-	// of the API: there the label behind the name shows it (inContext).
+	// the model was not asked or gave no answer of the list. The label behind
+	// the name shows it too (inContext).
 	Context string
+	// Field: which detail of its kind the value is (Kind.Fields), "" if none.
+	// It stays when the user corrects the type to a kind without this field, so
+	// it is a field again when the type is set back.
+	Field string
+	// Row: values with the same number belong together in the document (one
+	// infusion of a card), from 1; 0 if the document has only one of them.
+	Row int
+	// Date: the own date of the value, "YYYY-MM-DD"; nil if it has none, then
+	// the document date counts.
+	Date *string
+}
+
+// SaidContext is Context without the answer that there is none: for a reader it
+// says the same as no answer.
+func (f Fact) SaidContext() string {
+	if f.Context == contextNone {
+		return ""
+	}
+	return f.Context
 }
 
 // File refers to the stored original file.

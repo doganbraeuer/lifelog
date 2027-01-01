@@ -192,14 +192,29 @@ func TestLocationToJSON_TextRange(t *testing.T) {
 	}
 }
 
-// What a value refers to is in its name; the stored ID is internal.
-func TestEntry_ContextIsNotInTheAPI(t *testing.T) {
-	s := storeWithEntry()
-	e := s.entries[testID]
-	e.Facts = []core.Fact{{ID: "f1", Name: "Kreatinin (Urin)", Value: "98", Context: "urine"}}
-	s.entries[testID] = e
-	body := get(t, s, "/api/v1/entries/"+testID).Body.String()
-	if !strings.Contains(body, `"facts":[{"id":"f1","name":"Kreatinin (Urin)","value":"98"}]`) {
-		t.Errorf("facts with another field than id, name and value: %s", body)
+// Field, row, own date and context of a value are there if there is something to
+// say. A value from before has none of them and looks as it did.
+func TestEntry_FieldRowDateContext(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		fact core.Fact
+		want string
+	}{
+		{"from before", core.Fact{}, ``},
+		{"everything", core.Fact{Field: "amount", Row: 2, Date: ptr("2026-03-09"), Context: "urine"},
+			`,"field":"amount","row":2,"date":"2026-03-09","context":"urine"`},
+		{"the model said that there is no context", core.Fact{Context: "none"}, ``},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := storeWithEntry()
+			e := s.entries[testID]
+			c.fact.ID, c.fact.Name, c.fact.Value = "f1", "Menge", "98"
+			e.Facts = []core.Fact{c.fact}
+			s.entries[testID] = e
+			body := get(t, s, "/api/v1/entries/"+testID).Body.String()
+			if want := `"facts":[{"id":"f1","name":"Menge","value":"98"` + c.want + `}]`; !strings.Contains(body, want) {
+				t.Errorf("response misses %s: %s", want, body)
+			}
+		})
 	}
 }

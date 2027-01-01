@@ -587,3 +587,39 @@ func TestUpload_SynchronousEntryIsReady(t *testing.T) {
 		t.Errorf("stored status %q, want ready", s.store.entries[0].Status)
 	}
 }
+
+// What a reading model says about the place of a value reaches the stored entry.
+// A date that is no day costs only the date; the log names the field of the
+// answer, never the value.
+func TestUpload_FieldRowAndDateAreStored(t *testing.T) {
+	var log bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	day, noDay := "2026-03-09", "GEHEIMER-TAG-42"
+	x := extraction()
+	x.Type = "doctor_letter"
+	x.Facts = []core.ExtractedFact{
+		{Value: "Kontrolle beim Hausarzt", Field: "next", Row: 1, Date: &day},
+		{Value: "Ruhe", Field: "treatment", Row: 2, Date: &noDay},
+	}
+	s := newSetup()
+	s.uploader.reader = &fake.Reader{Extraction: x}
+	if _, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf)}); err != nil {
+		t.Fatal(err)
+	}
+	facts := s.store.entries[0].Facts
+	if len(facts) != 2 {
+		t.Fatalf("facts %+v", facts)
+	}
+	if f := facts[0]; f.Name != "Nächster Termin" || f.Field != "next" || f.Row != 1 || f.Date == nil || *f.Date != day {
+		t.Errorf("first value %+v", f)
+	}
+	if f := facts[1]; f.Name != "Behandlung" || f.Field != "treatment" || f.Row != 2 || f.Date != nil || f.Value != "Ruhe" {
+		t.Errorf("second value %+v", f)
+	}
+	if !strings.Contains(log.String(), "facts[1].date") || strings.Contains(log.String(), noDay) {
+		t.Errorf("log: %s", log.String())
+	}
+}

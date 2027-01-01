@@ -155,6 +155,13 @@ type factJSON struct {
 	// Flag and Reference as printed by the lab; missing if none (API.md).
 	Flag      *string `json:"flag,omitempty"`
 	Reference *string `json:"reference,omitempty"`
+	// Field, Row, Date and Context are missing if there is nothing to say: the
+	// value is no field of the kind, the document has only one row, the document
+	// date counts, or nobody says what the value refers to.
+	Field   string  `json:"field,omitempty"`
+	Row     int     `json:"row,omitempty"`
+	Date    *string `json:"date,omitempty"`
+	Context string  `json:"context,omitempty"`
 }
 
 type fileJSON struct {
@@ -175,7 +182,8 @@ type correctionJSON struct {
 func entryToJSON(e core.Entry) entryJSON {
 	facts := make([]factJSON, 0, len(e.Facts)) // never nil
 	for _, f := range e.Facts {
-		facts = append(facts, factJSON{ID: f.ID, Name: f.Name, Value: f.Value, Unit: f.Unit, Flag: f.Flag, Reference: f.Reference})
+		facts = append(facts, factJSON{ID: f.ID, Name: f.Name, Value: f.Value, Unit: f.Unit, Flag: f.Flag, Reference: f.Reference,
+			Field: f.Field, Row: f.Row, Date: f.Date, Context: f.SaidContext()})
 	}
 	corrections := make([]correctionJSON, 0, len(e.Corrections)) // never nil
 	for _, c := range e.Corrections {

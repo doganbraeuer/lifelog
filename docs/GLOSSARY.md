@@ -100,7 +100,7 @@ Base path stays `/api/v1`.
 | – | `POST /entries/{id}/routine-suggestions/{suggestionId}/confirm`, `DELETE /entries/{id}/routine-suggestions/{suggestionId}` (proposed, stage 2) |
 | – | `POST /entries/{id}/retry`, `PUT /entries/{id}/review` (since 2026-12-03) |
 | – | `GET /series` (since 2026-12-10, see "Values over time") |
-| – | `GET /kinds` (proposed, 2026-12-26, see "Kinds and their fields") |
+| – | `GET /kinds` (since 2027-01-01, see "Kinds and their fields") |
 
 ### Upload (multipart form fields)
 
@@ -121,7 +121,7 @@ The stored file name for a text import stays `text.txt`.
 | `sortierung=dokumentdatum` / `importdatum` | `sort=documentDate` / `importedAt` |
 | `richtung=absteigend` / `aufsteigend` | `order=desc` / `asc` |
 | – | `status=ready` / `all` (since 2026-12-03) |
-| – | `type=<kind>,<kind>` (proposed, 2026-12-26) |
+| – | `type=<kind>,<kind>` (since 2027-01-01) |
 
 ### Entry JSON
 
@@ -145,7 +145,7 @@ The stored file name for a text import stays `text.txt`.
 | – | `routineSuggestions` (proposed, stage 2, 2026-11-23, see "Routines") |
 | – | `status`: `processing`, `ready`, `failed`; `error` (`code`, `message`); `needsReview`; `reviewedAt` (since 2026-12-03; full entry and short form) |
 | – | `fileName` in the short form (since 2026-12-03; same value as `file.fileName`) |
-| – | `facts[].field`, `row`, `date`, `context` (proposed, 2026-12-26, see "Kinds and their fields") |
+| – | `facts[].field`, `row`, `date`, `context` (since 2027-01-01, see "Kinds and their fields") |
 
 List response: `eintraege` → `entries`, `anzahl` → `count`.
 
@@ -301,9 +301,10 @@ Display names come from the app's ARB files; German and English are in
 
 ### Kinds and their fields (proposed, 2026-12-26)
 
-docs/API.md, section 2 "Kinds, rows and own dates" and 3.33. Not built. The
-app would get these names from `GET /kinds`, not from its ARB files. The
-answer has only the kinds that are switched on.
+docs/API.md, section 2 "Kinds, rows and own dates" and 3.33. Built
+since 2027-01-01: `GET /kinds`, the filter and the keys of a fact; the rest is
+proposed. The app gets these names from `GET /kinds`, not from its ARB files.
+The answer has only the kinds that are switched on.
 
 | German | English | Code | Note |
 |---|---|---|---|
@@ -621,7 +622,8 @@ Tight places: tab labels about 10 characters, the large button
 | – | field `timeZone` on `users` (since 2026-11-23; missing = `Europe/Vienna`) |
 | – | fields `status`, `error`, `reviewedAt` on `entries` (since 2026-12-03; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 7 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
 | – | field `revision` on `entries` (internal only, since 2026-12-17; `core.Entry.Revision`): raised by every write of the values or the verification (`SaveCorrection`, `SaveCheck`, `CompleteEntry`); a correction and `cmd/ocrcheck -write` store only if the entry still has the revision they read; missing = 0, no migration (API.md 4, concurrent corrections) |
-| – | field `facts.context` on `entries` (internal only, since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other` (only if the document names such a material, `core.Context.Named`), `none`; missing = no answer, also in every entry from before; no migration. The API shows only the label behind the `name` (API.md 2, `facts`) |
+| – | field `facts.context` on `entries` (since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other` (only if the document names such a material, `core.Context.Named`), `none`; missing = no answer, also in every entry from before; no migration. The API returns it since 2027-01-01, `none` like no answer (`core.Fact.SaidContext`) |
+| – | fields `facts.field`, `facts.row`, `facts.date` on `entries` (since 2027-01-01; `core.Fact`): the same as in the API; missing = none, also in every entry from before; no migration |
 
 ## Environment variables
 
