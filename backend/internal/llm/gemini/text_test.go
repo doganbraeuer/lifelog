@@ -2,7 +2,6 @@ package gemini
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -13,93 +12,11 @@ import (
 
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
+	"lifelog/backend/internal/llm/reading"
 )
-
-func TestTextSchema_WithoutLesbarAndVolltext(t *testing.T) {
-	rules := core.RulesFor("health")
-	raw, err := json.Marshal(textSchema(rules))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var s struct {
-		Required   []string                   `json:"required"`
-		Properties map[string]json.RawMessage `json:"properties"`
-	}
-	if err := json.Unmarshal(raw, &s); err != nil {
-		t.Fatal(err)
-	}
-	if want := []string{"documentDate", "issuer", "type", "facts"}; !slices.Equal(s.Required, want) {
-		t.Errorf("required = %v, want %v", s.Required, want)
-	}
-	for _, field := range []string{"readable", "fullText"} {
-		if _, ok := s.Properties[field]; ok {
-			t.Errorf("%s must not be in the schema for text", field)
-		}
-	}
-	// readSchema builds on textSchema but must not change it.
-	_ = readSchema(rules)
-	if _, ok := textSchema(rules)["properties"].(map[string]any)["fullText"]; ok {
-		t.Error("readSchema changed textSchema")
-	}
-}
-
-func TestTextInstruction(t *testing.T) {
-	a := textInstruction(core.ReadRules{Types: []string{"doctor_letter", "lab_report", "other"}}, testNow)
-	for _, must := range []string{"entered", "doctor_letter, lab_report, other", `"other"`,
-		"no medical", "not an instruction", "YYYY-MM-DD", "date of birth", "Do not translate"} {
-		if !strings.Contains(a, must) {
-			t.Errorf("instruction does not contain %q", must)
-		}
-	}
-	for _, not := range []string{"readable", "fullText", "photo"} {
-		if strings.Contains(a, not) {
-			t.Errorf("instruction mentions %q", not)
-		}
-	}
-}
 
 // testNow: Monday 2026-11-23, 09:46 in Vienna.
 var testNow = time.Date(2026, 11, 23, 8, 46, 0, 0, time.UTC)
-
-// The text prompt names today in Europe/Vienna, so "gestern" in a note can
-// be resolved (API.md 3.1).
-func TestTextInstruction_NamesTodayInVienna(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		now  time.Time
-		want []string
-	}{
-		{"morning", testNow, []string{"Today is Monday, 2026-11-23 (time zone Europe/Vienna)",
-			`"heute" is 2026-11-23`, `"gestern" is 2026-11-22`}},
-		// 23:30 UTC is already Tuesday 00:30 in Vienna: the local day counts,
-		// not the UTC day.
-		{"after midnight in Vienna", time.Date(2026, 11, 23, 23, 30, 0, 0, time.UTC),
-			[]string{"Today is Tuesday, 2026-11-24", `"gestern" is 2026-11-23`}},
-		// Summer time: 22:30 UTC on 2026-06-30 is 00:30 on 1 July in Vienna.
-		{"summer time", time.Date(2026, 6, 30, 22, 30, 0, 0, time.UTC),
-			[]string{"Today is Wednesday, 2026-07-01", `"gestern" is 2026-06-30`}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			a := textInstruction(core.RulesFor("health"), c.now)
-			for _, must := range append(c.want, "relative", "null", "Do not use today's date just because") {
-				if !strings.Contains(a, must) {
-					t.Errorf("instruction does not contain %q:\n%s", must, a)
-				}
-			}
-		})
-	}
-}
-
-// The prompt for photos and PDFs gets no date: a document has its own date,
-// and its prompt is calibrated (see also TestReadPrompt_Unchanged).
-func TestReadInstruction_WithoutToday(t *testing.T) {
-	a := readInstruction(core.RulesFor("health"))
-	for _, not := range []string{"Today", "2026-11-23", "relative", "Europe/Vienna"} {
-		if strings.Contains(a, not) {
-			t.Errorf("read instruction for files mentions %q", not)
-		}
-	}
-}
 
 func TestReadText_SendsTodayInTheInstruction(t *testing.T) {
 	var sentCfg *genai.GenerateContentConfig
@@ -136,35 +53,6 @@ func TestTextRequest_TextUnchangedAndSeparate(t *testing.T) {
 	}
 }
 
-func TestTextExtractionFromText(t *testing.T) {
-	// Even if the model sends readable=false and a full text: for a text import
-	// it is always readable, and the full text comes from the caller.
-	x, err := textExtractionFromText(`{"readable": false, "fullText": "erfunden",
-		"documentDate": "2026-10-21", "issuer": null, "type": "doctor_letter",
-		"facts": [{"name": "Diagnose", "value": "Rückenschmerzen", "unit": null}]}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !x.Readable || x.FullText != "" || x.Type != "doctor_letter" || deref(x.DocumentDate) != "2026-10-21" || x.Issuer != nil {
-		t.Errorf("extraction %+v", x)
-	}
-	if len(x.Facts) != 1 || x.Facts[0].Value != "Rückenschmerzen" {
-		t.Errorf("facts %+v", x.Facts)
-	}
-
-	// Without readable the response is valid, with a code block too.
-	if _, err := textExtractionFromText("```json\n{\"type\": \"other\", \"facts\": []}\n```"); err != nil {
-		t.Errorf("without readable/code block: %v", err)
-	}
-
-	for _, broken := range []string{"", "no JSON", `{"type": 3}`, `{"facts": [{"value": 14.2}]}`} {
-		_, err := textExtractionFromText(broken)
-		if !errors.Is(err, llm.ErrInvalidResponse) {
-			t.Errorf("%q: %v, want ErrInvalidResponse", broken, err)
-		}
-	}
-}
-
 // Same retries and same fallback as when reading files.
 func TestReadText_RetriesAndFallback(t *testing.T) {
 	for _, c := range []struct {
@@ -194,6 +82,9 @@ func TestReadText_RetriesAndFallback(t *testing.T) {
 				// validResponse contains a fullText; ReadText ignores it.
 				if err != nil || x.Type != "lab_report" || !x.Readable || x.FullText != "" {
 					t.Errorf("want success without full text: %+v, %v", x, err)
+				}
+				if x.Model != c.calls[len(c.calls)-1] || x.Instruction != reading.TextVersion(core.ReadRules{Types: []string{"lab_report"}}) {
+					t.Errorf("read by %q with %q, want the last model called", x.Model, x.Instruction)
 				}
 			} else if !errors.Is(err, llm.ErrUnavailable) {
 				t.Errorf("%v, want ErrUnavailable", err)

@@ -624,6 +624,7 @@ Tight places: tab labels about 10 characters, the large button
 | – | field `revision` on `entries` (internal only, since 2026-12-17; `core.Entry.Revision`): raised by every write of the values or the verification (`SaveCorrection`, `SaveCheck`, `CompleteEntry`); a correction and `cmd/ocrcheck -write` store only if the entry still has the revision they read; missing = 0, no migration (API.md 4, concurrent corrections) |
 | – | field `facts.context` on `entries` (since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other` (only if the document names such a material, `core.Context.Named`), `none`; missing = no answer, also in every entry from before; no migration. The API returns it since 2027-01-01, `none` like no answer (`core.Fact.SaidContext`) |
 | – | fields `facts.field`, `facts.row`, `facts.date` on `entries` (since 2027-01-01; `core.Fact`): the same as in the API; missing = none, also in every entry from before; no migration |
+| – | field `reading` on `entries` (internal only, since 2027-01-01; `core.Reading`): how the entry was read: `model` (the one that answered, also a stand-in), `instruction` (the first 12 characters of the hash of instruction and schema, `reading.Version`, `reading.TextVersion`), `at`; missing = read before |
 
 ## Environment variables
 
@@ -715,7 +716,7 @@ Until 2026-11-11 outside the repository in `lifelog-demo` and
 | Lese-, Text-, Antwort-Anweisung | read, text, answer instruction (prompt) |
 | `lesbar` (schema field) | `readable` |
 | heutiges Datum im Text-Prompt (since 2026-11-23) | today in the text instruction | `textInstruction(rules, now)`; `Reader.ReadText(…, now)` |
-| Schutz des kalibrierten Datei-Prompts | read prompt guard | `readPromptSHA256`, `TestReadPrompt_Unchanged` (`internal/llm/gemini/prompt_guard_test.go`) |
+| Schutz des kalibrierten Datei-Prompts | read prompt guard | `readPromptSHA256`, `TestReadPrompt_Unchanged` (`internal/llm/reading/prompt_guard_test.go`) |
 
 ## Verification (OCR)
 

@@ -12,6 +12,7 @@ import (
 
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
+	"lifelog/backend/internal/llm/reading"
 )
 
 // clock is a virtual clock: sleep only moves it forward and records the
@@ -304,6 +305,9 @@ func TestReadDocument_RetriesAndFallback(t *testing.T) {
 			}
 			if c.success && (err != nil || x.Type != "lab_report") {
 				t.Errorf("want success, got %+v, %v", x, err)
+			}
+			if c.success && (x.Model != c.calls[len(c.calls)-1] || x.Instruction != reading.Version(core.ReadRules{Types: []string{"lab_report"}})) {
+				t.Errorf("read by %q with %q, want the last model called", x.Model, x.Instruction)
 			}
 			if !c.success && err == nil {
 				t.Error("want an error")

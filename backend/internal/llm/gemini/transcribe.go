@@ -11,6 +11,7 @@ import (
 
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
+	"lifelog/backend/internal/llm/reading"
 )
 
 // transcribeTimeout limits one transcription including retries and the
@@ -25,7 +26,7 @@ var _ llm.AudioTranscriber = (*Gemini)(nil)
 // recording nor the text is logged; error messages never quote the text.
 func (g *Gemini) TranscribeAudio(ctx context.Context, wav []byte, vocabulary, lang string) (string, error) {
 	contents, cfg := transcribeRequest(wav, vocabulary, lang)
-	resp, err := g.generateWithFallback(ctx, g.transcribeTimeout, "transcribe", contents, cfg)
+	resp, _, err := g.generateWithFallback(ctx, g.transcribeTimeout, "transcribe", contents, cfg)
 	if err != nil {
 		return "", err
 	}
@@ -126,7 +127,7 @@ type transcriptJSON struct {
 // pipeline answers NO_SPEECH then. Errors never quote the text.
 func transcriptFromText(text string) (string, error) {
 	var t transcriptJSON
-	if err := json.Unmarshal([]byte(withoutCodeBlock(text)), &t); err != nil {
+	if err := json.Unmarshal([]byte(reading.WithoutCodeBlock(text)), &t); err != nil {
 		return "", fmt.Errorf("transcript is no valid JSON: %w", llm.ErrInvalidResponse)
 	}
 	if t.Speech == nil || t.Text == nil {

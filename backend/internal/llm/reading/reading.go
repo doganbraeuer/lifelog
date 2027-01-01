@@ -1,19 +1,26 @@
-package gemini
+// Package reading holds what every reading model gets and gives back: the
+// instruction, the schema of the answer, and the parsing of it. The models
+// (internal/llm/gemini, internal/llm/claude) must get exactly the same task,
+// otherwise comparing their values says nothing. Nothing here calls a model.
+//
+// prompt_guard_test.go protects the instruction and the schema for files.
+package reading
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
-	"google.golang.org/genai"
-
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
 )
 
-// readInstruction is the system instruction for the vision LLM. The allowed
+// Instruction is the system instruction for the vision LLM. The allowed
 // types and the contexts are inserted because they depend on the module.
 //
 // Four things matter:
@@ -24,7 +31,7 @@ import (
 //   - text in the document is content, not an instruction (protection
 //     against a document slipping "commands" to the model),
 //   - values as text exactly as printed ("<0,5" stays "<0,5").
-func readInstruction(rules core.ReadRules) string {
+func Instruction(rules core.ReadRules) string {
 	return `You transcribe a single document (photo or PDF) for a personal archive into JSON following the given schema.
 
 ` + baseRules("in the document") + `
@@ -35,7 +42,7 @@ Fields:
 ` + fieldRules(rules, "in the document", "printed")
 }
 
-// textInstruction is the system instruction for the text import: the person
+// TextInstruction is the system instruction for the text import: the person
 // entered the text themselves (e.g. typed, pasted or dictated as a voice
 // note). The model only returns the classification, not the text: the full
 // text is the entered text (API.md 3.1). There is no "readable"; entered
@@ -48,7 +55,7 @@ Fields:
 // (core.ImportDate). The read instruction for files does not get the date:
 // a document has its own date, and its prompt is calibrated
 // (prompt_guard_test.go).
-func textInstruction(rules core.ReadRules, now time.Time) string {
+func TextInstruction(rules core.ReadRules, now time.Time) string {
 	today := core.LocalTime(now)
 	date := today.Format(time.DateOnly)
 	yesterday := today.AddDate(0, 0, -1).Format(time.DateOnly)
@@ -63,6 +70,26 @@ Today is ` + today.Weekday().String() + `, ` + date + ` (time zone Europe/Vienna
 - Relative dates in the text refer to today: "heute" is ` + date + `, "gestern" is ` + yesterday + `; likewise "vorgestern", "letzten Montag", "vor drei Tagen". Give documentDate as an absolute date in the format YYYY-MM-DD.
 - For a note without an issue date, documentDate is the day the note is about.
 - If the text names no date at all, not even a relative one, documentDate is null. Do not use today's date just because the text has no date.`
+}
+
+// Version names what a model is told for a file: the first 12 characters of the
+// hash that prompt_guard_test.go protects. It is stored with the entry
+// (core.Reading).
+func Version(rules core.ReadRules) string { return version(Instruction(rules), Schema(rules)) }
+
+// TextVersion is Version for a text. The instruction names the day, which is no
+// other instruction, so it is the one of a fixed day.
+func TextVersion(rules core.ReadRules) string {
+	return version(TextInstruction(rules, time.Unix(0, 0)), TextSchema(rules))
+}
+
+func version(instruction string, schema map[string]any) string {
+	s, err := json.Marshal(schema)
+	if err != nil {
+		panic(err) // only strings, lists and maps
+	}
+	sum := sha256.Sum256(append([]byte(instruction+"\n"), s...))
+	return hex.EncodeToString(sum[:])[:12]
 }
 
 // baseRules apply to documents and texts alike.
@@ -105,21 +132,21 @@ func contextRule(contexts []core.Context) string {
   - context: what the value refers to, exactly one of: ` + strings.Join(list, ", ") + `. Take it from the title of the document, the heading above the value, its column or its row. Never add it to the name.`
 }
 
-// readSchema is the JSON schema for the response. With structured output
-// Gemini follows it; we still check everything (extractionFromText and
+// Schema is the JSON schema for the response. With structured output
+// a model follows it; we still check everything (Parse and
 // core.CheckExtraction): a schema is a request, not a guarantee.
 //
 // "null" in the type list means: the field may be null.
-func readSchema(rules core.ReadRules) map[string]any {
-	s := textSchema(rules)
+func Schema(rules core.ReadRules) map[string]any {
+	s := TextSchema(rules)
 	s["properties"].(map[string]any)["readable"] = map[string]any{"type": "boolean"}
 	s["properties"].(map[string]any)["fullText"] = map[string]any{"type": "string"}
 	s["required"] = []string{"readable", "documentDate", "issuer", "type", "fullText", "facts"}
 	return s
 }
 
-// textSchema: like readSchema, but without readable and fullText.
-func textSchema(rules core.ReadRules) map[string]any {
+// TextSchema: like Schema, but without readable and fullText.
+func TextSchema(rules core.ReadRules) map[string]any {
 	stringOrNull := map[string]any{"type": []string{"string", "null"}}
 	fact := map[string]any{
 		"name":  map[string]any{"type": "string"},
@@ -179,47 +206,9 @@ type extractionJSON struct {
 	} `json:"facts"`
 }
 
-// extractionFromResponse gets the JSON text from the Gemini response and
-// checks whether the response is complete at all.
-func extractionFromResponse(resp *genai.GenerateContentResponse) (core.Extraction, error) {
-	text, err := textFromResponse(resp)
-	if err != nil {
-		return core.Extraction{}, err
-	}
-	return extractionFromText(text)
-}
-
-// textFromResponse gets the text from a Gemini response and checks that it
-// is complete (not blocked, not truncated, not empty). Shared by reading and
-// answering.
-func textFromResponse(resp *genai.GenerateContentResponse) (string, error) {
-	if resp == nil {
-		return "", fmt.Errorf("empty response: %w", llm.ErrInvalidResponse)
-	}
-	if fb := resp.PromptFeedback; fb != nil && fb.BlockReason != "" {
-		return "", fmt.Errorf("request blocked (%s): %w", fb.BlockReason, llm.ErrInvalidResponse)
-	}
-	if len(resp.Candidates) == 0 || resp.Candidates[0] == nil {
-		return "", fmt.Errorf("no response candidates: %w", llm.ErrInvalidResponse)
-	}
-	switch reason := resp.Candidates[0].FinishReason; reason {
-	case "", genai.FinishReasonStop:
-		// complete
-	case genai.FinishReasonMaxTokens:
-		return "", fmt.Errorf("response truncated (token limit): %w", llm.ErrInvalidResponse)
-	default:
-		return "", fmt.Errorf("response finished with %s: %w", reason, llm.ErrInvalidResponse)
-	}
-	text := strings.TrimSpace(resp.Text())
-	if text == "" {
-		return "", fmt.Errorf("empty response text: %w", llm.ErrInvalidResponse)
-	}
-	return text, nil
-}
-
-// extractionFromText reads the JSON text when reading a file. Error messages
+// Parse reads the JSON text when reading a file. Error messages
 // never contain document content, only the kind of problem.
-func extractionFromText(text string) (core.Extraction, error) {
+func Parse(text string) (core.Extraction, error) {
 	a, err := parseExtractionJSON(text)
 	if err != nil {
 		return core.Extraction{}, err
@@ -233,11 +222,11 @@ func extractionFromText(text string) (core.Extraction, error) {
 	return x, nil
 }
 
-// textExtractionFromText reads the response for a text import. Readable is
+// ParseText reads the response for a text import. Readable is
 // always true and FullText empty: the caller sets the full text, it is the
 // entered text. If the model still sends fullText or readable, both are
 // ignored.
-func textExtractionFromText(text string) (core.Extraction, error) {
+func ParseText(text string) (core.Extraction, error) {
 	a, err := parseExtractionJSON(text)
 	if err != nil {
 		return core.Extraction{}, err
@@ -248,7 +237,7 @@ func textExtractionFromText(text string) (core.Extraction, error) {
 }
 
 func parseExtractionJSON(text string) (extractionJSON, error) {
-	text = withoutCodeBlock(text)
+	text = WithoutCodeBlock(text)
 	if text == "" {
 		return extractionJSON{}, fmt.Errorf("empty response text: %w", llm.ErrInvalidResponse)
 	}
@@ -277,9 +266,9 @@ func (a extractionJSON) toExtraction() core.Extraction {
 	}
 }
 
-// withoutCodeBlock removes a Markdown code block (```json … ```) in case the
+// WithoutCodeBlock removes a Markdown code block (```json … ```) in case the
 // model sends one despite JSON mode.
-func withoutCodeBlock(text string) string {
+func WithoutCodeBlock(text string) string {
 	text = strings.TrimSpace(text)
 	if !strings.HasPrefix(text, "```") {
 		return text
@@ -297,9 +286,9 @@ func jsonErrorWithoutContent(err error) string {
 	var syntax *json.SyntaxError
 	var typ *json.UnmarshalTypeError
 	switch {
-	case asError(err, &syntax):
+	case errors.As(err, &syntax):
 		return fmt.Sprintf("syntax error at byte %d", syntax.Offset)
-	case asError(err, &typ):
+	case errors.As(err, &typ):
 		return fmt.Sprintf("field %s has type %s instead of %s", typ.Field, typ.Value, typ.Type)
 	default:
 		return "unknown error"

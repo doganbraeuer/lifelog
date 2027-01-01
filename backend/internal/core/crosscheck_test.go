@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -246,5 +247,68 @@ func TestVerify_NoTextKeepsCrossCheck(t *testing.T) {
 	u := UncheckedAfter(e.Verification, ReasonOCRFailed)
 	if u.Status != VerificationUnchecked || u.Reason != ReasonOCRFailed || u.CrossCheck != cross || u.Fields == nil {
 		t.Errorf("UncheckedAfter = %+v", u)
+	}
+}
+
+// A card has the same names in every row. Field, own date and row pair its
+// values, and a value in another row or of another day is another reading.
+func TestCompareReadings_Places(t *testing.T) {
+	// A row of the card: f<n>0 is the preparation, f<n>1 the amount.
+	row := func(n, number int, preparation, amount, date string) []Fact {
+		return []Fact{
+			placed(fmt.Sprintf("f%d0", n), "Präparat", preparation, "", "preparation", number, date),
+			placed(fmt.Sprintf("f%d1", n), "Menge", amount, "mg", "amount", number, date),
+		}
+	}
+	card := slices.Concat(row(1, 1, "Ferromust", "200", "2026-01-12"), row(2, 2, "Ferromust", "500", "2026-03-09"), row(3, 3, "Magnemust", "300", "2026-06-15"))
+	every := []string{"facts.f10", "facts.f11", "facts.f20", "facts.f21", "facts.f30", "facts.f31"}
+	for _, c := range []struct {
+		name          string
+		first, second []Fact
+		agreed        []string
+		extra         int
+	}{
+		{"the same", card, card, every, 0},
+		{"in another order", card, slices.Concat(card[4:], card[:4]), every, 0},
+		{"the second one missed a row", card, slices.Concat(row(1, 1, "Ferromust", "200", "2026-01-12"), row(3, 2, "Magnemust", "300", "2026-06-15")),
+			[]string{"facts.f10", "facts.f11", "facts.f30", "facts.f31"}, 0},
+		{"the first one missed a row", card[2:], card, []string{"facts.f20", "facts.f21", "facts.f30", "facts.f31"}, 2},
+		{"another amount in a row", card, slices.Concat(card[:2], row(2, 2, "Ferromust", "50", "2026-03-09"), card[4:]),
+			[]string{"facts.f10", "facts.f11", "facts.f20", "facts.f30", "facts.f31"}, 0},
+		{"another day", card, slices.Concat(card[:2], row(2, 2, "Ferromust", "500", "2026-03-08"), card[4:]),
+			[]string{"facts.f10", "facts.f11", "facts.f30", "facts.f31"}, 0},
+		{"two amounts exchanged", card, slices.Concat(row(1, 1, "Ferromust", "500", "2026-01-12"), row(2, 2, "Ferromust", "200", "2026-03-09"), card[4:]),
+			[]string{"facts.f10", "facts.f20", "facts.f30", "facts.f31"}, 0},
+		{"two on one day, the second one missed the first",
+			slices.Concat(row(1, 1, "Ferromust", "500", "2026-01-12"), row(2, 2, "Magnemust", "500", "2026-01-12")), row(1, 1, "Magnemust", "500", "2026-01-12"),
+			[]string{"facts.f11"}, 0}, // the same amount in the same row; the preparation differs
+		{"two on one day and a row missed: the row says nothing any more",
+			slices.Concat(row(1, 1, "Ferromust", "100", "2026-01-12"), row(2, 2, "Ferromust", "300", "2026-03-09"), row(3, 3, "Magnemust", "200", "2026-03-09")),
+			slices.Concat(row(2, 1, "Ferromust", "200", "2026-03-09"), row(3, 2, "Magnemust", "250", "2026-03-09")), nil, 0},
+		{"without a date the row has to be the same",
+			[]Fact{placed("f1", "Medikament", "Musterol", "", "medicine", 1, ""), placed("f2", "Stärke", "400", "mg", "strength", 1, ""), placed("f3", "Medikament", "Beispielan", "", "medicine", 2, "")},
+			[]Fact{placed("f1", "Medikament", "Musterol", "", "medicine", 1, ""), placed("f2", "Medikament", "Beispielan", "", "medicine", 2, ""), placed("f3", "Stärke", "400", "mg", "strength", 2, "")},
+			[]string{"facts.f1", "facts.f3"}, 0},
+		{"a plan without dates, its rows exchanged",
+			slices.Concat(row(1, 1, "Musterol", "400", ""), row(2, 2, "Beispielan", "20", "")), slices.Concat(row(1, 1, "Beispielan", "20", ""), row(2, 2, "Musterol", "400", "")), nil, 0},
+		{"only one row, numbered by one of them", row(1, 1, "Ferromust", "200", ""), row(1, 0, "Ferromust", "200", ""), []string{"facts.f10", "facts.f11"}, 0},
+		{"several of one field in any order",
+			[]Fact{placed("f1", "", "Kopfweh", "", "symptoms", 0, ""), placed("f2", "", "Schwindel", "", "symptoms", 0, "")},
+			[]Fact{placed("f1", "", "Schwindel", "", "symptoms", 0, ""), placed("f2", "", "Kopfweh", "", "symptoms", 0, ""), placed("f3", "", "Übelkeit", "", "symptoms", 0, "")},
+			[]string{"facts.f1", "facts.f2"}, 1},
+		{"printed under another name", []Fact{placed("f1", "Kontrolle", "Mai", "", "next", 0, "")}, []Fact{placed("f1", "Nächster Termin", "Mai", "", "next", 0, "")}, []string{"facts.f1"}, 0},
+		{"the second one names no field", []Fact{placed("f1", "Kontrolle", "Mai", "", "next", 0, "")}, []Fact{placed("f1", "Kontrolle", "Mai", "", "", 0, "")}, []string{"facts.f1"}, 0},
+		{"a lab value of two days",
+			[]Fact{placed("f1", "Kreatinin", "1,1", "mg/dl", "", 0, "2026-01-12"), placed("f2", "Kreatinin", "1,3", "mg/dl", "", 0, "2026-03-09")},
+			[]Fact{placed("f1", "Kreatinin", "1,3", "mg/dl", "", 0, "2026-03-09")}, []string{"facts.f2"}, 0},
+		{"only the first one gives the day", []Fact{placed("f1", "Kreatinin", "1,1", "mg/dl", "", 0, "2026-01-12")},
+			[]Fact{placed("f1", "Kreatinin", "1,1", "mg/dl", "", 0, "")}, nil, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := CompareReadings(Entry{Facts: c.first}, Entry{Facts: c.second}, "claude-test")
+			if !slices.Equal(got.Agreed, c.agreed) || got.Extra != c.extra {
+				t.Errorf("agreed %v, extra %d; want %v, %d", got.Agreed, got.Extra, c.agreed, c.extra)
+			}
+		})
 	}
 }

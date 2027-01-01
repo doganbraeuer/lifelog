@@ -690,6 +690,9 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	entry.Status = core.EntryReady // read completely
 	entry.ImportedAt = base.ImportedAt
 	entry.File = base.File
+	if extraction.Model != "" {
+		entry.Reading = &core.Reading{Model: extraction.Model, Instruction: extraction.Instruction, At: checkedAt}
+	}
 	if in.text {
 		// A text without a date (e.g. a voice note "Blutdruck 130 zu 85")
 		// gets the day of its import, marked as such; a file keeps null
@@ -813,6 +816,11 @@ func (u *Uploader) crossCheck(ctx context.Context, in input, e core.Entry, done 
 	// (core.Context.Named). The first model's: one text for both readings.
 	if strings.TrimSpace(out.extraction.FullText) == "" {
 		out.extraction.FullText = e.FullText
+	}
+	// The fields depend on the kind. If the second model sees another one, its
+	// values are still compared as those of the kind the entry has.
+	if core.TypeAllowed(in.module, out.extraction.Type) {
+		out.extraction.Type = e.Type
 	}
 	second, _, err := core.CheckExtraction(out.extraction, in.module)
 	if err != nil {

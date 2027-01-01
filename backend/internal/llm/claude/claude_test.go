@@ -4,14 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"go/build"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
+	"lifelog/backend/internal/llm/reading"
 )
 
 const okAnswer = `{"readable":true,"documentDate":"2026-10-14","issuer":"Labor Test","type":"lab_report","fullText":"Hb 14,2 g/dl","facts":[{"name":"Hb","value":"14,2","unit":"g/dl","flag":null,"reference":"12,0 - 16,0"}]}`
@@ -70,6 +73,9 @@ func TestReadDocumentParsesAnswer(t *testing.T) {
 	}
 	if !x.Readable || len(x.Facts) != 1 || x.Facts[0].Value != "14,2" || *x.DocumentDate != "2026-10-14" {
 		t.Errorf("extraction = %+v", x)
+	}
+	if x.Model != "claude-haiku-5-5" || x.Instruction != reading.Version(core.ReadRules{Types: []string{"lab_report", "other"}}) {
+		t.Errorf("read by %q with %q", x.Model, x.Instruction)
 	}
 }
 
@@ -173,6 +179,23 @@ func TestAccepts(t *testing.T) {
 	for _, tt := range tests {
 		if got := c.Accepts(tt.data, tt.mime); got != tt.want {
 			t.Errorf("%s: Accepts = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+// The two reading models share the task (internal/llm/reading), not each other:
+// either of them can be replaced alone.
+func TestReadersDoNotKnowEachOther(t *testing.T) {
+	const llm = "lifelog/backend/internal/llm/"
+	for dir, not := range map[string][]string{".": {llm + "gemini"}, "../gemini": {llm + "claude"}, "../reading": {llm + "gemini", llm + "claude"}} {
+		p, err := build.ImportDir(dir, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range not {
+			if slices.Contains(p.Imports, name) {
+				t.Errorf("%s imports %s", p.Name, name)
+			}
 		}
 	}
 }

@@ -82,6 +82,9 @@ type Entry struct {
 	// model was unavailable (service.ModelWaitDelays). Internal, never part
 	// of the API.
 	ModelWaits int
+	// Reading: how the entry was read; nil for one read before this was stored
+	// (2027-01-01). Internal, never part of the API.
+	Reading *Reading
 	// Revision counts the writes of the values and the verification
 	// (store: SaveCorrection, SaveCheck, CompleteEntry). A correction
 	// or a check is stored only if the entry still has the revision it was
@@ -120,6 +123,14 @@ type Fact struct {
 	// Date: the own date of the value, "YYYY-MM-DD"; nil if it has none, then
 	// the document date counts.
 	Date *string
+}
+
+// Reading says how an entry was read, so that later it can be told which entries
+// were read with an older instruction.
+type Reading struct {
+	Model       string // e.g. "gemini-3.1-flash-lite", also a stand-in
+	Instruction string // reading.Version or reading.TextVersion
+	At          time.Time
 }
 
 // SaidContext is Context without the answer that there is none: for a reader it
