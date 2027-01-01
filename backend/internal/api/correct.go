@@ -108,6 +108,9 @@ func correctionDetails(ce *core.CorrectionError) map[string]any {
 	if ce.Value != nil {
 		d["value"] = ce.Value
 	}
+	if ce.Min != nil {
+		d["min"] = *ce.Min
+	}
 	if ce.FactID != "" {
 		d["factId"] = ce.FactID
 	}
@@ -181,8 +184,9 @@ func parseChange(body []byte) (core.Change, error) {
 	return c, nil
 }
 
-// parseFacts: "facts" must be a list of objects with id and value and/or
-// unit. The result is never nil, also for "facts": [].
+// parseFacts: "facts" must be a list of objects. One with an id changes a fact
+// or removes it, one without adds a fact (API.md 3.5). The result is never nil,
+// also for "facts": [].
 func parseFacts(raw json.RawMessage) ([]core.FactChange, error) {
 	var list []json.RawMessage
 	if err := json.Unmarshal(raw, &list); err != nil || list == nil {
@@ -194,43 +198,106 @@ func parseFacts(raw json.RawMessage) ([]core.FactChange, error) {
 		if err := json.Unmarshal(element, &fields); err != nil || fields == nil {
 			return nil, core.Invalid("Jede Info muss ein Objekt sein.", "facts", core.FieldReasonWrongType, nil)
 		}
-		id, isString := asString(fields["id"])
-		if !isString || id == "" {
-			return nil, core.Invalid("Jede Info braucht eine id.", "facts", core.FieldReasonRequired, nil)
-		}
-		path := "facts." + id + "."
-
-		for _, name := range sortedKeys(fields) {
-			switch name {
-			case "id", "value", "unit":
-			case "name":
-				return nil, core.NotCorrectable(path + "name")
-			default:
-				return nil, core.Invalid("Unbekanntes Feld: "+path+name+".", path+name, core.FieldReasonUnknownField, nil)
-			}
-		}
-
-		fact := core.FactChange{ID: id}
-		if raw, ok := fields["value"]; ok {
-			value, isString := asString(raw)
-			if isNull(raw) {
-				return nil, core.Invalid("Der Wert muss ein Text sein.", path+"value", core.FieldReasonRequired, nil)
-			}
-			if !isString {
-				return nil, core.Invalid("Der Wert muss ein Text sein.", path+"value", core.FieldReasonWrongType, asValue(raw))
-			}
-			fact.Value = &value
-		}
-		if raw, ok := fields["unit"]; ok {
-			n, ok := asNullable(raw)
-			if !ok {
-				return nil, core.Invalid("Die Einheit muss ein Text oder null sein.", path+"unit", core.FieldReasonWrongType, asValue(raw))
-			}
-			fact.Unit = n
+		fact, err := parseFact(fields)
+		if err != nil {
+			return nil, err
 		}
 		facts = append(facts, fact)
 	}
 	return facts, nil
+}
+
+// factKeys are the keys of an item of "facts" besides id.
+var factKeys = []string{"context", "date", "field", "name", "remove", "row", "unit", "value"}
+
+func parseFact(fields map[string]json.RawMessage) (core.FactChange, error) {
+	id, isString := asString(fields["id"])
+	_, hasID := fields["id"]
+	_, hasField := fields["field"]
+	_, hasName := fields["name"]
+	adds := !hasID && (hasField || hasName)
+	if !adds && (!isString || id == "") {
+		return core.FactChange{}, core.Invalid("Jede Info braucht eine id.", "facts", core.FieldReasonRequired, nil)
+	}
+	path := "facts." // of a fact to add: it has no ID yet
+	if !adds {
+		path += id + "."
+	}
+	fact := core.FactChange{ID: id}
+
+	_, removes := fields["remove"]
+	for _, name := range sortedKeys(fields) {
+		switch {
+		case name == "id":
+		case !slices.Contains(factKeys, name):
+			return core.FactChange{}, core.Invalid("Unbekanntes Feld: "+path+name+".", path+name, core.FieldReasonUnknownField, nil)
+		case adds && name == "remove":
+			return core.FactChange{}, core.Invalid("Nur eine vorhandene Info kann entfernt werden.", path+name, core.FieldReasonNotAllowed, nil)
+		case adds:
+		case removes && name != "remove":
+			return core.FactChange{}, core.Invalid("Eine Info wird entweder entfernt oder geändert.", path+name, core.FieldReasonNotAllowed, nil)
+		case name == "field", name == "name", name == "row":
+			return core.FactChange{}, core.NotCorrectable(path + name)
+		}
+	}
+	if raw, ok := fields["remove"]; ok {
+		if !bytes.Equal(bytes.TrimSpace(raw), []byte("true")) {
+			return core.FactChange{}, core.Invalid("remove kann nur true sein.", path+"remove", core.FieldReasonWrongType, asValue(raw))
+		}
+		fact.Remove = true
+		return fact, nil
+	}
+
+	if adds && hasField && hasName {
+		return core.FactChange{}, core.Invalid("Eine neue Info hat entweder ein Feld oder einen Namen.", path+"name", core.FieldReasonNotAllowed, nil)
+	}
+
+	// Texts that cannot be null.
+	for _, text := range []struct {
+		name, message string
+		to            **string
+	}{
+		{"field", "Das Feld muss ein Text sein.", &fact.Field},
+		{"name", "Der Name muss ein Text sein.", &fact.Name},
+		{"value", "Der Wert muss ein Text sein.", &fact.Value},
+	} {
+		raw, ok := fields[text.name]
+		if !ok {
+			continue
+		}
+		s, isString := asString(raw)
+		if isNull(raw) {
+			return core.FactChange{}, core.Invalid(text.message, path+text.name, core.FieldReasonRequired, nil)
+		}
+		if !isString {
+			return core.FactChange{}, core.Invalid(text.message, path+text.name, core.FieldReasonWrongType, asValue(raw))
+		}
+		*text.to = &s
+	}
+	for _, text := range []struct {
+		name, message string
+		to            *core.Nullable
+	}{
+		{"unit", "Die Einheit muss ein Text oder null sein.", &fact.Unit},
+		{"context", "Der Bezug muss ein Text oder null sein.", &fact.Context},
+		{"date", "Das Datum muss im Format JJJJ-MM-TT angegeben werden.", &fact.Date},
+	} {
+		if raw, ok := fields[text.name]; ok {
+			n, ok := asNullable(raw)
+			if !ok {
+				return core.FactChange{}, core.Invalid(text.message, path+text.name, core.FieldReasonWrongType, asValue(raw))
+			}
+			*text.to = n
+		}
+	}
+	if raw, ok := fields["row"]; ok {
+		var row int
+		if isNull(raw) || json.Unmarshal(raw, &row) != nil {
+			return core.FactChange{}, core.Invalid("Die Zeile muss eine ganze Zahl sein.", path+"row", core.FieldReasonWrongType, asValue(raw))
+		}
+		fact.Row = &row
+	}
+	return fact, nil
 }
 
 // asString: is raw a JSON string? null, numbers etc. are not.

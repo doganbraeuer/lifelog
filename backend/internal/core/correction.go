@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,13 +20,28 @@ type Nullable struct {
 	Value *string
 }
 
-// FactChange changes a fact. Value nil means unchanged; null is not allowed
-// for the value and is rejected already when reading the JSON.
+// FactChange changes a fact, or with Remove takes away one that a person added.
+// Without ID it adds one: then Field or Name says what it is, and Value is
+// required.
+//
+// Value nil means unchanged; null is not allowed for the value and is rejected
+// already when reading the JSON.
 type FactChange struct {
-	ID    string
-	Value *string
-	Unit  Nullable
+	ID      string
+	Value   *string
+	Unit    Nullable
+	Context Nullable
+	Date    Nullable
+	Remove  bool
+
+	// Only for a fact to add, either Field or Name.
+	Field *string
+	Name  *string
+	Row   *int
 }
+
+// adds: is this a fact to add? One without all three names nothing at all.
+func (c FactChange) adds() bool { return c.ID == "" && (c.Field != nil || c.Name != nil) }
 
 // Change is the content of PATCH /entries/{id} (API.md 3.5).
 type Change struct {
@@ -62,6 +78,8 @@ type CorrectionError struct {
 	Value   any    // the rejected value, only for details; nil if it does not belong there
 	// Reason: the rule the field breaks (details.reason); only with Field.
 	Reason FieldReason
+	// Min: the smallest allowed value (details.min); nil if the rule has none.
+	Min *int
 }
 
 func (e *CorrectionError) Error() string {
@@ -100,6 +118,13 @@ type update struct {
 	value *string
 }
 
+// checkedChange is a change in which everything is right.
+type checkedChange struct {
+	updates []update
+	removed []string // IDs of facts a person added
+	added   []Fact   // still without an ID
+}
+
 // Correct checks the change against the entry and applies it (API.md 2,
 // rules for corrections, and 3.5).
 //
@@ -114,15 +139,24 @@ type update struct {
 //  3. Back to the recognized value: the correction disappears.
 //  4. If a value does not change, no correction is created.
 //
+// A fact that a person added has one correction, its value with Recognized nil:
+// that is how it is told apart from a recognized one (isAdded). Another unit,
+// date or context of it adds none, because nothing was recognized there.
+//
+// First the values change, then added facts are removed, then new ones are
+// added at the end, with IDs above the highest one of e. A fact equal to one a
+// person added before is not added again: the answer to the first request may
+// have got lost.
+//
 // Whitespace at the edges is removed; an empty issuer or unit counts as
 // null, an empty value is an error.
 //
 // e is not changed. changed names the fields whose value really changed, in
-// the order of the request; if the list is empty, the caller does not need
-// to store anything. It only contains field names, never values, so it may
-// be logged.
+// this order; if the list is empty, the caller does not need to store
+// anything. It only contains field names, never values, so it may be logged:
+// "facts.f5.value" also for an added fact, "facts.f5" for a removed one.
 func Correct(e Entry, c Change, now time.Time) (updated Entry, changed []string, err error) {
-	updates, err := checkChange(e, c)
+	checked, err := checkChange(e, c)
 	if err != nil {
 		return Entry{}, nil, err
 	}
@@ -146,7 +180,7 @@ func Correct(e Entry, c Change, now time.Time) (updated Entry, changed []string,
 		updated.DocumentDateSource = DateSourceDocument
 	}
 
-	for _, u := range updates {
+	for _, u := range checked.updates {
 		if apply(&updated, u.field, u.value, now.UTC()) {
 			changed = append(changed, u.field)
 		}
@@ -154,79 +188,232 @@ func Correct(e Entry, c Change, now time.Time) (updated Entry, changed []string,
 	if importDateCleared && !slices.Contains(changed, "documentDate") {
 		changed = append(changed, "documentDate") // the stored entry still has the import day
 	}
+	for _, id := range checked.removed {
+		path := "facts." + id
+		updated.Facts = slices.DeleteFunc(updated.Facts, func(f Fact) bool { return f.ID == id })
+		updated.Corrections = slices.DeleteFunc(updated.Corrections, func(c Correction) bool { return strings.HasPrefix(c.Field, path+".") })
+		changed = append(changed, path)
+	}
+	next := highestFactID(e.Facts) + 1
+	for _, f := range checked.added {
+		if slices.ContainsFunc(updated.Facts, func(o Fact) bool { return isAdded(updated, o.ID) && sameFact(o, f) }) {
+			continue
+		}
+		f.ID = fmt.Sprintf("f%d", next)
+		next++
+		value, field := f.Value, "facts."+f.ID+".value"
+		updated.Facts = append(updated.Facts, f)
+		updated.Corrections = append(updated.Corrections, Correction{Field: field, Corrected: &value, CorrectedAt: now.UTC()})
+		changed = append(changed, field)
+	}
 	return updated, changed, nil
+}
+
+// isAdded: did a person add this fact? A recognized one without a value has the
+// recognized value "", not nil.
+func isAdded(e Entry, id string) bool {
+	return slices.ContainsFunc(e.Corrections, func(c Correction) bool {
+		return c.Field == "facts."+id+".value" && c.Recognized == nil
+	})
+}
+
+// sameFact compares what a person says about a fact when adding it.
+func sameFact(a, b Fact) bool {
+	return a.Field == b.Field && a.Name == b.Name && a.Value == b.Value && equal(a.Unit, b.Unit) &&
+		a.Row == b.Row && equal(a.Date, b.Date) && a.SaidContext() == b.SaidContext()
+}
+
+// highestFactID returns the largest number of the IDs f1, f2, …
+func highestFactID(facts []Fact) int {
+	highest := 0
+	for _, f := range facts {
+		if n, err := strconv.Atoi(strings.TrimPrefix(f.ID, "f")); err == nil {
+			highest = max(highest, n)
+		}
+	}
+	return highest
 }
 
 // checkChange checks everything and returns the new values as a list of
 // field paths. Order: type, document date, issuer, then the facts in the
 // order of the request. This way the same request always reports the same
 // error.
-func checkChange(e Entry, c Change) ([]update, error) {
+func checkChange(e Entry, c Change) (checkedChange, error) {
 	if c.isEmpty() {
-		return nil, Invalid("Die Anfrage enthält keine Änderung.", "", "", nil)
+		return checkedChange{}, Invalid("Die Anfrage enthält keine Änderung.", "", "", nil)
 	}
-	var updates []update
+	var checked checkedChange
+	kind := e.Type // after the request: it says which fields exist
 
 	if c.Type != nil {
 		typ := strings.TrimSpace(*c.Type)
 		if !TypeAllowed(e.Module, typ) {
-			return nil, Invalid(
+			return checkedChange{}, Invalid(
 				fmt.Sprintf("Unbekannter Typ. Erlaubt sind %s.", strings.Join(AllowedTypes(e.Module), ", ")),
 				"type", FieldReasonUnknownValue, *c.Type)
 		}
-		updates = append(updates, update{"type", &typ})
+		checked.updates = append(checked.updates, update{"type", &typ})
+		kind = typ
 	}
 
 	if c.DocumentDate.Set {
-		var date *string
-		if c.DocumentDate.Value != nil {
-			d := strings.TrimSpace(*c.DocumentDate.Value)
-			if err := CheckDate(d); err != nil {
-				message := "Das Dokumentdatum muss im Format JJJJ-MM-TT angegeben werden."
-				if errors.Is(err, ErrNoSuchDay) {
-					message = "Das Dokumentdatum ist kein gültiges Kalenderdatum."
-				}
-				return nil, Invalid(message, "documentDate", FieldReasonInvalidFormat, *c.DocumentDate.Value)
-			}
-			date = &d
+		date, err := checkDay(c.DocumentDate, "Das Dokumentdatum", "documentDate")
+		if err != nil {
+			return checkedChange{}, err
 		}
-		updates = append(updates, update{"documentDate", date})
+		checked.updates = append(checked.updates, update{"documentDate", date})
 	}
 
 	if c.Issuer.Set {
-		updates = append(updates, update{"issuer", trimmedOrNil(c.Issuer.Value)})
+		checked.updates = append(checked.updates, update{"issuer", trimmedOrNil(c.Issuer.Value)})
 	}
 
 	seen := map[string]bool{}
 	for _, fc := range c.Facts {
+		if fc.adds() {
+			f, err := checkAddition(e.Module, kind, fc)
+			if err != nil {
+				return checkedChange{}, err
+			}
+			checked.added = append(checked.added, f)
+			continue
+		}
 		if fc.ID == "" {
-			return nil, Invalid("Jede Info braucht eine id.", "facts", FieldReasonRequired, nil)
+			return checkedChange{}, Invalid("Jede Info braucht eine id.", "facts", FieldReasonRequired, nil)
 		}
 		if seen[fc.ID] {
-			return nil, &CorrectionError{Kind: ErrInvalidCorrection, FactID: fc.ID, Field: "facts", Reason: FieldReasonDuplicate,
+			return checkedChange{}, &CorrectionError{Kind: ErrInvalidCorrection, FactID: fc.ID, Field: "facts", Reason: FieldReasonDuplicate,
 				Message: fmt.Sprintf("Die Info %s kommt mehrfach vor.", fc.ID)}
 		}
 		seen[fc.ID] = true
-		if fc.Value == nil && !fc.Unit.Set {
-			return nil, &CorrectionError{Kind: ErrInvalidCorrection, FactID: fc.ID, Field: "facts", Reason: FieldReasonNoChange,
+		if fc.Value == nil && !fc.Unit.Set && !fc.Context.Set && !fc.Date.Set && !fc.Remove {
+			return checkedChange{}, &CorrectionError{Kind: ErrInvalidCorrection, FactID: fc.ID, Field: "facts", Reason: FieldReasonNoChange,
 				Message: fmt.Sprintf("Die Info %s enthält keine Änderung.", fc.ID)}
 		}
 		if factIndex(e.Facts, fc.ID) < 0 {
-			return nil, &CorrectionError{Kind: ErrFactNotFound, FactID: fc.ID,
+			return checkedChange{}, &CorrectionError{Kind: ErrFactNotFound, FactID: fc.ID,
 				Message: "Diese Info gibt es in dem Eintrag nicht."}
 		}
-		if fc.Value != nil {
-			value := strings.TrimSpace(*fc.Value)
-			if value == "" {
-				return nil, Invalid("Der Wert darf nicht leer sein.", "facts."+fc.ID+".value", FieldReasonRequired, *fc.Value)
+		path := "facts." + fc.ID
+		if fc.Remove {
+			if !isAdded(e, fc.ID) {
+				return checkedChange{}, &CorrectionError{Kind: ErrFieldNotCorrectable, Field: path,
+					Message: "Ein erkannter Wert kann nicht entfernt werden."}
 			}
-			updates = append(updates, update{"facts." + fc.ID + ".value", &value})
+			checked.removed = append(checked.removed, fc.ID)
+			continue
+		}
+		if fc.Value != nil {
+			value, err := checkValue(fc.Value, path)
+			if err != nil {
+				return checkedChange{}, err
+			}
+			checked.updates = append(checked.updates, update{path + ".value", &value})
 		}
 		if fc.Unit.Set {
-			updates = append(updates, update{"facts." + fc.ID + ".unit", trimmedOrNil(fc.Unit.Value)})
+			checked.updates = append(checked.updates, update{path + ".unit", trimmedOrNil(fc.Unit.Value)})
+		}
+		if fc.Context.Set {
+			context, err := checkContext(e.Module, fc.Context, path)
+			if err != nil {
+				return checkedChange{}, err
+			}
+			checked.updates = append(checked.updates, update{path + ".context", context})
+		}
+		if fc.Date.Set {
+			date, err := checkDay(fc.Date, "Das Datum", path+".date")
+			if err != nil {
+				return checkedChange{}, err
+			}
+			checked.updates = append(checked.updates, update{path + ".date", date})
 		}
 	}
-	return updates, nil
+	return checked, nil
+}
+
+// checkAddition checks a fact to add. typ is the type the entry has after the
+// request. The fact has no ID yet, and neither do the paths of the errors
+// ("facts.value").
+func checkAddition(module, typ string, fc FactChange) (Fact, error) {
+	var f Fact
+	if fc.Field != nil {
+		kind, _ := KindOf(module, typ)
+		field, ok := kind.FieldOf(strings.TrimSpace(*fc.Field))
+		if !ok {
+			return Fact{}, Invalid("Dieses Feld gibt es bei dieser Art von Eintrag nicht.", "facts.field", FieldReasonUnknownValue, *fc.Field)
+		}
+		f.Field, f.Name = field.ID, field.Name[LanguageGerman]
+	} else if f.Name = strings.TrimSpace(*fc.Name); f.Name == "" {
+		return Fact{}, Invalid("Der Name darf nicht leer sein.", "facts.name", FieldReasonRequired, *fc.Name)
+	}
+	value, err := checkValue(fc.Value, "facts")
+	if err != nil {
+		return Fact{}, err
+	}
+	context, err := checkContext(module, fc.Context, "facts")
+	if err != nil {
+		return Fact{}, err
+	}
+	if f.Date, err = checkDay(fc.Date, "Das Datum", "facts.date"); err != nil {
+		return Fact{}, err
+	}
+	if fc.Row != nil {
+		if *fc.Row < 1 {
+			least := 1
+			return Fact{}, &CorrectionError{Kind: ErrInvalidCorrection, Message: "Die Zeile muss mindestens 1 sein.",
+				Field: "facts.row", Reason: FieldReasonOutOfRange, Value: *fc.Row, Min: &least}
+		}
+		f.Row = *fc.Row
+	}
+	f.Value, f.Unit = value, trimmedOrNil(fc.Unit.Value)
+	setContext(module, &f, context)
+	return f, nil
+}
+
+// checkValue: path is "facts.f2", or "facts" for a fact to add.
+func checkValue(value *string, path string) (string, error) {
+	const message = "Der Wert darf nicht leer sein."
+	if value == nil {
+		return "", Invalid(message, path+".value", FieldReasonRequired, nil)
+	}
+	v := strings.TrimSpace(*value)
+	if v == "" {
+		return "", Invalid(message, path+".value", FieldReasonRequired, *value)
+	}
+	return v, nil
+}
+
+// checkContext: an ID of the contexts a person can choose, or nil.
+func checkContext(module string, context Nullable, path string) (*string, error) {
+	if context.Value == nil {
+		return nil, nil
+	}
+	id := strings.TrimSpace(*context.Value)
+	var allowed []string
+	for _, c := range Contexts(module) {
+		allowed = append(allowed, c.ID)
+	}
+	if !slices.Contains(allowed, id) {
+		return nil, Invalid(fmt.Sprintf("Unbekannter Bezug. Erlaubt sind %s.", strings.Join(allowed, ", ")),
+			path+".context", FieldReasonUnknownValue, *context.Value)
+	}
+	return &id, nil
+}
+
+// checkDay: a day or nil. subject begins the German message.
+func checkDay(date Nullable, subject, path string) (*string, error) {
+	if date.Value == nil {
+		return nil, nil
+	}
+	d := strings.TrimSpace(*date.Value)
+	if err := CheckDate(d); err != nil {
+		message := subject + " muss im Format JJJJ-MM-TT angegeben werden."
+		if errors.Is(err, ErrNoSuchDay) {
+			message = subject + " ist kein gültiges Kalenderdatum."
+		}
+		return nil, Invalid(message, path, FieldReasonInvalidFormat, *date.Value)
+	}
+	return &d, nil
 }
 
 // apply writes a checked value and maintains the corrections following
@@ -238,6 +425,10 @@ func apply(e *Entry, field string, value *string, now time.Time) bool {
 	}
 
 	i := slices.IndexFunc(e.Corrections, func(c Correction) bool { return c.Field == field })
+	if id, part := factPath(field); i < 0 && part != "value" && isAdded(*e, id) {
+		write(e, field, value) // nothing was recognized here
+		return true
+	}
 	// If there is no correction yet, the current value is the recognized one.
 	recognized := old
 	if i >= 0 {
@@ -280,9 +471,17 @@ func read(e *Entry, field string) *string {
 	}
 	id, part := factPath(field)
 	fact := e.Facts[factIndex(e.Facts, id)]
-	if part == "value" {
+	switch part {
+	case "value":
 		value := fact.Value
 		return &value
+	case "context":
+		if context := fact.SaidContext(); context != "" {
+			return &context
+		}
+		return nil
+	case "date":
+		return fact.Date
 	}
 	return fact.Unit
 }
@@ -303,17 +502,47 @@ func write(e *Entry, field string, value *string) {
 	}
 	id, part := factPath(field)
 	fact := &e.Facts[factIndex(e.Facts, id)]
-	if part == "value" {
+	switch part {
+	case "value":
 		fact.Value = *value
-	} else {
+	case "context":
+		setContext(e.Module, fact, value)
+	case "date":
+		fact.Date = value
+	default:
 		fact.Unit = value
 	}
 }
 
-// factPath splits "facts.f2.value" into "f2" and "value".
+// setContext changes what a fact refers to, and the label behind its name with
+// it ("Kreatinin" and "Kreatinin (Urin)"). The printed name stays. A document
+// that prints the name with the very same label cannot be told apart from one
+// where the backend put it there.
+func setContext(module string, f *Fact, id *string) {
+	for _, c := range contextsOf(module) {
+		if c.ID == f.Context && c.Label != "" {
+			f.Name = strings.TrimSuffix(f.Name, " ("+c.Label+")")
+		}
+	}
+	f.Context = ""
+	if id == nil {
+		return
+	}
+	for _, c := range contextsOf(module) {
+		if c.ID == *id {
+			f.Name, f.Context = c.labelled(f.Name), c.ID
+		}
+	}
+}
+
+// factPath splits "facts.f2.value" into "f2" and "value". Any other field gives
+// "" and "".
 func factPath(field string) (id, part string) {
-	rest := strings.TrimPrefix(field, "facts.")
+	rest, ok := strings.CutPrefix(field, "facts.")
 	i := strings.LastIndexByte(rest, '.')
+	if !ok || i < 0 {
+		return "", ""
+	}
 	return rest[:i], rest[i+1:]
 }
 

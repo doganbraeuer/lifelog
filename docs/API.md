@@ -14,8 +14,8 @@ suggestions on entries
 ([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29). The
 proposal of 2026-12-26 are the kinds of entries and their fields
 ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26) and its
-[check](#values-with-a-field-proposal-2026-12-26), 3.5, 3.30); what of
-it is built says the note in section 2.
+[check](#values-with-a-field-proposal-2026-12-26), 3.30); what of it
+is built says the note in section 2.
 
 The larger parts that came after the first version:
 
@@ -266,7 +266,7 @@ language:
 | 400 | `INVALID_PARAMETER` | Unknown value for a query parameter |
 | 400 | `INVALID_ID` | ID is not a valid ObjectId |
 | 400 | `FILE_MISSING` | Upload without `file` and without `text`, or the content is empty; transcription without `audio` |
-| 400 | `FIELD_NOT_CORRECTABLE` | Correction of a field that is not (yet) correctable, e.g. `fullText`; (proposal, 2026-12-26) removing a recognized value ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)) |
+| 400 | `FIELD_NOT_CORRECTABLE` | Correction of a field that is not (yet) correctable, e.g. `fullText`; since 2027-01-01 also removing a recognized value ([3.5](#kinds-own-dates-and-added-values)) |
 | 400 | `QUESTION_MISSING` | Question missing or only whitespace |
 | 400 | `QUESTION_TOO_LONG` | Question longer than 500 characters |
 | 400 | `WRONG_PASSWORD` | Password change: `currentPassword` is wrong (since 2026-11-18), or the password was replaced while the change was running (since 2026-12-22, see [3.14](#314-change-the-password)). `message`: „Das bisherige Passwort stimmt nicht.“ |
@@ -324,15 +324,15 @@ an exact text in its own language instead of the German `message`.
 | `reason` | Meaning | `min` / `max` |
 |---|---|---|
 | `required` | Missing, `null`, or empty after trimming | – |
-| `wrong_type` | Wrong JSON type, e.g. a number instead of a string, not a list, not an object, not a whole number; (proposal, 2026-12-26) anything but `true` for `remove`, also `false` | – |
+| `wrong_type` | Wrong JSON type, e.g. a number instead of a string, not a list, not an object, not a whole number; anything but `true` for `remove`, also `false` | – |
 | `too_short` | Text shorter than allowed | `min` |
 | `too_long` | Text longer than allowed | `max` |
 | `too_many` | A list or form field more often than allowed | `max` |
 | `out_of_range` | Number or date outside the limits | `min`, `max` where there are any |
 | `invalid_format` | A string in the wrong format (date, time, point in time, UTF-8), also a day that does not exist | – |
-| `unknown_value` | None of the allowed values (module, type, frequency, weekday, status, source, mode, time zone, occurrence of the routine; (proposal, 2026-12-26) field and context of a value) | – |
+| `unknown_value` | None of the allowed values (module, type, frequency, weekday, status, source, mode, time zone, occurrence of the routine, field and context of a value) | – |
 | `unknown_field` | The field does not exist | – |
-| `not_allowed` | The field exists, but not here: read-only, a field of another frequency, an amount for `skipped`; (proposal, 2026-12-26) keys of a fact that do not go together, e.g. `field` and `name` | – |
+| `not_allowed` | The field exists, but not here: read-only, a field of another frequency, an amount for `skipped`, keys of a fact that do not go together, e.g. `field` and `name` | – |
 | `duplicate` | A value appears twice in a list | – |
 | `before_start` | The range would end before it begins; `details.field` names the field sent (also `startDate` after the stored `endDate`, and `until` of a pause before today) | – |
 | `requires_amount` | A unit without an amount | – |
@@ -481,8 +481,8 @@ The file itself is not part of the JSON. The app loads it via
 
 | Field | Type | Note |
 |---|---|---|
-| `field` | String | Path of the corrected field: `type`, `documentDate`, `issuer`, `facts.<id>.value` or `facts.<id>.unit` (proposal, 2026-12-26: also `facts.<id>.context` and `facts.<id>.date`) |
-| `recognized` | String or `null` | Value originally recognized by the vision LLM. (Proposal, 2026-12-26: `null` at `facts.<id>.value` says that a person added the value, [3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26). A value the model did not read is `""`, not `null`.) |
+| `field` | String | Path of the corrected field: `type`, `documentDate`, `issuer`, `facts.<id>.value` or `facts.<id>.unit`, since 2027-01-01 also `facts.<id>.context` and `facts.<id>.date` |
+| `recognized` | String or `null` | Value originally recognized by the vision LLM. Since 2027-01-01 `null` at `facts.<id>.value` says that a person added the value, [3.5](#kinds-own-dates-and-added-values). A value the model did not read is `""`, not `null`. |
 | `corrected` | String or `null` | Current, corrected value |
 | `correctedAt` | String | Time of the last correction of this field |
 
@@ -1093,8 +1093,9 @@ or a quote.
 > Built since 2027-01-01: the backend checks, stores and returns `field`,
 > `row`, `date` and `context` of a value, `GET /kinds`
 > ([3.33](#333-kinds-and-their-fields)), the filter by `type`
-> ([3.2](#32-list-entries-for-the-timeline)) and the values over time
-> ([3.32](#fields-and-own-dates)). Not yet: the models are not asked
+> ([3.2](#32-list-entries-for-the-timeline)), the values over time
+> ([3.32](#fields-and-own-dates)) and correcting, adding and removing a value
+> ([3.5](#kinds-own-dates-and-added-values)). Not yet: the models are not asked
 > for a field, a row or a date, so no entry has one, and the six new kinds are
 > switched off.
 
@@ -2039,21 +2040,20 @@ unchanged.
 | `type` | String | One of the allowed types of the entry's module (section 2). `null` is not allowed. |
 | `documentDate` | String or `null` | Format `YYYY-MM-DD`, must be a valid calendar date. `null` removes the date. |
 | `issuer` | String or `null` | `null` removes the issuer. |
-| `facts` | List | Per item `id` (required) plus `value` and/or `unit`. `"unit": null` removes the unit. `"value": null` is not allowed; a fact always has a value. |
+| `facts` | List | Per item `id` plus `value` and/or `unit`. `"unit": null` removes the unit. `"value": null` is not allowed; a fact always has a value. Since 2027-01-01 also `context`, `date` and `remove`, and items without `id`, see [below](#kinds-own-dates-and-added-values). |
 
 `fullText` is not correctable in the prototype and leads to
 `400 FIELD_NOT_CORRECTABLE` (extension see [open points](#4-open-points)).
 The same applies to `id`, `module`, `importedAt`, `file`, `corrections` and
-the `name` of a fact (`facts.<id>.name`). Adding or deleting facts is not
-possible in the prototype either.
+the `name` of a fact (`facts.<id>.name`). A recognized fact cannot be deleted.
 
 Further rules:
 
 - **Whitespace** at the start and end is removed, as on upload. If nothing
   remains for `issuer` or `unit`, this counts as `null`. An empty `value` is
   an error.
-- **Each fact `id`** may appear only once. An item without `value` and
-  without `unit` is an error.
+- **Each fact `id`** may appear only once. An item with an `id` that changes
+  nothing is an error.
 - **An empty body** (`{}`) is an error. A request whose values already
   apply, however, is valid: the response is `200` with the unchanged entry,
   and no correction is created.
@@ -2171,9 +2171,9 @@ The body not being a JSON object and an empty body have no `field` and no
 | `documentDate` | Not `YYYY-MM-DD`, or the day does not exist | `invalid_format` | `value` |
 | `issuer` | Neither a string nor `null` | `wrong_type` | `value` |
 | `facts` | Not a list, or an element is not an object | `wrong_type` | – |
-| `facts` | A fact without `id` | `required` | – |
+| `facts` | A fact without `id`, `field` and `name`, or an `id` that is no text or empty | `required` | – |
 | `facts` | The same fact `id` twice | `duplicate` | `factId` |
-| `facts` | A fact with neither `value` nor `unit` | `no_change` | `factId` |
+| `facts` | A fact with an `id` and nothing to change | `no_change` | `factId` |
 | `facts.<id>.value` | `null`, or empty after trimming | `required` | `value` (if empty) |
 | `facts.<id>.value` | Not a string | `wrong_type` | `value` |
 | `facts.<id>.unit` | Neither a string nor `null` | `wrong_type` | `value` |
@@ -2188,10 +2188,10 @@ The body not being a JSON object and an empty body have no `field` and no
 }
 ```
 
-#### Kinds, own dates and added values (proposal, 2026-12-26)
+#### Kinds, own dates and added values
 
-Not implemented. Until then everything above holds, also that facts cannot
-be added.
+Implemented since 2027-01-01 (proposal of 2026-12-26). An app from before sends
+none of it and gets the same answers as before.
 
 - **`type`** also takes the new
   [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26), each once it is
@@ -2202,7 +2202,9 @@ be added.
   moves to the other series of the
   [values over time](#332-values-over-time). `other` counts here also if the
   document names no material. The printed name never changes: „Kreatinin im
-  Harn“ keeps its name and with it its series.
+  Harn“ keeps its name and with it its series. A name that is printed with
+  the very label („Kreatinin (Urin)“) cannot be told apart from one where the
+  backend put it there, so another `context` takes it away.
 - **`facts[].date`**: `YYYY-MM-DD` or `null` (`documentDate` counts).
 - **Adding a value:** an item without `id`. It has either `field` and
   `value`, this is how the user fills an empty field, or `name` and `value`
@@ -2224,7 +2226,7 @@ be added.
 - **The same addition twice** is stored once, e.g. if the first answer got
   lost: an item equal in `field` or `name`, `value`, `unit`, `row`, `date`
   and `context` to a value a person added before adds nothing, and the answer
-  is `200` with the entry as it is.
+  is `200` with the entry as it is. Twice in one request counts as once.
 - **Removing an added value:** `{ "id": "f5", "remove": true }` removes a
   value that a person added, with its corrections. Sent again, it is
   `404 FACT_NOT_FOUND`: the value is gone. A recognized value cannot be
@@ -2289,8 +2291,9 @@ everywhere. An added value has no ID yet, so its path has none:
 | `facts.<id>.context`, `facts.context` | None of `blood`, `urine`, `other` | `unknown_value` |
 | `facts.<id>.date`, `facts.date` | Not `YYYY-MM-DD`, or the day does not exist | `invalid_format` |
 | `facts.<id>.remove` | Anything but `true` | `wrong_type` |
-| `facts.<id>.<key>` | Any other key beside `remove`, e.g. `facts.f5.value` | `not_allowed` |
+| `facts.<id>.<key>` | Any other known key beside `remove`, e.g. `facts.f5.value` | `not_allowed` |
 | `facts.field` | The kind of the entry has no such field (if the request changes `type`, the new kind counts) | `unknown_value` |
+| `facts.field` | `null` | `required` |
 | `facts.name` | `field` and `name` in one item | `not_allowed` |
 | `facts.name` | `null`, or empty after trimming | `required` |
 | `facts.remove` | In an item without `id` | `not_allowed` |
@@ -4940,8 +4943,8 @@ Planned behaviour:
   [open questions on background uploads](#open-questions-on-background-uploads-2026-12-02).
 - **Pagination** of the timeline once there are many entries.
 - **Adding and deleting facts**, in case the vision LLM misses a value.
-  Adding a value, and removing one that a person added, is proposed since
-  2026-12-26 ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)).
+  Adding a value, and removing one that a person added: done on 2027-01-01
+  ([3.5](#kinds-own-dates-and-added-values)).
   Still open: removing a recognized value.
 - **Filter by `type`** in the timeline: done on 2027-01-01
   ([3.2](#32-list-entries-for-the-timeline)).
@@ -5237,7 +5240,7 @@ are agreed.
 8. **`context` outside lab reports:** one list per module, next to `kinds`
    ([3.33](#333-kinds-and-their-fields)).
 9. **The same addition twice** is stored once
-   ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)).
+   ([3.5](#kinds-own-dates-and-added-values)).
 10. **What adding could not do:** a value the document names itself, e.g. a
     lab value the model missed, is added with its `name`. An added value can
     be removed again, a recognized one cannot (3.5).
@@ -5252,6 +5255,18 @@ Still open:
 ---
 
 ## 5. Changes
+
+### 2027-01-01: Correct context and date, add and remove a value (Dogan)
+
+The next part of the [proposal of 2026-12-26](#kinds-rows-and-own-dates-proposal-2026-12-26):
+[kinds, own dates and added values](#kinds-own-dates-and-added-values) in 3.5.
+`PATCH` takes `context` and `date` of a fact, adds a value to a field or by its
+name, and removes a value that a person added. No new code and no new `reason`;
+`out_of_range` comes with `details.min` here too. Additive, nothing is migrated.
+
+Until a value with a `field` is checked without its printed name
+([verification](#values-with-a-field-proposal-2026-12-26)), such a value stays
+`corrected_unconfirmed` if the document does not print the name.
 
 ### 2027-01-01: Values over time with fields and own dates (Dogan)
 
@@ -5345,7 +5360,7 @@ entries and an app from before keep working, nothing is migrated.
    ([3.33](#333-kinds-and-their-fields)): the kinds with
    an icon key and their fields, for the app. `contexts` belongs to the
    module.
-4. **Correct** ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)):
+4. **Correct** ([3.5](#kinds-own-dates-and-added-values)):
    `context` and `date` of a fact, adding a value to a field or by its name,
    and removing a value that a person added.
 5. **List** (3.2): filter by `type`.
