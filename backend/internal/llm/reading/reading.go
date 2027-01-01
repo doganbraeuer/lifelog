@@ -7,6 +7,8 @@
 package reading
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -68,6 +70,26 @@ Today is ` + today.Weekday().String() + `, ` + date + ` (time zone Europe/Vienna
 - Relative dates in the text refer to today: "heute" is ` + date + `, "gestern" is ` + yesterday + `; likewise "vorgestern", "letzten Montag", "vor drei Tagen". Give documentDate as an absolute date in the format YYYY-MM-DD.
 - For a note without an issue date, documentDate is the day the note is about.
 - If the text names no date at all, not even a relative one, documentDate is null. Do not use today's date just because the text has no date.`
+}
+
+// Version names what a model is told for a file: the first 12 characters of the
+// hash that prompt_guard_test.go protects. It is stored with the entry
+// (core.Reading).
+func Version(rules core.ReadRules) string { return version(Instruction(rules), Schema(rules)) }
+
+// TextVersion is Version for a text. The instruction names the day, which is no
+// other instruction, so it is the one of a fixed day.
+func TextVersion(rules core.ReadRules) string {
+	return version(TextInstruction(rules, time.Unix(0, 0)), TextSchema(rules))
+}
+
+func version(instruction string, schema map[string]any) string {
+	s, err := json.Marshal(schema)
+	if err != nil {
+		panic(err) // only strings, lists and maps
+	}
+	sum := sha256.Sum256(append([]byte(instruction+"\n"), s...))
+	return hex.EncodeToString(sum[:])[:12]
 }
 
 // baseRules apply to documents and texts alike.

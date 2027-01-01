@@ -63,7 +63,7 @@ func stillProcessing(uid, id bson.ObjectID) bson.D {
 
 // CompleteEntry stores what the worker read and sets the entry ready, as
 // the last step of reading it: type, document date and its source, issuer,
-// full text, facts, corrections and verification; the error and the lock
+// full text, facts, corrections, verification and reading; the error and the lock
 // are removed. Only if the user's entry still exists and is still
 // processing: found is false if it was deleted (or is no longer processing)
 // in the meantime; then nothing is changed and the worker removes its chunks
@@ -90,6 +90,7 @@ func (s *Store) CompleteEntry(ctx context.Context, userID string, e core.Entry) 
 			{Key: "facts", Value: doc.Facts},
 			{Key: "corrections", Value: doc.Corrections},
 			{Key: "verification", Value: doc.Verification},
+			{Key: "reading", Value: doc.Reading},
 			{Key: "status", Value: string(core.EntryReady)},
 		}},
 		// modelWaits too: a ready entry waits for nothing (Dylan, #53).

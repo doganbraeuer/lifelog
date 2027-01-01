@@ -428,3 +428,30 @@ func TestImportedAtBecomesUTC(t *testing.T) {
 		t.Errorf("ImportedAt = %v, want 18:42:07 UTC", doc.ImportedAt)
 	}
 }
+
+// How an entry was read comes back as it was stored, and an entry from before
+// says nothing about it.
+func TestEntryDoc_Reading(t *testing.T) {
+	for _, want := range []*core.Reading{nil, {Model: "gemini-test", Instruction: "0123456789ab", At: time.Date(2027, 1, 1, 18, 0, 0, 0, time.UTC)}} {
+		e := sampleEntry()
+		e.Reading = want
+		doc, err := toEntryDoc(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := bson.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := bson.Raw(raw).LookupErr("reading"); (err == nil) != (want != nil) {
+			t.Errorf("%+v: reading stored: %v", want, err == nil)
+		}
+		var read entryDoc
+		if err := bson.Unmarshal(raw, &read); err != nil {
+			t.Fatal(err)
+		}
+		if got := read.toCore().Reading; !reflect.DeepEqual(got, want) {
+			t.Errorf("got %+v, want %+v", got, want)
+		}
+	}
+}

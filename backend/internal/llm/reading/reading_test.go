@@ -185,3 +185,18 @@ func TestTextExtractionFromText(t *testing.T) {
 		}
 	}
 }
+
+// Another module or another way in is another instruction; another day is not.
+func TestVersion(t *testing.T) {
+	health, other := core.RulesFor("health"), core.ReadRules{Types: []string{"other"}}
+	seen := map[string]bool{}
+	for _, v := range []string{Version(health), TextVersion(health), Version(other), TextVersion(other)} {
+		if len(v) != 12 || seen[v] {
+			t.Errorf("version %q is too long or not the only one", v)
+		}
+		seen[v] = true
+	}
+	if TextVersion(health) != TextVersion(core.RulesFor("health")) {
+		t.Error("the same rules, another version")
+	}
+}

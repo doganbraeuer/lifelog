@@ -60,12 +60,39 @@ type entryDoc struct {
 	// ModelWaits: how often reading was put off because the model was
 	// unavailable (PostponeEntry; core.Entry.ModelWaits).
 	ModelWaits int `bson:"modelWaits,omitempty"`
+	// Reading (core.Entry.Reading) is missing in entries read before 2027-01-01.
+	Reading *readingDoc `bson:"reading,omitempty"`
 	// Revision (core.Entry.Revision): raised by every write of the values
 	// or the verification; the conditional writes filter by it
 	// (revisionIs). Missing in entries stored before 2026-12-17 and in new
 	// entries until their first such write: 0 (no migration). toEntryDoc
 	// never sets it, so an inserted entry starts without it.
 	Revision int `bson:"revision,omitempty"`
+}
+
+// readingDoc has exactly the fields of core.Reading.
+type readingDoc struct {
+	Model       string    `bson:"model"`
+	Instruction string    `bson:"instruction"`
+	At          time.Time `bson:"at"`
+}
+
+func toReadingDoc(r *core.Reading) *readingDoc {
+	if r == nil {
+		return nil
+	}
+	d := readingDoc(*r)
+	d.At = d.At.UTC()
+	return &d
+}
+
+func (d *readingDoc) toCore() *core.Reading {
+	if d == nil {
+		return nil
+	}
+	r := core.Reading(*d)
+	r.At = r.At.UTC()
+	return &r
 }
 
 // entryErrorDoc is entry.error: why reading failed (only for failed).
@@ -240,6 +267,7 @@ func toEntryDoc(e core.Entry) (entryDoc, error) {
 		Status:       string(status),
 		Error:        toEntryErrorDoc(e.Error),
 		ReviewedAt:   utcOrNil(e.ReviewedAt),
+		Reading:      toReadingDoc(e.Reading),
 		QueuedAt:     queuedAt,
 	}, nil
 }
@@ -277,6 +305,7 @@ func (d entryDoc) toCore() core.Entry {
 		Error:        d.Error.toCore(),
 		ReviewedAt:   utcOrNil(d.ReviewedAt),
 		ModelWaits:   d.ModelWaits,
+		Reading:      d.Reading.toCore(),
 		Revision:     d.Revision,
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
+	"lifelog/backend/internal/llm/reading"
 )
 
 // testNow: Monday 2026-11-23, 09:46 in Vienna.
@@ -81,6 +82,9 @@ func TestReadText_RetriesAndFallback(t *testing.T) {
 				// validResponse contains a fullText; ReadText ignores it.
 				if err != nil || x.Type != "lab_report" || !x.Readable || x.FullText != "" {
 					t.Errorf("want success without full text: %+v, %v", x, err)
+				}
+				if x.Model != c.calls[len(c.calls)-1] || x.Instruction != reading.TextVersion(core.ReadRules{Types: []string{"lab_report"}}) {
+					t.Errorf("read by %q with %q, want the last model called", x.Model, x.Instruction)
 				}
 			} else if !errors.Is(err, llm.ErrUnavailable) {
 				t.Errorf("%v, want ErrUnavailable", err)

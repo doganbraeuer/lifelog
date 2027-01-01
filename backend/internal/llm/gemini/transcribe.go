@@ -26,7 +26,7 @@ var _ llm.AudioTranscriber = (*Gemini)(nil)
 // recording nor the text is logged; error messages never quote the text.
 func (g *Gemini) TranscribeAudio(ctx context.Context, wav []byte, vocabulary, lang string) (string, error) {
 	contents, cfg := transcribeRequest(wav, vocabulary, lang)
-	resp, err := g.generateWithFallback(ctx, g.transcribeTimeout, "transcribe", contents, cfg)
+	resp, _, err := g.generateWithFallback(ctx, g.transcribeTimeout, "transcribe", contents, cfg)
 	if err != nil {
 		return "", err
 	}

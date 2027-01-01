@@ -623,3 +623,36 @@ func TestUpload_FieldRowAndDateAreStored(t *testing.T) {
 		t.Errorf("log: %s", log.String())
 	}
 }
+
+// The stored entry says which model read it and with which instruction, also if
+// the second model stood in. An answer without a model (an older client) leaves
+// it open.
+func TestUpload_StoresHowItWasRead(t *testing.T) {
+	x := extraction()
+	x.Model, x.Instruction = "first-model", "0123456789ab"
+	s := newSetup()
+	s.reader.Extraction = x
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := s.store.entries[0].Reading; r == nil || r.Model != "first-model" || r.Instruction != "0123456789ab" || !r.At.Equal(e.ImportedAt) {
+		t.Errorf("reading %+v, want the first model at %v", r, e.ImportedAt)
+	}
+
+	x.Model = "second-model"
+	s = newSetup()
+	s.reader.Err = llm.ErrUnavailable
+	s = withSecond(s, &fake.Reader{Extraction: x})
+	if _, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf)}); err != nil {
+		t.Fatal(err)
+	}
+	if r := s.store.entries[0].Reading; r == nil || r.Model != "second-model" {
+		t.Errorf("stand-in: reading %+v", r)
+	}
+
+	s = newSetup()
+	if _, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf)}); err != nil || s.store.entries[0].Reading != nil {
+		t.Errorf("%v, reading %+v, want none", err, s.store.entries[0].Reading)
+	}
+}

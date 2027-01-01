@@ -18,6 +18,9 @@ type Extraction struct {
 	Type         string
 	FullText     string
 	Facts        []ExtractedFact
+	// Model is the one that answered, also if it stood in for another, and
+	// Instruction names what it was told (reading.Version).
+	Model, Instruction string
 }
 
 // ExtractedFact is a fact as the model returns it (still without an ID).

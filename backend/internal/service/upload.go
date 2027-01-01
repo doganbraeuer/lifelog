@@ -690,6 +690,9 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	entry.Status = core.EntryReady // read completely
 	entry.ImportedAt = base.ImportedAt
 	entry.File = base.File
+	if extraction.Model != "" {
+		entry.Reading = &core.Reading{Model: extraction.Model, Instruction: extraction.Instruction, At: checkedAt}
+	}
 	if in.text {
 		// A text without a date (e.g. a voice note "Blutdruck 130 zu 85")
 		// gets the day of its import, marked as such; a file keeps null

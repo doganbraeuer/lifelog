@@ -109,11 +109,13 @@ func New(ctx context.Context, s Settings) (*Gemini, error) {
 // unchecked extraction. Retries and fallback: see generateWithFallback.
 func (g *Gemini) ReadDocument(ctx context.Context, data []byte, mimeType string, rules core.ReadRules) (core.Extraction, error) {
 	contents, cfg := readRequest(data, mimeType, rules)
-	resp, err := g.generateWithFallback(ctx, g.readTimeout, "read", contents, cfg)
+	resp, model, err := g.generateWithFallback(ctx, g.readTimeout, "read", contents, cfg)
 	if err != nil {
 		return core.Extraction{}, err
 	}
-	return extractionFromResponse(resp)
+	x, err := extractionFromResponse(resp)
+	x.Model, x.Instruction = model, reading.Version(rules)
+	return x, err
 }
 
 // ReadText classifies an entered text (text import, API.md 3.1): date,
@@ -123,7 +125,7 @@ func (g *Gemini) ReadDocument(ctx context.Context, data []byte, mimeType string,
 // the instruction names its day for relative dates (reading.TextInstruction).
 func (g *Gemini) ReadText(ctx context.Context, text string, rules core.ReadRules, now time.Time) (core.Extraction, error) {
 	contents, cfg := textRequest(text, rules, now)
-	resp, err := g.generateWithFallback(ctx, g.readTimeout, "read text", contents, cfg)
+	resp, model, err := g.generateWithFallback(ctx, g.readTimeout, "read text", contents, cfg)
 	if err != nil {
 		return core.Extraction{}, err
 	}
@@ -131,14 +133,16 @@ func (g *Gemini) ReadText(ctx context.Context, text string, rules core.ReadRules
 	if err != nil {
 		return core.Extraction{}, err
 	}
-	return reading.ParseText(answer)
+	x, err := reading.ParseText(answer)
+	x.Model, x.Instruction = model, reading.TextVersion(rules)
+	return x, err
 }
 
 // Answer answers a question only from the sources, in the language lang.
 // Same retries and same fallback as reading.
 func (g *Gemini) Answer(ctx context.Context, question string, sources []core.Source, lang string) (string, error) {
 	contents, cfg := answerRequest(question, sources, lang)
-	resp, err := g.generateWithFallback(ctx, g.answerTimeout, "answer", contents, cfg)
+	resp, _, err := g.generateWithFallback(ctx, g.answerTimeout, "answer", contents, cfg)
 	if err != nil {
 		return "", err
 	}
@@ -159,9 +163,9 @@ func (g *Gemini) Answer(ctx context.Context, question string, sources []core.Sou
 //	0                             90 s                             110 s
 //
 // Without this split, a hanging main model could use up the whole limit,
-// and the fallback would never get its turn.
+// and the fallback would never get its turn. model is the one that answered.
 func (g *Gemini) generateWithFallback(ctx context.Context, limit time.Duration, task string,
-	contents []*genai.Content, cfg *genai.GenerateContentConfig) (*genai.GenerateContentResponse, error) {
+	contents []*genai.Content, cfg *genai.GenerateContentConfig) (resp *genai.GenerateContentResponse, model string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 
@@ -173,8 +177,8 @@ func (g *Gemini) generateWithFallback(ctx context.Context, limit time.Duration, 
 		defer mainCancel()
 	}
 
-	var resp *genai.GenerateContentResponse
-	err := g.newRetrier(task+" "+g.s.Model).run(mainCtx, func(ctx context.Context) error {
+	model = g.s.Model
+	err = g.newRetrier(task+" "+g.s.Model).run(mainCtx, func(ctx context.Context) error {
 		var err error
 		resp, err = g.generate(ctx, g.s.Model, contents, cfg)
 		return err
@@ -191,6 +195,7 @@ func (g *Gemini) generateWithFallback(ctx context.Context, limit time.Duration, 
 		// The main model's error is already translated and masked.
 		slog.Warn("main model unavailable, trying the fallback model",
 			"task", task, "model", g.s.Model, "error", err, "fallback", g.s.FallbackModel, "remaining", remaining)
+		model = g.s.FallbackModel
 		err = g.newRetrier(task+" "+g.s.FallbackModel).run(ctx, func(ctx context.Context) error {
 			var err error
 			resp, err = g.generate(ctx, g.s.FallbackModel, contents, cfg)
@@ -198,7 +203,7 @@ func (g *Gemini) generateWithFallback(ctx context.Context, limit time.Duration, 
 		})
 		err = translateError(err, g.s.APIKey)
 	}
-	return resp, err
+	return resp, model, err
 }
 
 // readRequest builds the content and configuration for reading a document.

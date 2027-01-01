@@ -36,4 +36,8 @@ func TestReadPrompt_Unchanged(t *testing.T) {
 		t.Errorf("the read prompt for files changed (SHA-256 %s).\n"+
 			"Run cmd/calibrate again before changing it, then update readPromptSHA256.", got)
 	}
+	// The same hash is stored with every entry.
+	if got := Version(rules); got != readPromptSHA256[:12] {
+		t.Errorf("Version %q, want the beginning of %s", got, readPromptSHA256)
+	}
 }

@@ -141,7 +141,9 @@ func (c *Claude) read(ctx context.Context, data []byte, mimeType string, rules c
 	if err != nil {
 		return core.Extraction{}, err
 	}
-	return reading.Parse(text)
+	x, err := reading.Parse(text)
+	x.Model, x.Instruction = c.model, reading.Version(rules)
+	return x, err
 }
 
 // valuesOnlyNote: the instruction stays the same as Gemini's; only the
