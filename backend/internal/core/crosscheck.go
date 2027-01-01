@@ -58,7 +58,9 @@ func (c *CrossCheck) agreed(field string) bool {
 // A fact with a place, a field or a date of its own, is paired by the place
 // first (pairByPlace): a card has "Menge" six times. Another own date or another
 // row is another reading, so a value both models read the same but put into
-// different rows is not confirmed.
+// different rows is not confirmed. A value without a date of its own is from the
+// day of its document: one model writes this day to every value, the other one
+// only to the document (sameDay).
 func CompareReadings(first, second Entry, model string) CrossCheck {
 	c := CrossCheck{Model: model, Agreed: []string{}}
 	if first.DocumentDate != nil && second.DocumentDate != nil && *first.DocumentDate == *second.DocumentDate {
@@ -70,10 +72,11 @@ func CompareReadings(first, second Entry, model string) CrossCheck {
 	used := make([]bool, len(second.Facts))
 	done := make([]bool, len(first.Facts))
 	same := make([]bool, len(first.Facts))
-	a, b := first.Facts, second.Facts
+	a, b := readFacts(first), readFacts(second)
 	if !severalRows(a) && !severalRows(b) {
 		// One model numbers the only row, the other one sees nothing to number.
-		a, b = withoutRows(a), withoutRows(b)
+		withoutRows(a)
+		withoutRows(b)
 	}
 	pairByPlace(a, b, func(fi, i int, equal bool) { used[i], done[fi], same[fi] = true, true, equal },
 		func(fi, i int) bool { return !done[fi] && !used[i] })
@@ -93,7 +96,7 @@ func CompareReadings(first, second Entry, model string) CrossCheck {
 				// differs: otherwise a differing value could be paired with
 				// another value of the same name that happens to be equal.
 				used[i], done[fi] = true, true
-				same[fi] = sameReading(f, s) && sameDayAndRow(f, s)
+				same[fi] = sameReading(f.Fact, s.Fact) && sameDay(f, s) && f.Row == s.Row
 				break
 			}
 		}
@@ -121,22 +124,22 @@ func CompareReadings(first, second Entry, model string) CrossCheck {
 //  2. The same field and own date in another row, if each model has only one on
 //     this day. So a row that one model left out does not shift all later ones.
 //     With several on one day only the row tells them apart, and it differs.
-func pairByPlace(first, second []Fact, pair func(fi, i int, equal bool), free func(fi, i int) bool) {
-	placed := func(f Fact) bool { return f.Field != "" || f.Date != nil }
-	sameKind := func(a, b Fact) bool {
-		return placed(a) && placed(b) && a.Field == b.Field && equal(a.Date, b.Date) &&
+func pairByPlace(first, second []readFact, pair func(fi, i int, equal bool), free func(fi, i int) bool) {
+	placed := func(f readFact) bool { return f.Field != "" || f.Date != nil }
+	sameKind := func(a, b readFact) bool {
+		return placed(a) && placed(b) && a.Field == b.Field && sameDay(a, b) &&
 			(a.Field != "" || sameFactName(a.Name, b.Name, false))
 	}
 	for _, onlyEqual := range []bool{true, false} {
 		for fi, f := range first {
 			for i, s := range second {
-				if free(fi, i) && sameKind(f, s) && f.Row == s.Row && (sameReading(f, s) || !onlyEqual) {
-					pair(fi, i, sameReading(f, s))
+				if free(fi, i) && sameKind(f, s) && f.Row == s.Row && (sameReading(f.Fact, s.Fact) || !onlyEqual) {
+					pair(fi, i, sameReading(f.Fact, s.Fact))
 				}
 			}
 		}
 	}
-	only := func(f Fact, facts []Fact) bool {
+	only := func(f readFact, facts []readFact) bool {
 		n := 0
 		for _, o := range facts {
 			if sameKind(f, o) {
@@ -148,25 +151,46 @@ func pairByPlace(first, second []Fact, pair func(fi, i int, equal bool), free fu
 	for fi, f := range first {
 		for i, s := range second {
 			if f.Date != nil && free(fi, i) && sameKind(f, s) && only(f, first) && only(f, second) {
-				pair(fi, i, sameReading(f, s))
+				pair(fi, i, sameReading(f.Fact, s.Fact))
 			}
 		}
 	}
 }
 
-// sameDayAndRow: the same own date and row.
-func sameDayAndRow(a, b Fact) bool { return equal(a.Date, b.Date) && a.Row == b.Row }
-
-func severalRows(facts []Fact) bool {
-	return slices.ContainsFunc(facts, func(f Fact) bool { return f.Row > 1 })
+// readFact is a fact with the day it is from: its own date, otherwise the one of
+// its document, nil if there is none.
+type readFact struct {
+	Fact
+	day *string
 }
 
-func withoutRows(facts []Fact) []Fact {
-	facts = slices.Clone(facts)
+func readFacts(e Entry) []readFact {
+	facts := make([]readFact, len(e.Facts))
+	for i, f := range e.Facts {
+		facts[i] = readFact{Fact: f, day: f.Date}
+		if f.Date == nil {
+			facts[i].day = e.DocumentDate
+		}
+	}
+	return facts
+}
+
+// sameDay: both are from the same day. Without a date of their own they are also
+// if the models read different dates of the document, or one of them none: that is
+// a difference of documentDate, not of every value.
+func sameDay(a, b readFact) bool {
+	return equal(a.Date, b.Date) || a.day != nil && b.day != nil && *a.day == *b.day
+}
+
+func severalRows(facts []readFact) bool {
+	return slices.ContainsFunc(facts, func(f readFact) bool { return f.Row > 1 })
+}
+
+// withoutRows takes the rows away. readFacts made copies, so the entry keeps them.
+func withoutRows(facts []readFact) {
 	for i := range facts {
 		facts[i].Row = 0
 	}
-	return facts
 }
 
 // sameReading: the same value, unit and lab mark, compared strictly. A

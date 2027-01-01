@@ -123,6 +123,9 @@ func isDateFormat(s string) bool {
 //     value stays exactly as on the document ("<0,5" stays "<0,5").
 //   - A row below 1 means no row, and a date of a fact that is no valid day
 //     means no date. The value stays.
+//   - A fact without a field has no row: the rows belong to the fields of a
+//     kind. One model numbers the lines of a lab report, another one does not,
+//     and the number says nothing there.
 //   - The name says what the value refers to, if the module has contexts
 //     (inContext): "Kreatinin (Urin)".
 //
@@ -169,6 +172,10 @@ func CheckExtraction(x Extraction, module string) (entry Entry, missing []string
 		if !ok {
 			missing = append(missing, fmt.Sprintf("facts[%d].date", i))
 		}
+		row := 0
+		if hasField {
+			row = max(xf.Row, 0)
+		}
 		name, context := inContext(module, name, xf.Context, x.FullText)
 		facts = append(facts, Fact{
 			ID:    fmt.Sprintf("f%d", len(facts)+1), // without gaps, even after dropped facts
@@ -181,7 +188,7 @@ func CheckExtraction(x Extraction, module string) (entry Entry, missing []string
 			Reference: trimmedOrNil(xf.Reference),
 			Context:   context,
 			Field:     field.ID,
-			Row:       max(xf.Row, 0),
+			Row:       row,
 			Date:      own,
 		})
 	}
