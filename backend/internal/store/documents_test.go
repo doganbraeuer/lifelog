@@ -109,6 +109,10 @@ func TestOCRDoc_RoundTrip(t *testing.T) {
 			{Text: "Hämoglobin", Source: core.SourcePDFText, Page: 1, Line: 0, Box: core.Box{X: 0.1, Y: 0.2, W: 0.15, H: 0.02}},
 			{Text: "14,2", Source: core.SourceOCR, Confidence: 91.5, Page: 2, Line: 7, Box: core.Box{X: 0.3, Y: 0.2, W: 0.05, H: 0.02}},
 		},
+		More: [][]core.OCRWord{
+			{{Text: "14,2", Source: core.SourceOCR, Confidence: 80, Page: 2, Line: 3, Box: core.Box{X: 0.31, Y: 0.2, W: 0.05, H: 0.02}}},
+			{{Text: "142", Source: core.SourceOCR, Confidence: 40, Page: 2, Line: 0, Box: core.Box{X: 0.3, Y: 0.21, W: 0.05, H: 0.02}}},
+		},
 	}
 	doc, err := toOCRDoc("6727a1f3c2b4e5d6f7a8b9c0", r)
 	if err != nil {
@@ -130,6 +134,54 @@ func TestOCRDoc_RoundTrip(t *testing.T) {
 	}
 	if _, err := toOCRDoc("nope", r); err == nil {
 		t.Error("no error for an invalid entry ID")
+	}
+}
+
+// Words stored before a page was read several times have no field "more".
+func TestOCRDoc_WithoutFurtherReadings(t *testing.T) {
+	raw, err := bson.Marshal(bson.D{{Key: "engine", Value: "tesseract"}, {Key: "words", Value: bson.A{bson.D{{Key: "text", Value: "14,2"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d ocrDoc
+	if err := bson.Unmarshal(raw, &d); err != nil {
+		t.Fatal(err)
+	}
+	if r := d.toCore(); len(r.Words) != 1 || r.More != nil {
+		t.Errorf("%+v", r)
+	}
+	// And a file that is read once gets none.
+	doc, err := toOCRDoc("6727a1f3c2b4e5d6f7a8b9c0", core.OCRResult{Words: []core.OCRWord{{Text: "14,2"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, err = bson.Marshal(doc); err != nil || bson.Raw(raw).Lookup("more").Type != 0 {
+		t.Errorf("%v, field more written for a file that was read once", err)
+	}
+}
+
+// The document must stay below the 16 MB of MongoDB: with too many words only
+// the first reading is stored.
+func TestOCRDoc_Size(t *testing.T) {
+	page := make([]core.OCRWord, maxStoredWords/3)
+	for i := range page {
+		page[i] = core.OCRWord{Text: "Aufzeichnungen", Source: core.SourceOCR, Confidence: 91.5, Page: 10, Line: i, Box: core.Box{X: 0.1, Y: 0.2, W: 0.3, H: 0.4}}
+	}
+	for _, tt := range []struct {
+		r    core.OCRResult
+		more int
+	}{
+		{core.OCRResult{Words: page, More: [][]core.OCRWord{page, page}}, 2},
+		{core.OCRResult{Words: page, More: [][]core.OCRWord{page, page, page[:1]}}, 0},
+	} {
+		doc, err := toOCRDoc("6727a1f3c2b4e5d6f7a8b9c0", tt.r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := bson.Marshal(doc)
+		if err != nil || len(doc.Words) != len(page) || len(doc.More) != tt.more || len(raw) > 15_000_000 {
+			t.Errorf("%v, %d words, %d further readings, %d bytes; want %d further readings", err, len(doc.Words), len(doc.More), len(raw), tt.more)
+		}
 	}
 }
 

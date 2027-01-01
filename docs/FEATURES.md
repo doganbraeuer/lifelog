@@ -828,12 +828,17 @@ Original gefunden“ in its hint. The count in the card stays.
     from the PDF (`pdftotext`, Poppler). Exact.
   - `ocr`: photos and scanned PDF pages: Tesseract (`deu`) at 300 dpi; PDF
     pages are rendered with `pdftoppm`. Photos are turned upright and scaled
-    to a long side between 2500 and 4096 pixels first.
+    to a long side between 2500 and 4096 pixels first. Every page is read
+    three times (since 2026-12-30): as it is, and twice cleaned (white paper,
+    level lines, no ruled or dotted lines). A value counts if one reading
+    shows it and the others do not contradict it. A scan whose PDF has a text
+    layer of the scanner is read this way too.
   - `text`: a text import is compared with the entered text.
   A page counts as having a text layer from 20 characters; this is decided
   per page.
 - **Runs in parallel** to the vision LLM, so it adds no waiting time; limit
-  30 s, in the background 2 minutes. A failed check never fails the upload:
+  30 s, in the background 2 minutes. The further readings only use the time the
+  models need anyway. A failed check never fails the upload:
   the entry is stored `unchecked` with a reason (`ocr_failed`, `too_many_pages`, `no_text`, …).
 - **Comparison** (deterministic, tested): normalized words (case, dashes,
   punctuation at the edges, decimal comma = point), whole words only (`4`
@@ -847,8 +852,8 @@ Original gefunden“ in its hint. The count in the card stays.
   [correction](#9-correction) the entry is checked again without a new OCR
   run.
 - `go run ./cmd/ocrcheck` fills in old entries (`-write`), rechecks all
-  (`-recheck -write`), lists the units that were not found (`-units`) and
-  measures OCR on `demo/`.
+  (`-recheck -write`) and says how many values are really open, lists the units
+  that were not found (`-units`) and measures OCR on `demo/`.
 
 ### Limits
 
@@ -866,8 +871,8 @@ Original gefunden“ in its hint. The count in the card stays.
   model's name has the label „(Urin)“.
 - A PDF with more than 10 pages is not checked at all; images up to 50
   megapixels.
-- A text layer made by a scanner's own OCR counts as `pdf_text`. Rotated PDF
-  pages are not tested.
+- Lab marks that the OCR cannot read (thin arrows) and italics are still often
+  lost. Rotated PDF pages are not tested.
 - Entries from before 2026-11-11 are `unchecked`/`not_run` until
   `cmd/ocrcheck -write` runs.
 

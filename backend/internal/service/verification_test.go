@@ -308,6 +308,32 @@ func TestCorrect_ResetRemovesCorrectedStatus(t *testing.T) {
 	}
 }
 
+// A correction is checked against all readings of a scan, not only the first.
+func TestCorrect_ChecksAllReadings(t *testing.T) {
+	for _, tt := range []struct {
+		more []string
+		want string
+	}{
+		{nil, core.FieldCorrectedUnconfirmed},
+		{[]string{"Leukozyten", "Leukozyten 6,8 G/l"}, core.FieldCorrectedConfirmed},
+	} {
+		words := ocrResult("Leukozyten")
+		for _, page := range tt.more {
+			words.More = append(words.More, ocrResult(page).Words)
+		}
+		e := checkedEntry(words)
+		s := &fakeCorrectionStore{entry: &e, ocr: &words}
+		got, err := newFixedCorrector(s).Correct(context.Background(), testUser, idLab,
+			core.Change{Facts: []core.FactChange{{ID: "f2", Value: ptr("6,8")}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st := fieldStatus(t, got.Verification, "facts.f2"); st != tt.want {
+			t.Errorf("%d further readings: %s, want %s", len(tt.more), st, tt.want)
+		}
+	}
+}
+
 func TestCorrect_UncheckedStaysUnchecked(t *testing.T) {
 	s := correctionData()
 	s.entry.Verification = core.Unchecked(core.ReasonOCRFailed)

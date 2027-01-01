@@ -658,6 +658,9 @@ the text layer of a PDF, or OCR for photos and scans.
 | Textebene (PDF) | text layer | `poppler.TextLayer` |
 | OCR-Ergebnis | OCR result | `OCRResult` |
 | erkanntes Wort | OCR word | `OCRWord` |
+| Lesung (einmal Lesen einer Seite; ein Foto oder Scan wird mehrmals gelesen, since 2026-12-30) | reading | `ocr.Reading` (engine, scale), `Pipeline.Again`; further readings: `OCRResult.More`; `core.readings` |
+| bereinigte Seite (Papier weiß, Zeilen gerade, Linien und Punktlinien entfernt) | cleaned page | `ocr.cleanPage` |
+| Seite, die nur ein Bild ihres Texts ist (Textebene vom Scanner) | scanned page | `PDF.ScannedPages` |
 | Seite / Zeile | page / line | `OCRPage`, `Page`, `Line` |
 | sichtbare Zeile (aus Positionen gebildet) | row | `arrangeRows` |
 | Rechteck (Wortposition, Pixel-unabhängig) | box | `Box` |
@@ -724,10 +727,12 @@ the text layer of a PDF, or OCR for photos and scans.
 
 | German | English |
 |---|---|
-| collection mit den gelesenen Wörtern (Textebene oder OCR) | `ocr` (`_id` = entry ID; `engine`, `pages`, `words`) |
+| collection mit den gelesenen Wörtern (Textebene oder OCR) | `ocr` (`_id` = entry ID; `engine`, `pages`, `words`; `more`: the words of the further readings, since 2026-12-30, missing if the file was read once) |
 | entry field in MongoDB | `verification` (missing in old entries → `unchecked`/`not_run`) |
 | Prüfung suchte jeden Wert nur in der Zeile seines Namens (since 2026-12-03) | `verification.nameRowRule` (BSON only, see [Background uploads](#background-uploads-2026-12-03)) |
 | gängige Verlesung einer Einheit durch die OCR („Hg/l“ für „µg/l“; since 2026-12-30) | misread unit; `core.ocrUnit`, `readUnit`, `readsUnit` |
+| Form einer Einheit, in der ähnliche Striche gleich sind (since 2026-12-30) | unit shape | `core.unitShape`, `looksLikeUnit` |
+| Einstellungen eines Moduls für die Prüfung (Einheiten, Schreibweisen, Referenzwörter; since 2026-12-30) | check settings | `core.checkSettings`, `moduleChecks` |
 | Einheit, die nicht in der Zeile ihres Werts gefunden wurde, und was dort steht (since 2026-12-30) | missed unit; `core.MissedUnit`, `core.MissedUnits`; `cmd/ocrcheck -units` (stores nothing) |
 | Prüfung des erkannten Werts, aufbewahrt, solange eine Korrektur ohne die gelesenen Wörter nicht geprüft werden konnte (since 2026-12-16) | `verification.fields[].recognized` (BSON only, omitempty; not in the API response); Go `core.FieldCheck.Recognized`, `core.VerifyWithoutWords` |
 | Messung der OCR-Qualität, Prüfung nachtragen | `cmd/ocrcheck` (`-write`, `-values`, `-out`, `-demo`, `-upscale`, `-downscale`, `-extra`) |
@@ -736,6 +741,7 @@ the text layer of a PDF, or OCR for photos and scans.
 | Messergebnisse | `docs/ocr/` |
 | OCR wählen / ausschalten | env `OCR_ENGINE` (`tesseract`, `none`) |
 | Sprachpaket für Tesseract | env `TESSERACT_LANG` (default `deu`) |
+| Sprachpaket der zweiten Lesung, das genauere Modell (since 2026-12-30) | env `TESSERACT_SECOND_LANG` (e.g. `deu_best`; default: `TESSERACT_LANG`) |
 
 ## Speech (transcription)
 

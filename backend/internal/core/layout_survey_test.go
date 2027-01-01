@@ -118,7 +118,7 @@ func surveyFact(i int, r surveyRow, value string) Fact {
 }
 
 func surveyDocument(lines ...string) *document {
-	return newDocument(arrangeRows(ocrPage(lines...).Words), false)
+	return newDocument(arrangeRows(ocrPage(lines...).Words), false, rulesFor(Entry{}))
 }
 
 func TestLayoutSurvey(t *testing.T) {

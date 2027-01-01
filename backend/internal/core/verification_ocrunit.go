@@ -69,12 +69,18 @@ func readUnit(w OCRWord) string {
 	switch {
 	case !hasLetter(text) && !strings.HasPrefix(form, "10"),
 		!strings.Contains(form, "/") && (len(form) < 2 || !unicode.IsLower(first)),
-		strings.HasPrefix(text, "Mg") || strings.HasPrefix(text, "Mmol"):
+		misreadMicro(text):
 		return ""
 	case form == gramsPerLiter && first == 'G':
 		return cellsPerLiter
 	}
 	return form
+}
+
+// misreadMicro: "Mg", "Mmol" on a scan are no "mg", "mmol": the M is what the OCR
+// makes of the micro sign.
+func misreadMicro(text string) bool {
+	return strings.HasPrefix(text, "Mg") || strings.HasPrefix(text, "Mmol")
 }
 
 const (

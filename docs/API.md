@@ -501,12 +501,28 @@ ways:
 | Source | Used for | How |
 |---|---|---|
 | `pdf_text` | PDF pages with a text layer (digitally created PDFs) | Words and positions are read from the PDF itself (`pdftotext -bbox-layout`). Exact, no recognition errors. |
-| `ocr` | Photos (JPEG, PNG) and PDF pages without a text layer (scans) | The page is rendered as an image (`pdftoppm`) and read with OCR (Tesseract). |
+| `ocr` | Photos (JPEG, PNG) and scans: PDF pages without a text layer, or (since 2026-12-30) whose text layer comes from the scanner | The page is rendered as an image (`pdftoppm`) and read with OCR (Tesseract), since 2026-12-30 several times (see below). |
 | `text` | Text import | The entered text itself |
 
 A PDF page counts as having a text layer if its text layer contains at
 least 20 characters (without whitespace). This is decided per page: a PDF
 with a digital first page and a scanned second page uses both sources.
+
+Many scanners put an invisible text layer of their own OCR into the PDF, often
+a poor one. Since 2026-12-30 such a page is read by OCR like any scan. The
+backend recognizes it by the page itself: pictures cover most of it, and the
+words of the text layer are not drawn. A digital page with a picture behind its
+text stays `pdf_text`.
+
+**Several readings** (since 2026-12-30): the OCR reads a photo or a scanned page
+more than once: first the page as it is, then twice a cleaned one (paper white,
+lines level, ruled and dotted lines removed). Each reading misreads something
+else. The scanner's own text layer is one more reading. A field counts as found
+if **one** reading shows it by the rules below, unless the readings together
+contradict it (rule 5). `source`, `confidence` and `locations` are those of the
+reading that shows the field; `locations` always refer to the page as it is. So
+a field of a scanned page can have the source `pdf_text`: only the scanner's
+text layer shows it.
 
 For each field the backend looks for the value in the text read this way.
 The app can show which values are confirmed, by which source, and jump to
@@ -519,7 +535,7 @@ the place in the original.
 | `status` | String | `checked` or `unchecked` |
 | `reason` | String or `null` | Only for `unchecked`, see below. `null` for `checked`. |
 | `source` | String or `null` | What was compared against: `pdf_text`, `ocr`, `text`, or `mixed` if the pages of a PDF used both `pdf_text` and `ocr`. `null` for `unchecked`. |
-| `engine` | String or `null` | Programs with version (and language for OCR), e.g. `"pdftotext 26.11.0"`, `"tesseract 5.5.4 deu"`, for `mixed` both separated by a comma. `null` for a text import and for `unchecked`. |
+| `engine` | String or `null` | Programs with version (and language for OCR), e.g. `"pdftotext 26.11.0"`, `"tesseract 5.5.4 deu"`, for `mixed` both separated by a comma. Of several readings it names the program of the first one. `null` for a text import and for `unchecked`. |
 | `checkedAt` | String or `null` | Time of the last check (RFC 3339, UTC). `null` for `unchecked`. |
 | `confirmed` | Number | Number of fields with status `confirmed` or `corrected_confirmed`: their current value was found in the original or, since 2026-12-12, read the same by a second model (`source: model`; how many of them is `fields[]`). `matchPercent` counts them too. |
 | `corrected` | Number | Number of fields the user corrected (`corrected_confirmed` and `corrected_unconfirmed`) |
@@ -728,6 +744,18 @@ all three sources):
    it is written. Known limit: what the OCR itself reads as another real
    unit (`ng/l` for `µg/l`) is that unit here.
 
+   The same holds, since 2026-12-30, for every other word the OCR read behind
+   the value that has the same shape as the unit: the same letters, and
+   anything that looks like strokes where the unit has strokes (`l`, `I`,
+   `1`, `/`, `|`, `i`, a closing bracket; two or more of them also melt into
+   a letter like `A` or `N`). So `kmA` and `km1h` count for `km/l` and `km/h`.
+   The units are those of the module and of the entry; if two of them have
+   the same shape, neither counts by it. The first letter keeps its case:
+   `G/l` is not `g/l`. On a scan `/nl` and `/pl` count only for a value with
+   this very unit, because the OCR makes them of `/µl`, and `Mg/dl` is no
+   `mg/dl`: it is a misread `µg/dl`. A mark `L` or `H` of the lab is not
+   the unit `l` or `h` of the same value.
+
    The lab's mark must fit too: a `flag` the model read must stand in the
    row after the name, and a letter mark (`H`, `L`, `*`, `!`, arrows) right
    after the value or its unit must have been read; otherwise the fact is
@@ -786,7 +814,19 @@ all three sources):
    `LDL Cholesterin`). A name the document prints in other words
    (`25-OH-Vitamin D3` for `Vitamin D`), or as two words where the
    `name` is hyphenated (`Gamma GT` for `Gamma-GT`), stays unconfirmed
-   (safe side). Rules and measurement:
+   (safe side). In words read by OCR, signs that look the same count as the
+   same (since 2026-12-30: `O` and `0`; `l`, `I`, `i` and `1`), if no row has
+   the name as it is: `Zone Bl` for `Zone B1`. `Typ I` and `Typ II` stay
+   apart.
+
+   A `value` of a word and a number without a `unit` (`positiv 1:40`; since
+   2026-12-30) is found right after the whole name, in every row of it, if
+   nothing belongs to it that the value leaves out: no unit after it
+   (`Mittel 110` is not confirmed by `Mittel 110 mg/dl`), no further part of
+   the number. This is the one rule that looks for the proposed value; by the
+   row alone the word belongs to the name.
+
+   Rules and measurement:
    `backend/internal/core/verification_namerow.go`, `layout_survey_test.go`,
    `verification_namerow_cases_test.go`.
    Facts in a **text import** keep the earlier rule: the `value` must
@@ -804,13 +844,31 @@ all three sources):
    so that an unrelated number elsewhere does not confirm it. If a value
    appears several times, the match in the line of the name comes first.
 
+5. **Several readings** of a photo or a scan (since 2026-12-30) must not
+   contradict what one of them shows. A fact with a number or a mark
+   (`++`) stays unconfirmed if
+   - another number or another unit is seen in more readings than the one of
+     the fact, or in as many if the first reading does not show the fact's;
+   - a reading shows the same digits with a decimal or comparison sign that
+     the fact does not have, or has elsewhere (`4,6` for `46`, `<5` for `5`).
+     The OCR loses such a sign more often than it invents one. A sign that
+     only another reading lost says nothing, and `4:6` for `4,6` only counts
+     as another number;
+   - a reading shows two rows of the name with different numbers, or a dash
+     that may be a minus (rule 4);
+   - at least half of the readings show a letter mark of the lab that the
+     model did not read.
+
+   If one reading shows name and value but misread the unit, another one may
+   show the unit at the same place, next to the same digits.
+
 `unchecked` means: the entry could not be checked. The upload still
 succeeds; a failed check is never an HTTP error. `reason`:
 
 | `reason` | When |
 |---|---|
 | `ocr_unavailable` | Switched off, or a needed program (`pdftotext`, `pdftoppm`, `tesseract`) is not installed on the server |
-| `ocr_failed` | Reading returned an error (e.g. a damaged PDF) or took too long (30 s; since 2026-12-30 in a background upload 2 minutes) |
+| `ocr_failed` | Reading returned an error (e.g. a damaged PDF) or took too long (30 s; since 2026-12-30 in a background upload 2 minutes). Only the first reading of the pages counts here: if a further one fails or the time is over, the readings so far are used. |
 | `unsupported_file_type` | The file type cannot be read by OCR. Every allowed type can be read, so this does not happen at the moment. |
 | `too_many_pages` | PDF with more than 10 pages |
 | `image_too_large` | Image with more than 50 megapixels; it is not decoded, to protect the server's memory |
@@ -4453,10 +4511,10 @@ same way with `start`/`end` in `fullText`.
 
 ### Further points on verification
 
-- **Text layers made by OCR:** some scanners put an invisible OCR text
-  layer into the PDF. It counts as `pdf_text`, although its quality is
-  that of the scanner's OCR. Not distinguishable from a digital PDF in the
-  prototype.
+- **Text layers made by OCR:** recognized since 2026-12-30
+  ([verification](#verification)). A page counts as digital as before if
+  pictures cover less than half of it, or if the scanner draws its text
+  visibly.
 - **Pages with little text:** a scanned page with a small digital stamp
   (at least 20 characters) counts as a text layer, and its scanned content
   is not read. Raise the limit or OCR such pages additionally if this
@@ -4638,6 +4696,30 @@ unless marked as decided.
 ---
 
 ## 5. Changes
+
+### 2026-12-30: Several readings of a scan
+
+[Verification](#verification), rules 4 and 5. No field, code or path is new or
+different. Stored verifications change only when an entry is corrected or
+checked again.
+
+1. **Read several times:** the OCR reads a photo or a scanned page three
+   times, twice from a cleaned page. A field is `confirmed` if one reading
+   shows it and the others do not contradict it. Much more is found: a page
+   with dotted lines between name and value was lost nearly as a whole.
+2. **Scans with a text layer:** a scanned page whose PDF carries the
+   scanner's own OCR now has the source `ocr`, before `pdf_text`. Its values
+   are read by the second model too, and it needs a review like every scan.
+3. **Confirmed now, besides:** units and names the OCR misread with signs that
+   look the same (`kmA` for `km/l`, `Zone Bl` for `Zone B1`), and a value of a
+   word and a number (`positiv 1:40`).
+4. **No longer confirmed:** a value that only a misread unit confirmed (`/nl`
+   for `G/l`, `Mg/dl` for `mg/dl`, the lab's mark `L` for the unit `l`), and a
+   value without its mark if at least half of the readings show one.
+5. **No longer wait:** a synchronous upload does not wait for the further
+   readings once the models are done; it uses those that are ready.
+
+Nothing has to be migrated.
 
 ### 2026-12-30: Units on scans and photos, more time for a long scan
 

@@ -22,21 +22,23 @@ const (
 )
 
 // MissedUnits counts them for the facts of e whose reason is MissUnitInRow
-// (FactMissReasons). For measuring on the server which misreadings ocrUnit
-// does not know yet (cmd/ocrcheck -units). The entries there belong to
+// (FactMissReasons). For measuring on the server which misreadings the rules
+// do not know yet (cmd/ocrcheck -units). The entries there belong to
 // testers, so nothing else of the row gets out.
 func MissedUnits(e Entry, r OCRResult) map[MissedUnit]int {
-	d := newDocument(arrangeRows(r.Words), false)
+	d := newReadings(e, r)
 	out := map[MissedUnit]int{}
-	if len(d.tokens) == 0 {
+	if d == nil {
 		return out
 	}
 	for _, f := range e.Facts {
-		if f.Unit == nil || normalizeKey(f.Value) == "" || len(d.findFactNameRow(f, corrected(e, "facts."+f.ID))) > 0 ||
-			d.missReason(f) != MissUnitInRow {
+		if f.Unit == nil || normalizeKey(f.Value) == "" {
 			continue
 		}
-		unit, ok := printableUnit(*f.Unit)
+		if _, _, reason := d.findInReadings(f, corrected(e, "facts."+f.ID)); reason != MissUnitInRow {
+			continue
+		}
+		unit, ok := d.rules.printableUnit(*f.Unit)
 		if !ok {
 			unit = missedOtherUnit
 		}
@@ -48,7 +50,7 @@ func MissedUnits(e Entry, r OCRResult) map[MissedUnit]int {
 // wordAfterValue: what stands directly after the value of f in the row of its
 // name, lab marks skipped, as far as it may be printed.
 func (d *document) wordAfterValue(f Fact) string {
-	value, units := normalizeKey(f.Value), factUnits(f)
+	value, units := normalizeKey(f.Value), d.factUnits(f)
 	places, _ := d.namePlaces(f.Name, hasDigit(value), units)
 	for _, p := range places {
 		m, _, ok := d.resultSpells(p.result, value, units)
@@ -59,7 +61,7 @@ func (d *document) wordAfterValue(f Fact) string {
 		if !ok {
 			return missedNoWord
 		}
-		if word, ok := printableUnit(d.words[d.tokens[t].word].Text); ok {
+		if word, ok := d.rules.printableUnit(d.words[d.tokens[t].word].Text); ok {
 			return word
 		}
 		return missedOtherWord
@@ -75,14 +77,14 @@ var (
 )
 
 // printableUnit returns s in the form in which it may be printed, false if it
-// may not. A known unit and a power ("10”9/l") are printed as they are. Every
-// other word must look like a unit: with "/" or "%", or at most 3 characters
-// long. Numbers in it become "#", and a word that can be a name ("Eva",
+// may not. A unit of the module's list and a power ("10”9/l") are printed as they
+// are. Every other word must look like a unit: with "/" or "%", or at most 3
+// characters long. Numbers in it become "#", and a word that can be a name ("Eva",
 // "Eva/Max", "EVA") or has more than 5 letters in a row is not printed.
-func printableUnit(s string) (string, bool) {
+func (r *checkRules) printableUnit(s string) (string, bool) {
 	s = strings.TrimSpace(s)
 	key := normalizeKey(s)
-	if unitPower.MatchString(s) || slices.ContainsFunc(knownUnitGroups(), func(g []string) bool { return slices.Contains(g, key) }) {
+	if unitPower.MatchString(s) || r.listed && slices.ContainsFunc(r.units, func(g []string) bool { return slices.Contains(g, key) }) {
 		return s, true
 	}
 	s = digits.ReplaceAllString(s, "#")

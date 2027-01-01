@@ -189,14 +189,14 @@ func TestLoad_RenamedVariableEmptyIsIgnored(t *testing.T) {
 
 func TestLoad_OCR(t *testing.T) {
 	c, err := Load(env(complete()))
-	if err != nil || c.OCREngine != "tesseract" || c.TesseractLang != "deu" {
-		t.Errorf("defaults: %q, %q, %v", c.OCREngine, c.TesseractLang, err)
+	if err != nil || c.OCREngine != "tesseract" || c.TesseractLang != "deu" || c.TesseractSecondLang != "" {
+		t.Errorf("defaults: %q, %q, %q, %v", c.OCREngine, c.TesseractLang, c.TesseractSecondLang, err)
 	}
 	e := complete()
-	e["OCR_ENGINE"], e["TESSERACT_LANG"] = " none ", "deu+eng"
+	e["OCR_ENGINE"], e["TESSERACT_LANG"], e["TESSERACT_SECOND_LANG"] = " none ", "deu+eng", " deu_best "
 	c, err = Load(env(e))
-	if err != nil || c.OCREngine != "none" || c.TesseractLang != "deu+eng" {
-		t.Errorf("set: %q, %q, %v", c.OCREngine, c.TesseractLang, err)
+	if err != nil || c.OCREngine != "none" || c.TesseractLang != "deu+eng" || c.TesseractSecondLang != "deu_best" {
+		t.Errorf("set: %q, %q, %q, %v", c.OCREngine, c.TesseractLang, c.TesseractSecondLang, err)
 	}
 	e["OCR_ENGINE"] = "paddle"
 	if _, err := Load(env(e)); err == nil || !strings.Contains(err.Error(), "OCR_ENGINE") {

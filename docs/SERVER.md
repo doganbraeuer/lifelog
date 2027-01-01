@@ -66,7 +66,11 @@ TRUSTED_PROXIES=127.0.0.1,::1
 ANTHROPIC_API_KEY=…
 SECOND_MODEL=claude-sonnet-5-5
 SECOND_MODEL_CONSENT=2026-12-12
+TESSERACT_SECOND_LANG=deu_best
 ```
+
+`TESSERACT_SECOND_LANG` needs a file of its own
+([below](#the-second-language-of-the-ocr)).
 
 `SECOND_MODEL` and `SECOND_MODEL_CONSENT` are the defaults of
 `backend/internal/config` and may be left out. If set,
@@ -283,6 +287,43 @@ The app is built with the server address:
 cd app && flutter build apk --release --dart-define=API_BASE_URL=https://lifelog-test.duckdns.org
 ```
 
+### The second language of the OCR
+
+Since 2026-12-30 the backend reads a scan or a photo three times
+(docs/API.md, verification). For the second reading it should have
+`deu_best`, the more accurate German model of Tesseract (tessdata_best
+4.1.0, Apache-2.0, 8.6 MB). Without it the normal model reads all three
+times. In the measurement that found 2 % fewer values, and a decimal comma
+that both cleaned readings lost was not noticed (21,2 read as 212; 8 of
+2100 invented values, none with `deu_best`:
+[docs/ocr](ocr/README.md)). No package of Debian has it, so once per
+server:
+
+```sh
+cd /tmp
+curl -fL -o deu_best.traineddata \
+  https://github.com/tesseract-ocr/tessdata_best/raw/4.1.0/deu.traineddata
+echo "8407331d6aa0229dc927685c01a7938fc5a641d1a9524f74838cdac599f0d06e  deu_best.traineddata" | sha256sum -c -
+                                                      # go on only after "OK"; 8,628,461 bytes
+dir=$(dirname "$(dpkg -L tesseract-ocr-deu | grep '/deu.traineddata$')"); echo "$dir"
+sudo install -o root -g root -m 644 deu_best.traineddata "$dir/"
+rm deu_best.traineddata
+tesseract --list-langs                                # must list deu and deu_best
+```
+
+Then `TESSERACT_SECOND_LANG=deu_best` in `/etc/lifelog/lifelog.env` and
+restart. The log line „verification“ then names both,
+`tesseract … deu` and `tesseract … deu_best`:
+
+```sh
+sudo systemctl restart lifelog
+sudo journalctl -u lifelog -n 30 --no-pager | grep -i -E 'verification|TESSERACT'
+```
+
+If it says „TESSERACT_SECOND_LANG not installed“, the file is missing or
+not in the folder of `deu.traineddata`. A backend from before 2026-12-30
+ignores the variable.
+
 ### Checking the stored entries again (`ocrcheck`)
 
 A deploy that changes OCR or the rules of the check does not check the
@@ -296,7 +337,7 @@ upload (`pdftotext`, `tesseract`) and calls no model:
 |---|---|
 | none | shows what it would fill in for entries that were never checked |
 | `-write` | fills them in |
-| `-recheck` | shows what checking every entry again would change |
+| `-recheck` | shows what checking every entry again would change, and how many values were found in the original, how many of the others both models read the same, and how many are really open |
 | `-recheck -write` | checks every entry again and stores the result |
 | `-units` | as `-recheck`, and lists the units that were not found next to their value; stores nothing, refused with `-write` |
 
@@ -313,7 +354,8 @@ upload (`pdftotext`, `tesseract`) and calls no model:
   and run it with the configuration like `lifelog-users`. It needs all of
   `lifelog.env`, not only the database.
 - First without `-write`, then a backup, then with `-write`.
-- A run ends after 15 minutes with an error. What it stored until then
+- A run ends after one hour with an error (a scan or photo is read three
+  times). What it stored until then
   stays. `-write` alone goes on with the rest the next time; `-recheck`
   starts again with the first entry.
 - Better not while many documents are being uploaded: the OCR of an upload

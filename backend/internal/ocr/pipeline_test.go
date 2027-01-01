@@ -1,8 +1,13 @@
 package ocr
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"image"
+	"image/png"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,6 +43,8 @@ type fakePDF struct {
 	err      error
 	rendered []int
 	maxPages int
+	png      []byte // of every rendered page; empty: "png"
+	scanned  map[int]bool
 }
 
 func (p *fakePDF) TextLayer(_ context.Context, _ []byte, maxPages int) ([]Page, error) {
@@ -47,8 +54,14 @@ func (p *fakePDF) TextLayer(_ context.Context, _ []byte, maxPages int) ([]Page, 
 	}
 	return p.pages[:min(len(p.pages), maxPages)], nil
 }
+func (p *fakePDF) ScannedPages(context.Context, []byte, []Page) (map[int]bool, error) {
+	return p.scanned, nil
+}
 func (p *fakePDF) RenderPage(_ context.Context, _ []byte, n int) ([]byte, error) {
 	p.rendered = append(p.rendered, n)
+	if p.png != nil {
+		return p.png, nil
+	}
 	return []byte("png"), nil
 }
 func (p *fakePDF) Name() string { return "pdftotext 1.0" }
@@ -234,5 +247,127 @@ func TestHasTextLayer(t *testing.T) {
 		if got := HasTextLayer(Page{Words: words(text)}); got != want {
 			t.Errorf("%q: %v, want %v", text, got, want)
 		}
+	}
+}
+
+func decodePicture(data []byte) *image.Gray {
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		panic(err)
+	}
+	return img.(*image.Gray)
+}
+
+// oneByOne is an engine whose n-th call returns the n-th answer.
+type oneByOne struct {
+	answers []any // Page or error
+	stop    func()
+	stopAt  int
+	calls   int
+}
+
+func (e *oneByOne) RecognizeImage(ctx context.Context, _ []byte) (Page, error) {
+	e.calls++
+	if e.calls == e.stopAt {
+		e.stop()
+		return Page{}, ctx.Err()
+	}
+	if err, ok := e.answers[e.calls-1].(error); ok {
+		return Page{}, err
+	}
+	return e.answers[e.calls-1].(Page), nil
+}
+func (e *oneByOne) Name() string { return "more 1.0" }
+
+func textOf(words []core.OCRWord) string {
+	var s []string
+	for _, w := range words {
+		s = append(s, fmt.Sprintf("%d:%s", w.Page, w.Text))
+	}
+	return strings.Join(s, " ")
+}
+
+// Page 1 has a text layer, pages 2 and 3 are read by the engine: the further
+// readings hold only those two, with their numbers.
+func TestPipeline_FurtherReadings(t *testing.T) {
+	page := func(s string) Page { return Page{Width: 10, Height: 14, Words: words(s)} }
+	broken := errors.New("tesseract: crashed")
+	for _, tt := range []struct {
+		name    string
+		answers []any
+		stopAt  int
+		want    []string
+	}{
+		{"all", []any{page("a2"), page("a3"), page("b2"), page("b3")}, 0, []string{"2:a2 3:a3", "2:b2 3:b3"}},
+		{"one page fails", []any{page("a2"), broken, page("b2"), page("b3")}, 0, []string{"2:a2", "2:b2 3:b3"}},
+		{"all fail", []any{broken, broken, broken, broken}, 0, nil},
+		{"the time ends", []any{page("a2"), page("a3"), page("b2")}, 4, []string{"2:a2 3:a3", "2:b2"}},
+		{"the time ends at once", nil, 1, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			more := &oneByOne{answers: tt.answers, stopAt: tt.stopAt, stop: cancel}
+			pdf := &fakePDF{pages: []Page{digital, {}, {}}, png: tinyPNG(t)}
+			p := &Pipeline{Engine: &fakeEngine{page: page("first")}, PDF: pdf, Again: []Reading{{more, 1}, {more, 0.75}}}
+			r, err := p.Recognize(ctx, []byte("%PDF"), core.MimePDF)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := textOf(r.Words); !strings.HasSuffix(got, "2:first 3:first") || len(r.Pages) != 3 || r.Engine != "pdftotext 1.0, engine 1.0 deu" {
+				t.Errorf("first reading %q, %d pages, engine %q", got, len(r.Pages), r.Engine)
+			}
+			var got []string
+			for _, w := range r.More {
+				got = append(got, textOf(w))
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("further readings %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// A PDF with a text layer on every page is not read again.
+func TestPipeline_DigitalPDFIsReadOnce(t *testing.T) {
+	more := &oneByOne{}
+	p := &Pipeline{Engine: &fakeEngine{}, PDF: &fakePDF{pages: []Page{digital}}, Again: []Reading{{more, 1}}}
+	r, err := p.Recognize(context.Background(), []byte("%PDF"), core.MimePDF)
+	if err != nil || r.More != nil || more.calls != 0 {
+		t.Errorf("%v, %v further readings, %d calls", err, r.More, more.calls)
+	}
+}
+
+// The text layer of a scanned page is its last further reading. If the page
+// cannot be read, the text layer is all there is.
+func TestPipeline_ScanWithATextLayerKeepsIt(t *testing.T) {
+	scan := digital
+	scan.Words = words("Verein Muster Tempo 12,4")
+	pages := []Page{digital, scan}
+	read := Page{Width: 10, Height: 14, Words: words("Tempo 12.4")}
+	pdf := func() *fakePDF {
+		return &fakePDF{pages: pages, scanned: map[int]bool{2: true}, png: tinyPNG(t)}
+	}
+	again := []Reading{{&fakeEngine{page: read}, 1}}
+
+	r, err := (&Pipeline{Engine: &fakeEngine{page: read}, PDF: pdf(), Again: again}).Recognize(context.Background(), []byte("%PDF"), core.MimePDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Pages[0].Source != core.SourcePDFText || r.Pages[1].Source != core.SourceOCR || len(r.More) != 2 {
+		t.Fatalf("pages %+v, %d further readings, want pdf_text, ocr and 2", r.Pages, len(r.More))
+	}
+	for _, w := range r.More[1] {
+		if w.Page != 2 || w.Source != core.SourcePDFText {
+			t.Errorf("text layer: page %d, source %q", w.Page, w.Source)
+		}
+	}
+	if got := textOf(r.More[1]); got != "2:Verein 2:Muster 2:Tempo 2:12,4" {
+		t.Errorf("text layer %q", got)
+	}
+
+	r, err = (&Pipeline{Engine: &fakeEngine{err: errors.New("failed")}, PDF: pdf(), Again: again}).Recognize(context.Background(), []byte("%PDF"), core.MimePDF)
+	if err != nil || r.Pages[1].Source != core.SourcePDFText || !strings.HasSuffix(textOf(r.Words), " 2:Verein 2:Muster 2:Tempo 2:12,4") || r.More != nil {
+		t.Errorf("not readable: %v, pages %+v, words %s", err, r.Pages, textOf(r.Words))
 	}
 }

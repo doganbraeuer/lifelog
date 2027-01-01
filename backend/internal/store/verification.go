@@ -160,6 +160,9 @@ type ocrDoc struct {
 	Engine  string        `bson:"engine"`
 	Pages   []ocrPageDoc  `bson:"pages"`
 	Words   []ocrWordDoc  `bson:"words"`
+	// More are the further readings of a scan (core.OCRResult.More). Missing = none:
+	// a document from before 2026-12-30, or a file that was read once.
+	More [][]ocrWordDoc `bson:"more,omitempty"`
 }
 
 type ocrPageDoc struct {
@@ -181,38 +184,65 @@ type ocrWordDoc struct {
 	Height     float64 `bson:"height"`
 }
 
+// maxStoredWords: with more words than this in all readings, only the first one is
+// stored. A word needs up to 200 bytes, and MongoDB takes 16 MB per document. Ten
+// pages have about 5,000 words per reading.
+const maxStoredWords = 60_000
+
 func toOCRDoc(entryID string, r core.OCRResult) (ocrDoc, error) {
 	id, err := bson.ObjectIDFromHex(entryID)
 	if err != nil {
 		return ocrDoc{}, fmt.Errorf("invalid entry ID: %w", err)
 	}
 	d := ocrDoc{EntryID: id, Engine: r.Engine,
-		Pages: make([]ocrPageDoc, 0, len(r.Pages)), Words: make([]ocrWordDoc, 0, len(r.Words))}
+		Pages: make([]ocrPageDoc, 0, len(r.Pages)), Words: toWordDocs(r.Words)}
 	for _, p := range r.Pages {
 		d.Pages = append(d.Pages, ocrPageDoc(p))
 	}
-	for _, w := range r.Words {
-		d.Words = append(d.Words, ocrWordDoc{
-			Text: w.Text, Source: w.Source, Confidence: w.Confidence, Page: w.Page, Line: w.Line,
-			X: w.Box.X, Y: w.Box.Y, Width: w.Box.W, Height: w.Box.H,
-		})
+	total := len(r.Words)
+	for _, words := range r.More {
+		total += len(words)
+	}
+	if total <= maxStoredWords {
+		for _, words := range r.More {
+			d.More = append(d.More, toWordDocs(words))
+		}
 	}
 	return d, nil
 }
 
+func toWordDocs(words []core.OCRWord) []ocrWordDoc {
+	docs := make([]ocrWordDoc, 0, len(words))
+	for _, w := range words {
+		docs = append(docs, ocrWordDoc{
+			Text: w.Text, Source: w.Source, Confidence: w.Confidence, Page: w.Page, Line: w.Line,
+			X: w.Box.X, Y: w.Box.Y, Width: w.Box.W, Height: w.Box.H,
+		})
+	}
+	return docs
+}
+
 func (d ocrDoc) toCore() core.OCRResult {
 	r := core.OCRResult{Engine: d.Engine,
-		Pages: make([]core.OCRPage, 0, len(d.Pages)), Words: make([]core.OCRWord, 0, len(d.Words))}
+		Pages: make([]core.OCRPage, 0, len(d.Pages)), Words: wordsToCore(d.Words)}
 	for _, p := range d.Pages {
 		r.Pages = append(r.Pages, core.OCRPage(p))
 	}
-	for _, w := range d.Words {
-		r.Words = append(r.Words, core.OCRWord{
+	for _, words := range d.More {
+		r.More = append(r.More, wordsToCore(words))
+	}
+	return r
+}
+
+func wordsToCore(docs []ocrWordDoc) []core.OCRWord {
+	words := make([]core.OCRWord, 0, len(docs))
+	for _, w := range docs {
+		words = append(words, core.OCRWord{
 			Text: w.Text, Source: w.Source, Confidence: w.Confidence, Page: w.Page, Line: w.Line,
 			Box: core.Box{X: w.X, Y: w.Y, W: w.Width, H: w.Height},
 		})
 	}
-	return r
+	return words
 }
 
 // SaveOCR stores the words read from the user's original. The upload calls

@@ -10,6 +10,11 @@ type OCRResult struct {
 	Engine string    // programs with version, e.g. "pdftotext 26.11.0" or "tesseract 5.5.4 deu"
 	Pages  []OCRPage // one per page; a photo has one page
 	Words  []OCRWord // in reading order
+
+	// More are further readings of the pages that were read by OCR, each of
+	// another picture of them (package ocr). A field counts as found if one
+	// reading shows it (Verify).
+	More [][]OCRWord
 }
 
 // OCRPage describes a page as it was read. Positions in OCRWord do not

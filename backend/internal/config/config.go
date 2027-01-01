@@ -124,6 +124,7 @@ type Config struct {
 	Port                  string
 	OCREngine             string // OCREngineTesseract or OCREngineNone
 	TesseractLang         string // language pack, e.g. "deu" or "deu+eng"
+	TesseractSecondLang   string // language of the second reading of a scan, e.g. "deu_best"; "": TesseractLang
 	SpeechEngine          string // SpeechEngineWhisper, SpeechEngineGemini or SpeechEngineNone
 	WhisperURL            string // base URL of the local whisper-server
 
@@ -224,12 +225,13 @@ func Load(getenv func(string) string) (Config, error) {
 		SecondModel:  withDefault(getenv("SECOND_MODEL"), DefaultSecondModel),
 		SecondModelConsent: withDefault(getenv("SECOND_MODEL_CONSENT"),
 			DefaultSecondModelConsent),
-		Address:       withDefault(getenv("ADDRESS"), DefaultAddress),
-		Port:          withDefault(getenv("PORT"), DefaultPort),
-		OCREngine:     withDefault(getenv("OCR_ENGINE"), DefaultOCREngine),
-		TesseractLang: withDefault(getenv("TESSERACT_LANG"), DefaultTesseractLang),
-		SpeechEngine:  withDefault(getenv("SPEECH_ENGINE"), DefaultSpeechEngine),
-		WhisperURL:    withDefault(getenv("WHISPER_URL"), DefaultWhisperURL),
+		Address:             withDefault(getenv("ADDRESS"), DefaultAddress),
+		Port:                withDefault(getenv("PORT"), DefaultPort),
+		OCREngine:           withDefault(getenv("OCR_ENGINE"), DefaultOCREngine),
+		TesseractLang:       withDefault(getenv("TESSERACT_LANG"), DefaultTesseractLang),
+		TesseractSecondLang: strings.TrimSpace(getenv("TESSERACT_SECOND_LANG")),
+		SpeechEngine:        withDefault(getenv("SPEECH_ENGINE"), DefaultSpeechEngine),
+		WhisperURL:          withDefault(getenv("WHISPER_URL"), DefaultWhisperURL),
 	}
 
 	var missing []string
