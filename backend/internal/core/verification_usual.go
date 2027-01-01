@@ -113,11 +113,15 @@ func lookOf(spelling string) (l unitLook, ok bool) {
 	return unitLook{key: normalizeKey(spelling), read: whole(read.String()), rest: whole(rest.String())}, true
 }
 
-// addUsual fills r.usual: the usual units of every name of the table.
+// addUsual fills r.usual and r.values from the table.
 func (r *checkRules) addUsual(values []usualValue, s checkSettings) {
 	r.usual = map[string][]*usualUnit{}
+	r.values = map[string]int{}
 	units := map[string]*usualUnit{}
-	for _, v := range values {
+	for i, v := range values {
+		for _, name := range v.Names {
+			r.values[name] = i + 1
+		}
 		for _, unit := range v.Units {
 			if units[unit] == nil {
 				units[unit] = r.newUsualUnit(unit, s.UnitGroups)

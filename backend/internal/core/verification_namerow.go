@@ -326,6 +326,8 @@ type rowResult struct {
 // erniedrigt"), is no second result next to a table row whose number has a
 // cell of its own.
 //
+// A place in two rows that were read as one (joinedRows) does not count.
+//
 // Only if no row has the name does one count whose signs look the same.
 func (d *document) namePlaces(name string, number bool, units []string) (places []namePlace, ambiguous bool) {
 	words := nameWords(name)
@@ -357,6 +359,9 @@ func (d *document) placesOf(words []string, number bool, units []string, look bo
 	for i := range d.tokens {
 		p, ok := d.nameAt(i, words, units, look)
 		if !ok {
+			continue
+		}
+		if d.joinedRows(i, p) {
 			continue
 		}
 		if d.behindDash(i) {

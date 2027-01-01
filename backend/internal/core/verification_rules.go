@@ -20,6 +20,7 @@ type checkRules struct {
 	oftenNegativeKeys []string
 	referenceLabels   map[string]bool
 	usual             map[string][]*usualUnit // by name (normalizeName)
+	values            map[string]int          // the same names: which value of the table, from 1 on
 	additions         []nameAddition
 }
 
