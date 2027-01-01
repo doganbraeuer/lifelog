@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/draw"
 	"math"
+	"slices"
 	"testing"
 
 	"lifelog/backend/internal/core"
@@ -76,6 +77,37 @@ func TestCleanPage_LeadersGoPointsStay(t *testing.T) {
 		}
 		if n := darkIn(g, cell(r, 0, testpage.TextWidth("Puls ")+2, from-6)); n > 0 {
 			t.Errorf("row %d: %d dark pixels of the leader left", r, n)
+		}
+	}
+}
+
+// The dots of a leader can stand far apart (". . . . ." in a typewriter font).
+// Between them is only paper: points and dots of letters at the same distance
+// from each other stay.
+func TestCleanPage_WideLeadersGo(t *testing.T) {
+	t.Parallel()
+	rows := [][]string{{"Strecke", "14.5", "km"}, {"Tempo", "1,25", "km/h"}, {"Dauer gesamt", "3.75", "h"}}
+	words := [][]string{{"na. na. na. na. na. na. na. na. na. na."}, {"ni ni ni ni ni ni ni ni ni ni ni ni"}, {"1. 2. 3. 4. 5. 6. 7. 8. 9. 1. 2. 3."}}
+	all := append(slices.Clone(rows), words...)
+	for _, c := range []struct {
+		pitch int
+		by    float64
+	}{{40, 1}, {60, 1}, {50, 0.6}} {
+		page := testpage.Page{Rows: all}.Draw()
+		plain := scale(page, c.by)
+		for r, cells := range rows {
+			for x := testpage.Left + testpage.TextWidth(cells[0]) + 30; x < testpage.Left+testpage.ColumnWidth-15; x += c.pitch {
+				draw.Draw(page, image.Rect(x, testpage.Baseline(r)-7, x+7, testpage.Baseline(r)), image.Black, image.Point{}, draw.Src)
+			}
+		}
+		g, _ := clean(t, scale(page, c.by))
+		contrast(plain)
+		for r := range all {
+			a := cell(r, 0, 0, 3*testpage.ColumnWidth)
+			a = image.Rect(int(float64(a.Min.X)*c.by), int(float64(a.Min.Y)*c.by), int(float64(a.Max.X)*c.by), int(float64(a.Max.Y)*c.by))
+			if left, printed := darkIn(g, a), darkIn(plain, a); left != printed || printed == 0 {
+				t.Errorf("dots every %d pixels, size %.1f, %q: %d dark pixels, %d without leaders", c.pitch, c.by, all[r][0], left, printed)
+			}
 		}
 	}
 }

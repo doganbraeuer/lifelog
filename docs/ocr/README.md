@@ -476,6 +476,26 @@ No value that was confirmed before is lost with `deu_best`. With `deu` alone one
 glucose on the photo `01_lab_report_2026-01-20_phone.heic`, where a reading now has
 `7099` for the reference `70-99`. Ten scanned pages take as long as before.
 
+## 2027-01-01: leaders with dots far apart
+
+A typewriter font prints a leader as `. . . .`, its dots 50 pixels apart on a page of
+3508. Only dots up to 35 apart were taken out; of the others the OCR made zeros and
+letters, or lost the number behind them: `Leukozyten . ..0..0..0. 4,1`.
+
+Now dots up to twice as far apart go too, and as few as four in a row, if they are
+print and only paper is between them, also a little above and below. So points between
+words, the dots of an `i` and the points of numbers stay.
+
+| | Before | Now |
+|---|---|---|
+| Exam: right values confirmed | 926 of 936 | 926 of 936 |
+| Recorded documents: right values confirmed | 463 of 489 | 463 of 489 |
+| 50 invented pages: right values confirmed | 1979 of 2100 | **2007 of 2100** |
+| Wrong values, wrong units confirmed | 3, 0 | **3, 0** |
+
+All 29 new ones are on the three invented pages with such leaders. One is lost, on a
+page with grey rows: an iron value whose lab mark `L` one reading now has as `LE`.
+
 ## Adding a real photo
 
 Print a demo document, photograph it with a phone and save the photo
