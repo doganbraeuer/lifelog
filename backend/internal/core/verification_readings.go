@@ -29,6 +29,7 @@ func (d *document) inAnyReading(find func(r *document) (best, all []match)) (by 
 // shows value and unit, one may show the value and another one the unit
 // (unitElsewhere). reason says why the fact is not confirmed, "" if it is.
 func (d *document) findInReadings(f Fact, corrected bool) (by *document, all []match, reason string) {
+	d = d.forName(f.Name)
 	by, _, all = d.inAnyReading(func(r *document) (best, all []match) {
 		all = r.findFactNameRow(f, corrected)
 		return all, all
@@ -235,6 +236,15 @@ func onlyDigits(s string) string {
 // that is rather a misreading (checkSettings.Misreadings).
 func (d *document) unitSeen(m match, units []string) string {
 	key := d.tokens[m.last].key
+	if r := d.usualGlued(m.last); r != nil {
+		switch {
+		case r.unit == nil:
+			return ""
+		case r.is(units):
+			return units[0]
+		}
+		return r.name()
+	}
 	// A single letter can be a mark of the lab: "5h".
 	if glued := key[strings.LastIndexAny(key, "0123456789")+1:]; len(glued) > 1 || glued == "%" {
 		if slices.Contains(units, glued) {
@@ -250,11 +260,9 @@ func (d *document) unitSeen(m match, units []string) string {
 	if _, ok := d.unitAfter(m, units, end); ok && len(units) > 0 {
 		return units[0]
 	}
-	if t, ok := d.afterFlags(m, units, end); ok && !(d.scan && slices.Contains(d.rules.misreadings, d.tokens[t].key)) {
-		for _, g := range d.rules.units {
-			if u, ok := d.matchAnyAt(t, g); ok && d.tokensOnSameLine(t, u.last) {
-				return g[0]
-			}
+	if t, ok := d.afterFlags(m, units, end); ok && (d.usualAt(t) != nil || !d.scan || !slices.Contains(d.rules.misreadings, d.tokens[t].key)) {
+		if known := d.knownUnitsAt(t, end); len(known) > 0 && known[0] != openUnit {
+			return known[0]
 		}
 		// A single letter is easily what is left of a longer unit: against it any
 		// word with a slash counts, also one that is no known unit.

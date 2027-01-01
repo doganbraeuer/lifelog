@@ -14,10 +14,12 @@ type checkRules struct {
 	shapes            map[string]string // addShapes
 	groups            [][]string        // UnitGroups as keys
 	alone             map[string]bool
+	byCase            map[string]bool // keys of a unit that stands alone and of one in a group: "g/l"
 	doubtful          map[string][]string
 	misreadings       []string // as keys
 	oftenNegativeKeys []string
 	referenceLabels   map[string]bool
+	usual             map[string][]*usualUnit // by name (normalizeName)
 }
 
 // moduleRules: the rules of every module with settings.
@@ -28,6 +30,7 @@ func (c catalogData) checkRules() map[string]*checkRules {
 	for module, a := range c {
 		if a.Check != nil {
 			all[module] = newCheckRules(*a.Check)
+			all[module].addUsual(a.usual, *a.Check)
 		}
 	}
 	return all
@@ -63,7 +66,7 @@ func rulesFor(e Entry) *checkRules {
 }
 
 func newCheckRules(s checkSettings) *checkRules {
-	r := &checkRules{listed: true, alone: map[string]bool{}, doubtful: map[string][]string{}, referenceLabels: map[string]bool{}, shapes: map[string]string{}}
+	r := &checkRules{listed: true, alone: map[string]bool{}, byCase: map[string]bool{}, doubtful: map[string][]string{}, referenceLabels: map[string]bool{}, shapes: map[string]string{}}
 	keysOf := func(units []string) []string {
 		keys := make([]string, 0, len(units))
 		for _, u := range units {
@@ -76,6 +79,8 @@ func newCheckRules(s checkSettings) *checkRules {
 	}
 	for _, u := range s.Units {
 		r.alone[normalizeUnit(u)] = true
+		key := normalizeKey(u)
+		r.byCase[key] = slices.ContainsFunc(r.groups, func(g []string) bool { return slices.Contains(g, key) })
 	}
 	for ending, units := range s.Doubtful {
 		r.doubtful[normalizeKey(ending)] = keysOf(units)

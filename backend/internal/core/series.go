@@ -309,45 +309,25 @@ func strOrEmpty(s *string) string {
 // Names
 // ---------------------------------------------------------------------
 
-// SeriesSynonyms maps a canonical value to the names labs print for it.
+// SeriesSynonyms maps a canonical value to the names documents print for it: the
+// values with an id in the files usual_units.json of the modules (usualValue).
 // Names are compared after normalizeName (lower case, single spaces). Only
 // exact names are merged: a list entry is a deliberate statement that two
 // spellings mean the same measurement. Never add a name that could also
 // mean something else (TestSeriesSynonyms_KeepApart lists pairs that must
 // stay apart, e.g. "hb" and "hba1c").
-var SeriesSynonyms = map[string][]string{
-	"haemoglobin":  {"hb", "hgb", "hämoglobin", "haemoglobin", "hemoglobin", "hämoglobin (hb)", "hb (hämoglobin)"},
-	"haematocrit":  {"hkt", "hk", "hct", "hämatokrit", "haematocrit", "hematocrit", "hämatokrit (hkt)"},
-	"erythrocytes": {"ery", "erys", "erythrozyten", "erythrocytes", "rbc"},
-	"leukocytes":   {"leuko", "leukos", "leukozyten", "leukocytes", "wbc"},
-	"thrombocytes": {"thrombo", "thrombos", "thrombozyten", "thrombocytes", "plt", "platelets"},
-	"mcv":          {"mcv"},
-	"mch":          {"mch", "hbe"},
-	"mchc":         {"mchc"},
-	"crp":          {"crp", "c-reaktives protein", "c-reaktives protein (crp)", "c-reactive protein"},
-	"creatinine":   {"krea", "crea", "kreatinin", "creatinin", "creatinine"},
-	"urea":         {"harnstoff", "urea"},
-	"uric_acid":    {"harnsäure", "uric acid"},
-	"glucose":      {"glukose", "glucose", "blutzucker"},
-	"hba1c":        {"hba1c", "hba 1c", "hba1c (ifcc)"},
-	"cholesterol":  {"cholesterin", "gesamtcholesterin", "cholesterin gesamt", "cholesterol", "total cholesterol"},
-	"ldl":          {"ldl", "ldl-cholesterin", "ldl cholesterin", "ldl-c"},
-	"hdl":          {"hdl", "hdl-cholesterin", "hdl cholesterin", "hdl-c"},
-	// Not "tg": it also stands for thyroglobulin (ng/ml, the same unit group).
-	"triglycerides":  {"triglyceride", "triglyzeride", "triglycerides"},
-	"got":            {"got", "ast", "asat", "got (asat)", "asat (got)"},
-	"gpt":            {"gpt", "alt", "alat", "gpt (alat)", "alat (gpt)"},
-	"ggt":            {"ggt", "gamma-gt", "γ-gt", "gamma-glutamyltransferase"},
-	"tsh":            {"tsh", "tsh basal", "tsh, basal"},
-	"ferritin":       {"ferritin"},
-	"iron":           {"eisen", "fe", "iron"},
-	"sodium":         {"natrium", "na", "sodium"},
-	"potassium":      {"kalium", "k", "potassium"},
-	"vitamin_d":      {"vitamin d", "25-oh-vitamin d", "25-oh-vitamin d3", "25(oh)d", "vitamin d (25-oh)"},
-	"vitamin_b12":    {"vitamin b12", "cobalamin"},
-	"blood_pressure": {"blutdruck", "rr", "blood pressure"},
-	"pulse":          {"puls", "herzfrequenz"},
-}
+// "tg" is missing on purpose: it stands for triglycerides and for thyroglobulin.
+var SeriesSynonyms = func() map[string][]string {
+	m := map[string][]string{}
+	for _, module := range Modules() {
+		for _, v := range catalog[module].usual {
+			if v.ID != "" {
+				m[v.ID] = append(m[v.ID], v.Names...)
+			}
+		}
+	}
+	return m
+}()
 
 // synonymIndex: normalized name → canonical value.
 var synonymIndex = func() map[string]string {

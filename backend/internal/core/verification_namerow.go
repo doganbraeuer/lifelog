@@ -67,7 +67,8 @@ import (
 //     in one table cell (wholeNumber): "245 000" shows no 245, "1 1/2" and
 //     "1 : 160" no 1, "3 x 2" no 3.
 //  2. The unit (or a common other spelling, checkSettings.UnitGroups, and
-//     on a scan a common misreading, ocrUnit and looksLikeUnit) is
+//     on a scan a common misreading, ocrUnit and looksLikeUnit, or what is left of the
+//     one usual unit of the name, usualAt) is
 //     somewhere in that line, before or after the value, or written
 //     together with it ("14,2g/dl"). If the
 //     line holds two or more different known units ("HbA1c 5,4 % 36
@@ -194,6 +195,9 @@ func (d *document) resultSpells(r rowResult, value string, units []string) (m ma
 	}
 	if m, ok := d.matchAt(r.first, value); ok && m.last == r.last {
 		return m, false, true
+	}
+	if u := d.usualGlued(r.last); u != nil {
+		return match{r.first, r.last}, true, r.key == value && u.is(units)
 	}
 	for _, u := range units {
 		if m, ok := d.matchAt(r.first, value+u); ok && m.last == r.last {
@@ -831,14 +835,7 @@ func numberEnd(s string) int {
 // knownUnitAt: does a known unit (checkRules.units) start at token k and
 // end in its row? A number after it is the result, not a time ("mg/dl" in
 // "HDL-Cholesterin mg/dl 58 Min. 40": 58, then the label "Min.").
-func (d *document) knownUnitAt(k int) bool {
-	for _, g := range d.rules.units {
-		if u, ok := d.matchAnyAt(k, g); ok && d.tokensOnSameLine(k, u.last) {
-			return true
-		}
-	}
-	return false
-}
+func (d *document) knownUnitAt(k int) bool { return len(d.knownUnitsAt(k, len(d.tokens))) > 0 }
 
 // isWord: a token with a letter that does not start a number and is no
 // reference label, letter mark or the fact's unit.
@@ -1111,26 +1108,32 @@ func (d *document) unitsInLine(m match, stop int) int {
 	for first > 0 && d.tokensOnSameLine(first-1, m.first) {
 		first--
 	}
-	seen := 0
-	for _, g := range d.rules.units {
-		for t := first; t < stop && d.tokensOnSameLine(t, m.first); t++ {
-			if t >= m.first && t <= m.last {
-				continue
-			}
-			if u, ok := d.matchAnyAt(t, g); ok && u.last < stop && d.tokensOnSameLine(t, u.last) {
-				seen++
-				break
-			}
+	seen := map[string]bool{}
+	for t := first; t < stop && d.tokensOnSameLine(t, m.first); t++ {
+		if t >= m.first && t <= m.last {
+			continue
+		}
+		for _, u := range d.knownUnitsAt(t, stop) {
+			seen[u] = true
 		}
 	}
-	return seen
+	return len(seen)
 }
 
-// matchAnyAt: matchAt for the first of the unit's keys (unitKeys) that matches
-// at i. If none does, a word the OCR read may be a common misreading of the
-// unit (readsUnit) or look like it (looksLikeUnit). A single letter in front of
-// a slash is only the beginning of a unit (splitUnit).
+// matchAnyAt: does the unit with these keys (unitKeys) start at token i? The usual
+// units of the name decide first (usualAt).
 func (d *document) matchAnyAt(i int, keys []string) (match, bool) {
+	if r := d.usualAt(i); r != nil {
+		return r.at, r.is(keys)
+	}
+	return d.unitAt(i, keys)
+}
+
+// unitAt: matchAt for the first of the unit's keys that matches at i. If none does, a
+// word the OCR read may be a common misreading of the unit (readsUnit) or look like it
+// (looksLikeUnit). A single letter in front of a slash is only the beginning of a unit
+// (splitUnit).
+func (d *document) unitAt(i int, keys []string) (match, bool) {
 	if len(keys) == 0 {
 		return match{}, false
 	}

@@ -67,14 +67,8 @@ var reached = map[string]float64{
 	"running/log":          5,
 }
 
-// acceptedUnits: so many of the right values the check accepts with another unit at
-// most, in all documents together. These are the three values in G/l, each as a PDF, a
-// scan and a photo: the check takes "g/l" for the same. It may only go down; the goal
-// is 0.
-const acceptedUnits = 9
-
-// The exam of all kinds, as the server reads and checks. No wrong value may be
-// accepted.
+// The exam of all kinds, as the server reads and checks. No wrong value and no right
+// value with another unit may be accepted.
 func TestExam(t *testing.T) {
 	if testing.Short() {
 		t.Skip("reads about 40 pages")
@@ -85,7 +79,6 @@ func TestExam(t *testing.T) {
 	}
 	oneThread()
 	sums := map[string]*score{}
-	units := 0
 	examine(t.Context(), p, append(casesOf(t, healthCases, 0), casesOf(t, runningCases, 0)...), func(r result) {
 		if r.err != nil {
 			t.Errorf("%s %s %s: %v", r.Kind, r.Name, r.look, r.err)
@@ -94,9 +87,8 @@ func TestExam(t *testing.T) {
 		for _, a := range r.accepted {
 			t.Errorf("%s %s %s: accepted %s", r.Kind, r.Name, r.look, a)
 		}
-		units += r.score.units
 		for _, u := range r.units {
-			t.Logf("%s %s %s: accepted %s", r.Kind, r.Name, r.look, u)
+			t.Errorf("%s %s %s: accepted %s", r.Kind, r.Name, r.look, u)
 		}
 		if r.look == kinddoc.LookNote {
 			if len(r.missing) > 0 {
@@ -119,9 +111,6 @@ func TestExam(t *testing.T) {
 		if s.percent() < least {
 			t.Errorf("%s: %.1f %% found, it was at least %.0f", kind, s.percent(), least)
 		}
-	}
-	if units > acceptedUnits {
-		t.Errorf("%d values accepted with another unit, want %d at most", units, acceptedUnits)
 	}
 	if len(sums) != len(reached) {
 		t.Errorf("%d kinds, but %d in reached", len(sums), len(reached))

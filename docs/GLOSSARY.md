@@ -811,6 +811,7 @@ the text layer of a PDF, or OCR for photos and scans.
 | Form einer Einheit, in der ähnliche Striche gleich sind (since 2026-12-30) | unit shape; `core.unitShape`, `looksLikeUnit` |
 | Definition einer Art von Einträgen (since 2026-12-30) | definition, a file in `backend/internal/core/catalog/<module>/`; `core.Kind`, `core.Field`; all of them: catalog, `core.Kinds`, `core.KindOf` |
 | Einstellungen eines Moduls für die Prüfung (Einheiten, Schreibweisen, Referenzwörter; since 2026-12-30) | check settings; `core.checkSettings`, `check_settings` in `area.json` |
+| Messwert mit seinen Namen und den Einheiten, die er üblicherweise hat (since 2027-01-01) | usual units; `core.usualValue` in `usual_units.json` of the module, `core.forName`, `usualAt` |
 | Prüfung einer Art von Einträgen an erfundenen Dokumenten (since 2026-12-30) | exam of a kind; without a model: free exam, `cmd/kindcheck`, `TestExam`; with one: reading exam, `cmd/readcheck` |
 | Text, aus dem ein Testdokument entsteht, mit markierten richtigen Antworten (since 2026-12-30) | case, a file in `backend/testdata/kinds/cases/<module>/<kind>/`; `kinddoc.Case`; a marked answer: detail, `kinddoc.Detail` |
 | Aussehen eines Testdokuments (since 2026-12-30) | look: `clean`, `scan`, `photo`, `note` (`looks` in a case); how it is printed: `ruled`, `dotted`, `leaders` (`print`) |

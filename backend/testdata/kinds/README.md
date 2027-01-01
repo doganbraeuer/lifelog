@@ -41,8 +41,7 @@ real one: look it up first.
 beside every value, and nobody prints "Grund" beside a reason. It
 finds about 11 of 100 details ([result](../../../docs/ocr/README.md#2026-12-30-the-free-exam-of-the-kinds)).
 `TestExam` in `cmd/kindcheck` holds the share each kind reaches; it may only go up.
-It also holds how many right values are accepted with a wrong unit; that may only go
-down.
+No right value may be accepted with a wrong unit there.
 
 ## A case
 

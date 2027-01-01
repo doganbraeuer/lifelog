@@ -398,6 +398,51 @@ none with a 7 for a 1.
 three words in italics on a page (they are left as they are), and a reference before
 the result in a table of fewer than three rows.
 
+## 2027-01-01: the units that are usual for a name
+
+On a scan the unit is often too damaged to tell which one it was. On 144 pages drawn
+for this (14 fonts of 8 to 11 points, 1300 to 3508 pixels high, 17,000 readings) the
+OCR made `un` of every seventh `U/l`, `Tsd/pl` of every second `Tsd/µl`, and a `p` of 6
+in 100 micro signs: `pg/l`, `pmol/l`. Every tenth `/µl` became `/pl` or `/nl`.
+
+So a module can now list its measured values with their names and usual units
+(`usual_units.json`, 141 in `health`; 30 of them are also the names of the charts,
+unchanged). A misread word behind the number counts as the one usual unit that has
+such signs ([rules](../../backend/internal/core/verification_usual.go)). `ng/l` where
+`µg/l` is usual confirms nothing and speaks against nothing, and so does a single letter
+that is not usual: the OCR also makes an `S` of a `%`. A scan does not tell `g/l`
+from `G/l`: now the one counts that is usual for the name. Everything else is as
+before, and so is a name that is not in the table.
+
+The names and units are from public lists: the manual of a hospital laboratory in Vienna
+([Klinik Ottakring, 2025](https://klinik-ottakring.gesundheitsverbund.at/wp-content/uploads/sites/4/2025/11/klinik-ottakring-labormappe-11-2025.pdf)),
+the reference ranges of a German one
+([MHH, 2025](https://www.mhh.de/fileadmin/mhh/zentrallabor-zla/downloads/LVZ_ZLA_Referenzbereiche.pdf))
+and of [Medicover](https://www.medicover.de/upload/probenstabilitaet-referenzwerte.pdf),
+the sample report of the
+[Austrian health portal](https://www.gesundheit.gv.at/dam/jcr:f497f826-378e-457d-8803-46b47728a0a5/Laborbefund.pdf),
+the list of the [German state exam](https://www.amboss.com/media/de/pdf/laborwertliste),
+and for other units of the same value
+[Diagnosticum](https://www.diagnosticum.eu/fachbereiche/untersuchungsmaterial_praeanalytik/umrechnungsfaktoren/),
+[Wikibooks](https://de.wikibooks.org/wiki/Labormedizin:_Normalwerte),
+[DocCheck](https://flexikon.doccheck.com/de/Thrombozytenzahl) and
+[Apotheken Umschau](https://www.apotheken-umschau.de/laborwerte/testosteron).
+
+Three readings with `deu_best` before and after, the exam as
+`go run ./cmd/kindcheck -kind lab_report -vary 12 -second deu_best`:
+
+| | Before | Now |
+|---|---|---|
+| Exam: right values confirmed | 861 of 936 | **889 of 936** |
+| Exam: right values accepted with another unit | 72 of 21,528 | **0** |
+| Recorded documents: right values confirmed | 456 of 489 | **461 of 489** |
+| 50 invented pages: right values confirmed | 1945 of 2100 | **1972 of 2100** |
+| Wrong units confirmed on these two | 240 | **0** |
+| Wrong values confirmed | 3 | **3** |
+
+No value that was confirmed before is lost. Known limit: a unit that is not usual for its name and
+looks like a usual one stays open, for example a ferritin really printed in `ng/l`.
+
 ## Adding a real photo
 
 Print a demo document, photograph it with a phone and save the photo

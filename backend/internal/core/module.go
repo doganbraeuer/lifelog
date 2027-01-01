@@ -150,6 +150,19 @@ type checkSettings struct {
 	ReferenceLabels []string `json:"reference_labels"`
 }
 
+// usualValue is a measured value as documents of a module print it (usualUnitsFile).
+type usualValue struct {
+	// ID: values with one are drawn over time under it, whatever of its names a
+	// document prints (SeriesSynonyms). Without one the names are for the check only.
+	ID string `json:"id"`
+	// Names as in SeriesSynonyms: lower case, and only names that can mean nothing else.
+	Names []string `json:"names"`
+	// Units that are usual for the value. On a scan they help to tell which unit a
+	// misread word is (usualAt). Spellings as in checkSettings; one of a group stands
+	// for the group.
+	Units []string `json:"units"`
+}
+
 // ReadRules is what a reading model has to know about a module.
 type ReadRules struct {
 	Types    []string  // the allowed types
