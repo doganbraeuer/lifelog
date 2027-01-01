@@ -2,6 +2,7 @@ package core
 
 import (
 	"cmp"
+	"math"
 	"slices"
 )
 
@@ -74,7 +75,7 @@ func arrangeRows(words []OCRWord) []OCRWord {
 		}
 	}
 	for _, l := range lines {
-		tilt := pageTilt(slopes[l.key.page])
+		tilt, _ := pageTilt(slopes[l.key.page])
 		for i, w := range l.words {
 			b := w.Box
 			b.Y -= tilt * (b.X + b.W/2)
@@ -105,13 +106,30 @@ func arrangeRows(words []OCRWord) []OCRWord {
 		}
 	}
 
+	rows := map[int][]int{} // lines
+	boxes := make([]Box, len(lines))
+	for i, l := range lines {
+		rows[find(i)] = append(rows[find(i)], i)
+		boxes[i] = l.box
+	}
+	for _, r := range rows {
+		if _, known := pageTilt(slopes[lines[r[0]].key.page]); !known {
+			continue // nobody can tell a word read too high from a tilted page
+		}
+		for _, part := range splitRow(boxes, r) {
+			for _, i := range part {
+				parent[i] = part[0]
+			}
+		}
+	}
+
 	type row struct {
 		page    int
 		centerY float64 // mean of the line centers
 		words   []OCRWord
 	}
 	rowOf := map[int]*row{}
-	var rows []*row
+	var sorted []*row
 	counts := map[int]int{}
 	for i, l := range lines {
 		root := find(i)
@@ -119,7 +137,7 @@ func arrangeRows(words []OCRWord) []OCRWord {
 		if !ok {
 			r = &row{page: l.key.page}
 			rowOf[root] = r
-			rows = append(rows, r)
+			sorted = append(sorted, r)
 		}
 		r.centerY += l.box.Y + l.box.H/2
 		counts[root]++
@@ -129,14 +147,14 @@ func arrangeRows(words []OCRWord) []OCRWord {
 		r.centerY /= float64(counts[root])
 	}
 
-	slices.SortStableFunc(rows, func(a, b *row) int {
+	slices.SortStableFunc(sorted, func(a, b *row) int {
 		if c := cmp.Compare(a.page, b.page); c != 0 {
 			return c
 		}
 		return cmp.Compare(a.centerY, b.centerY)
 	})
 	out := make([]OCRWord, 0, len(words))
-	for n, r := range rows {
+	for n, r := range sorted {
 		slices.SortStableFunc(r.words, func(a, b OCRWord) int { return cmp.Compare(a.Box.X, b.Box.X) })
 		for _, w := range r.words {
 			w.Line = n
@@ -147,13 +165,110 @@ func arrangeRows(words []OCRWord) []OCRWord {
 }
 
 // pageTilt: the median of the slopes of a page's long lines, so a few crooked
-// ones do not count; 0 (straight) for fewer than minLongLines.
-func pageTilt(slopes []float64) float64 {
+// ones do not count; 0 (straight) and not known for fewer than minLongLines.
+func pageTilt(slopes []float64) (tilt float64, known bool) {
 	if len(slopes) < minLongLines {
-		return 0
+		return 0, false
 	}
 	slices.Sort(slopes)
-	return slopes[len(slopes)/2]
+	return slopes[len(slopes)/2], true
+}
+
+// highLine: a line this much higher than the middle one of its row can hold two
+// rows together.
+const highLine = 1.3
+
+// splitRow takes a row apart that only a few high lines hold together: a word the
+// OCR read too high reaches into the row above or below ("MCV MCH 91.2 29.1"). So if
+// lines of the row stand above each other, and without its highest ones, at most a
+// quarter, it falls apart into rows without such lines, those are the rows. A row
+// that does not stays as it is.
+func splitRow(boxes []Box, row []int) [][]int {
+	if !stacked(boxes, row) {
+		return [][]int{row}
+	}
+	low := slices.Clone(row)
+	slices.SortStableFunc(low, func(a, b int) int { return cmp.Compare(boxes[a].H, boxes[b].H) })
+	var high []int
+	for len(high) < len(row)/4 {
+		h := low[len(low)-1]
+		if boxes[h].H < highLine*boxes[low[len(low)/2]].H {
+			break
+		}
+		high, low = append(high, h), low[:len(low)-1]
+		rows := connected(boxes, low)
+		if len(rows) < 2 || slices.ContainsFunc(rows, func(r []int) bool { return stacked(boxes, r) }) {
+			continue
+		}
+		for _, h := range high {
+			if k := rowOfHigh(boxes, rows, h); k >= 0 {
+				rows[k] = append(rows[k], h)
+			} else {
+				rows = append(rows, []int{h})
+			}
+		}
+		return rows
+	}
+	return [][]int{row}
+}
+
+// rowOfHigh returns the row a high line belongs to: of those it reaches into and
+// that have nothing else at its place, the only one or the clearly nearer one; -1
+// if nobody can tell.
+func rowOfHigh(boxes []Box, rows [][]int, h int) int {
+	own, near, next := -1, math.Inf(1), math.Inf(1)
+	for k, r := range rows {
+		center := 0.0
+		reaches, taken := false, false
+		for _, i := range r {
+			center += (boxes[i].Y + boxes[i].H/2) / float64(len(r))
+			reaches = reaches || sameRow(boxes[i], boxes[h])
+			taken = taken || overlapX(boxes[i], boxes[h])
+		}
+		if !reaches || taken {
+			continue
+		}
+		switch far := math.Abs(center - boxes[h].Y - boxes[h].H/2); {
+		case far < near:
+			own, near, next = k, far, near
+		case far < next:
+			next = far
+		}
+	}
+	if 2*near > next {
+		return -1
+	}
+	return own
+}
+
+// stacked: does a line stand above another one, so that both cannot be in one row?
+func stacked(boxes []Box, row []int) bool {
+	for n, i := range row {
+		for _, j := range row[:n] {
+			a, b := boxes[i], boxes[j]
+			if !sameRow(a, b) && min(a.X+a.W, b.X+b.W)-max(a.X, b.X) > 0.3*min(a.W, b.W) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// connected: the lines in groups that sameRow joins, directly or through others.
+func connected(boxes []Box, lines []int) [][]int {
+	var groups [][]int
+	for _, i := range lines {
+		group := []int{i}
+		groups = slices.DeleteFunc(groups, func(g []int) bool {
+			if !slices.ContainsFunc(g, func(j int) bool { return sameRow(boxes[i], boxes[j]) }) {
+				return false
+			}
+			group = append(group, g...)
+			return true
+		})
+		groups = append(groups, group)
+	}
+	return groups
 }
 
 // sameRow: do two line boxes lie in one visual row?

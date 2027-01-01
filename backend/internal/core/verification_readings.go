@@ -123,7 +123,8 @@ func (t tally) outvoted(own string, byFirst bool) bool {
 //   - a reading shows the same digits with a sign that the fact does not have,
 //     or has elsewhere: "4,6" for 46, "<5" for 5. The OCR loses a weak point
 //     more often than it invents one. A sign that only another reading has lost
-//     says nothing. Nor does "4:6" for "4,6": it counts as another number;
+//     says nothing, nor do the dots of a leader (leaderDots). Nor does "4:6" for
+//     "4,6": it counts as another number;
 //   - a reading shows two rows of the name with different numbers.
 //
 // Only for a value that is a number or a mark ("++"), or ends with a number
@@ -168,6 +169,9 @@ func (d *document) readingsDisagree(f Fact, corrected bool, by, unitBy *document
 		if misreadNumber.MatchString(r.tokens[seen.last].key) {
 			continue
 		}
+		if leaderDots(key, value) {
+			continue
+		}
 		if key != value && onlyDigits(key) == onlyDigits(value) && colonsAsPoints(key) != colonsAsPoints(value) {
 			if len(key) >= len(value) {
 				return true
@@ -194,6 +198,29 @@ func (d *document) readingsDisagree(f Fact, corrected bool, by, unitBy *document
 // digits ("1a,5"). It shows no other number, only that this reading failed.
 var misreadNumber = regexp.MustCompile(`^\D*\d[\d.,]*\pL[.,]?\d`)
 
+// leaderDots: does key show value with signs too many, as the dots before a number
+// are read into it ("31..4" or "3.,1.4" for 31.4)? Only if value has a sign, key has
+// one there too, and everywhere else none or several: "3.14" is another number, and
+// "4.,6" speaks against 46.
+func leaderDots(key, value string) bool {
+	whole, _, decimal := strings.Cut(value, ".")
+	if key == value || !decimal || strings.Trim(key+value, "0123456789.,") != "" || onlyDigits(key) != onlyDigits(value) {
+		return false
+	}
+	digits, signs := 0, 0
+	for _, r := range key + "0" {
+		if !unicode.IsDigit(r) {
+			signs++
+			continue
+		}
+		if digits == len(whole) && signs == 0 || digits != len(whole) && signs == 1 {
+			return false
+		}
+		digits, signs = digits+1, 0
+	}
+	return true
+}
+
 func onlyDigits(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsDigit(r) {
@@ -203,10 +230,22 @@ func onlyDigits(s string) string {
 	}, s)
 }
 
-// unitSeen: the unit right after the number (its first key), the fact's or
-// another known one; "" if none stands there, or one
+// unitSeen: the unit written together with the number ("5mg/l", "5%") or right after
+// it (its first key), the fact's or another known one; "" if none stands there, or one
 // that is rather a misreading (checkSettings.Misreadings).
 func (d *document) unitSeen(m match, units []string) string {
+	key := d.tokens[m.last].key
+	// A single letter can be a mark of the lab: "5h".
+	if glued := key[strings.LastIndexAny(key, "0123456789")+1:]; len(glued) > 1 || glued == "%" {
+		if slices.Contains(units, glued) {
+			return units[0]
+		}
+		for _, g := range d.rules.units {
+			if slices.Contains(g, glued) {
+				return g[0]
+			}
+		}
+	}
 	end := len(d.tokens)
 	if _, ok := d.unitAfter(m, units, end); ok && len(units) > 0 {
 		return units[0]

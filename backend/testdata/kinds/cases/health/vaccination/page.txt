@@ -1,0 +1,12 @@
+date:
+issuer:
+looks: clean, scan, photo
+---
+# Impfpass
+Name: Max Mustermann
+
+| Datum | Impfung gegen | Impfstoff | Charge | Arzt |
+| [date:14.03.2019] | [against:FSME] | [vaccine:Zeckomust] | [batch:AB4410] | Dr. L. Muster |
+| [date:16.04.2019] | [against:FSME] | [vaccine:Zeckomust] | [batch:AB4482] | Dr. L. Muster |
+| [date:21.11.2023] | [against:Influenza] | [vaccine:Fluvamust] | [batch:H2093] | Dr. L. Muster |
+| [date:10.06.2026] | [against:FSME] | [vaccine:Zeckomust] | [batch:CE1207] | Dr. L. Muster |

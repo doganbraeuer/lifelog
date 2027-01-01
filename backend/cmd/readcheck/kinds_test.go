@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"lifelog/backend/internal/core"
+	"lifelog/backend/internal/kinddoc"
 )
 
 const kindsDir = "../../testdata/readcheck-kinds"
@@ -39,6 +40,26 @@ func readTruth(t *testing.T, file string) truth {
 	return tr
 }
 
+// printedText returns the text of a note or a PDF.
+func printedText(t *testing.T, file string) string {
+	t.Helper()
+	if mimeOf(file) == core.MimeText {
+		printed, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(printed)
+	}
+	if _, err := exec.LookPath("pdftotext"); err != nil {
+		t.Skip("pdftotext not installed (part of poppler)")
+	}
+	printed, err := exec.CommandContext(t.Context(), "pdftotext", "-layout", file, "-").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(printed)
+}
+
 // A wrong truth file would make a right reading look wrong. So every detail
 // must stand in a line of its text or PDF, with its unit and its own date, and
 // the date and the issuer of a PDF too. No test reads the photos; a photo of
@@ -49,32 +70,20 @@ func TestKinds_TruthStandsInTheDocument(t *testing.T) {
 		tr := readTruth(t, file)
 		kinds[tr.Kind] = true
 		t.Run(filepath.Base(file), func(t *testing.T) {
-			var printed []byte
-			var err error
-			switch mimeOf(file) {
-			case core.MimeText:
-				printed, err = os.ReadFile(file)
-			case "application/pdf":
-				if _, err := exec.LookPath("pdftotext"); err != nil {
-					t.Skip("pdftotext not installed (part of poppler)")
-				}
-				printed, err = exec.CommandContext(t.Context(), "pdftotext", "-layout", file, "-").Output()
-			default:
+			if mime := mimeOf(file); mime != core.MimeText && mime != core.MimePDF {
 				pdf := strings.TrimSuffix(file, "_photo.jpg") + ".pdf"
 				if _, err := os.Stat(pdf); err == nil && !reflect.DeepEqual(tr, readTruth(t, pdf)) {
 					t.Error("not the same truth as the PDF")
 				}
 				return
 			}
-			if err != nil {
-				t.Fatal(err)
-			}
+			printed := printedText(t, file)
 			details := tr.Details
 			if mimeOf(file) == "application/pdf" {
 				details = append(details, detail{Value: tr.DocumentDate}, detail{Value: tr.Issuer})
 			}
 			for _, d := range details {
-				if !slices.ContainsFunc(strings.Split(string(printed), "\n"), func(line string) bool {
+				if !slices.ContainsFunc(strings.Split(printed, "\n"), func(line string) bool {
 					return d.printed().in(words(line)) && (d.Date == "" || hasDate(words(line), d.Date))
 				}) {
 					t.Errorf("%q is in no line of the document", d)
@@ -235,5 +244,58 @@ func TestRun_KindsReportAndReadings(t *testing.T) {
 	o.readings = dir // a folder
 	if _, _, err := o.check(); err == nil || !strings.Contains(err.Error(), "-readings") {
 		t.Errorf("a file that cannot be written: error %v", err)
+	}
+}
+
+// cmd/kindcheck -out makes documents for this program from the cases of the free
+// exam. Every detail stands in its document, and a reader that reads everything
+// gets full marks.
+func TestKinds_MadeDocuments(t *testing.T) {
+	cases := os.DirFS("../../testdata/kinds/cases")
+	files, err := kinddoc.Files(cases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for _, f := range files {
+		c, err := kinddoc.Parse(cases, f, 0, core.KindOf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, look := range []string{kinddoc.LookClean, kinddoc.LookNote} {
+			if slices.Contains(c.Looks, look) {
+				if err := c.Write(dir, look); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	made, err := documents(dir)
+	if err != nil || len(made) != len(files) { // every case is a page or a note
+		t.Fatalf("%d documents of %d cases, %v", len(made), len(files), err)
+	}
+	for _, file := range made {
+		tr := readTruth(t, file)
+		x := core.Extraction{Readable: true, FullText: "text", Type: "other", DocumentDate: &tr.DocumentDate}
+		if tr.DocumentDate == "" {
+			x.DocumentDate = nil
+		}
+		text := printedText(t, file)
+		for _, d := range tr.Details {
+			d = d.printed()
+			x.Facts = append(x.Facts, core.ExtractedFact{Name: strings.TrimSpace("detail " + d.Date), Value: d.Value, Unit: &d.Unit})
+			// The unit of a table can stand in its heading.
+			if !d.in(words(text)) || !slices.ContainsFunc(strings.Split(text, "\n"), func(line string) bool {
+				return detail{Value: d.Value}.in(words(line)) && (d.Date == "" || hasDate(words(line), d.Date))
+			}) {
+				t.Errorf("%s: %q is in no line of the document", filepath.Base(file), d)
+			}
+		}
+		if mimeOf(file) == core.MimePDF && !(detail{Value: tr.DocumentDate}.in(words(text)) && detail{Value: tr.Issuer}.in(words(text))) {
+			t.Errorf("%s: the date %q or the issuer %q is not in the document", filepath.Base(file), tr.DocumentDate, tr.Issuer)
+		}
+		if r := check(t.Context(), bothReader{fixedReader{x}, nil}, "m", file); r.err != nil || r.correct != len(tr.Details) || r.invented != 0 || !r.dateOK {
+			t.Errorf("%s: %s %v", r.file, line(r), r.examples)
+		}
 	}
 }

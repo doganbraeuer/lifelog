@@ -21,6 +21,7 @@ import (
 //   - an l becomes I, |, !, 1 or i, or gets a second stroke ("mg/di", "mli/min");
 //   - the slash in front of a unit becomes a letter ("Inl"), or gets a j
 //     before it ("mUj/l");
+//   - the g behind the first letter becomes a 9 ("p9", "m9/dl");
 //   - the ^ of a power becomes any sign ("10*9/l"). A decimal sign, a range or
 //     a comparison is none: "10,9/l" is the value 10,9.
 //
@@ -34,6 +35,7 @@ func ocrUnit(s string) string {
 	s = strings.Trim(foldWord(s), `.,:;?()[]{}"'`)
 	s = strings.ReplaceAll(s, ",", ".")
 	s = strings.ReplaceAll(s, "\u03bc", "u") // what NFKC makes of the micro sign
+	s = ocrGram.ReplaceAllString(s, "${1}g$2")
 	s = ocrMicro.ReplaceAllString(s, "u$1")
 	s = ocrMicroliter.ReplaceAllString(s, "/ul")
 	s = ocrPower.ReplaceAllString(s, "$1$2/")
@@ -45,6 +47,7 @@ func ocrUnit(s string) string {
 }
 
 var (
+	ocrGram       = regexp.MustCompile(`^(\pL)9(/|$)`)
 	ocrMicro      = regexp.MustCompile(`^[hy](g|mol|u)`)
 	ocrMicroliter = regexp.MustCompile(`/[hy][il1|!]$`)
 	ocrPower      = regexp.MustCompile(`^(x?10)(?:[^0-9a-z.:+<>=≤≥-]|r)+(3|6|9|12)/`)
@@ -80,7 +83,7 @@ func readUnit(w OCRWord) string {
 // misreadMicro: "Mg", "Mmol" on a scan are no "mg", "mmol": the M is what the OCR
 // makes of the micro sign.
 func misreadMicro(text string) bool {
-	return strings.HasPrefix(text, "Mg") || strings.HasPrefix(text, "Mmol")
+	return strings.HasPrefix(text, "Mg") || strings.HasPrefix(text, "M9") || strings.HasPrefix(text, "Mmol")
 }
 
 const (

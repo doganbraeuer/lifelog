@@ -56,11 +56,19 @@ func TestVerify_SeveralReadings(t *testing.T) {
 		{"a sign the others lost", []string{"Wert 46 kg", "Wert 4,6 kg", "Wert 46 kg"}, "4,6", "kg", nil, true},
 		{"the lost sign makes it ten times more", []string{"Wert 46 kg", "Wert 4,6 kg", "Wert 46 kg"}, "46", "kg", nil, false},
 		{"the sign elsewhere", []string{"Wert 1,41 kg", "Wert 14,1 kg"}, "1,41", "kg", nil, false},
+		{"dots of a leader", []string{"Wert 31,4 kg", "Wert 31..4 kg", "Wert 3.,1.4 kg"}, "31,4", "kg", nil, true},
+		{"dots, but none at the sign", []string{"Wert 314 kg", "Wert 3,1..4 kg"}, "314", "kg", nil, false},
+		{"dots, but the sign elsewhere", []string{"Wert 3,14 kg", "Wert 31..4 kg"}, "3,14", "kg", nil, false},
+		{"dots at a lost sign", []string{"Wert 46 kg", "Wert 4.,6 kg", "Wert 46 kg"}, "46", "kg", nil, false},
 		{"a bound", []string{"Wert 5 kg", "Wert <5 kg"}, "5", "kg", nil, false},
 		{"a bound the first lost", []string{"Wert 5 kg", "Wert <5 kg"}, "<5", "kg", nil, true},
 
 		// another unit
 		{"two show another unit", []string{"Wert 5 mg/dl", "Wert 5 mg/l", "Wert 5 mg/l"}, "5", "mg/dl", nil, false},
+		{"two show another unit at the number", []string{"Wert 5 mg/dl", "Wert 5mg/l", "Wert 5mg/l"}, "5", "mg/dl", nil, false},
+		{"two show it at the number", []string{"Wert 5 mg/dl", "Wert 5mg/l", "Wert 5mg/l"}, "5", "mg/l", nil, true},
+		{"per cent at the number", []string{"Wert 5 fl", "Wert 5%", "Wert 5 %"}, "5", "fl", nil, false},
+		{"a mark at the number", []string{"Wert 5 kg", "Wert 5h kg", "Wert 5 kg"}, "5", "kg", nil, true},
 		{"one shows another unit", []string{"Wert 5 mg/dl", "Wert 5 mg/l", "Wert 5 mg/dl"}, "5", "mg/dl", nil, true},
 		{"one each, not in the first", []string{"Wert 5 mg/dl", "Wert 5 mg/l"}, "5", "mg/l", nil, false},
 

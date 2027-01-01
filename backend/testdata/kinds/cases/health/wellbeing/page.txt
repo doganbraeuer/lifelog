@@ -1,0 +1,9 @@
+date: 2026-11-10
+issuer:
+looks: clean, scan, photo
+print: dotted
+---
+Dienstag, 10.11.2026
+Geschlafen: [sleep:6,5 h]
+Stimmung: [mood:gereizt]
+Beschwerden: [symptoms:Kopfweh am Nachmittag], [symptoms:steifer Nacken]

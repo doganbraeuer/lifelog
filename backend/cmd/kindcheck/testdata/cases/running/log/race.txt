@@ -1,0 +1,13 @@
+date: 2026-10-11
+issuer: Laufclub Beispielstadt
+looks: clean, scan, photo
+---
+# Urkunde
+Laufclub Beispielstadt
+Beispielstadt, 11.10.2026
+
+Max Mustermann hat am Herbstlauf teilgenommen.
+Strecke: [route:Rund um den Mustersee]
+Distanz: [distance:10,5 km]
+Zeit: [duration:58 min]
+Platz 34 von 212

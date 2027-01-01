@@ -420,6 +420,12 @@ in `kinds` and more (`loadCatalog` in `internal/core/catalog.go`). Switching a k
 `health` on changes the instruction for the reading model;
 `TestReadPrompt_Unchanged` says what to do then.
 
+**A new kind has to pass an exam** before it is switched on. `go run ./cmd/kindcheck`
+makes invented documents from the texts in `testdata/kinds/cases`, reads them like
+an upload and counts what the check finds and which wrong values it accepts,
+without a model. How to add a kind and write its documents:
+[testdata/kinds/README.md](testdata/kinds/README.md).
+
 ## Verification (text layer and OCR)
 
 A second reader checks the values the vision LLM extracted
@@ -741,6 +747,7 @@ sips -s format png lab_report.pdf --out lab_report.png
 | `cmd/calibrate` | Measure vector search scores for fixed questions (threshold) |
 | `cmd/models` | List available Gemini models |
 | `cmd/ocrcheck` | Fill in (`-write`) or redo (`-recheck -write`) the verification of stored entries, measure OCR on `demo/` |
+| `cmd/kindcheck` | The free exam of the [kinds of entries](#kinds-of-entries): what the check finds in invented documents, without a model |
 | `cmd/speechcheck` | Measure the transcription on the sentences in `demo/speech/` (key terms, speed, silence) |
 | `scripts/whisper-server.sh`, `.ps1` | Download and verify the Whisper models, start whisper-server |
 | `internal/sampledata` | The invented seed entries, shared by seed and calibrate |
@@ -755,6 +762,7 @@ sips -s format png lab_report.pdf --out lab_report.png
 | `internal/ocr` | Replaceable second reader: `Recognizer` (file), `Engine` (image), `PDF`; `Pipeline` uses the text layer where possible and OCR where needed |
 | `internal/ocr/poppler`, `internal/ocr/tesseract` | Implementations with the command line programs (stdin/stdout, no temporary files) |
 | `internal/ocr/fake` | Fake second reader for tests |
+| `internal/kinddoc` | Makes the test documents of the kinds of entries from texts with marks; only for `cmd/kindcheck` and tests |
 | `internal/speech` | Replaceable speech recognition: `Transcriber`, `Converter` (audio → 16 kHz PCM), `Engine`; `Pipeline` checks length and loudness and cleans the text |
 | `internal/speech/ffmpeg`, `internal/speech/whisper` | Implementations: ffmpeg (one temporary file, deleted right after), whisper-server over HTTP |
 | `internal/speech/fake` | Fake transcriber for tests |
