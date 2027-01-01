@@ -256,6 +256,7 @@ docs/API.md, section 1 "Language of a request".
 | 409 | – | `ROUTINE_LIMIT_REACHED` (since 2026-11-23) |
 | 409 | – | `ENTRY_NOT_READY` (since 2026-12-03) |
 | 409 | – | `ENTRY_NOT_FAILED` (since 2026-12-03) |
+| 409 | – | `ENTRY_HAS_CORRECTIONS` (since 2027-01-01; `details.count`) |
 | 409 | – | `ENTRY_HAS_CORRECTIONS` (proposed, 2026-12-26) |
 | 503 | – | `UPLOAD_TIMEOUT` (since 2026-12-17) |
 
@@ -324,7 +325,7 @@ The answer has only the kinds that are switched on.
 | eingeschaltet | switched on | – | the server offers the kind to the model and the app |
 | Wert ergänzen | add a value | item of `facts` without `id` | `corrections[].recognized` is `null` |
 | ergänzten Wert entfernen | remove an added value | `"remove": true` in an item of `facts` | a recognized value cannot be removed |
-| erneut lesen (ein gelesener Eintrag) | read again | `POST /entries/{id}/retry` for a `ready` entry; `discardCorrections` | discards corrections only after the user agreed |
+| erneut lesen (ein gelesener Eintrag) | read again | `POST /entries/{id}/retry` for a `ready` entry; `discardCorrections` | discards corrections only after the user agreed; built since 2027-01-01 |
 
 | Kind | Code | Icon |
 |---|---|---|
@@ -620,7 +621,7 @@ Tight places: tab labels about 10 characters, the large button
 | – | `routines`: index `user_module` on `(userId, module)`; unique index `user_module_name_unique` on `(userId, module, nameKey)` (`nameKey`: the name in lower case, for the uniqueness check) (since 2026-11-23) |
 | – | `routineLogs`: unique index `routine_due_unique` on `(userId, routineId, dueLocal)`, partial `{dueLocal: {$type: "string"}}` (only logs with an occurrence; a log without one has no `dueLocal` at all; `dueLocal`: local date and time of the occurrence in the log's `timeZone`, e.g. `2026-11-23T08:00`); index `user_routine_taken` on `(userId, routineId, takenAt)` (since 2026-11-23); index `user_entry` on `(userId, entryId)` (deleting an entry; proposed, comes with stage 2) |
 | – | field `timeZone` on `users` (since 2026-11-23; missing = `Europe/Vienna`) |
-| – | fields `status`, `error`, `reviewedAt` on `entries` (since 2026-12-03; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 7 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
+| – | fields `status`, `error`, `reviewedAt` on `entries` (since 2026-12-03; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 7 minutes, so no second backend reads it), `rereading` (a `ready` entry is being read again, since 2027-01-01: the values in the document are still the old ones, the API shows the `processing` form); index `status_queued` on `(status, queuedAt)` for the worker |
 | – | field `revision` on `entries` (internal only, since 2026-12-17; `core.Entry.Revision`): raised by every write of the values or the verification (`SaveCorrection`, `SaveCheck`, `CompleteEntry`); a correction and `cmd/ocrcheck -write` store only if the entry still has the revision they read; missing = 0, no migration (API.md 4, concurrent corrections) |
 | – | field `facts.context` on `entries` (since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other` (only if the document names such a material, `core.Context.Named`), `none`; missing = no answer, also in every entry from before; no migration. The API returns it since 2027-01-01, `none` like no answer (`core.Fact.SaidContext`) |
 | – | fields `facts.field`, `facts.row`, `facts.date` on `entries` (since 2027-01-01; `core.Fact`): the same as in the API; missing = none, also in every entry from before; no migration |
@@ -1132,7 +1133,7 @@ code.
 | welche Einträge die Zeitleiste zeigt | list status | query `status=ready` / `all`; Go `core.ListStatus` (`ListReady`, `ListAll`), `core.ParseListStatus` | |
 | Eintrag noch nicht gelesen bzw. nicht fehlgeschlagen (409) | entry not ready / not failed | Go `core.EntryNotReadyError`, `core.EntryNotFailedError` (field `Status` → `details.status`) | |
 | Wert nur in der Zeile seines Namens gesucht (Prüfregel, Plan-Punkt F) | name row rule | Go `core.Verification.NameRowRule`; BSON `verification.nameRowRule` (omitempty, missing = `false`; not in the API response) | |
-| Warteschlange, Verarbeitung im Backend | queue, worker | `service.UploadWorker` (`NewUploadWorker`, `Run`), `service.MaxAttempts` (3), `service.WorkerPoll` (30 s); store `ClaimNextEntry` (the only store function across users), `CompleteEntry`, `FailEntry` (`store/queue.go`); BSON `queuedAt`, `attempts`, `lockedUntil` | |
+| Warteschlange, Verarbeitung im Backend | queue, worker | `service.UploadWorker` (`NewUploadWorker`, `Run`), `service.MaxAttempts` (3), `service.WorkerPoll` (30 s); store `ClaimNextEntry` (the only store function across users), `CompleteEntry`, `FailEntry`, for an entry that is read again `RereadEntry`, `ReplaceReading`, `RestoreEntry` (`store/queue.go`); BSON `queuedAt`, `attempts`, `lockedUntil` | |
 | erneut verarbeiten | retry | `POST /entries/{id}/retry`; Go `Uploader.Retry`, store `RetryEntry`, api `Retrier` | „Erneut versuchen“ |
 | Eintrag noch nicht gelesen / nicht fehlgeschlagen (Fehlercodes) | entry not ready / not failed | `409 ENTRY_NOT_READY`, `409 ENTRY_NOT_FAILED`; Go `api.CodeEntryNotReady`, `api.CodeEntryNotFailed` | „Dieser Eintrag wird noch verarbeitet.“, „Dieser Eintrag konnte nicht verarbeitet werden.“, „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
 | Prüfung nötig | needs review | `needsReview`; Go `core.NeedsReview` (computed on every read; `core.EntrySummary.NeedsReview` for the short form); Dart `needsReview`, `needsOpenReview` | „Bitte prüfen“ |

@@ -18,7 +18,7 @@ type Dependencies struct {
 	Asker     Asker
 	Corrector Corrector
 	Deleter   Deleter
-	// Retrier reads a failed entry again, Reviewer marks one as reviewed
+	// Retrier reads an entry again, Reviewer marks one as reviewed
 	// (API.md 3.30, 3.31).
 	Retrier  Retrier
 	Reviewer Reviewer

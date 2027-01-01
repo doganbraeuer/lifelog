@@ -43,11 +43,10 @@ func NewDeleter(s DeleteStore) *Deleter {
 //  5. Delete the entry last.
 //  6. Delete the words once more: a check by cmd/ocrcheck -write may have
 //     stored them between steps 3 and 5, and its conditional update of the
-//     verification may have found the entry still there. Only if the entry
-//     was not ready (processing, or failed and perhaps retried at the same
-//     moment), the chunks too: the worker may have stored chunks and words
-//     between steps 2 and 5, and its final conditional update may have
-//     found the entry still there. What the worker stores after step 5, it
+//     verification may have found the entry still there. The chunks too: the
+//     entry may be processing, or be read again at the same moment, so the
+//     worker may have stored chunks and words between steps 2 and 5, and its
+//     final conditional update may have found the entry still there. What the worker stores after step 5, it
 //     removes itself, because it then finds the entry gone (settle,
 //     docs/API.md 3.7). A check stores nothing after step 5: its
 //     transaction matches no entry. The upload is not given back.
@@ -104,10 +103,8 @@ func (d *Deleter) Delete(ctx context.Context, userID, id string) error {
 	// Step 6. The entry is gone already, so a failure here only leaves parts
 	// nobody can see (questions drop chunks without an entry); it is
 	// logged, and deleting counts as done.
-	if core.StatusOrReady(e.Status) != core.EntryReady {
-		if err := d.store.DeleteChunks(ctx, userID, id); err != nil {
-			slog.Error("delete: chunks of an entry that was being read not removed", "entry", id, "error", err)
-		}
+	if err := d.store.DeleteChunks(ctx, userID, id); err != nil {
+		slog.Error("delete: chunks stored while the entry was deleted not removed", "entry", id, "error", err)
 	}
 	if err := d.store.DeleteOCR(ctx, userID, id); err != nil {
 		slog.Error("delete: ocr words stored while the entry was deleted not removed", "entry", id, "error", err)

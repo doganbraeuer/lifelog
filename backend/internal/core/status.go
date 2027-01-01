@@ -61,7 +61,17 @@ func (e *EntryNotReadyError) Error() string {
 	return fmt.Sprintf("entry is %s, not ready", e.Status)
 }
 
-// EntryNotFailedError: only a failed entry can be read again (409
+// EntryHasCorrectionsError: reading the entry again would lose what the user
+// corrected and added (409 ENTRY_HAS_CORRECTIONS, details.count).
+type EntryHasCorrectionsError struct {
+	Count int
+}
+
+func (e *EntryHasCorrectionsError) Error() string {
+	return fmt.Sprintf("entry has %d corrections", e.Count)
+}
+
+// EntryNotFailedError: an entry that is being read cannot be read again (409
 // ENTRY_NOT_FAILED, details.status).
 type EntryNotFailedError struct {
 	Status EntryStatus

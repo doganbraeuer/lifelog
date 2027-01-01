@@ -30,6 +30,11 @@ type WorkerStore interface {
 	CompleteEntry(ctx context.Context, userID string, e core.Entry) (found bool, err error)
 	FailEntry(ctx context.Context, userID, id string, e core.EntryError) (found bool, err error)
 	PostponeEntry(ctx context.Context, userID, id string, until time.Time) (found bool, err error)
+	// ReplaceReading and RestoreEntry end reading a ready entry again
+	// (core.Entry.Rereading): with the new reading, all of it or nothing, or with
+	// the old one.
+	ReplaceReading(ctx context.Context, userID string, e core.Entry, chunks []core.Chunk, words *core.OCRResult) (found bool, err error)
+	RestoreEntry(ctx context.Context, userID, id string, e core.EntryError) (found bool, err error)
 }
 
 // ModelWaitDelays: if the model is unavailable (MODEL_UNAVAILABLE, e.g.
@@ -157,7 +162,15 @@ func (w *UploadWorker) process(ctx context.Context, e core.Entry) bool {
 // nothing (only ready entries are sources). If the entry was deleted in the
 // meantime, the worker removes its chunks and words again, also when it is
 // stopping (settle).
+//
+// An entry that is read again still has its old chunks and words. They are
+// replaced together with the entry in one step (ReplaceReading), so an error in
+// the middle never leaves it without them.
 func (w *UploadWorker) save(ctx, ectx context.Context, e core.Entry, r readResult, start time.Time) bool {
+	if e.Rereading {
+		found, err := w.store.ReplaceReading(ectx, e.UserID, r.entry, r.chunks, r.words)
+		return w.saved(ctx, e, found, err, start)
+	}
 	// What an interrupted attempt may have left, so nothing is stored twice.
 	if err := w.removeParts(ectx, e); err != nil {
 		return w.settle(ctx, e, err, start)
@@ -171,6 +184,11 @@ func (w *UploadWorker) save(ctx, ectx context.Context, e core.Entry, r readResul
 		}
 	}
 	found, err := w.store.CompleteEntry(ectx, e.UserID, r.entry)
+	return w.saved(ctx, e, found, err, start)
+}
+
+// saved ends the last step of save, which returned found and err.
+func (w *UploadWorker) saved(ctx context.Context, e core.Entry, found bool, err error, start time.Time) bool {
 	if err != nil {
 		w.settle(ctx, e, err, start)
 		return false // the database failed: wait before the next entry
@@ -193,7 +211,8 @@ func (w *UploadWorker) save(ctx, ectx context.Context, e core.Entry, r readResul
 //     everything stays.
 //   - Otherwise (still processing, or the read failed): after an error, as
 //     fail (a stopping worker leaves the entry processing); without one, the
-//     result is discarded.
+//     result is discarded. Of an entry that is read again nothing is removed:
+//     ReplaceReading stored nothing, and the parts are those of the old reading.
 func (w *UploadWorker) settle(ctx context.Context, e core.Entry, err error, start time.Time) bool {
 	cctx, cancel := cleanupContext(ctx)
 	defer cancel()
@@ -207,6 +226,10 @@ func (w *UploadWorker) settle(ctx context.Context, e core.Entry, err error, star
 		return ctx.Err() == nil
 	case err != nil:
 		return w.fail(ctx, e, "save", err, start)
+	case e.Rereading:
+		slog.Warn("upload worker: result discarded, the entry changed while it was read again", "entry", e.ID,
+			"step", "save", "duration", time.Since(start))
+		return true
 	default:
 		w.discard(cctx, e, start)
 		return true
@@ -230,6 +253,9 @@ func (w *UploadWorker) discard(ctx context.Context, e core.Entry, start time.Tim
 // given back to the daily limit if the model was unavailable (read). The
 // verification never makes an entry fail: it is never an error here.
 //
+// An entry that was read again becomes ready with its old reading, and nothing
+// of it is removed (removeNew, end).
+//
 // If the worker is stopping, nothing changes: the entry stays processing and
 // is read again after the restart. fail returns false if FailEntry failed
 // (the database), so the worker waits.
@@ -241,10 +267,7 @@ func (w *UploadWorker) fail(ctx context.Context, e core.Entry, step string, err 
 	ee := entryErrorOf(err)
 	cctx, cancel := cleanupContext(ctx)
 	defer cancel()
-	if rerr := w.removeParts(cctx, e); rerr != nil {
-		slog.Error("upload worker: parts not removed", "entry", e.ID, "step", step,
-			"code", core.EntryErrorInternal.Code, "error", rerr)
-	}
+	w.removeNew(cctx, e, step)
 	if ee.Code == core.EntryErrorModelUnavailable.Code && e.ModelWaits < len(w.waits) {
 		return w.postpone(cctx, e, step, start)
 	}
@@ -257,11 +280,37 @@ func (w *UploadWorker) fail(ctx context.Context, e core.Entry, step string, err 
 		slog.Warn("upload worker: entry failed", "entry", e.ID, "step", step, "code", ee.Code,
 			"duration", time.Since(start))
 	}
-	if _, ferr := w.store.FailEntry(cctx, e.UserID, e.ID, ee); ferr != nil {
-		slog.Error("upload worker", "entry", e.ID, "step", "fail", "code", core.EntryErrorInternal.Code, "error", ferr)
-		return false
+	return w.end(cctx, e, ee)
+}
+
+// removeNew removes what an attempt may have stored. Of an entry that is read
+// again nothing is stored before its last step: the parts are the old ones, and
+// they stay.
+func (w *UploadWorker) removeNew(ctx context.Context, e core.Entry, step string) {
+	if e.Rereading {
+		return
+	}
+	if err := w.removeParts(ctx, e); err != nil {
+		slog.Error("upload worker: parts not removed", "entry", e.ID, "step", step,
+			"code", core.EntryErrorInternal.Code, "error", err)
+	}
+}
+
+// end marks an entry that could not be read: failed, or ready with its old
+// reading if it was read again. It returns false if the database failed.
+func (w *UploadWorker) end(ctx context.Context, e core.Entry, ee core.EntryError) bool {
+	mark := w.store.FailEntry
+	if e.Rereading {
+		mark = w.store.RestoreEntry
 	}
 	// found false: deleted in the meantime, nothing left to mark.
+	if _, err := mark(ctx, e.UserID, e.ID, ee); err != nil {
+		slog.Error("upload worker", "entry", e.ID, "step", "fail", "code", core.EntryErrorInternal.Code, "error", err)
+		return false
+	}
+	if e.Rereading {
+		slog.Info("upload worker: entry keeps its old reading", "entry", e.ID)
+	}
 	return true
 }
 
@@ -281,22 +330,16 @@ func (w *UploadWorker) postpone(ctx context.Context, e core.Entry, step string, 
 }
 
 // giveUp marks an entry that was started MaxAttempts times without
-// finishing as failed (INTERNAL_ERROR), without reading it again.
+// finishing as failed (INTERNAL_ERROR), without reading it again. One that was
+// read again keeps its old reading (end).
 func (w *UploadWorker) giveUp(ctx context.Context, e core.Entry) bool {
 	cctx, cancel := cleanupContext(ctx)
 	defer cancel()
-	if err := w.removeParts(cctx, e); err != nil {
-		slog.Error("upload worker: parts not removed", "entry", e.ID, "step", "claim",
-			"code", core.EntryErrorInternal.Code, "error", err)
-	}
+	w.removeNew(cctx, e, "claim")
 	ee := core.EntryErrorInternal // a copy, never the package variable itself
 	slog.Error("upload worker: entry failed", "entry", e.ID, "step", "claim", "code", ee.Code,
 		"error", fmt.Sprintf("started %d times without finishing", MaxAttempts))
-	if _, err := w.store.FailEntry(cctx, e.UserID, e.ID, ee); err != nil {
-		slog.Error("upload worker", "entry", e.ID, "step", "fail", "code", core.EntryErrorInternal.Code, "error", err)
-		return false
-	}
-	return true
+	return w.end(cctx, e, ee)
 }
 
 // removeParts deletes the chunks and words of the entry. Deleting nothing is
@@ -358,60 +401,79 @@ func readOriginal(ctx context.Context, s fileOpener, userID, fileID string) ([]b
 	return data, nil
 }
 
-// Retry reads a failed entry again (docs/API.md 3.30):
+// retryAttempts: how often Retry looks at the entry. Each new attempt needs
+// another write of it in the moment between reading and the update.
+const retryAttempts = 3
+
+// Retry reads an entry again (docs/API.md 3.30), a failed one or a ready one:
 //
-//  1. The entry must belong to the user (core.ErrEntryNotFound) and be
-//     failed (*core.EntryNotFailedError with its status).
+//  1. The entry must belong to the user (core.ErrEntryNotFound) and not be
+//     processing (*core.EntryNotFailedError with its status). A ready one with
+//     corrections or added values would lose them: without discardCorrections
+//     *core.EntryHasCorrectionsError, and nothing changes.
 //  2. Count it against the daily limit uploads, like a new upload: reading
 //     calls the vision LLM again.
 //  3. Set processing, remove the error, start count 0, and put it at the end
-//     of the queue (queuedAt now), as a conditional update on failed. ID,
-//     import time and original stay. Then wake the worker.
+//     of the queue (queuedAt now), as a conditional update on what step 1 saw.
+//     ID, import time and original stay, and of a ready entry also its old
+//     reading, until the new one is complete. Then wake the worker.
 //
-// If the entry changed between reading and the update (deleted, or another
-// retry was faster), the upload is given back and the current state
-// answered.
+// If the entry changed between reading and the update, step 1 looks at it again:
+// it was deleted, another request was faster, or it has a correction now. The
+// upload is given back if the entry is not read.
 //
 // Errors: core.ErrNoUser, core.ErrInvalidID, core.ErrEntryNotFound,
-// *core.EntryNotFailedError, *core.LimitReachedError or an internal error.
-func (u *Uploader) Retry(ctx context.Context, userID, id string) (core.Entry, error) {
+// *core.EntryNotFailedError, *core.EntryHasCorrectionsError,
+// *core.LimitReachedError, ErrEntryChanged or an internal error.
+func (u *Uploader) Retry(ctx context.Context, userID, id string, discardCorrections bool) (core.Entry, error) {
 	if userID == "" {
 		return core.Entry{}, core.ErrNoUser
 	}
 	if err := core.CheckID(id); err != nil {
 		return core.Entry{}, err
 	}
-	e, found, err := u.store.GetEntry(ctx, userID, id)
-	if err != nil {
+	counted := false
+	refused := func(err error) (core.Entry, error) {
+		if counted {
+			u.usage.Refund(ctx, userID, core.LimitUploads)
+		}
 		return core.Entry{}, err
 	}
-	if !found {
-		return core.Entry{}, core.ErrEntryNotFound
-	}
-	if status := core.StatusOrReady(e.Status); status != core.EntryFailed {
-		return core.Entry{}, &core.EntryNotFailedError{Status: status}
-	}
-	if err := u.usage.Use(ctx, userID, core.LimitUploads); err != nil {
-		return core.Entry{}, err
-	}
-	found, err = u.store.RetryEntry(ctx, userID, id, u.now().UTC().Truncate(time.Millisecond))
-	if err != nil {
-		u.usage.Refund(ctx, userID, core.LimitUploads)
-		return core.Entry{}, err
-	}
-	if !found {
-		u.usage.Refund(ctx, userID, core.LimitUploads)
-		current, found, err := u.store.GetEntry(ctx, userID, id)
+	for range retryAttempts {
+		e, found, err := u.store.GetEntry(ctx, userID, id)
 		if err != nil {
-			return core.Entry{}, err
+			return refused(err)
 		}
 		if !found {
-			return core.Entry{}, core.ErrEntryNotFound
+			return refused(core.ErrEntryNotFound)
 		}
-		return core.Entry{}, &core.EntryNotFailedError{Status: core.StatusOrReady(current.Status)}
+		status := core.StatusOrReady(e.Status)
+		switch {
+		case status == core.EntryProcessing:
+			return refused(&core.EntryNotFailedError{Status: status})
+		case status == core.EntryReady && len(e.Corrections) > 0 && !discardCorrections:
+			return refused(&core.EntryHasCorrectionsError{Count: len(e.Corrections)})
+		}
+		if !counted {
+			if err := u.usage.Use(ctx, userID, core.LimitUploads); err != nil {
+				return core.Entry{}, err
+			}
+			counted = true
+		}
+		now := u.now().UTC().Truncate(time.Millisecond)
+		if status == core.EntryReady {
+			found, err = u.store.RereadEntry(ctx, userID, id, e.Revision, now)
+		} else {
+			found, err = u.store.RetryEntry(ctx, userID, id, now)
+		}
+		if err != nil {
+			return refused(err)
+		}
+		if found {
+			slog.Info("retry accepted", "entry", id, "user", userID, "was", status)
+			u.wakeWorker()
+			return e.ProcessingForm(), nil
+		}
 	}
-	slog.Info("retry accepted", "entry", id, "user", userID)
-	u.wakeWorker()
-	e.Status, e.Error = core.EntryProcessing, nil
-	return e, nil
+	return refused(fmt.Errorf("entry %s: changed during %d attempts, not read again: %w", id, retryAttempts, ErrEntryChanged))
 }

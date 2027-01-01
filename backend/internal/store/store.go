@@ -512,19 +512,33 @@ func (s *Store) SaveChunks(ctx context.Context, userID string, chunks []core.Chu
 	if len(chunks) == 0 {
 		return nil
 	}
-	docs := make([]any, 0, len(chunks))
-	for _, c := range chunks {
-		doc, err := toChunkDoc(c)
-		if err != nil {
-			return err
-		}
-		doc.UserID = uid
-		docs = append(docs, doc)
+	docs, err := chunkDocs(uid, chunks)
+	if err != nil {
+		return err
 	}
 	if _, err := s.chunks.InsertMany(ctx, docs); err != nil {
 		return fmt.Errorf("save chunks: %w", err)
 	}
 	return nil
+}
+
+// chunkDocs are the documents of the chunks, all owned by uid.
+func chunkDocs(uid bson.ObjectID, chunks []core.Chunk) ([]any, error) {
+	docs := make([]any, 0, len(chunks))
+	for _, c := range chunks {
+		doc, err := toChunkDoc(c)
+		if err != nil {
+			return nil, err
+		}
+		doc.UserID = uid
+		docs = append(docs, doc)
+	}
+	return docs, nil
+}
+
+// chunksOf matches all chunks of the owner's entry.
+func chunksOf(uid, entryID bson.ObjectID) bson.D {
+	return bson.D{{Key: "userId", Value: uid}, {Key: "entryId", Value: entryID}}
 }
 
 // DeleteChunks removes all chunks of the user's entry. If there are none,
@@ -538,7 +552,7 @@ func (s *Store) DeleteChunks(ctx context.Context, userID, entryID string) error 
 	if err != nil {
 		return fmt.Errorf("invalid entry ID: %w", err)
 	}
-	if _, err := s.chunks.DeleteMany(ctx, bson.D{{Key: "userId", Value: uid}, {Key: "entryId", Value: oid}}); err != nil {
+	if _, err := s.chunks.DeleteMany(ctx, chunksOf(uid, oid)); err != nil {
 		return fmt.Errorf("delete chunks: %w", err)
 	}
 	return nil
