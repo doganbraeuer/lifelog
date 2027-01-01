@@ -203,3 +203,34 @@ func TestUsualUnits_OfAnotherModule(t *testing.T) {
 		t.Errorf("with a table: Tempo %v, Wind %v, GPT %v confirmed, want only Tempo", tempo, wind, other)
 	}
 }
+
+// A unit of several words, also with the reference before it: its second half is no
+// unit of its own ("/l" what is left of "/µl").
+func TestUsualUnits_InTwoWords(t *testing.T) {
+	for _, c := range []struct {
+		row, value, yes, no string
+	}{
+		{"Thrombozyten 231.000 (150.00 - 350.00) G /l", "231.000", "G/l", "/µl g/l"},
+		{"Leukozyten 6.120 (4.000 - 8.500) G /1", "6.120", "G/l", "/µl g/l"},
+		{"Thrombozyten 231.000 G /1 150.00 - 350.00", "231.000", "G/l", "/µl g/l"},
+		{"Leukozyten 6,1 (4,0 - 8,5) 10^9 /l", "6,1", "G/l", "/µl g/l"},
+		{"Leukozyten 5180 (4000 - 10000) /µl", "5180", "/µl", "G/l g/l"},
+		// A bound of 1 is no "/" of "/µl".
+		{"Eosinophile 7 1 - 4 %", "7", "%", "G/l /µl"},
+		{"Eosinophile 3,2 (1 - 4) %", "3,2", "%", "G/l"},
+		// Two units stay two.
+		{"Leukozyten 6,1 (4,0 - 8,5) G /l /µl", "6,1", "", "G/l /µl"},
+	} {
+		unit := func(u string) string { return strings.Replace(u, "G/l", "G /l", 1) }
+		for _, u := range strings.Fields(c.yes) {
+			if !readingsConfirm(c.value, u, c.row) || !readingsConfirm(c.value, unit(u), c.row) {
+				t.Errorf("%q: %s %s is not confirmed", c.row, c.value, u)
+			}
+		}
+		for _, u := range strings.Fields(c.no) {
+			if readingsConfirm(c.value, u, c.row) {
+				t.Errorf("%q: %s %s is confirmed", c.row, c.value, u)
+			}
+		}
+	}
+}

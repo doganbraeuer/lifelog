@@ -148,7 +148,7 @@ type usualRead struct {
 	at    match
 	unit  *usualUnit // nil: it shows no unit, and it speaks against none
 	// letter: a single one that is not usual is no unit, but a mark of the lab or left
-	// of another sign, as an "S" of a "%".
+	// of another sign, as an "S" of a "%". So is the second half of a unit (secondHalf).
 	letter bool
 	// is: is it the unit with these keys (unitKeys)? nil: the table does not decide.
 	is func(keys []string) bool
@@ -190,7 +190,9 @@ func (d *document) usualAt(i int) *usualRead {
 	}
 	r := &d.reads[i]
 	if !r.asked {
-		if d.words[d.tokens[i].word].Source == SourceOCR {
+		if d.secondHalf(i) {
+			*r = usualRead{letter: true, is: func([]string) bool { return false }}
+		} else if d.words[d.tokens[i].word].Source == SourceOCR {
 			last := i
 			if d.splitUnit(i) {
 				last++
@@ -210,6 +212,17 @@ func (d *document) usualAt(i int) *usualRead {
 		return nil
 	}
 	return r
+}
+
+// secondHalf: does a usual unit of several words start left of token i and cover it, as
+// "G /l" the "/l"? Alone it would be what is left of another one, "/µl".
+func (d *document) secondHalf(i int) bool {
+	for t := i - 1; t >= max(i-2, 0) && d.tokensOnSameLine(t, i); t-- {
+		if r := d.usualAt(t); r != nil && r.unit != nil && r.at.last >= i {
+			return true
+		}
+	}
+	return false
 }
 
 // gluedUnit is a unit written together with its number: "24,3g/l".
@@ -258,6 +271,9 @@ func (d *document) readUsual(text string, at match, right bool, known func(keys 
 		}
 	}
 	text = strings.Trim(text, `.,:;?"'()[]{} `)
+	if !strings.ContainsFunc(text, func(r rune) bool { return !unicode.IsDigit(r) }) {
+		return usualRead{} // a bound of the reference, not what is left of a stroke
+	}
 	var read *usualUnit
 	key, reads, rests := "", 0, 0 // how many usual units it is, and of how many it can be what is left
 	for _, u := range d.usual {
