@@ -385,9 +385,11 @@ keyboard) and `find` (for the reading model: what to look for), and if needed
 is not drawn. The same field `id` means the same thing in every kind of a module,
 so its `name`, `type`, `find` and `units` are the same in all of them.
 
-So far only `id`, `name` and `on` of a kind have an effect. The other keys, and
-the names of the contexts below, are read and checked at the start, and nothing
-uses them yet.
+`GET /kinds` gives the app the kinds that are on, with their names, icons and
+fields, and the names of the contexts below. Every read value is checked against
+the fields of its kind (`core.CheckExtraction`). `recognize`, `find`, `check`,
+`no_chart` and `name_from` are read and checked at the start, and nothing uses
+them yet.
 
 `area.json` in the same folder holds what is the same for the whole module:
 

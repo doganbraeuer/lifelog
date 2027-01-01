@@ -44,7 +44,7 @@ type Field struct {
 	Type  string            `json:"type"` // text, number or date: for the keyboard
 	Find  string            `json:"find"` // for the reading model
 	Units []string          `json:"units"`
-	Chart *FieldChart       `json:"chart"` // nil: not drawn. Nothing uses it yet.
+	Chart *FieldChart       `json:"chart"` // nil: not drawn. So far only GET /kinds says so.
 }
 
 // FieldChart: how the values of a field are drawn.

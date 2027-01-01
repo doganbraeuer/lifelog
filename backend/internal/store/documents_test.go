@@ -188,7 +188,8 @@ func TestOCRDoc_Size(t *testing.T) {
 // There and back through real BSON, without database: nothing may be lost.
 func TestEntryDoc_RoundTrip(t *testing.T) {
 	original := sampleEntry()
-	original.Facts = append(original.Facts, core.Fact{ID: "f3", Name: "Kreatinin (Urin)", Value: "98", Unit: ptr("mg/dl"), Context: "urine"})
+	original.Facts = append(original.Facts, core.Fact{ID: "f3", Name: "Kreatinin (Urin)", Value: "98", Unit: ptr("mg/dl"), Context: "urine"},
+		core.Fact{ID: "f4", Name: "Menge", Value: "500", Unit: ptr("mg"), Field: "amount", Row: 2, Date: ptr("2026-03-09")})
 
 	doc, err := toEntryDoc(original)
 	if err != nil {
@@ -212,6 +213,16 @@ func TestEntryDoc_RoundTrip(t *testing.T) {
 	}
 	if _, err := bson.Raw(raw).LookupErr("facts", "0", "context"); err == nil {
 		t.Error("f1 has a context, but none was given")
+	}
+	// The same for field, row and date. An entry from before has none of these
+	// keys, which reads back as none (f1 to f3 above).
+	for _, key := range []string{"field", "row", "date"} {
+		if _, err := bson.Raw(raw).LookupErr("facts", "3", key); err != nil {
+			t.Errorf("%s of f4: %v", key, err)
+		}
+		if _, err := bson.Raw(raw).LookupErr("facts", "0", key); err == nil {
+			t.Errorf("f1 has a %s, but none was given", key)
+		}
 	}
 }
 

@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/netip"
 	"time"
+
+	"lifelog/backend/internal/core"
 )
 
 // Dependencies is everything the handlers need from outside. Through
@@ -56,6 +58,7 @@ func routes(deps Dependencies) []route {
 		{"POST /api/v1/entries", uploadHandler(deps.Uploader, bodyTimeout(deps.BodyTimeout))},
 		{"GET /api/v1/entries/{id}", entryHandler(deps.Entries)},
 		{"GET /api/v1/series", seriesHandler(deps.Entries)},
+		{"GET /api/v1/kinds", kindsHandler(core.Kinds)},
 		{"PATCH /api/v1/entries/{id}", correctHandler(deps.Corrector)},
 		{"DELETE /api/v1/entries/{id}", deleteHandler(deps.Deleter)},
 		{"GET /api/v1/entries/{id}/file", fileHandler(deps.Entries)},

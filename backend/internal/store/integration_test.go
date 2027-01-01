@@ -15,6 +15,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -104,6 +105,27 @@ func testEntry(id, fileID, hash string) core.Entry {
 			Size: 9, Sha256: hash},
 		Corrections:  []core.Correction{},
 		Verification: sampleVerification(), // from documents_test.go
+	}
+}
+
+// Field, row and own date of a value come back from the database as they went
+// in, for the entry and for the charts. A value without them has none.
+func TestIntegration_FactFieldRowDate(t *testing.T) {
+	s, ctx := testStore(t)
+	e := testEntry(NewID(), NewID(), strings.Repeat("cd", 32))
+	e.Facts = append(e.Facts,
+		core.Fact{ID: "f2", Name: "Menge", Value: "500", Unit: ptr("mg"), Field: "amount", Row: 1, Date: ptr("2026-01-12")},
+		core.Fact{ID: "f3", Name: "Menge", Value: "1", Unit: ptr("g"), Field: "amount", Row: 2, Date: ptr("2026-03-10")})
+	if err := s.SaveEntry(ctx, testOwner, e); err != nil {
+		t.Fatal(err)
+	}
+	got, found, err := s.GetEntry(ctx, testOwner, e.ID)
+	if err != nil || !found || !reflect.DeepEqual(got.Facts, e.Facts) {
+		t.Errorf("GetEntry: found %v, %v, facts %+v, want %+v", found, err, got.Facts, e.Facts)
+	}
+	list, err := s.SeriesEntries(ctx, testOwner, "health")
+	if err != nil || len(list) != 1 || !reflect.DeepEqual(list[0].Facts, e.Facts) {
+		t.Errorf("SeriesEntries: %v, %+v", err, list)
 	}
 }
 

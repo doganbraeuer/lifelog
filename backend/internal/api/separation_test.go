@@ -565,6 +565,7 @@ type dataOfA struct{ entry, routine, log string }
 func TestSeparation_EveryRoutePassesTheUser(t *testing.T) {
 	notTouchingEntries := map[string]bool{
 		"GET /api/v1/status":       true,
+		"GET /api/v1/kinds":        true, // the same for every user
 		"POST /api/v1/auth/login":  true,
 		"POST /api/v1/auth/logout": true,
 		"GET /api/v1/me":           true,
