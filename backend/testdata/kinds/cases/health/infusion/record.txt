@@ -1,0 +1,17 @@
+date: 2026-11-05
+issuer: Infusionsambulanz Beispielstadt
+looks: clean, scan, photo
+print: leaders
+---
+# Infusionsprotokoll
+Infusionsambulanz Beispielstadt, Rathausplatz 1
+Patient: Max Mustermann, geb. 01.01.1990
+
+| Datum | 05.11.2026 |
+| Präparat | [preparation:Ferromust] |
+| Dosis | [amount:500 mg] |
+| Trägerlösung NaCl 0,9 % | 250 ml |
+| Dauer | 30 min |
+| Beschwerden | [symptoms:leichter Schwindel] |
+| Ort | [place:Ambulanz, Raum 3] |
+| Nächste Infusion | [next:03.12.2026] |

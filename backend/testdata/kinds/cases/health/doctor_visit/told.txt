@@ -1,0 +1,5 @@
+date: 2026-11-12
+issuer: Dr. Erika Beispiel
+looks: note
+---
+Ich war heute bei Dr. Erika Beispiel, weil mir [reason:seit drei Wochen die linke Schulter wehtut=Schulter links=linke Schulter]. Sie sagt, es ist [result:eine Sehnenentzündung=Sehnenentzündung]. Ich soll [treatment:zwei Wochen nicht schwimmen] und bekomme [treatment:sechsmal Physiotherapie=Physiotherapie]. Der nächste Termin ist am [next:3. Dezember=03.12.2026].

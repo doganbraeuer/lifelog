@@ -1,0 +1,13 @@
+date: 2026-03-24
+issuer: Institut für Bildgebung Beispielstadt
+looks: clean, scan, photo
+print: dotted
+---
+# Ultraschallbefund
+Institut für Bildgebung Beispielstadt, 24.03.2026
+Max Mustermann, geb. 01.01.1990
+
+| Untersuchung | [what:Ultraschall] |
+| Region | [part:Schilddrüse] |
+| Ergebnis | [result:Knoten links mit 6 mm] |
+| Weiteres | [result:keine vergrößerten Lymphknoten] |

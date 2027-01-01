@@ -1,0 +1,12 @@
+date:
+issuer:
+looks: clean, scan, photo
+---
+# Infusionen
+| Datum | Präparat | Menge | Volumen |
+| [date:12.01.2026] | [preparation:Ferromust] | [amount:200 mg] | 1,51 l |
+| [date:26.01.2026] | [preparation:Vitamin C] | [amount:7,59 g] | 0,5 l |
+| [date:09.03.2026] | [preparation:Vitamin C] | [amount:59 g] | 1,1 l |
+| [date:18.05.2026] | [preparation:Vitamin C] | [amount:12,9 g] | 2,1 l |
+| [date:07.09.2026] | [preparation:Magnemust] | [amount:1,59 g] | 1,51 l |
+| [date:03.11.2026] | [preparation:Vitamin C] | [amount:7,5 g] | 1,0 l |

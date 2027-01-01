@@ -1,0 +1,5 @@
+date: 2026-11-10
+issuer:
+looks: note
+---
+Neues Medikament ab heute: [medicine:Pressomust] [strength:5 Milligramm=5 mg], [intake:jeden Tag eine in der Früh=1-0-0]. In der Packung sind [pack:90 Stück=90].

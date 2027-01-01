@@ -1,0 +1,14 @@
+{
+  "id": "log",
+  "name": {"de": "Trainingslog", "en": "Training log"},
+  "icon": "run",
+  "recognize": "one or more training sessions, for example runs with distance and time",
+  "fields": [
+    {"id": "route", "name": {"de": "Strecke", "en": "Route"}, "type": "text", "find": "where the person ran"},
+    {"id": "distance", "name": {"de": "Distanz", "en": "Distance"}, "type": "number", "find": "how far", "units": ["km"], "chart": {}},
+    {"id": "duration", "name": {"de": "Dauer", "en": "Duration"}, "type": "number", "find": "how long", "units": ["min"], "chart": {}},
+    {"id": "heart_rate", "name": {"de": "Puls", "en": "Heart rate"}, "type": "number", "find": "the mean heart rate", "units": ["/min"], "chart": {}}
+  ],
+  "check": "value",
+  "on": true
+}

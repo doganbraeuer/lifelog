@@ -218,3 +218,44 @@ func TestArrangeRows_NoTiltAssumed(t *testing.T) {
 		}
 	}
 }
+
+// highWord is a page as the OCR reads it cell by cell, with a word in the row "MCV"
+// that it read too high: into the row below or above.
+func highWord(titles int, top, height float64) []OCRWord {
+	var words []OCRWord
+	for i := range titles {
+		words = append(words, ocrLine(1, i, 0.05+0.03*float64(i), 0, "ein Satz über allem")...)
+	}
+	line := 10
+	for r, row := range []string{"Zone 7,1 km 5-9", "MCV 91,2 fl 80-96", "MCH 29,1 pg 27-33", "Takt 60 min 50-70"} {
+		for c, w := range strings.Fields(row) {
+			y, h := 0.3+0.014*float64(r), 0.01
+			if w == "fl" {
+				y, h = y+top, height
+			}
+			words = append(words, OCRWord{Text: w, Source: SourceOCR, Page: 1, Line: line, Box: Box{X: 0.05 + 0.2*float64(c), Y: y, W: 0.05, H: h}})
+			line++
+		}
+	}
+	return words
+}
+
+// One word that the OCR read too high must not join two rows: "MCV MCH 91,2 29,1"
+// would give no name its own value.
+func TestArrangeRows_HighWord(t *testing.T) {
+	title := "ein Satz über allem"
+	apart := []string{"Zone 7,1 km 5-9", "MCV 91,2 fl 80-96", "MCH 29,1 pg 27-33", "Takt 60 min 50-70"}
+	for name, c := range map[string]struct {
+		words []OCRWord
+		want  []string
+	}{
+		"into the row below": {highWord(3, 0, 0.0195), append([]string{title, title, title}, apart...)},
+		"into the row above": {highWord(3, -0.0095, 0.0195), append([]string{title, title, title}, apart...)},
+		// Without long lines nobody knows whether the page is tilted.
+		"tilt not known": {highWord(2, 0, 0.0195), []string{title, title, apart[0], "MCV MCH 91,2 29,1 fl pg 80-96 27-33", apart[3]}},
+	} {
+		if got := lineTexts(arrangeRows(c.words)); !slices.Equal(got, c.want) {
+			t.Errorf("%s: rows\n%q, want\n%q", name, got, c.want)
+		}
+	}
+}

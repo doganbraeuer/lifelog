@@ -1,0 +1,213 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"lifelog/backend/internal/core"
+	"lifelog/backend/internal/kinddoc"
+	"lifelog/backend/internal/ocr"
+)
+
+// document is a case in one of its looks.
+type document struct {
+	kinddoc.Case
+	look string
+}
+
+// score counts what the check did with the right and the wrong values.
+type score struct {
+	docs, found, all, accepted, wrong int
+	took                              time.Duration // of the text recognition
+}
+
+func (s *score) add(o score) {
+	s.docs += o.docs
+	s.found += o.found
+	s.all += o.all
+	s.accepted += o.accepted
+	s.wrong += o.wrong
+	s.took += o.took
+}
+
+func (s score) percent() float64 {
+	if s.all == 0 {
+		return 100
+	}
+	return 100 * float64(s.found) / float64(s.all)
+}
+
+// result of one document.
+type result struct {
+	document
+	score
+	missing  []string // right values that were not found
+	accepted []string // wrong ones that were
+	err      error
+}
+
+// examine makes and checks the documents, several at once, and gives every result
+// to done in the order of the documents.
+func examine(ctx context.Context, p *ocr.Pipeline, documents []document, done func(result)) {
+	results := make([]chan result, len(documents))
+	for i := range results {
+		results[i] = make(chan result, 1)
+	}
+	next := make(chan int)
+	var workers sync.WaitGroup
+	for range runtime.NumCPU() {
+		workers.Go(func() {
+			for i := range next {
+				results[i] <- examineOne(ctx, p, documents[i])
+			}
+		})
+	}
+	go func() {
+		for i := range documents {
+			next <- i
+		}
+		close(next)
+	}()
+	for _, r := range results {
+		done(<-r)
+	}
+	workers.Wait()
+}
+
+func examineOne(ctx context.Context, p *ocr.Pipeline, d document) result {
+	file, err := d.Make(d.look)
+	if err != nil {
+		return result{document: d, err: err}
+	}
+	if file.MimeType == core.MimeText { // the server compares a text with itself
+		return measure(d, func(e core.Entry) core.Verification {
+			e.FullText = string(file.Data)
+			return core.VerifyText(e, time.Now())
+		})
+	}
+	start := time.Now()
+	words, err := p.Recognize(ctx, file.Data, file.MimeType)
+	if err != nil {
+		return result{document: d, err: err}
+	}
+	took := time.Since(start)
+	r := measure(d, func(e core.Entry) core.Verification { return core.Verify(e, words, time.Now()) })
+	r.took = took
+	return r
+}
+
+// measure takes the right answers as those of a perfect model and counts what the
+// check finds. Then it changes one value at a time and counts what is accepted.
+func measure(d document, verify func(core.Entry) core.Verification) result {
+	r := result{document: d, score: score{docs: 1}}
+	e := entryOf(d.Case)
+	found := confirmed(verify(e))
+	for i, detail := range d.Details {
+		id := e.Facts[i].ID
+		r.all++
+		if found[id] {
+			r.found++
+		} else {
+			r.missing = append(r.missing, label(detail))
+		}
+		for _, wrong := range wrongValues(d.Details, i) {
+			changed := e
+			changed.Facts = slices.Clone(e.Facts)
+			changed.Facts[i].Value = wrong
+			r.wrong++
+			if confirmed(verify(changed))[id] {
+				r.score.accepted++
+				r.accepted = append(r.accepted, fmt.Sprintf("%q instead of %s", wrong, label(detail)))
+			}
+		}
+	}
+	return r
+}
+
+// entryOf is the entry a perfect model would give. A fact does not know its field,
+// its row and its own date yet: they are left out here, and the check looks for the
+// German name of the field instead, which most documents do not print. When
+// core.Fact has them, this is the place to fill them from the detail.
+func entryOf(c kinddoc.Case) core.Entry {
+	kind, _ := kindOf(c.Module, c.Kind)
+	e := core.Entry{Module: c.Module, Type: c.Kind}
+	for i, d := range c.Details {
+		f := core.Fact{ID: fmt.Sprint("f", i+1), Name: d.Name, Value: d.Value}
+		if field, ok := kind.FieldOf(d.Field); ok {
+			f.Name = field.Name[core.LanguageGerman]
+		}
+		if d.Unit != "" {
+			f.Unit = &d.Unit
+		}
+		e.Facts = append(e.Facts, f)
+	}
+	return e
+}
+
+// confirmed: the IDs of the facts the check found.
+func confirmed(v core.Verification) map[string]bool {
+	ids := map[string]bool{}
+	for _, f := range v.Fields {
+		if id, ok := strings.CutPrefix(f.Field, "facts."); ok && f.Status == core.FieldConfirmed {
+			ids[id] = true
+		}
+	}
+	return ids
+}
+
+// misreadDigits: digits the text recognition takes for each other.
+var misreadDigits = []string{"17", "38", "56", "08", "27", "49", "83", "65"}
+
+// wrongValues returns the mistakes that are tried for a detail: the value of
+// another row or place, one digit misread, the last digit lost.
+func wrongValues(details []kinddoc.Detail, i int) []string {
+	d := details[i]
+	var values []string
+	right := []string{d.Value}
+	for _, w := range d.Other {
+		right = append(right, w.Value)
+	}
+	for _, o := range details { // right as well, whoever says it
+		if o.Field == d.Field && o.Name == d.Name && o.Row == d.Row {
+			right = append(right, o.Value)
+		}
+	}
+	try := func(v string) {
+		if v != "" && !slices.Contains(right, v) && !slices.Contains(values, v) {
+			values = append(values, v)
+		}
+	}
+	for _, o := range details {
+		if o.Field == d.Field {
+			try(o.Value)
+		}
+	}
+	// "Raum 3" without its last word is a shorter text, no misread number.
+	if n := len(d.Value); n > 1 && d.Value[n-1] >= '0' && d.Value[n-1] <= '9' && d.Value[n-2] != ' ' {
+		shorter := strings.TrimRight(d.Value[:n-1], ",./- ")
+		if a, b := core.ParseNumber(shorter), core.ParseNumber(d.Value); a == nil || b == nil || *a != *b { // 12 is 12,0
+			try(shorter)
+		}
+	}
+	for _, c := range misreadDigits {
+		try(strings.Replace(d.Value, c[:1], c[1:], 1))
+	}
+	return values
+}
+
+func label(d kinddoc.Detail) string {
+	name := d.Field
+	if name == "" {
+		name = d.Name
+	}
+	s := strings.TrimSpace(name + " " + d.Value + " " + d.Unit)
+	if d.Row > 0 {
+		s += fmt.Sprintf(" (row %d)", d.Row)
+	}
+	return s
+}

@@ -1,0 +1,13 @@
+date: 2026-11-30
+issuer:
+looks: clean, scan, photo
+---
+# Blutdruckpass November 2026
+Name: Max Mustermann, ausgefüllt am 30.11.2026
+
+| Datum | Blutdruck (mmHg) | Puls (/min) | Gewicht |
+| [date:16.11.] | [blood_pressure:128/82|mmHg] | [pulse:68|/min] | [weight:81,4 kg] |
+| [date:17.11.] | [blood_pressure:131/85|mmHg] | [pulse:72|/min] | [weight:81,2 kg] |
+| [date:18.11.] | [blood_pressure:124/79|mmHg] | [pulse:66|/min] | [weight:81,0 kg] |
+| [date:19.11.] | [blood_pressure:135/88|mmHg] | [pulse:75|/min] | [weight:81,3 kg] |
+| [date:20.11.] | [blood_pressure:126/80|mmHg] | [pulse:64|/min] | [weight:80,8 kg] |

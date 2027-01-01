@@ -1,0 +1,5 @@
+date: 2026-11-24
+issuer:
+looks: note
+---
+Schlecht geschlafen heute, nur [sleep:fünf Stunden=5 h]. Seit dem Aufstehen [symptoms:Kopfweh=Kopfschmerzen], und ich bin [mood:ziemlich gereizt=gereizt].

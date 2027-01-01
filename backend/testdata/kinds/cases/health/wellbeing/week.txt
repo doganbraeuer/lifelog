@@ -1,0 +1,12 @@
+date: 2026-11-15
+issuer:
+looks: clean, scan, photo
+---
+# Meine Woche
+Name: Max Mustermann, ausgefüllt am 15.11.2026
+
+| Datum | Schlaf | Stimmung | Beschwerden |
+| [date:09.11.] | [sleep:7,5 h] | [mood:ausgeglichen] | – |
+| [date:10.11.] | [sleep:6,5 h] | [mood:gereizt] | [symptoms:Kopfweh am Nachmittag] |
+| [date:11.11.] | [sleep:5,0 h] | [mood:müde] | [symptoms:steifer Nacken] |
+| [date:12.11.] | [sleep:8,0 h] | [mood:gut] | – |
