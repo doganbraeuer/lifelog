@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -21,9 +22,9 @@ const owner = "6730aaaaaaaaaaaaaaaaaaaa"
 // memStore is the database for fillIn: the entries as they are now (the
 // run read its list at the start), their originals and stored words. Like
 // store.Store, SaveCheck stores the verification and the words together,
-// only on the revision read, and raises it; or it stores nothing. The hooks
-// run in OpenFile, before or after the original is read: a tester changes
-// or deletes the entry during its check.
+// only on a ready entry at the revision read, and raises it; or it stores
+// nothing. The hooks run in OpenFile, before or after the original is read:
+// a tester changes or deletes the entry during its check.
 type memStore struct {
 	entries     map[string]core.Entry
 	files       map[string][]byte // by file ID
@@ -59,7 +60,25 @@ func (s *memStore) GetEntry(_ context.Context, userID, id string) (core.Entry, b
 	if !ok || e.UserID != userID {
 		return core.Entry{}, false, nil
 	}
+	if e.Rereading {
+		e = e.ProcessingForm()
+	}
 	return e, true, nil
+}
+
+// reread puts the ready entry into the queue to read it again, and restore ends
+// that without a new reading (store.RereadEntry, store.RestoreEntry).
+func (s *memStore) reread(id string) {
+	e := s.entries[id]
+	e.Status, e.Rereading = core.EntryProcessing, true
+	e.Revision++
+	s.entries[id] = e
+}
+
+func (s *memStore) restore(id string) {
+	e := s.entries[id]
+	e.Status, e.Rereading, e.Error = core.EntryReady, false, &core.EntryErrorUnreadable
+	s.entries[id] = e
 }
 
 func (s *memStore) OpenFile(_ context.Context, _, fileID string) (io.ReadCloser, int64, error) {
@@ -100,7 +119,7 @@ func (s *memStore) DeleteOCR(_ context.Context, _, id string) error {
 
 func (s *memStore) SaveCheck(_ context.Context, userID, id string, revision int, v core.Verification, words *core.OCRResult) (bool, error) {
 	e, ok := s.entries[id]
-	if !ok || e.UserID != userID || e.Revision != revision {
+	if !ok || e.UserID != userID || core.StatusOrReady(e.Status) != core.EntryReady || e.Revision != revision {
 		return false, nil
 	}
 	e.Verification = v
@@ -544,6 +563,93 @@ func TestFillIn_DryRunSkipsDeletedEntries(t *testing.T) {
 	for _, want := range []string{"Dry run: nothing was written (1 would change).", "Skipped: 0 changed and 1 deleted since the run started"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output without %q:\n%s", want, text)
+		}
+	}
+}
+
+// An entry that is being read again when the run reaches it has no values to
+// check, in every mode: its original is not opened, and nothing is stored. If the
+// new reading fails, the entry has the check it had.
+func TestFillIn_SkipsEntriesBeingReadAgain(t *testing.T) {
+	for _, mode := range []struct {
+		name                  string
+		recheck, write, units bool
+	}{
+		{"fill in", false, false, false}, {"fill in, write", false, true, false},
+		{"recheck", true, false, false}, {"recheck, write", true, true, false},
+		{"units", false, false, true},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			s := newMemStore()
+			e, other := ldlEntry(1), ldlEntry(2)
+			if mode.recheck || mode.units {
+				e.Verification = core.Verify(e, pdfWords("LDL 154 mg/dl"), time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC))
+				e.Verification.CrossCheck = &core.CrossCheck{Model: "m", Agreed: []string{"facts.f1"}}
+			} else {
+				e.Verification, other.Verification = core.Unchecked(core.ReasonNotRun), core.Unchecked(core.ReasonNotRun)
+			}
+			s.put(e)
+			s.put(other)
+			s.reread(e.ID)
+			s.beforeOpen[e.File.ID] = func() { t.Error("original opened") }
+
+			var out bytes.Buffer
+			if _, err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{e, other}, mode.recheck, mode.write, mode.units); err != nil {
+				t.Fatal(err)
+			}
+			s.restore(e.ID)
+			if got := s.entries[e.ID]; !reflect.DeepEqual(got.Verification, e.Verification) || got.Revision != 1 {
+				t.Errorf("verification %+v, revision %d; want the one before, 1", got.Verification, got.Revision)
+			}
+			// The run goes on with the next entry.
+			var stored []string
+			if mode.write {
+				stored = []string{other.ID}
+			}
+			if !slices.Equal(s.wordsStored, stored) {
+				t.Errorf("words stored for %v, want %v", s.wordsStored, stored)
+			}
+			for _, want := range []string{
+				"  " + e.ID + "  being read again, skipped\n",
+				"Skipped: 1 changed and 0 deleted since the run started",
+			} {
+				if !strings.Contains(out.String(), want) {
+					t.Errorf("output without %q:\n%s", want, out.String())
+				}
+			}
+			if n := strings.Count(out.String(), e.ID); n != 1 {
+				t.Errorf("%d lines with the ID, want 1:\n%s", n, out.String())
+			}
+		})
+	}
+}
+
+// An entry that starts to be read again during its check keeps the check before,
+// also if the new reading has failed by the time the check is stored.
+func TestFillIn_ReadAgainDuringTheCheck(t *testing.T) {
+	for _, restored := range []bool{false, true} {
+		s := newMemStore()
+		e := ldlEntry(1)
+		e.Verification = core.Verify(e, pdfWords("LDL 145 mg/dl"), time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC))
+		e.Verification.CrossCheck = &core.CrossCheck{Model: "m", Agreed: []string{}}
+		s.put(e)
+		s.afterOpen[e.File.ID] = func() {
+			s.reread(e.ID)
+			if restored {
+				s.restore(e.ID)
+			}
+		}
+		var out bytes.Buffer
+		if _, err := fillIn(context.Background(), &out, s, newVerifier(s), []core.Entry{e}, true, true, false); err != nil {
+			t.Fatal(err)
+		}
+		if got := s.entries[e.ID]; !reflect.DeepEqual(got.Verification, e.Verification) || len(s.wordsStored) != 0 {
+			t.Errorf("restored %v: verification %+v, words for %v; want the check before", restored, got.Verification, s.wordsStored)
+		}
+		for _, want := range []string{"not stored: the entry changed during its check", "Skipped: 1 changed and 0 deleted"} {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("restored %v: output without %q:\n%s", restored, want, out.String())
+			}
 		}
 	}
 }
