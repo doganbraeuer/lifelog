@@ -349,10 +349,19 @@ func nameWords(name string) []string {
 // signs that look the same (readsName).
 func (d *document) placesOf(words []string, number bool, units []string, look bool) (places []namePlace, ambiguous bool) {
 	var all, complete, best, blank []namePlace
+	checked, own := false, false
 	for i := range d.tokens {
 		p, ok := d.nameAt(i, words, units, look)
 		if !ok {
 			continue
+		}
+		if d.behindDash(i) {
+			if !checked {
+				checked, own = true, d.hasOwnRow(words, units, look)
+			}
+			if own {
+				continue
+			}
 		}
 		if p.result.kind == resultNumber && d.signOpen(i, p, words, units) {
 			p.result.kind = resultSign
@@ -372,7 +381,11 @@ func (d *document) placesOf(words []string, number bool, units []string, look bo
 		}
 	}
 	if number {
-		text := func(p namePlace) bool { return d.sameCell(p.end, p.result.first) }
+		// Running text, or a single letter the OCR made of a line or a spot.
+		text := func(p namePlace) bool {
+			return d.sameCell(p.end, p.result.first) ||
+				utf8.RuneCountInString(p.result.key) == 1 && d.words[d.tokens[p.result.first].word].Source == SourceOCR
+		}
 		if slices.ContainsFunc(complete, func(p namePlace) bool { return p.result.kind != resultWord && !text(p) }) {
 			complete = slices.DeleteFunc(complete, func(p namePlace) bool { return p.result.kind == resultWord && text(p) })
 		}
@@ -393,6 +406,41 @@ func (d *document) placesOf(words []string, number bool, units []string, look bo
 		}
 	}
 	return places, false
+}
+
+// behindDash: does the word at token i go on with a name that a dash connects, as
+// "Cholesterin" in "HDL - Cholesterin"? A dash at the start of a row is a list sign.
+func (d *document) behindDash(i int) bool {
+	if i == 0 || !d.sameCell(i-1, i) {
+		return false
+	}
+	if before := d.tokens[i-1].key; before != "-" {
+		return strings.HasSuffix(before, "-") && d.isWord(i-1, nil)
+	}
+	return i > 1 && d.sameCell(i-2, i-1) && d.isWord(i-2, nil)
+}
+
+// hasOwnRow: does the name have a row of its own in any reading of the file? Then a
+// place behind a dash is the row of another name. A comment ("Kalium erhöht") is no
+// such row.
+func (d *document) hasOwnRow(words, units []string, look bool) bool {
+	readings := d.file
+	if readings == nil {
+		readings = []*document{d}
+	}
+	for _, r := range readings {
+		for i := range r.tokens {
+			p, ok := r.nameAt(i, words, units, look)
+			if !ok || !p.every || r.behindDash(i) {
+				continue
+			}
+			if p.result.kind == resultNumber || p.result.kind == resultMark ||
+				p.end+1 < len(r.tokens) && r.tokensOnSameLine(p.end, p.end+1) && !r.sameCell(p.end, p.end+1) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // nameAt: does the name start at token i? The words must stand in order on
@@ -499,10 +547,17 @@ func nameStartsWord(token, word string) bool {
 // ("nüchtern" in "Glukose nüchtern 110", "60 min" in "Glukose 60 min
 // 155"), so the row names more than the name. After a unit, the fact's or
 // another known one, a number is the result, not a time ("HDL-Cholesterin
-// mg/dl 58 Min. 40").
+// mg/dl 58 Min. 40"). Right behind the name in a column of references that
+// stands before the results, the result is the number behind it
+// (leadingResult).
 func (d *document) resultAfter(end int, units []string) (r rowResult, further bool) {
 	clean := true // only the unit, letter marks and colons so far: a bound may follow
 	unit := false // a unit stands between the name and k: a number is then the result
+	if k := end + 1; k < len(d.tokens) && d.tokensOnSameLine(end, k) {
+		if r, ok := d.leadingResult(k, units); ok {
+			return r, false
+		}
+	}
 	for k := end + 1; k < len(d.tokens) && d.tokensOnSameLine(end, k); k++ {
 		if d.placeholderBefore(k) {
 			clean = false

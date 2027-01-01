@@ -688,6 +688,18 @@ all three sources):
      number follow (`0,27 - 4,20`), or both in one token (`0,27-4,20`),
      ends the scan like a reference label. `Glukose 70 - 100 mg/dl` has
      no result, so it confirms neither `70` nor `70-100`.
+   - The exception is a table that prints the reference before the result
+     (since 2026-12-31): `Hämoglobin 12,0-16,0 g/dl 13,8` confirms `13,8`,
+     and `Eosinophile <4 % 2,5` confirms `2,5`, no longer `4`. One row does
+     not tell this order from a usual row whose result the OCR lost, with an
+     older value behind the range. So it counts only if at least three rows
+     of the table have the range right after the name and exactly one number
+     behind it, and if nothing stands between the names and the ranges, in
+     any reading and up to the heading of the table. Otherwise the row
+     stays as it was: without a result.
+     Known limit: a usual table without a heading, in which every reading
+     lost every result, looks the same; an older value is then confirmed if
+     the model took it for the result too.
    - A number followed by `min`, `Std` or `Stunden` belongs to the name
      (`Glukose 60 min 155 mg/dl`), unless that word is the fact's
      `unit`, the number is written together with a unit, a unit (the
@@ -739,10 +751,11 @@ all three sources):
 
    In words read by OCR a common misreading of the unit counts as the unit
    (since 2026-12-30): `Hg/l` for `µg/l`, `U/I` for `U/l`, `mgj/dl` for
-   `mg/dl`, `10”9/l` for `10^9/l`. `mg/l`, `µg/l`, `ng/l` and `pg/l` stay
-   apart, and in a text layer and in a text import the unit counts only as
-   it is written. Known limit: what the OCR itself reads as another real
-   unit (`ng/l` for `µg/l`) is that unit here.
+   `mg/dl`, `10”9/l` for `10^9/l`, `p9` for `pg` (since 2026-12-31).
+   `mg/l`, `µg/l`, `ng/l` and `pg/l` stay apart, and in a text layer and in
+   a text import the unit counts only as it is written. Known limit: what
+   the OCR itself reads as another real unit (`ng/l` for `µg/l`) is that
+   unit here.
 
    The same holds, since 2026-12-30, for every other word the OCR read behind
    the value that has the same shape as the unit: the same letters, and
@@ -758,9 +771,11 @@ all three sources):
 
    The lab's mark must fit too: a `flag` the model read must stand in the
    row after the name, and a letter mark (`H`, `L`, `*`, `!`, arrows) right
-   after the value or its unit must have been read; otherwise the fact is
-   not confirmed. A small `l` or `h` that is the fact's `unit` is no mark
-   (since 2026-12-25: `1,8 l`, `24 h`); a capital letter is one (`5,4 L`).
+   after the value or its unit, or a star right before the value (since
+   2026-12-31: `*6,2`, `*6%`; not `*1`, a footnote), must have been read;
+   otherwise the fact is not confirmed. A small `l` or `h` that is the
+   fact's `unit` is no mark (since 2026-12-25: `1,8 l`, `24 h`); a capital
+   letter is one (`5,4 L`).
    The mark does not count for a fact whose `value` or `unit` the user
    corrected (since 2026-12-23): `flag` cannot be corrected
    ([3.5](#35-correct-recognized-values)), so it would keep the right value
@@ -807,7 +822,13 @@ all three sources):
      stands in a table cell of its own, a place where only words follow the
      name in running text does not count: `Eisen und Vitamine` above
      `Eisen   52 µg/dl`, `Ferritin erniedrigt` below the table. A word in a
-     cell of its own does (`HBs-Antigen   negativ`, see above).
+     cell of its own does (`HBs-Antigen   negativ`, see above), but not a
+     single letter the OCR read (since 2026-12-31: `Kalium   e`): it makes
+     them of lines and spots.
+   - A name that goes on behind a dash is another name (since 2026-12-31):
+     `HDL - Cholesterin 61` is no row of `Cholesterin`, if `Cholesterin` has a
+     row of its own in any reading. If it has none, the place counts:
+     `Blutabnahme - Kalium 4,1` for `Kalium`.
 
    Name words are compared after normalizing (case, Unicode forms), and
    a hyphenated word in the document matches them (`LDL-Cholesterin` for
@@ -839,10 +860,12 @@ all three sources):
    scan the lines are compared as if the page stood straight (since
    2026-12-25; the tilt is the middle one of the page's longer lines, and
    needs at least three of them); `locations` stay as they are in the
-   photo. A short value without a unit (at most 3 characters, e.g. `98`)
-   only counts if the first word of the fact's `name` is in the same line,
-   so that an unrelated number elsewhere does not confirm it. If a value
-   appears several times, the match in the line of the name comes first.
+   photo. There one word that was read too high does not join two rows
+   (since 2026-12-31). A short value without a unit (at most 3 characters,
+   e.g. `98`) only counts if the first word of the fact's `name` is in the
+   same line, so that an unrelated number elsewhere does not confirm it. If
+   a value appears several times, the match in the line of the name comes
+   first.
 
 5. **Several readings** of a photo or a scan (since 2026-12-30) must not
    contradict what one of them shows. A fact with a number or a mark
@@ -853,7 +876,9 @@ all three sources):
      the fact does not have, or has elsewhere (`4,6` for `46`, `<5` for `5`).
      The OCR loses such a sign more often than it invents one. A sign that
      only another reading lost says nothing, and `4:6` for `4,6` only counts
-     as another number;
+     as another number. Nor do the dots of a leader read into the number
+     (since 2026-12-31): `31..4` does not speak against `31,4`, `4.,6` still
+     speaks against `46`;
    - a reading shows two rows of the name with different numbers, or a dash
      that may be a minus (rule 4);
    - at least half of the readings show a letter mark of the lab that the
@@ -861,6 +886,10 @@ all three sources):
 
    If one reading shows name and value but misread the unit, another one may
    show the unit at the same place, next to the same digits.
+
+   Words in italics are set upright for the two further readings (since
+   2026-12-31): the OCR reads a leaning `1` as `7`. The first reading is
+   always the page as it is.
 
 `unchecked` means: the entry could not be checked. The upload still
 succeeds; a failed check is never an HTTP error. `reason`:
@@ -4696,6 +4725,26 @@ unless marked as decided.
 ---
 
 ## 5. Changes
+
+### 2026-12-31: Italics, references before the result, narrow rows
+
+[Verification](#verification), rules 4 and 5. No field, code or path is new or
+different. Stored verifications change only when an entry is corrected or
+checked again.
+
+1. **Confirmed now:** values in italics on a scan, values of a table that
+   prints the reference before the result, and the values of two rows that one
+   word read too high had joined. Besides: a value with the lab's star right
+   before it (`*6,2`), `Cholesterin` on a page that also has
+   `HDL - Cholesterin`, and a value whose other readings show the dots of a
+   leader (`31..4`), a unit misread as `p9`, or a lone letter in a second row.
+2. **No longer confirmed:** the bound of a reference that stands before the
+   result (`4` in `Eosinophile <4 % 2,5`), the value behind the dash for the
+   shorter name (`61` for `Cholesterin` whose own result was lost), and a unit
+   if two readings show another one right at the number (`5 mg/dl` beside
+   `5mg/l`).
+
+Nothing has to be migrated.
 
 ### 2026-12-30: Several readings of a scan
 

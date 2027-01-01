@@ -309,7 +309,7 @@ func TestPipeline_FurtherReadings(t *testing.T) {
 			defer cancel()
 			more := &oneByOne{answers: tt.answers, stopAt: tt.stopAt, stop: cancel}
 			pdf := &fakePDF{pages: []Page{digital, {}, {}}, png: tinyPNG(t)}
-			p := &Pipeline{Engine: &fakeEngine{page: page("first")}, PDF: pdf, Again: []Reading{{more, 1}, {more, 0.75}}}
+			p := &Pipeline{Engine: &fakeEngine{page: page("first")}, PDF: pdf, Again: []Reading{{Engine: more, Scale: 1}, {Engine: more, Scale: 0.75}}}
 			r, err := p.Recognize(ctx, []byte("%PDF"), core.MimePDF)
 			if err != nil {
 				t.Fatal(err)
@@ -331,7 +331,7 @@ func TestPipeline_FurtherReadings(t *testing.T) {
 // A PDF with a text layer on every page is not read again.
 func TestPipeline_DigitalPDFIsReadOnce(t *testing.T) {
 	more := &oneByOne{}
-	p := &Pipeline{Engine: &fakeEngine{}, PDF: &fakePDF{pages: []Page{digital}}, Again: []Reading{{more, 1}}}
+	p := &Pipeline{Engine: &fakeEngine{}, PDF: &fakePDF{pages: []Page{digital}}, Again: []Reading{{Engine: more, Scale: 1}}}
 	r, err := p.Recognize(context.Background(), []byte("%PDF"), core.MimePDF)
 	if err != nil || r.More != nil || more.calls != 0 {
 		t.Errorf("%v, %v further readings, %d calls", err, r.More, more.calls)
@@ -348,7 +348,7 @@ func TestPipeline_ScanWithATextLayerKeepsIt(t *testing.T) {
 	pdf := func() *fakePDF {
 		return &fakePDF{pages: pages, scanned: map[int]bool{2: true}, png: tinyPNG(t)}
 	}
-	again := []Reading{{&fakeEngine{page: read}, 1}}
+	again := []Reading{{Engine: &fakeEngine{page: read}, Scale: 1}}
 
 	r, err := (&Pipeline{Engine: &fakeEngine{page: read}, PDF: pdf(), Again: again}).Recognize(context.Background(), []byte("%PDF"), core.MimePDF)
 	if err != nil {

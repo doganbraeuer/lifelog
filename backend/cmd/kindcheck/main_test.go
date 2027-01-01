@@ -59,7 +59,7 @@ var reached = map[string]float64{
 	"health/doctor_visit":  8,
 	"health/examination":   0,
 	"health/infusion":      8,
-	"health/lab_report":    80,
+	"health/lab_report":    84,
 	"health/measurement":   5,
 	"health/prescription":  6,
 	"health/vaccination":   8,
@@ -115,7 +115,7 @@ func TestExam(t *testing.T) {
 }
 
 // Every kind has cases as different as its documents are: with fields at least two
-// printed ones and all of its fields, and the two ways of printing that the text
+// printed ones and all of its fields, and the ways of printing that the text
 // recognition trips over as a scan and as a photo.
 func TestCases_CoverEveryKind(t *testing.T) {
 	names, fields, prints := map[string][]string{}, map[string][]string{}, map[string]bool{}
@@ -147,7 +147,7 @@ func TestCases_CoverEveryKind(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"dotted scan", "dotted photo", "leaders scan", "leaders photo"} {
+	for _, want := range []string{"dotted scan", "dotted photo", "leaders scan", "leaders photo", "italics scan", "italics photo"} {
 		if !prints[want] {
 			t.Errorf("no document is %s", want)
 		}

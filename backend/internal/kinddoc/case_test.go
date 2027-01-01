@@ -86,7 +86,7 @@ func TestParse_Errors(t *testing.T) {
 		{"unknown key", "date: 2026-11-30\nlook: clean\n---\n", `, line 2: unknown key "look" in the head`},
 		{"key twice", "looks: clean\nlooks: scan\n---\n", `, line 2: "looks: scan" in the head, want each key once, as in "looks: clean, scan"`},
 		{"unknown look", "date:\nlooks: clean, fax\n---\n", `, line 2: look "fax", want each once of clean, scan, photo, note`},
-		{"unknown print", "looks: clean\nprint: dots\n---\n", `, line 2: print "dots", want one of ruled, dotted, leaders`},
+		{"unknown print", "looks: clean\nprint: dots\n---\n", `, line 2: print "dots", want one of ruled, dotted, leaders, italics`},
 		{"no looks", "date: 2026-11-30\n---\n", ": no looks in the head"},
 		{"date in the head", "date: 30.11.2026\nlooks: clean\n---\n", `, line 1: date "30.11.2026", want YYYY-MM-DD`},
 		{"note without a day", "looks: note\n---\n", ": a note needs a date or now in the head: the day it is entered"},

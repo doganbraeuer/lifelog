@@ -143,3 +143,84 @@ func TestNameRowRule_UnitBesideTheValue(t *testing.T) {
 		{"Kalium  5,4  mmol/l H", "Kalium", "5,4", "mmol/l", false},
 	})
 }
+
+// A name behind a dash is part of another one, if it has a row of its own.
+func TestNameRowRule_NameBehindADash(t *testing.T) {
+	both := "Cholesterin  212  mg/dl|HDL - Cholesterin  61  mg/dl"
+	checkCells(t, []cellCase{
+		{both, "Cholesterin", "212", "mg/dl", true},
+		{both, "Cholesterin", "61", "mg/dl", false},
+		{both, "HDL - Cholesterin", "61", "mg/dl", true},
+		{"HDL- Cholesterin  61  mg/dl|Cholesterin  212  mg/dl", "Cholesterin", "212", "mg/dl", true},
+		{"Cholesterin  mg/dl|HDL - Cholesterin  61  mg/dl", "Cholesterin", "61", "mg/dl", false}, // its result is lost
+
+		// Without a row of its own it is the name after a heading or a note.
+		{"Blutabnahme - Kalium 4,1 mmol/l", "Kalium", "4,1", "mmol/l", true},
+		// A list sign.
+		{"- Cholesterin  212  mg/dl|HDL - Cholesterin  61  mg/dl", "Cholesterin", "212", "mg/dl", true},
+		{"Triglyceride  90  mg/dl|- Cholesterin  212  mg/dl", "Cholesterin", "212", "mg/dl", true},
+	})
+	// One reading has lost the row of its own.
+	lost := "HDL - Cholesterin 61 mg/dl"
+	full := "Cholesterin 212 mg/dl|" + lost
+	if scanConfirms("Cholesterin", "61", "mg/dl", lost, full, lost) {
+		t.Error("Cholesterin 61 confirmed, but another reading shows its own row")
+	}
+	if !scanConfirms("Cholesterin", "212", "mg/dl", full, lost, full) {
+		t.Error("Cholesterin 212 not confirmed")
+	}
+}
+
+// A star right before the number is the lab's mark, like one behind it.
+func TestNameRowRule_StarBeforeTheNumber(t *testing.T) {
+	for _, c := range []struct {
+		rows, name, value, unit, flag string
+		want                          bool
+	}{
+		{"HbA1c  *6,2  %  4,0 - 6,0", "HbA1c", "6,2", "%", "*", true},
+		{"HbA1c  *6,2  %  4,0 - 6,0", "HbA1c", "6,2", "%", "", false}, // the mark is missing
+		{"Eosinophile  *6%  0 - 4", "Eosinophile", "6", "%", "*", true},
+		{"CRP  *15mg/l  0 - 5", "CRP", "15", "mg/l", "*", true},
+
+		{"Leukozyten  6,8 *10^9/l  4,0 - 10,0", "Leukozyten", "6,8", "*10^9/l", "", true},
+		{"Kalium *1  4,1  mmol/l", "Kalium", "1", "mmol/l", "*", false},
+		{"Kalium *1)  4,1  mmol/l", "Kalium", "4,1", "mmol/l", "", true},
+	} {
+		f := Fact{ID: "f1", Name: c.name, Value: c.value, Unit: &c.unit}
+		if c.flag != "" {
+			f.Flag = &c.flag
+		}
+		v := Verify(Entry{Facts: []Fact{f}}, tablePage(c.rows), checkTime)
+		if got := field(t, v, "facts.f1").Status == FieldConfirmed; got != c.want {
+			t.Errorf("{%s, %s %s, mark %q} in %q: confirmed = %v, want %v", c.name, c.value, c.unit, c.flag, c.rows, got, c.want)
+		}
+	}
+}
+
+// A single letter in a cell of its own is what the OCR made of a line or a spot: no
+// second result beside a number.
+func TestNameRowRule_SingleLetterOnAScan(t *testing.T) {
+	const rows = "Kalium  e|Kalium  4,1  mmol/l"
+	page := tablePage(rows)
+	unit := "mmol/l"
+	e := Entry{Facts: []Fact{{ID: "f1", Name: "Kalium", Value: "4,1", Unit: &unit}}}
+	if got := field(t, Verify(e, page, checkTime), "facts.f1").Status; got == FieldConfirmed {
+		t.Error("printed in a PDF, the letter is a result: 4,1 must stay open")
+	}
+	for i := range page.Words {
+		page.Words[i].Source = SourceOCR
+	}
+	if got := field(t, Verify(e, page, checkTime), "facts.f1").Status; got != FieldConfirmed {
+		t.Errorf("%s on a scan: 4,1 is %s", rows, got)
+	}
+	// A word is a result, and so is another number.
+	for _, other := range []string{"Kalium  folgt|Kalium  4,1  mmol/l", "Kalium  5|Kalium  4,1  mmol/l"} {
+		page := tablePage(other)
+		for i := range page.Words {
+			page.Words[i].Source = SourceOCR
+		}
+		if got := field(t, Verify(e, page, checkTime), "facts.f1").Status; got == FieldConfirmed {
+			t.Errorf("%s: 4,1 confirmed", other)
+		}
+	}
+}

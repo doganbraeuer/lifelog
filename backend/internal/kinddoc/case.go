@@ -73,7 +73,11 @@ type line struct {
 	text    string
 	cells   []string // of a row of a table; nil: no row
 	heading bool     // the first row of a list, if it has no mark
+	values  []span   // where the marked detail of each cell stands, for printItalics
 }
+
+// span: a part of a cell, in bytes; empty if both are the same.
+type span struct{ from, to int }
 
 var (
 	mark     = regexp.MustCompile(`\[([a-z][a-z0-9_]*):([^\[\]]+)\]`)
@@ -230,14 +234,24 @@ func (p *parser) line(number int, text string) error {
 	} else if len(text) < 2 || !strings.HasSuffix(text, "|") {
 		return inLine(number, "a row of a table ends with |")
 	}
-	printed, details, err := p.marks(number, text)
+	printed, details, spans, err := p.marks(number, text)
 	if err != nil {
 		return err
 	}
 	l := line{number: number, text: printed}
 	if table {
+		at := 1
 		for _, cell := range strings.Split(printed[1:len(printed)-1], "|") {
-			l.cells = append(l.cells, strings.TrimSpace(cell))
+			end := at + len(cell)
+			at += len(cell) - len(strings.TrimLeft(cell, " "))
+			value := span{}
+			for _, s := range spans {
+				if s.from >= at && s.to <= end {
+					value = span{s.from - at, s.to - at}
+				}
+			}
+			l.cells, l.values = append(l.cells, strings.TrimSpace(cell)), append(l.values, value)
+			at = end + 1
 		}
 		if len(p.table) > 0 {
 			if want := len(p.c.lines[p.table[0].line].cells); len(l.cells) != want {
@@ -277,8 +291,9 @@ func (p *parser) endTable() {
 	p.table = nil
 }
 
-// marks returns a line as it is printed, and the details marked in it.
-func (p *parser) marks(number int, text string) (printed string, details []Detail, err error) {
+// marks returns a line as it is printed, and the details marked in it with their
+// places.
+func (p *parser) marks(number int, text string) (printed string, details []Detail, places []span, err error) {
 	var name, date, printedDate string
 	var b strings.Builder
 	end := 0
@@ -290,35 +305,36 @@ func (p *parser) marks(number int, text string) (printed string, details []Detai
 		switch {
 		case !isField && id == markDate:
 			if date != "" {
-				return "", nil, inLine(number, "two dates")
+				return "", nil, nil, inLine(number, "two dates")
 			}
 			if date, err = isoDate(content, p.c.Date); err != nil {
-				return "", nil, inLine(number, "%w", err)
+				return "", nil, nil, inLine(number, "%w", err)
 			}
 			printedDate = content
 			b.WriteString(content)
 		case !isField && id == markName:
 			if name != "" {
-				return "", nil, inLine(number, "name %q without a value", name)
+				return "", nil, nil, inLine(number, "name %q without a value", name)
 			}
 			name = content
 			b.WriteString(content)
 		case !isField && id != markValue:
-			return "", nil, inLine(number, "%q is no field of %s", id, p.kind.ID)
+			return "", nil, nil, inLine(number, "%q is no field of %s", id, p.kind.ID)
 		default:
 			d := Detail{Name: name}
 			if isField {
 				d = Detail{Field: id}
 			} else if name == "" {
-				return "", nil, inLine(number, "a value needs its [name:…] before it")
+				return "", nil, nil, inLine(number, "a value needs its [name:…] before it")
 			} else {
 				name = ""
 			}
 			shown, err := d.read(content, field, p.digits)
 			if err != nil {
-				return "", nil, inLine(number, "[%s:%s]: %w", id, content, err)
+				return "", nil, nil, inLine(number, "[%s:%s]: %w", id, content, err)
 			}
 			details = append(details, d)
+			places = append(places, span{b.Len(), b.Len() + len(shown)})
 			b.WriteString(shown)
 		}
 	}
@@ -326,16 +342,16 @@ func (p *parser) marks(number int, text string) (printed string, details []Detai
 	printed = b.String()
 	switch {
 	case strings.ContainsAny(printed, "[]"):
-		return "", nil, inLine(number, "a bracket that is no mark like [field:value]")
+		return "", nil, nil, inLine(number, "a bracket that is no mark like [field:value]")
 	case name != "":
-		return "", nil, inLine(number, "name %q without a value", name)
+		return "", nil, nil, inLine(number, "name %q without a value", name)
 	case date != "" && len(details) == 0:
-		return "", nil, inLine(number, "the date %q belongs to no detail of this line", printedDate)
+		return "", nil, nil, inLine(number, "the date %q belongs to no detail of this line", printedDate)
 	}
 	for i := range details {
 		details[i].Date, details[i].PrintedDate = date, printedDate
 	}
-	return printed, details, nil
+	return printed, details, places, nil
 }
 
 // read reads the content of a mark into d and returns what is printed. digits
