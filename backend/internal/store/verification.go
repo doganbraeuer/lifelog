@@ -321,9 +321,11 @@ func (s *Store) DeleteOCR(ctx context.Context, userID, entryID string) error {
 // SaveCheck stores the result of a check of the user's entry (cmd/ocrcheck
 // fills in the verification of entries stored before 2026-11-11, or checks
 // every entry again): the verification and, if words is not nil, the words
-// it was computed from. Only if the entry still has revision, the revision
-// the check was computed from; the stored revision then goes up by 1.
-// Nothing else of the entry is touched.
+// it was computed from. Only if the entry is ready and still has revision,
+// the revision the check was computed from; the stored revision then goes up
+// by 1. Nothing else of the entry is touched. An entry that is being read
+// again shows no values (core.Entry.ProcessingForm), so a check of it is
+// empty; stored, it would replace the check that RestoreEntry gives back.
 //
 // With words, both are stored in one transaction: either the verification
 // and the words, or nothing. A check that is not stored therefore never
@@ -331,8 +333,8 @@ func (s *Store) DeleteOCR(ctx context.Context, userID, entryID string) error {
 // and its next correction refer to (API.md 4, concurrent corrections).
 //
 // found is false if nothing was stored: the entry does not exist
-// (anymore), is not the user's, or changed since it was read; the caller
-// reads it again to tell these apart.
+// (anymore), is not the user's, is not ready, or changed since it was read;
+// the caller reads it again to tell these apart.
 func (s *Store) SaveCheck(ctx context.Context, userID, entryID string, revision int, v core.Verification, words *core.OCRResult) (found bool, err error) {
 	uid, err := ownerID(userID)
 	if err != nil {
@@ -342,7 +344,7 @@ func (s *Store) SaveCheck(ctx context.Context, userID, entryID string, revision 
 	if err != nil {
 		return false, fmt.Errorf("invalid entry ID: %w", err)
 	}
-	filter := bson.D{{Key: "_id", Value: id}, {Key: "userId", Value: uid}, revisionIs(revision)}
+	filter := bson.D{{Key: "_id", Value: id}, {Key: "userId", Value: uid}, readyOnly, revisionIs(revision)}
 	update := bson.D{{Key: "$set", Value: bson.D{{Key: "verification", Value: toVerificationDoc(v)}}}, raiseRevision}
 	if words == nil {
 		res, err := s.entries.UpdateOne(ctx, filter, update)
