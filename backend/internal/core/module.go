@@ -196,11 +196,17 @@ func inContext(module, name, id, text string) (string, string) {
 	if c.Named && !c.inText(text) {
 		return name, ""
 	}
+	return c.labelled(name), id
+}
+
+// labelled returns the name with the label of the context behind it, unless a
+// word of the name says it already.
+func (c Context) labelled(name string) string {
 	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) })
 	if c.Label == "" || slices.ContainsFunc(words, func(w string) bool { return slices.Contains(c.Words, w) }) {
-		return name, id
+		return name
 	}
-	return name + " (" + c.Label + ")", id
+	return name + " (" + c.Label + ")"
 }
 
 // TypeAllowed checks whether typ exists in the module and is switched on.
