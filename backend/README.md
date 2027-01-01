@@ -487,7 +487,9 @@ It reads each entry again right before its check, so an entry corrected
 since the run started is checked with its current values. With `-write`
 it stores the words and the verification together, and only if the entry
 did not change during its check; otherwise it stores nothing for it and
-counts it as skipped. If an original cannot be read this time (e.g. the
+counts it as skipped. An entry that is being read again is skipped too,
+without opening its original: if the new reading fails, it has the check it
+had. If an original cannot be read this time (e.g. the
 limit of 2 minutes), an earlier check of its entry stays and is counted as kept.
 An entry whose original is missing is looked at
 again at the end of the run, after the report on stored words without an

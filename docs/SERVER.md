@@ -344,7 +344,8 @@ upload (`pdftotext`, `tesseract`) and calls no model:
 - **lifelog keeps running.** `ocrcheck` reads each entry right before its
   check and stores the words and the verification together, only if the
   entry did not change in the meantime. A correction or a delete during
-  the check wins; the entry is skipped and counted.
+  the check wins; the entry is skipped and counted. So is an entry that is
+  being read again: it has no values to check until that is over.
 - **Built from the commit that is deployed**, and only after that deploy.
   A backend built from `main` before #81 (merged 2026-12-22, commit
   `9f73268`) does not mark its corrections: while it runs, `ocrcheck -write`

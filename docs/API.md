@@ -5035,8 +5035,10 @@ Planned behaviour:
   `ocrcheck -write` stores the words and the verification of a check
   together, in one transaction, and only if the entry still has the
   revision it read right before the check; otherwise it stores neither and
-  skips (and counts) the entry. Words stored just before a delete are
-  removed by its last step (3.7).
+  skips (and counts) the entry. Since 2027-01-01 the entry also has to be
+  `ready`: one that is [being read again](#reading-a-ready-entry-again) is
+  skipped and keeps its check, in case the new reading fails. Words stored
+  just before a delete are removed by its last step (3.7).
 - **Length limits for corrections:** `issuer`, `value` and `unit` have no
   maximum length of their own, only the limit for the whole body (64 KiB).
   Define later, e.g. matching what the app can display.
