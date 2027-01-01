@@ -527,13 +527,13 @@ text stays `pdf_text`.
 
 **Several readings** (since 2026-12-30): the OCR reads a photo or a scanned page
 more than once: first the page as it is, then twice a cleaned one (paper white,
-lines level, ruled and dotted lines removed). Each reading misreads something
-else. The scanner's own text layer is one more reading. A field counts as found
-if **one** reading shows it by the rules below, unless the readings together
-contradict it (rule 5). `source`, `confidence` and `locations` are those of the
-reading that shows the field; `locations` always refer to the page as it is. So
-a field of a scanned page can have the source `pdf_text`: only the scanner's
-text layer shows it.
+lines level, ruled and dotted lines and filled bars removed). Each reading
+misreads something else. The scanner's own text layer is one more reading. A
+field counts as found if **one** reading shows it by the rules below, unless the
+readings together contradict it (rule 5). `source`, `confidence` and
+`locations` are those of the reading that shows the field; `locations` always
+refer to the page as it is. So a field of a scanned page can have the source
+`pdf_text`: only the scanner's text layer shows it.
 
 For each field the backend looks for the value in the text read this way.
 The app can show which values are confirmed, by which source, and jump to
@@ -739,6 +739,17 @@ all three sources):
    confirmed there, nor `9470` in `94 70 - 100`; a value written
    together with its unit counts (`Kalium 4,1mmol/l`).
 
+   Two guards against a number that lost something in the OCR (since
+   2027-01-01); they hold for a whole number the OCR read, not in a text layer:
+   - It is not confirmed if every bound of the reference in its row has a
+     decimal sign: `Monozyten 72 % 3,3 - 11,7` does not confirm `72`.
+   - It is not confirmed if another reading shows at the same place a whole
+     number with one digit more and the others the same: `3` beside `37`.
+
+   Nor is a number the OCR read if the row holds two names and then two
+   numbers, as two narrow rows read as one do: `MCH MCV 88,4 31,2 pg` confirms
+   nothing (since 2027-01-01).
+
    A number counts as a whole (since 2026-12-25), never one part of it:
    with its groups of three digits (`245 000`), a fraction (`1 1/2`,
    `1 ½`), factors (`3 x 2`, `3 × 2`) and the second part of a ratio
@@ -767,6 +778,19 @@ all three sources):
    a text import the unit counts only as it is written. Known limit: what
    the OCR itself reads as another real unit (`ng/l` for `µg/l`) is that
    unit here.
+
+   Since 2027-01-01 the name of the value helps where the module lists its
+   usual units: a word the OCR read behind the value counts as the one usual
+   unit that has such signs (`un` behind a GPT is `U/l`). If `G/l` is usual
+   for the name and `g/l` is not, a printed `G/l` no longer confirms `g/l`,
+   and the other way round, also in a text layer. Another real unit that is a
+   common misreading of the usual one (`ng/l` where `µg/l` is usual) and a
+   single letter that is not usual confirm nothing and contradict nothing.
+   Without a word at the place of the unit nothing is confirmed. A name that
+   the module lists counts also with an addition that makes no other value of
+   it (`Kreatinin im Serum`, `GOT 37C`). A name that is not listed is checked
+   as before; the known limit above and the first letter's case below hold
+   only for such a name.
 
    The same holds, since 2026-12-30, for every other word the OCR read behind
    the value that has the same shape as the unit: the same letters, and
@@ -5292,6 +5316,22 @@ Still open:
 ---
 
 ## 5. Changes
+
+### 2027-01-01: Usual units, numbers that lost a digit
+
+[Verification](#verification), rule 4. No field, code or path is new or
+different. Stored verifications change only when an entry is corrected or
+checked again.
+
+1. **Confirmed now:** a value whose unit the OCR damaged, if only one of the
+   usual units of its name has such signs, and a unit of several
+   words (`ug/g Kreatinin` for `µg/g Kreatinin`).
+2. **No longer confirmed:** `g/l` for a printed `G/l` and the other way round,
+   where only one of them is usual for the name; on a scan a whole number whose
+   reference has decimals in every bound, one that another reading shows with a
+   digit more, and a number in two rows that were read as one.
+
+Nothing has to be migrated.
 
 ### 2027-01-01: Read a ready entry again (Dogan)
 
