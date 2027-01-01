@@ -1272,6 +1272,7 @@ const (
 	MissSign            = "sign open: a lone dash or \"minus\" next to the value"
 	MissAmbiguousName   = "several rows of the name with different values"
 	MissReadings        = "the readings of the page show different values"
+	MissDecimal         = "a whole number beside a reference with decimals"
 )
 
 // FactMissReasons counts, per reason, the facts of e that the strict rule

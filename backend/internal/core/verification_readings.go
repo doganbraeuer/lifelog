@@ -42,6 +42,9 @@ func (d *document) findInReadings(f Fact, corrected bool) (by *document, all []m
 		if d.readingsDisagree(f, corrected, by, unitBy, all[0]) {
 			return d, nil, MissReadings
 		}
+		if d.decimalLost(f, by, all[0]) {
+			return d, nil, MissDecimal
+		}
 		return by, all, ""
 	}
 	for _, r := range d.readings() {
