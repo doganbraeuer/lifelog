@@ -63,7 +63,7 @@ func stillProcessing(uid, id bson.ObjectID) bson.D {
 
 // CompleteEntry stores what the worker read and sets the entry ready, as
 // the last step of reading it: type, document date and its source, issuer,
-// full text, facts, corrections and verification; the error and the lock
+// full text, facts, corrections, verification and reading; the error and the lock
 // are removed. Only if the user's entry still exists and is still
 // processing: found is false if it was deleted (or is no longer processing)
 // in the meantime; then nothing is changed and the worker removes its chunks
@@ -80,7 +80,17 @@ func (s *Store) CompleteEntry(ctx context.Context, userID string, e core.Entry) 
 	if err != nil {
 		return false, err
 	}
-	res, err := s.entries.UpdateOne(ctx, stillProcessing(uid, doc.ID), bson.D{
+	res, err := s.entries.UpdateOne(ctx, stillProcessing(uid, doc.ID), readingOf(doc))
+	if err != nil {
+		return false, fmt.Errorf("complete entry: %w", err)
+	}
+	return res.MatchedCount > 0, nil
+}
+
+// readingOf is the update that sets everything recognized and makes the entry
+// ready. Nobody has reviewed these values, and it is no longer read again.
+func readingOf(doc entryDoc) bson.D {
+	return bson.D{
 		{Key: "$set", Value: bson.D{
 			{Key: "type", Value: doc.Type},
 			{Key: "documentDate", Value: doc.DocumentDate},
@@ -90,14 +100,101 @@ func (s *Store) CompleteEntry(ctx context.Context, userID string, e core.Entry) 
 			{Key: "facts", Value: doc.Facts},
 			{Key: "corrections", Value: doc.Corrections},
 			{Key: "verification", Value: doc.Verification},
+			{Key: "reading", Value: doc.Reading},
 			{Key: "status", Value: string(core.EntryReady)},
 		}},
 		// modelWaits too: a ready entry waits for nothing (Dylan, #53).
-		{Key: "$unset", Value: bson.D{{Key: "error", Value: ""}, {Key: "lockedUntil", Value: ""}, {Key: "modelWaits", Value: ""}}},
+		{Key: "$unset", Value: bson.D{{Key: "error", Value: ""}, {Key: "lockedUntil", Value: ""}, {Key: "modelWaits", Value: ""},
+			{Key: "reviewedAt", Value: ""}, {Key: "rereading", Value: ""}}},
 		raiseRevision,
+	}
+}
+
+// ReplaceReading ends reading a ready entry again: CompleteEntry, together with
+// the chunks and the words (nil: there are none), in one transaction. So the
+// entry always has the parts that belong to it, and an error leaves the old
+// reading complete. found is false, and nothing is changed, if the entry was
+// deleted or is no longer processing.
+func (s *Store) ReplaceReading(ctx context.Context, userID string, e core.Entry, chunks []core.Chunk, words *core.OCRResult) (found bool, err error) {
+	uid, err := ownerID(userID)
+	if err != nil {
+		return false, err
+	}
+	doc, err := toEntryDoc(e)
+	if err != nil {
+		return false, err
+	}
+	newChunks, err := chunkDocs(uid, chunks)
+	if err != nil {
+		return false, err
+	}
+	var newWords *ocrDoc
+	if words != nil {
+		w, err := toOCRDoc(e.ID, *words)
+		if err != nil {
+			return false, err
+		}
+		w.UserID = uid
+		newWords = &w
+	}
+	sess, err := s.client.StartSession()
+	if err != nil {
+		return false, fmt.Errorf("replace reading: %w", err)
+	}
+	defer sess.EndSession(context.WithoutCancel(ctx))
+	// The driver runs this again after a transient conflict, e.g. with a delete
+	// of the same entry; the update then sees the entry as it is now. So the
+	// errors inside are returned as they are, without text around them.
+	stored, err := sess.WithTransaction(ctx, func(ctx context.Context) (any, error) {
+		res, err := s.entries.UpdateOne(ctx, stillProcessing(uid, doc.ID), readingOf(doc))
+		if err != nil {
+			return false, err
+		}
+		if res.MatchedCount == 0 {
+			return false, nil
+		}
+		if _, err := s.chunks.DeleteMany(ctx, chunksOf(uid, doc.ID)); err != nil {
+			return false, err
+		}
+		if len(newChunks) > 0 {
+			if _, err := s.chunks.InsertMany(ctx, newChunks); err != nil {
+				return false, err
+			}
+		}
+		if newWords != nil {
+			return true, s.replaceOCR(ctx, *newWords)
+		}
+		_, err = s.ocr.DeleteOne(ctx, bson.D{{Key: "_id", Value: doc.ID}, {Key: "userId", Value: uid}})
+		return true, err
 	})
 	if err != nil {
-		return false, fmt.Errorf("complete entry: %w", err)
+		return false, fmt.Errorf("replace reading: %w", err)
+	}
+	return stored.(bool), nil
+}
+
+// RestoreEntry ends reading a ready entry again without a new reading: it is
+// ready as it was, and error says why. Nothing of the old reading was touched, so
+// there is nothing else to restore. found is false if the entry was deleted or is
+// not being read again.
+func (s *Store) RestoreEntry(ctx context.Context, userID, id string, e core.EntryError) (found bool, err error) {
+	uid, err := ownerID(userID)
+	if err != nil {
+		return false, err
+	}
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return false, fmt.Errorf("invalid entry ID: %w", err)
+	}
+	res, err := s.entries.UpdateOne(ctx, append(stillProcessing(uid, oid), bson.E{Key: "rereading", Value: true}), bson.D{
+		{Key: "$set", Value: bson.D{
+			{Key: "status", Value: string(core.EntryReady)},
+			{Key: "error", Value: toEntryErrorDoc(&e)},
+		}},
+		{Key: "$unset", Value: bson.D{{Key: "lockedUntil", Value: ""}, {Key: "modelWaits", Value: ""}, {Key: "rereading", Value: ""}}},
+	})
+	if err != nil {
+		return false, fmt.Errorf("restore entry: %w", err)
 	}
 	return res.MatchedCount > 0, nil
 }
@@ -182,6 +279,39 @@ func (s *Store) RetryEntry(ctx context.Context, userID, id string, now time.Time
 		})
 	if err != nil {
 		return false, fmt.Errorf("retry entry: %w", err)
+	}
+	return res.MatchedCount > 0, nil
+}
+
+// RereadEntry puts the user's ready entry into the queue to read it again
+// (API.md 3.30), like RetryEntry. Its old reading stays stored (rereading). Only
+// if it is ready and still has revision, the revision the caller saw: a
+// correction stored since then would be lost without the user knowing. The
+// revision goes up, so a correction computed before is not stored on an entry
+// that is being read: it looks again and finds it processing.
+func (s *Store) RereadEntry(ctx context.Context, userID, id string, revision int, now time.Time) (found bool, err error) {
+	uid, err := ownerID(userID)
+	if err != nil {
+		return false, err
+	}
+	oid, err := bson.ObjectIDFromHex(id)
+	if err != nil {
+		return false, fmt.Errorf("invalid entry ID: %w", err)
+	}
+	res, err := s.entries.UpdateOne(ctx,
+		bson.D{{Key: "_id", Value: oid}, {Key: "userId", Value: uid}, readyOnly, revisionIs(revision)},
+		bson.D{
+			{Key: "$set", Value: bson.D{
+				{Key: "status", Value: string(core.EntryProcessing)},
+				{Key: "attempts", Value: 0},
+				{Key: "queuedAt", Value: now.UTC()},
+				{Key: "rereading", Value: true},
+			}},
+			{Key: "$unset", Value: bson.D{{Key: "error", Value: ""}, {Key: "lockedUntil", Value: ""}, {Key: "modelWaits", Value: ""}}},
+			raiseRevision,
+		})
+	if err != nil {
+		return false, fmt.Errorf("read entry again: %w", err)
 	}
 	return res.MatchedCount > 0, nil
 }

@@ -18,6 +18,9 @@ type Extraction struct {
 	Type         string
 	FullText     string
 	Facts        []ExtractedFact
+	// Model is the one that answered, also if it stood in for another, and
+	// Instruction names what it was told (reading.Version).
+	Model, Instruction string
 }
 
 // ExtractedFact is a fact as the model returns it (still without an ID).
@@ -27,7 +30,10 @@ type ExtractedFact struct {
 	Unit      *string
 	Flag      *string
 	Reference *string
-	Context   string // should be an ID from ReadRules.Contexts
+	Context   string  // should be an ID from ReadRules.Contexts
+	Field     string  // should be the ID of a field of the kind
+	Row       int     // should count from 1; 0 if the model gave none
+	Date      *string // should be "YYYY-MM-DD"
 }
 
 // ErrUnreadable: the model recognizes no document (→ 422 UNREADABLE).
@@ -107,17 +113,23 @@ func isDateFormat(s string) bool {
 //     (CheckDate), means "not recognized" (nil). A document without its date
 //     is better than none.
 //   - Issuer and unit: empty means nil.
-//   - A fact without a name is dropped, not rejected (API.md 3.1, step 5).
+//   - A field that the kind does not have means no field. The value stays.
+//   - A fact without a name gets the one of its field, always in German, so the
+//     same document gives the same entry in every language. Without a field it
+//     is dropped, not rejected (API.md 3.1, step 5).
 //     One without a value stays, with the value "": it is never confirmed, so
 //     the entry asks for a review and the user can enter the value. The facts
 //     get IDs without gaps. Whitespace at the edges is removed; otherwise the
 //     value stays exactly as on the document ("<0,5" stays "<0,5").
+//   - A row below 1 means no row, and a date of a fact that is no valid day
+//     means no date. The value stays.
 //   - The name says what the value refers to, if the module has contexts
 //     (inContext): "Kreatinin (Urin)".
 //
-// missing names the fields that are missing or, for the date, not usable, e.g.
-// "facts[2].value" or "documentDate". The index refers to the model's list. The
-// list never contains values, so the caller may log it. It is never nil.
+// missing names the fields that are missing or, for a date, not usable, e.g.
+// "facts[2].value", "facts[2].date" or "documentDate". The index refers to the
+// model's list. The list never contains values, so the caller may log it. It is
+// never nil.
 func CheckExtraction(x Extraction, module string) (entry Entry, missing []string, err error) {
 	missing = []string{}
 	if !x.Readable {
@@ -130,15 +142,20 @@ func CheckExtraction(x Extraction, module string) (entry Entry, missing []string
 		return Entry{}, missing, &ExtractionError{Field: "fullText", Reason: "empty"}
 	}
 
-	date := trimmedOrNil(x.DocumentDate)
-	if date != nil && CheckDate(*date) != nil {
-		missing, date = append(missing, "documentDate"), nil
+	date, ok := dayOrNil(x.DocumentDate)
+	if !ok {
+		missing = append(missing, "documentDate")
 	}
 
+	kind := kindOf(module, x.Type) // never nil: the type is allowed
 	facts := make([]Fact, 0, len(x.Facts))
 	for i, xf := range x.Facts {
 		name := strings.TrimSpace(xf.Name)
 		value := strings.TrimSpace(xf.Value)
+		field, hasField := kind.FieldOf(strings.TrimSpace(xf.Field))
+		if name == "" && hasField {
+			name = field.Name[LanguageGerman]
+		}
 		if name == "" {
 			missing = append(missing, fmt.Sprintf("facts[%d].name", i))
 		}
@@ -147,6 +164,10 @@ func CheckExtraction(x Extraction, module string) (entry Entry, missing []string
 		}
 		if name == "" {
 			continue
+		}
+		own, ok := dayOrNil(xf.Date)
+		if !ok {
+			missing = append(missing, fmt.Sprintf("facts[%d].date", i))
 		}
 		name, context := inContext(module, name, xf.Context, x.FullText)
 		facts = append(facts, Fact{
@@ -159,6 +180,9 @@ func CheckExtraction(x Extraction, module string) (entry Entry, missing []string
 			Flag:      shortOrNil(trimmedOrNil(xf.Flag), maxFlagChars),
 			Reference: trimmedOrNil(xf.Reference),
 			Context:   context,
+			Field:     field.ID,
+			Row:       max(xf.Row, 0),
+			Date:      own,
 		})
 	}
 
@@ -172,6 +196,16 @@ func CheckExtraction(x Extraction, module string) (entry Entry, missing []string
 		Facts:              facts,
 		Corrections:        []Correction{},
 	}, missing, nil
+}
+
+// dayOrNil returns a date the model read. Empty means none. ok is false if it
+// is no valid day in the form YYYY-MM-DD; then there is none either.
+func dayOrNil(s *string) (day *string, ok bool) {
+	day = trimmedOrNil(s)
+	if day != nil && CheckDate(*day) != nil {
+		return nil, false
+	}
+	return day, true
 }
 
 // maxFlagChars: the longest lab mark we accept ("H", "LL", "+++", "↑↑").

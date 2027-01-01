@@ -13,6 +13,7 @@ import (
 
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
+	"lifelog/backend/internal/llm/reading"
 )
 
 // Total limits per operation, including retries and the fallback model.
@@ -108,21 +109,23 @@ func New(ctx context.Context, s Settings) (*Gemini, error) {
 // unchecked extraction. Retries and fallback: see generateWithFallback.
 func (g *Gemini) ReadDocument(ctx context.Context, data []byte, mimeType string, rules core.ReadRules) (core.Extraction, error) {
 	contents, cfg := readRequest(data, mimeType, rules)
-	resp, err := g.generateWithFallback(ctx, g.readTimeout, "read", contents, cfg)
+	resp, model, err := g.generateWithFallback(ctx, g.readTimeout, "read", contents, cfg)
 	if err != nil {
 		return core.Extraction{}, err
 	}
-	return extractionFromResponse(resp)
+	x, err := extractionFromResponse(resp)
+	x.Model, x.Instruction = model, reading.Version(rules)
+	return x, err
 }
 
 // ReadText classifies an entered text (text import, API.md 3.1): date,
 // issuer, type and facts. FullText stays empty and Readable is true; the
 // full text is the entered text, which the caller sets. Same retries, same
 // fallback and same limit as ReadDocument. now is the time of the import:
-// the instruction names its day for relative dates (textInstruction).
+// the instruction names its day for relative dates (reading.TextInstruction).
 func (g *Gemini) ReadText(ctx context.Context, text string, rules core.ReadRules, now time.Time) (core.Extraction, error) {
 	contents, cfg := textRequest(text, rules, now)
-	resp, err := g.generateWithFallback(ctx, g.readTimeout, "read text", contents, cfg)
+	resp, model, err := g.generateWithFallback(ctx, g.readTimeout, "read text", contents, cfg)
 	if err != nil {
 		return core.Extraction{}, err
 	}
@@ -130,14 +133,16 @@ func (g *Gemini) ReadText(ctx context.Context, text string, rules core.ReadRules
 	if err != nil {
 		return core.Extraction{}, err
 	}
-	return textExtractionFromText(answer)
+	x, err := reading.ParseText(answer)
+	x.Model, x.Instruction = model, reading.TextVersion(rules)
+	return x, err
 }
 
 // Answer answers a question only from the sources, in the language lang.
 // Same retries and same fallback as reading.
 func (g *Gemini) Answer(ctx context.Context, question string, sources []core.Source, lang string) (string, error) {
 	contents, cfg := answerRequest(question, sources, lang)
-	resp, err := g.generateWithFallback(ctx, g.answerTimeout, "answer", contents, cfg)
+	resp, _, err := g.generateWithFallback(ctx, g.answerTimeout, "answer", contents, cfg)
 	if err != nil {
 		return "", err
 	}
@@ -158,9 +163,9 @@ func (g *Gemini) Answer(ctx context.Context, question string, sources []core.Sou
 //	0                             90 s                             110 s
 //
 // Without this split, a hanging main model could use up the whole limit,
-// and the fallback would never get its turn.
+// and the fallback would never get its turn. model is the one that answered.
 func (g *Gemini) generateWithFallback(ctx context.Context, limit time.Duration, task string,
-	contents []*genai.Content, cfg *genai.GenerateContentConfig) (*genai.GenerateContentResponse, error) {
+	contents []*genai.Content, cfg *genai.GenerateContentConfig) (resp *genai.GenerateContentResponse, model string, err error) {
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 
@@ -172,8 +177,8 @@ func (g *Gemini) generateWithFallback(ctx context.Context, limit time.Duration, 
 		defer mainCancel()
 	}
 
-	var resp *genai.GenerateContentResponse
-	err := g.newRetrier(task+" "+g.s.Model).run(mainCtx, func(ctx context.Context) error {
+	model = g.s.Model
+	err = g.newRetrier(task+" "+g.s.Model).run(mainCtx, func(ctx context.Context) error {
 		var err error
 		resp, err = g.generate(ctx, g.s.Model, contents, cfg)
 		return err
@@ -190,6 +195,7 @@ func (g *Gemini) generateWithFallback(ctx context.Context, limit time.Duration, 
 		// The main model's error is already translated and masked.
 		slog.Warn("main model unavailable, trying the fallback model",
 			"task", task, "model", g.s.Model, "error", err, "fallback", g.s.FallbackModel, "remaining", remaining)
+		model = g.s.FallbackModel
 		err = g.newRetrier(task+" "+g.s.FallbackModel).run(ctx, func(ctx context.Context) error {
 			var err error
 			resp, err = g.generate(ctx, g.s.FallbackModel, contents, cfg)
@@ -197,7 +203,7 @@ func (g *Gemini) generateWithFallback(ctx context.Context, limit time.Duration, 
 		})
 		err = translateError(err, g.s.APIKey)
 	}
-	return resp, err
+	return resp, model, err
 }
 
 // readRequest builds the content and configuration for reading a document.
@@ -209,9 +215,9 @@ func readRequest(data []byte, mimeType string, rules core.ReadRules) ([]*genai.C
 		genai.NewPartFromText("Transcribe this document into JSON following the rules."),
 	}, genai.RoleUser)}
 	cfg := &genai.GenerateContentConfig{
-		SystemInstruction:  genai.NewContentFromText(readInstruction(rules), genai.RoleUser),
+		SystemInstruction:  genai.NewContentFromText(reading.Instruction(rules), genai.RoleUser),
 		ResponseMIMEType:   "application/json",
-		ResponseJsonSchema: readSchema(rules),
+		ResponseJsonSchema: reading.Schema(rules),
 		// Transcribing needs little "thinking". In the AI Studio playground
 		// (2026-11-04, same PDF): LOW 3.4 s, MEDIUM 5.9 s.
 		ThinkingConfig: &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevelLow},
@@ -228,9 +234,9 @@ func textRequest(text string, rules core.ReadRules, now time.Time) ([]*genai.Con
 		genai.NewPartFromText(text),
 	}, genai.RoleUser)}
 	cfg := &genai.GenerateContentConfig{
-		SystemInstruction:  genai.NewContentFromText(textInstruction(rules, now), genai.RoleUser),
+		SystemInstruction:  genai.NewContentFromText(reading.TextInstruction(rules, now), genai.RoleUser),
 		ResponseMIMEType:   "application/json",
-		ResponseJsonSchema: textSchema(rules),
+		ResponseJsonSchema: reading.TextSchema(rules),
 		ThinkingConfig:     &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevelLow},
 	}
 	return contents, cfg

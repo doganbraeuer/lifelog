@@ -382,7 +382,7 @@ func TestBuildSeries_ReviewPoints(t *testing.T) {
 	// Prescriptions give no points.
 	rx := func(id, date string) Entry {
 		e := seriesLabEntry(id, date, fact("f1", "Ibuprofen", "400", "mg", ""))
-		e.Type = TypePrescription
+		e.Type = "prescription"
 		return e
 	}
 	if got := BuildSeries([]Entry{rx("x", "2026-01-01"), rx("y", "2026-02-01")}); len(got) != 0 {

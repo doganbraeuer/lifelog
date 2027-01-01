@@ -218,7 +218,7 @@ func TestEntrySummaryDoc_ProjectionIsEnough(t *testing.T) {
 	for _, e := range summaryProjection {
 		paths = append(paths, e.Key)
 	}
-	for _, want := range []string{"status", "reviewedAt", "error", "file.fileName", "file.mimeType", "verification.status",
+	for _, want := range []string{"status", "reviewedAt", "error", "rereading", "file.fileName", "file.mimeType", "verification.status",
 		"verification.source", "verification.total", "verification.nameRowRule", "verification.fields.status",
 		"verification.fields.field", "verification.crossCheck"} {
 		if !slices.Contains(paths, want) {
@@ -348,5 +348,36 @@ func TestEntryDoc_ErrorIsCopied(t *testing.T) {
 	got.Error.Message = "geändert"
 	if core.EntryErrorUnreadable != want || ee != want {
 		t.Errorf("changing the read error changed the source: %+v, %+v", core.EntryErrorUnreadable, ee)
+	}
+}
+
+// While a ready entry is read again, its document still holds the old reading.
+// Nobody gets to see it, neither in the full entry nor in the short form.
+func TestDocs_Rereading(t *testing.T) {
+	e := sampleEntry()
+	at := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	e.ReviewedAt = &at
+	doc, err := toEntryDoc(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Status, doc.Rereading, doc.Revision, doc.ModelWaits = "processing", true, 4, 2
+	want := core.Entry{
+		ID: e.ID, UserID: e.UserID, Module: e.Module, ImportedAt: e.ImportedAt, File: e.File,
+		DocumentDateSource: core.DateSourceDocument, Facts: []core.Fact{}, Corrections: []core.Correction{},
+		Verification: core.Unchecked(core.ReasonNotRun), Status: core.EntryProcessing,
+		Rereading: true, Revision: 4, ModelWaits: 2,
+	}
+	if got := doc.toCore(); got.ID != want.ID || !reflect.DeepEqual(got, want) {
+		t.Errorf("entry =\n%+v\nwant\n%+v", got, want)
+	}
+
+	short := entrySummaryDoc{ID: doc.ID, Module: doc.Module, Type: doc.Type, DocumentDate: doc.DocumentDate,
+		DocumentDateSource: core.DateSourceImport, ImportedAt: doc.ImportedAt, Issuer: doc.Issuer,
+		Status: "processing", ReviewedAt: doc.ReviewedAt, Rereading: true}
+	s := short.toCore()
+	if s.ID != e.ID || s.Status != core.EntryProcessing || s.Type != "" || s.DocumentDate != nil ||
+		s.DocumentDateSource != core.DateSourceDocument || s.Issuer != nil || s.ReviewedAt != nil || s.NeedsReview {
+		t.Errorf("short form = %+v, want the processing form", s)
 	}
 }

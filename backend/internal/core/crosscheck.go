@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -53,6 +54,11 @@ func (c *CrossCheck) agreed(field string) bool {
 // verification (normalizeKey). Every fact of the second model is used at
 // most once, so two values of the same name stay apart. A fact that only the
 // second model has and read without a value is none the first one missed.
+//
+// A fact with a place, a field or a date of its own, is paired by the place
+// first (pairByPlace): a card has "Menge" six times. Another own date or another
+// row is another reading, so a value both models read the same but put into
+// different rows is not confirmed.
 func CompareReadings(first, second Entry, model string) CrossCheck {
 	c := CrossCheck{Model: model, Agreed: []string{}}
 	if first.DocumentDate != nil && second.DocumentDate != nil && *first.DocumentDate == *second.DocumentDate {
@@ -64,15 +70,22 @@ func CompareReadings(first, second Entry, model string) CrossCheck {
 	used := make([]bool, len(second.Facts))
 	done := make([]bool, len(first.Facts))
 	same := make([]bool, len(first.Facts))
+	a, b := first.Facts, second.Facts
+	if !severalRows(a) && !severalRows(b) {
+		// One model numbers the only row, the other one sees nothing to number.
+		a, b = withoutRows(a), withoutRows(b)
+	}
+	pairByPlace(a, b, func(fi, i int, equal bool) { used[i], done[fi], same[fi] = true, true, equal },
+		func(fi, i int) bool { return !done[fi] && !used[i] })
 	// Two passes: first the exact names, then "Hämoglobin" with
 	// "Hämoglobin (Hb)". So "Bilirubin (gesamt)" is never paired with
 	// "Bilirubin (direkt)" while its own partner exists.
 	for _, loose := range []bool{false, true} {
-		for fi, f := range first.Facts {
+		for fi, f := range a {
 			if done[fi] {
 				continue
 			}
-			for i, s := range second.Facts {
+			for i, s := range b {
 				if used[i] || !sameFactName(f.Name, s.Name, loose) {
 					continue
 				}
@@ -80,7 +93,7 @@ func CompareReadings(first, second Entry, model string) CrossCheck {
 				// differs: otherwise a differing value could be paired with
 				// another value of the same name that happens to be equal.
 				used[i], done[fi] = true, true
-				same[fi] = sameReading(f, s)
+				same[fi] = sameReading(f, s) && sameDayAndRow(f, s)
 				break
 			}
 		}
@@ -97,6 +110,63 @@ func CompareReadings(first, second Entry, model string) CrossCheck {
 		}
 	}
 	return c
+}
+
+// pairByPlace pairs the facts that have a place: a field, or a date of their
+// own. free says whether both are still unpaired.
+//
+//  1. The same field (without one the same name), own date and row. Several in
+//     one place, such as the symptoms of a day, are a set: equal ones first,
+//     then in their order.
+//  2. The same field and own date in another row, if each model has only one on
+//     this day. So a row that one model left out does not shift all later ones.
+//     With several on one day only the row tells them apart, and it differs.
+func pairByPlace(first, second []Fact, pair func(fi, i int, equal bool), free func(fi, i int) bool) {
+	placed := func(f Fact) bool { return f.Field != "" || f.Date != nil }
+	sameKind := func(a, b Fact) bool {
+		return placed(a) && placed(b) && a.Field == b.Field && equal(a.Date, b.Date) &&
+			(a.Field != "" || sameFactName(a.Name, b.Name, false))
+	}
+	for _, onlyEqual := range []bool{true, false} {
+		for fi, f := range first {
+			for i, s := range second {
+				if free(fi, i) && sameKind(f, s) && f.Row == s.Row && (sameReading(f, s) || !onlyEqual) {
+					pair(fi, i, sameReading(f, s))
+				}
+			}
+		}
+	}
+	only := func(f Fact, facts []Fact) bool {
+		n := 0
+		for _, o := range facts {
+			if sameKind(f, o) {
+				n++
+			}
+		}
+		return n == 1
+	}
+	for fi, f := range first {
+		for i, s := range second {
+			if f.Date != nil && free(fi, i) && sameKind(f, s) && only(f, first) && only(f, second) {
+				pair(fi, i, sameReading(f, s))
+			}
+		}
+	}
+}
+
+// sameDayAndRow: the same own date and row.
+func sameDayAndRow(a, b Fact) bool { return equal(a.Date, b.Date) && a.Row == b.Row }
+
+func severalRows(facts []Fact) bool {
+	return slices.ContainsFunc(facts, func(f Fact) bool { return f.Row > 1 })
+}
+
+func withoutRows(facts []Fact) []Fact {
+	facts = slices.Clone(facts)
+	for i := range facts {
+		facts[i].Row = 0
+	}
+	return facts
 }
 
 // sameReading: the same value, unit and lab mark, compared strictly. A

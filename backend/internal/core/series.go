@@ -15,6 +15,9 @@ import (
 // "too high". The only computations are grouping, reading numbers as
 // printed and converting between prefixes of the same unit, which is
 // plain arithmetic and the same for every substance.
+//
+// What of a kind of entry is drawn, and under which name, says its
+// definition (Kind.NoChart, Field.Chart); nothing here knows a kind.
 
 // Series is one value (e.g. haemoglobin) in one unit, over time.
 type Series struct {
@@ -29,9 +32,9 @@ type Series struct {
 type SeriesPoint struct {
 	EntryID   string
 	FactID    string
-	Date      string // documentDate, YYYY-MM-DD
+	Date      string // the own date of the value, otherwise the document date; YYYY-MM-DD
 	Value     string
-	Unit      *string
+	Unit      *string // of a field without a printed one: its usual unit
 	Reference *string
 	Flag      *string
 	Number    *float64 // nil if Value is no plain number ("<0,5", "negativ")
@@ -44,7 +47,8 @@ type SeriesPoint struct {
 	Converted bool    // Unit differs from the unit of the series
 	Issuer    *string // issuer of the entry, so the app can show whose range it is
 
-	name       string    // as printed, for Series.Name
+	name       string    // as printed, or the one its field gives it; for Series.Name
+	numbers    string    // Value as the numbers are read from it
 	importedAt time.Time // for the order on the same date
 	order      int       // position of the fact in the entry
 	factor     float64   // prefix factor of Unit to the base unit; 0 without
@@ -54,62 +58,67 @@ type SeriesPoint struct {
 // no course.
 const MinSeriesPoints = 2
 
-// TypePrescription: entries of this type (health module) give no series
-// points; their values are doses, not measurements.
-const TypePrescription = "prescription"
-
 // BuildSeries groups the facts of entries into series (API.md 3.32). Only
-// facts of ready entries with a document date count, never those of a
-// prescription (a dose like "Ibuprofen 400 mg" is no lab value), and only
-// checked values: the field was found in the original (confirmed or
+// facts of ready entries count that are drawn (drawn) and have a date, their
+// own one or the document date, and only checked values: the field was found in the original (confirmed or
 // corrected_confirmed), or read the same by two models (confirmed with
 // source model, decided so for the test weeks), or the user reviewed the
 // entry. A value in the original that the second model read differently waits
-// for the review.
+// for the review. The value that names a series has to be checked too.
 //
-// One entry gives at most one point per series. If two of its facts fall
-// into the same series (a blood count and a urine status both with
-// "Leukozyten"), both are left out: which one belongs to the course is
-// ambiguous, and a wrong point is worse than a missing one. The facts are
-// counted before the check filter, checked or not: a confirmed Glukose 11
-// next to an unconfirmed Glukose 12 is just as ambiguous.
+// Facts with a date of their own are all points, also several of one entry
+// and of one day, in the order of the document. Of the others an entry gives
+// at most one point per series. If two of them fall into the same series (a
+// blood count and a urine status both with "Leukozyten"), both are left out:
+// which one belongs to the course is ambiguous, and a wrong point is worse
+// than a missing one. The facts are counted before the check filter, checked
+// or not: a confirmed Glukose 11 next to an unconfirmed Glukose 12 is just as
+// ambiguous.
 //
 // The result is sorted by name, then unit, and never nil.
 func BuildSeries(entries []Entry) []Series {
 	groups := map[string][]SeriesPoint{}
 	for _, e := range entries {
-		if StatusOrReady(e.Status) != EntryReady || e.DocumentDate == nil || !isDate(*e.DocumentDate) ||
-			e.Type == TypePrescription {
+		if StatusOrReady(e.Status) != EntryReady {
 			continue
 		}
-		keys := make([]string, len(e.Facts))
-		factors := make([]float64, len(e.Facts))
-		perKey := map[string]int{}
+		kind := kindOf(e.Module, e.Type)
+		drawings := make([]drawing, len(e.Facts))
+		perKey := map[string]int{} // of the facts without a date of their own
 		for i, f := range e.Facts {
-			unitGroup, factor := unitGroupOf(f.Unit)
-			keys[i], factors[i] = seriesName(f.Name)+"|"+unitGroup, factor
-			if f.Value != "" { // read without a value: no second one
-				perKey[keys[i]]++
+			d, ok := drawn(kind, e.Facts, f)
+			if !ok {
+				continue
+			}
+			drawings[i] = d
+			if f.Date == nil {
+				perKey[d.key]++
 			}
 		}
 		confirmed := confirmedFacts(e)
+		checked := func(id string) bool { return e.ReviewedAt != nil || confirmed[id] }
 		for i, f := range e.Facts {
-			if f.Value == "" || perKey[keys[i]] > 1 || e.ReviewedAt == nil && !confirmed[f.ID] {
+			d, date := drawings[i], f.Date
+			if date == nil {
+				date = e.DocumentDate
+			}
+			if d.key == "" || date == nil || !isDate(*date) || f.Date == nil && perKey[d.key] > 1 ||
+				!checked(f.ID) || d.namedBy != "" && !checked(d.namedBy) {
 				continue
 			}
-			key, factor := keys[i], factors[i]
-			groups[key] = append(groups[key], SeriesPoint{
+			groups[d.key] = append(groups[d.key], SeriesPoint{
 				EntryID:    e.ID,
 				FactID:     f.ID,
-				Date:       *e.DocumentDate,
+				Date:       *date,
 				Value:      f.Value,
-				Unit:       f.Unit,
+				Unit:       d.unit,
 				Reference:  f.Reference,
 				Flag:       f.Flag,
-				name:       strings.TrimSpace(f.Name),
+				name:       d.name,
+				numbers:    d.numbers,
 				importedAt: e.ImportedAt,
 				order:      i,
-				factor:     factor,
+				factor:     d.factor,
 				Issuer:     e.Issuer,
 			})
 		}
@@ -144,11 +153,11 @@ func BuildSeries(entries []Entry) []Series {
 			}
 			// A pair has no band (API.md 3.32): one range cannot belong to
 			// two numbers. Reference stays as printed.
-			if first, second, ok := ParsePair(p.Value, p.Unit); ok {
+			if first, second, ok := ParsePair(p.numbers, p.Unit); ok {
 				p.Number, p.Number2 = first, second
 				continue
 			}
-			p.Number = scaled(ParseNumber(p.Value), scale)
+			p.Number = scaled(ParseNumber(p.numbers), scale)
 			low, high := ParseReference(p.Reference)
 			p.Low, p.High = scaled(low, scale), scaled(high, scale)
 		}
@@ -166,6 +175,86 @@ func BuildSeries(entries []Entry) []Series {
 	})
 	return out
 }
+
+// drawing says how a fact goes into the series.
+type drawing struct {
+	key     string // of its series: name and unit group
+	name    string
+	unit    *string
+	factor  float64
+	numbers string // the value as its numbers are read
+	namedBy string // ID of the fact that names the series; "" if none does
+}
+
+// drawn returns how a fact of an entry of this kind is drawn. ok is false if it
+// is not: it has no value, or the definition of the kind says so. kind is nil
+// for a kind nobody defined.
+//
+//   - A fact without a field is drawn under its own name, unless the kind has
+//     NoChart. So is one whose field the kind does not have (any more): the user
+//     corrected the type.
+//   - A fact with a field is drawn if the field has a chart, under the name of
+//     the field or, with NameFrom, under the value of that field in the same row.
+//     None or several of them there: nobody knows what was measured.
+func drawn(kind *Kind, facts []Fact, f Fact) (d drawing, ok bool) {
+	if f.Value == "" {
+		return drawing{}, false
+	}
+	if kind == nil {
+		kind = &Kind{}
+	}
+	d = drawing{name: strings.TrimSpace(f.Name), unit: f.Unit, numbers: f.Value}
+	nameKey := seriesName(f.Name)
+	field, isField := kind.FieldOf(f.Field)
+	switch {
+	case !isField:
+		if kind.NoChart {
+			return drawing{}, false
+		}
+	case field.Chart == nil:
+		return drawing{}, false
+	default:
+		if trimmed(f.Unit) == nil && len(field.Units) == 1 {
+			unit := field.Units[0]
+			d.unit = &unit
+		}
+		d.numbers = pairInWords.ReplaceAllString(strings.TrimSpace(f.Value), "$1/$2")
+		if field.Chart.NameFrom == "" {
+			d.name = field.Name[LanguageGerman]
+			nameKey = seriesName(d.name)
+			break
+		}
+		named, ok := onlyInRow(facts, field.Chart.NameFrom, f.Row)
+		if !ok {
+			return drawing{}, false
+		}
+		d.name, d.namedBy = strings.TrimSpace(named.Value), named.ID
+		// As it stands: the synonyms are names of lab values.
+		nameKey = ownName(d.name)
+	}
+	group, factor := unitGroupOf(d.unit)
+	d.key, d.factor = nameKey+"|"+group, factor
+	return d, true
+}
+
+// onlyInRow returns the fact with this field in the row, if there is exactly
+// one. Row 0 are the facts outside of every row.
+func onlyInRow(facts []Fact, field string, row int) (found Fact, ok bool) {
+	for _, f := range facts {
+		if f.Field != field || f.Row != row || strings.TrimSpace(f.Value) == "" {
+			continue
+		}
+		if ok {
+			return Fact{}, false
+		}
+		found, ok = f, true
+	}
+	return found, ok
+}
+
+// pairInWords: two numbers the way a person says them, "128 zu 82". It counts
+// only for a field and only in mmHg (ParsePair).
+var pairInWords = regexp.MustCompile(`^(\d+(?:[.,]\d+)?)\s+(?i:zu)\s+(\d+(?:[.,]\d+)?)$`)
 
 // confirmedFacts: the IDs of the facts whose current value was found in the
 // original or read the same by two models, without those the entry still asks
@@ -282,12 +371,14 @@ func normalizeName(s string) string {
 // value of a known synonym, otherwise "~" and the normalized name. The two
 // prefixes keep an unknown name from ever colliding with a known value.
 func seriesName(name string) string {
-	n := normalizeName(name)
-	if c, ok := synonymIndex[n]; ok {
+	if c, ok := synonymIndex[normalizeName(name)]; ok {
 		return "=" + c
 	}
-	return "~" + n
+	return ownName(name)
 }
+
+// ownName is the name part of the group key for a name that is no synonym.
+func ownName(name string) string { return "~" + normalizeName(name) }
 
 // ---------------------------------------------------------------------
 // Units
@@ -319,6 +410,8 @@ var unitFactors = map[string]struct {
 	// stands for itself.
 	// enzyme units per volume, base U/l
 	"U/l": {"enzyme", 1}, "mU/l": {"enzyme", 1e-3}, "U/ml": {"enzyme", 1e3}, "µU/ml": {"enzyme", 1e-3},
+	// mass, base g
+	"g": {"weight", 1}, "mg": {"weight", 1e-3}, "µg": {"weight", 1e-6},
 	// international units per volume, base IU/l
 	"IU/l": {"iu", 1}, "mIU/l": {"iu", 1e-3}, "IU/ml": {"iu", 1e3}, "µIU/ml": {"iu", 1e-3},
 }
@@ -331,13 +424,13 @@ func normalizeUnit(s string) string {
 	s = strings.ReplaceAll(s, "μ", "µ")
 	s = strings.ReplaceAll(s, "×", "x")
 	num, den, ok := strings.Cut(s, "/")
-	if !ok {
-		return s
-	}
 	for _, unit := range []string{"g", "mol", "U", "IU"} {
 		if num == "u"+unit {
 			num = "µ" + unit
 		}
+	}
+	if !ok {
+		return num
 	}
 	den = strings.ToLower(den)
 	if den == "ul" {

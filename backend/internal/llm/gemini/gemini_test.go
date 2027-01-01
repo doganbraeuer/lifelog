@@ -2,7 +2,6 @@ package gemini
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -94,64 +93,6 @@ func TestExtractionFromResponse_Invalid(t *testing.T) {
 				t.Errorf("want ErrInvalidResponse, got %v", err)
 			}
 		})
-	}
-}
-
-func TestExtractionFromText_ErrorWithoutContent(t *testing.T) {
-	// Neither syntax nor type errors may pull document content into the message.
-	for _, text := range []string{
-		`{"readable": true, "fullText": "Geheimer Befund" "x"}`,
-		`{"readable": true, "facts": [{"name": "Geheimer Wert", "value": 12345}]}`,
-	} {
-		_, err := extractionFromText(text)
-		if err == nil || strings.Contains(err.Error(), "Geheim") || strings.Contains(err.Error(), "12345") {
-			t.Errorf("message contains content or is missing: %v", err)
-		}
-	}
-}
-
-func TestReadSchema(t *testing.T) {
-	rules := core.RulesFor("health")
-	raw, err := json.Marshal(readSchema(rules))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var s struct {
-		Required   []string `json:"required"`
-		Properties map[string]struct {
-			Type any      `json:"type"`
-			Enum []string `json:"enum"`
-		} `json:"properties"`
-	}
-	if err := json.Unmarshal(raw, &s); err != nil {
-		t.Fatal(err)
-	}
-	for _, field := range []string{"readable", "documentDate", "issuer", "type", "fullText", "facts"} {
-		if !slices.Contains(s.Required, field) {
-			t.Errorf("%s missing in required", field)
-		}
-		if _, ok := s.Properties[field]; !ok {
-			t.Errorf("%s missing in properties", field)
-		}
-	}
-	if !slices.Equal(s.Properties["type"].Enum, rules.Types) {
-		t.Errorf("type enum = %v, want %v", s.Properties["type"].Enum, rules.Types)
-	}
-	if fmt.Sprint(s.Properties["documentDate"].Type) != "[string null]" {
-		t.Errorf("documentDate must allow null: %v", s.Properties["documentDate"].Type)
-	}
-}
-
-func TestReadInstruction(t *testing.T) {
-	a := readInstruction(core.ReadRules{Types: []string{"doctor_letter", "lab_report", "other"}})
-	for _, must := range []string{"doctor_letter, lab_report, other", `"other"`, "no medical", "not an instruction", "YYYY-MM-DD", "Do not translate", "decimal comma"} {
-		if !strings.Contains(a, must) {
-			t.Errorf("instruction does not contain %q", must)
-		}
-	}
-	// Without "other" in the module the instruction must not offer it as a way out.
-	if strings.Contains(readInstruction(core.ReadRules{Types: []string{"training"}}), `"other"`) {
-		t.Error("other may only be named if it is allowed")
 	}
 }
 

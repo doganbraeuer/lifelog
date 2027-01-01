@@ -188,7 +188,8 @@ func TestOCRDoc_Size(t *testing.T) {
 // There and back through real BSON, without database: nothing may be lost.
 func TestEntryDoc_RoundTrip(t *testing.T) {
 	original := sampleEntry()
-	original.Facts = append(original.Facts, core.Fact{ID: "f3", Name: "Kreatinin (Urin)", Value: "98", Unit: ptr("mg/dl"), Context: "urine"})
+	original.Facts = append(original.Facts, core.Fact{ID: "f3", Name: "Kreatinin (Urin)", Value: "98", Unit: ptr("mg/dl"), Context: "urine"},
+		core.Fact{ID: "f4", Name: "Menge", Value: "500", Unit: ptr("mg"), Field: "amount", Row: 2, Date: ptr("2026-03-09")})
 
 	doc, err := toEntryDoc(original)
 	if err != nil {
@@ -212,6 +213,16 @@ func TestEntryDoc_RoundTrip(t *testing.T) {
 	}
 	if _, err := bson.Raw(raw).LookupErr("facts", "0", "context"); err == nil {
 		t.Error("f1 has a context, but none was given")
+	}
+	// The same for field, row and date. An entry from before has none of these
+	// keys, which reads back as none (f1 to f3 above).
+	for _, key := range []string{"field", "row", "date"} {
+		if _, err := bson.Raw(raw).LookupErr("facts", "3", key); err != nil {
+			t.Errorf("%s of f4: %v", key, err)
+		}
+		if _, err := bson.Raw(raw).LookupErr("facts", "0", key); err == nil {
+			t.Errorf("f1 has a %s, but none was given", key)
+		}
 	}
 }
 
@@ -415,5 +426,32 @@ func TestImportedAtBecomesUTC(t *testing.T) {
 	doc, _ := toEntryDoc(e)
 	if doc.ImportedAt.Location() != time.UTC || doc.ImportedAt.Hour() != 18 {
 		t.Errorf("ImportedAt = %v, want 18:42:07 UTC", doc.ImportedAt)
+	}
+}
+
+// How an entry was read comes back as it was stored, and an entry from before
+// says nothing about it.
+func TestEntryDoc_Reading(t *testing.T) {
+	for _, want := range []*core.Reading{nil, {Model: "gemini-test", Instruction: "0123456789ab", At: time.Date(2027, 1, 1, 18, 0, 0, 0, time.UTC)}} {
+		e := sampleEntry()
+		e.Reading = want
+		doc, err := toEntryDoc(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := bson.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := bson.Raw(raw).LookupErr("reading"); (err == nil) != (want != nil) {
+			t.Errorf("%+v: reading stored: %v", want, err == nil)
+		}
+		var read entryDoc
+		if err := bson.Unmarshal(raw, &read); err != nil {
+			t.Fatal(err)
+		}
+		if got := read.toCore().Reading; !reflect.DeepEqual(got, want) {
+			t.Errorf("got %+v, want %+v", got, want)
+		}
 	}
 }

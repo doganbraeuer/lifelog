@@ -21,10 +21,16 @@ func TypeName(module, typ, lang string) string {
 	if k == nil {
 		return typ
 	}
-	if name := k.Name[lang]; name != "" {
-		return name
+	return NameIn(k.Name, lang)
+}
+
+// NameIn returns a name of the catalog in the language. A language without
+// names gets the English one.
+func NameIn(name map[string]string, lang string) string {
+	if n := name[lang]; n != "" {
+		return n
 	}
-	return k.Name[LanguageEnglish]
+	return name[LanguageEnglish]
 }
 
 // ErrUnknownModule: the value is not a known module.
@@ -52,12 +58,39 @@ func AllowedTypes(module string) []string {
 	return types
 }
 
+// ParseTypes reads the query parameter "type": one type, or several with commas
+// between them. Empty gives nil, no filter. ok is false if one of them is not in
+// the module or not switched on; unknown is this one, not the whole list.
+func ParseTypes(module, value string) (types []string, unknown string, ok bool) {
+	if value == "" {
+		return nil, "", true
+	}
+	types = strings.Split(value, ",")
+	for _, typ := range types {
+		if !TypeAllowed(module, typ) {
+			return nil, typ, false
+		}
+	}
+	return types, "", true
+}
+
+// OfTypes returns the entries that have one of the types. An entry that is not
+// read yet has none, so it is left out. Without types every entry stays.
+func OfTypes(entries []EntrySummary, types []string) []EntrySummary {
+	if len(types) == 0 {
+		return entries
+	}
+	return slices.DeleteFunc(entries, func(e EntrySummary) bool {
+		return StatusOrReady(e.Status) != EntryReady || !slices.Contains(types, e.Type)
+	})
+}
+
 // Context is one answer to the question what a value refers to: blood or
 // urine, per 100 g or per portion. Values with the same name and unit but
 // another context are not the same measurement.
 type Context struct {
 	ID    string            `json:"id"`
-	Name  map[string]string `json:"name"`  // per language, for choosing one; contextNone has none. Nothing uses it yet.
+	Name  map[string]string `json:"name"`  // per language, for choosing one; contextNone has none
 	Hint  string            `json:"hint"`  // explains the ID to the reading model, in English
 	Label string            `json:"label"` // stands behind the name ("Kreatinin (Urin)"), in every language the same; "" leaves the name as printed
 	Words []string          `json:"words"` // lower case; a name with one of these words says it already
@@ -124,6 +157,19 @@ type ReadRules struct {
 	Contexts []Context // empty: the module has none
 }
 
+// Contexts returns what a value of the module can refer to, for a person to
+// choose from: without the answer that there is none. Empty if the module has
+// no contexts.
+func Contexts(module string) []Context {
+	var contexts []Context
+	for _, c := range contextsOf(module) {
+		if c.ID != contextNone {
+			contexts = append(contexts, c.clone())
+		}
+	}
+	return contexts
+}
+
 // RulesFor returns the read rules of a module (a copy).
 func RulesFor(module string) ReadRules {
 	r := ReadRules{Types: AllowedTypes(module), Kinds: Kinds(module)}
@@ -150,11 +196,17 @@ func inContext(module, name, id, text string) (string, string) {
 	if c.Named && !c.inText(text) {
 		return name, ""
 	}
+	return c.labelled(name), id
+}
+
+// labelled returns the name with the label of the context behind it, unless a
+// word of the name says it already.
+func (c Context) labelled(name string) string {
 	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) })
 	if c.Label == "" || slices.ContainsFunc(words, func(w string) bool { return slices.Contains(c.Words, w) }) {
-		return name, id
+		return name
 	}
-	return name + " (" + c.Label + ")", id
+	return name + " (" + c.Label + ")"
 }
 
 // TypeAllowed checks whether typ exists in the module and is switched on.

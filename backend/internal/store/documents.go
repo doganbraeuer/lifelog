@@ -60,6 +60,11 @@ type entryDoc struct {
 	// ModelWaits: how often reading was put off because the model was
 	// unavailable (PostponeEntry; core.Entry.ModelWaits).
 	ModelWaits int `bson:"modelWaits,omitempty"`
+	// Rereading (core.Entry.Rereading): a ready entry is being read again. Its
+	// fields above are still the old reading; toCore gives the processing form.
+	Rereading bool `bson:"rereading,omitempty"`
+	// Reading (core.Entry.Reading) is missing in entries read before 2027-01-01.
+	Reading *readingDoc `bson:"reading,omitempty"`
 	// Revision (core.Entry.Revision): raised by every write of the values
 	// or the verification; the conditional writes filter by it
 	// (revisionIs). Missing in entries stored before 2026-12-17 and in new
@@ -68,7 +73,32 @@ type entryDoc struct {
 	Revision int `bson:"revision,omitempty"`
 }
 
-// entryErrorDoc is entry.error: why reading failed (only for failed).
+// readingDoc has exactly the fields of core.Reading.
+type readingDoc struct {
+	Model       string    `bson:"model"`
+	Instruction string    `bson:"instruction"`
+	At          time.Time `bson:"at"`
+}
+
+func toReadingDoc(r *core.Reading) *readingDoc {
+	if r == nil {
+		return nil
+	}
+	d := readingDoc(*r)
+	d.At = d.At.UTC()
+	return &d
+}
+
+func (d *readingDoc) toCore() *core.Reading {
+	if d == nil {
+		return nil
+	}
+	r := core.Reading(*d)
+	r.At = r.At.UTC()
+	return &r
+}
+
+// entryErrorDoc is entry.error: why reading failed (core.Entry.Error).
 type entryErrorDoc struct {
 	Code    string `bson:"code"`
 	Message string `bson:"message"`
@@ -123,6 +153,9 @@ type factDoc struct {
 	Flag      *string `bson:"flag,omitempty"`
 	Reference *string `bson:"reference,omitempty"`
 	Context   string  `bson:"context,omitempty"`
+	Field     string  `bson:"field,omitempty"`
+	Row       int     `bson:"row,omitempty"`
+	Date      *string `bson:"date,omitempty"`
 }
 
 type fileDoc struct {
@@ -154,6 +187,7 @@ type entrySummaryDoc struct {
 	Status             string         `bson:"status,omitempty"`
 	Error              *entryErrorDoc `bson:"error,omitempty"`
 	ReviewedAt         *time.Time     `bson:"reviewedAt,omitempty"`
+	Rereading          bool           `bson:"rereading,omitempty"`
 	// Verification holds only status, source, total, nameRowRule,
 	// crossCheck and the field and status of each field (summaryProjection).
 	Verification *verificationDoc `bson:"verification,omitempty"`
@@ -179,6 +213,7 @@ var summaryProjection = bson.D{
 	{Key: "status", Value: 1},
 	{Key: "error", Value: 1},
 	{Key: "reviewedAt", Value: 1},
+	{Key: "rereading", Value: 1},
 	{Key: "verification.status", Value: 1},
 	{Key: "verification.source", Value: 1},
 	{Key: "verification.total", Value: 1},
@@ -237,6 +272,7 @@ func toEntryDoc(e core.Entry) (entryDoc, error) {
 		Status:       string(status),
 		Error:        toEntryErrorDoc(e.Error),
 		ReviewedAt:   utcOrNil(e.ReviewedAt),
+		Reading:      toReadingDoc(e.Reading),
 		QueuedAt:     queuedAt,
 	}, nil
 }
@@ -250,7 +286,7 @@ func (d entryDoc) toCore() core.Entry {
 	for _, c := range d.Corrections {
 		corrections = append(corrections, core.Correction(c))
 	}
-	return core.Entry{
+	e := core.Entry{
 		ID:                 d.ID.Hex(),
 		UserID:             hexOrEmpty(d.UserID),
 		Module:             d.Module,
@@ -274,8 +310,14 @@ func (d entryDoc) toCore() core.Entry {
 		Error:        d.Error.toCore(),
 		ReviewedAt:   utcOrNil(d.ReviewedAt),
 		ModelWaits:   d.ModelWaits,
+		Reading:      d.Reading.toCore(),
+		Rereading:    d.Rereading,
 		Revision:     d.Revision,
 	}
+	if e.Rereading {
+		return e.ProcessingForm()
+	}
+	return e
 }
 
 // hexOrEmpty: "" for a missing owner instead of 24 zeros.
@@ -289,6 +331,9 @@ func hexOrEmpty(id bson.ObjectID) string {
 // toCore also computes NeedsReview, with the same function as the full
 // entry, from the projected file type and verification.
 func (d entrySummaryDoc) toCore() core.EntrySummary {
+	if d.Rereading { // the processing form, as entryDoc.toCore
+		d.Type, d.DocumentDate, d.DocumentDateSource, d.Issuer, d.ReviewedAt, d.Verification = nil, nil, "", nil, nil, nil
+	}
 	s := core.EntrySummary{
 		ID:                 d.ID.Hex(),
 		Module:             d.Module,

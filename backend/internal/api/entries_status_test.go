@@ -199,3 +199,35 @@ func TestUploadCodesAreTheEntryErrorCodes(t *testing.T) {
 		}
 	}
 }
+
+// type: only read entries of these types, also with status=all. An empty type
+// is no filter, like the other parameters.
+func TestList_Type(t *testing.T) {
+	set := timelineSet() // a and b are read, c, d and e are not
+	set[1].Type = "prescription"
+	for _, c := range []struct {
+		query string
+		want  []string
+	}{
+		{"?type=", []string{"a", "b"}},
+		{"?type=lab_report", []string{"a"}},
+		{"?type=prescription,lab_report", []string{"a", "b"}},
+		{"?type=other", nil},
+		{"?type=lab_report&status=all", []string{"a"}},
+		{"?type=prescription,lab_report&status=all&order=asc", []string{"b", "a"}},
+	} {
+		t.Run(c.query, func(t *testing.T) {
+			rec := list(t, &fakeStore{list: set}, c.query)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status %d: %s", rec.Code, rec.Body)
+			}
+			a := decodeList(t, rec.Body.Bytes())
+			if a.Count != len(c.want) || !slices.Equal(firstLetters(a.Entries), c.want) {
+				t.Errorf("entries %v, count %d; want %v", firstLetters(a.Entries), a.Count, c.want)
+			}
+		})
+	}
+	if body := list(t, &fakeStore{list: set}, "?type=other").Body.String(); !strings.Contains(body, `"entries":[]`) {
+		t.Errorf("no hit must be an empty list: %s", body)
+	}
+}

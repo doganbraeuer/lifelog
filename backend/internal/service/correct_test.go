@@ -423,3 +423,68 @@ func TestCorrect_WithoutUser(t *testing.T) {
 		t.Error("store called without a user")
 	}
 }
+
+// Adding, changing and removing facts through the service: the new values are
+// searched in the words stored at upload, a retry of the same request writes
+// nothing, and the log names fields only.
+func TestCorrect_AddAndRemoveFacts(t *testing.T) {
+	var log bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	s := correctionData()
+	words := ocrResult("Leukozyten 6,3 G/l\nFerritin 18,25 µg/l\nKreatinin 98,25 mg/dl")
+	s.ocr = &words
+	s.entry.File.MimeType = core.MimePDF
+	s.entry.Verification = core.Verify(*s.entry, words, time.Now())
+	c := newFixedCorrector(s)
+	status := func(e core.Entry) map[string]string {
+		out := map[string]string{}
+		for _, f := range e.Verification.Fields {
+			out[f.Field] = f.Status
+		}
+		return out
+	}
+	unit := func(u string) core.Nullable { return core.Nullable{Set: true, Value: &u} }
+
+	add := core.Change{Facts: []core.FactChange{
+		{Name: ptr("Ferritin"), Value: ptr("18,25"), Unit: unit("µg/l")},
+		{Name: ptr("Kreatinin"), Value: ptr("77,75"), Unit: unit("mg/dl")}, // not in the document
+	}}
+	e, err := c.Correct(context.Background(), testUser, idLab, add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := status(e); got["facts.f3"] != core.FieldCorrectedConfirmed || got["facts.f4"] != core.FieldCorrectedUnconfirmed {
+		t.Errorf("added values: %v", got)
+	}
+	if _, err := c.Correct(context.Background(), testUser, idLab, add); err != nil || len(s.saved) != 1 {
+		t.Errorf("the same request again: %v, stored %d times, want 1", err, len(s.saved))
+	}
+
+	// Right value and context now: found, and the label does not hide the name.
+	e, err = c.Correct(context.Background(), testUser, idLab, core.Change{Facts: []core.FactChange{
+		{ID: "f4", Value: ptr("98,25"), Context: unit("urine")}, {ID: "f3", Remove: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := status(e)
+	if _, there := got["facts.f3"]; there || got["facts.f4"] != core.FieldCorrectedConfirmed || e.Facts[1].Name != "Kreatinin (Urin)" {
+		t.Errorf("after the second request: %v, %+v", got, e.Facts)
+	}
+	if len(e.Corrections) != 1 || e.Verification.Corrected != 1 {
+		t.Errorf("corrections %+v, corrected %d", e.Corrections, e.Verification.Corrected)
+	}
+
+	for _, field := range []string{"facts.f3.value", "facts.f4.context", "facts.f3 "} {
+		if !strings.Contains(strings.ReplaceAll(log.String(), "]", " "), field) {
+			t.Errorf("log misses %q: %s", field, log.String())
+		}
+	}
+	for _, value := range []string{"Ferritin", "Kreatinin", "18,25", "77,75", "98,25", "urine"} {
+		if strings.Contains(log.String(), value) {
+			t.Errorf("value %q in the log: %s", value, log.String())
+		}
+	}
+}

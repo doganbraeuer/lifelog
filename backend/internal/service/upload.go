@@ -24,8 +24,8 @@ import (
 // store.Store. Every method takes the user: everything an upload stores
 // carries the owner, and the duplicate check only looks at the user's own
 // entries. GetEntry tells whether an entry was stored although SaveEntry
-// failed (saveEntry); GetEntry and RetryEntry are for reading a failed entry
-// again (Retry).
+// failed (saveEntry); GetEntry, RetryEntry and RereadEntry are for reading an
+// entry again (Retry).
 type UploadStore interface {
 	EntryByHash(ctx context.Context, userID, sha256 string) (id string, status core.EntryStatus, found bool, err error)
 	SaveFile(ctx context.Context, userID, id, fileName, mimeType string, data []byte) error
@@ -37,6 +37,7 @@ type UploadStore interface {
 	SaveEntry(ctx context.Context, userID string, e core.Entry) error
 	GetEntry(ctx context.Context, userID, id string) (e core.Entry, found bool, err error)
 	RetryEntry(ctx context.Context, userID, id string, now time.Time) (found bool, err error)
+	RereadEntry(ctx context.Context, userID, id string, revision int, now time.Time) (found bool, err error)
 }
 
 // Upload is an uploaded file.
@@ -690,6 +691,9 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	entry.Status = core.EntryReady // read completely
 	entry.ImportedAt = base.ImportedAt
 	entry.File = base.File
+	if extraction.Model != "" {
+		entry.Reading = &core.Reading{Model: extraction.Model, Instruction: extraction.Instruction, At: checkedAt}
+	}
 	if in.text {
 		// A text without a date (e.g. a voice note "Blutdruck 130 zu 85")
 		// gets the day of its import, marked as such; a file keeps null
@@ -813,6 +817,11 @@ func (u *Uploader) crossCheck(ctx context.Context, in input, e core.Entry, done 
 	// (core.Context.Named). The first model's: one text for both readings.
 	if strings.TrimSpace(out.extraction.FullText) == "" {
 		out.extraction.FullText = e.FullText
+	}
+	// The fields depend on the kind. If the second model sees another one, its
+	// values are still compared as those of the kind the entry has.
+	if core.TypeAllowed(in.module, out.extraction.Type) {
+		out.extraction.Type = e.Type
 	}
 	second, _, err := core.CheckExtraction(out.extraction, in.module)
 	if err != nil {

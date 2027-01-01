@@ -4,8 +4,8 @@
 //
 // It talks to the Messages API over plain HTTP (no SDK, no new
 // dependency) and uses the same prompt and schema as Gemini
-// (gemini.ReadInstruction, gemini.ReadSchema), so both models get exactly
-// the same task.
+// (reading.Instruction, reading.Schema), so both models get exactly the
+// same task.
 package claude
 
 import (
@@ -24,7 +24,7 @@ import (
 	"lifelog/backend/internal/config"
 	"lifelog/backend/internal/core"
 	"lifelog/backend/internal/llm"
-	"lifelog/backend/internal/llm/gemini"
+	"lifelog/backend/internal/llm/reading"
 )
 
 const (
@@ -141,7 +141,9 @@ func (c *Claude) read(ctx context.Context, data []byte, mimeType string, rules c
 	if err != nil {
 		return core.Extraction{}, err
 	}
-	return gemini.ExtractionFromText(text)
+	x, err := reading.Parse(text)
+	x.Model, x.Instruction = c.model, reading.Version(rules)
+	return x, err
 }
 
 // valuesOnlyNote: the instruction stays the same as Gemini's; only the
@@ -154,7 +156,7 @@ func (c *Claude) request(data []byte, mimeType string, rules core.ReadRules, ful
 		block = "document"
 	}
 	task := "Transcribe this document."
-	schema := gemini.ReadSchema(rules)
+	schema := reading.Schema(rules)
 	if !fullText {
 		task = valuesOnlyNote
 		delete(schema["properties"].(map[string]any), "fullText")
@@ -163,7 +165,7 @@ func (c *Claude) request(data []byte, mimeType string, rules core.ReadRules, ful
 	return map[string]any{
 		"model":      c.model,
 		"max_tokens": maxTokens,
-		"system":     gemini.ReadInstruction(rules),
+		"system":     reading.Instruction(rules),
 		"messages": []any{map[string]any{
 			"role": "user",
 			"content": []any{

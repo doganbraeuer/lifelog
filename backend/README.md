@@ -214,6 +214,12 @@ entry with `status: processing` and answers `202 Accepted` at once. Without
   `POST /entries/{id}/retry` puts it back into the queue. After
   `MODEL_UNAVAILABLE` the upload is given back to the daily limit (if one
   is set).
+- **Reading a ready entry again** (`POST /entries/{id}/retry`, docs/API.md
+  3.30): the entry goes through the same queue with the mark `rereading`. Its
+  old reading stays in the database, and everyone sees the `processing` form.
+  The new reading replaces entry, chunks and words in one transaction
+  (`store.ReplaceReading`). If it fails for good, the entry is `ready` again
+  as it was, and `error` says why (`store.RestoreEntry`).
 - **Lock:** taking an entry sets `lockedUntil` to now + 7 minutes, so a
   second backend on the same database never reads the same entry.
 - **Restart:** the entry being read when the backend stops stays
@@ -385,9 +391,11 @@ keyboard) and `find` (for the reading model: what to look for), and if needed
 is not drawn. The same field `id` means the same thing in every kind of a module,
 so its `name`, `type`, `find` and `units` are the same in all of them.
 
-So far only `id`, `name` and `on` of a kind have an effect. The other keys, and
-the names of the contexts below, are read and checked at the start, and nothing
-uses them yet.
+`GET /kinds` gives the app the kinds that are on, with their names, icons and
+fields, and the names of the contexts below. Every read value is checked against
+the fields of its kind (`core.CheckExtraction`). `chart` and `no_chart` say what
+is drawn (`core.BuildSeries`). `recognize`, `find` and `check` are read and checked
+at the start, and nothing uses them yet.
 
 `area.json` in the same folder holds what is the same for the whole module:
 
@@ -747,7 +755,9 @@ sips -s format png lab_report.pdf --out lab_report.png
 | `internal/config` | Read and check environment variables, mask secrets |
 | `internal/core` | Domain logic without I/O: modules and [kinds of entries](#kinds-of-entries) (`catalog/`), sorting, file type, chunks, checking the extraction, questions, corrections, verification against the original, audio type, loudness check and cleaning of transcripts |
 | `internal/llm` | Replaceable interface to the models (`Reader`, `Embedder`, `Answerer`) |
+| `internal/llm/reading` | What every reading model gets: the instruction and the schema of the answer, built from the [kinds of entries](#kinds-of-entries), and the parsing of the answer. Calls no model |
 | `internal/llm/gemini` | Implementation with Gemini, including retry and fallback model |
+| `internal/llm/claude` | The second reading model |
 | `internal/llm/fake` | Fake models for tests |
 | `internal/ocr` | Replaceable second reader: `Recognizer` (file), `Engine` (image), `PDF`; `Pipeline` uses the text layer where possible and OCR where needed |
 | `internal/ocr/poppler`, `internal/ocr/tesseract` | Implementations with the command line programs (stdin/stdout, no temporary files) |

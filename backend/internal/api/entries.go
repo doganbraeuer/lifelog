@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 
 	"lifelog/backend/internal/core"
 )
@@ -61,11 +62,19 @@ func listEntriesHandler(s EntryStore) http.HandlerFunc {
 			return
 		}
 
+		types, unknown, ok := core.ParseTypes(module, q.Get("type"))
+		if !ok {
+			writeInvalidParameter(w, "type", unknown,
+				"Unbekannter Typ. Erlaubt sind "+strings.Join(core.AllowedTypes(module), ", ")+".")
+			return
+		}
+
 		list, err := s.ListSummaries(r.Context(), user.ID, module, status)
 		if err != nil {
 			writeInternalError(w, r, err)
 			return
 		}
+		list = core.OfTypes(list, types)
 		// Entries that are not ready come first (core.SortEntries, rule 0).
 		core.SortEntries(list, sort, order)
 

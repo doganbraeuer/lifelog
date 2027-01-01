@@ -1,4 +1,4 @@
-package gemini
+package reading
 
 import (
 	"crypto/sha256"
@@ -27,13 +27,17 @@ const readPromptSHA256 = "e36f1794db4f427e1023b0ebadb180ffdd4ed3964ebd67e909f131
 
 func TestReadPrompt_Unchanged(t *testing.T) {
 	rules := core.RulesFor("health")
-	schema, err := json.Marshal(readSchema(rules))
+	schema, err := json.Marshal(Schema(rules))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sum := sha256.Sum256(append([]byte(readInstruction(rules)+"\n"), schema...))
+	sum := sha256.Sum256(append([]byte(Instruction(rules)+"\n"), schema...))
 	if got := hex.EncodeToString(sum[:]); got != readPromptSHA256 {
 		t.Errorf("the read prompt for files changed (SHA-256 %s).\n"+
 			"Run cmd/calibrate again before changing it, then update readPromptSHA256.", got)
+	}
+	// The same hash is stored with every entry.
+	if got := Version(rules); got != readPromptSHA256[:12] {
+		t.Errorf("Version %q, want the beginning of %s", got, readPromptSHA256)
 	}
 }

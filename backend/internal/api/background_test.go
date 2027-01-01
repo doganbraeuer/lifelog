@@ -98,10 +98,12 @@ type fakeRetrier struct {
 	entry  core.Entry
 	err    error
 	called bool
+	// discard is discardCorrections of the last call.
+	discard bool
 }
 
-func (f *fakeRetrier) Retry(_ context.Context, _, _ string) (core.Entry, error) {
-	f.called = true
+func (f *fakeRetrier) Retry(_ context.Context, _, _ string, discardCorrections bool) (core.Entry, error) {
+	f.called, f.discard = true, discardCorrections
 	return f.entry, f.err
 }
 
@@ -141,7 +143,6 @@ func TestRetry_Responses(t *testing.T) {
 	}{
 		{"not found", core.ErrEntryNotFound, 404, CodeEntryNotFound, ""},
 		{"processing", &core.EntryNotFailedError{Status: core.EntryProcessing}, 409, CodeEntryNotFailed, "processing"},
-		{"ready", &core.EntryNotFailedError{Status: core.EntryReady}, 409, CodeEntryNotFailed, "ready"},
 		{"limit", &core.LimitReachedError{Limit: core.LimitUploads}, 429, "LIMIT_REACHED", ""},
 		{"database", errors.New("connection lost"), 500, CodeInternalError, ""},
 	} {
@@ -162,6 +163,67 @@ func TestRetry_Responses(t *testing.T) {
 		http.StatusBadRequest, CodeInvalidID)
 	if f.called {
 		t.Error("the service was called for an invalid ID")
+	}
+}
+
+// The body of a retry (API.md 3.30): none, {} or discardCorrections.
+func TestRetry_Body(t *testing.T) {
+	path := "/api/v1/entries/" + testID + "/retry"
+	for body, discard := range map[string]bool{
+		"": false, "  \n": false, "{}": false, `{"discardCorrections": false}`: false,
+		`{"discardCorrections": true}`: true, ` { "discardCorrections" : true } `: true,
+	} {
+		f := &fakeRetrier{entry: processingEntry()}
+		rec := serveEntry(t, Dependencies{Retrier: f}, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+		if rec.Code != http.StatusAccepted || !f.called || f.discard != discard {
+			t.Errorf("body %q: status %d, called %v, discard %v; want 202 and %v", body, rec.Code, f.called, f.discard, discard)
+		}
+	}
+	for _, c := range []struct {
+		body, field string
+		reason      core.FieldReason
+	}{
+		{"[]", "", ""},
+		{"null", "", ""},
+		{"true", "", ""},
+		{"{", "", ""},
+		{`{"discardCorrections": true} {}`, "", ""},
+		{`{"discardCorrection": true}`, "discardCorrection", core.FieldReasonUnknownField},
+		{`{"discardCorrections": true, "force": true}`, "force", core.FieldReasonUnknownField},
+		{`{"discardCorrections": "true"}`, "discardCorrections", core.FieldReasonWrongType},
+		{`{"discardCorrections": 1}`, "discardCorrections", core.FieldReasonWrongType},
+		{`{"discardCorrections": null}`, "discardCorrections", core.FieldReasonWrongType},
+		{strings.Repeat(" ", maxReviewBody+1), "", ""},
+	} {
+		f := &fakeRetrier{}
+		a := checkError(t, serveEntry(t, Dependencies{Retrier: f}, httptest.NewRequest(http.MethodPost, path, strings.NewReader(c.body))),
+			http.StatusBadRequest, CodeInvalidRequest)
+		field, _ := a.Error.Details["field"].(string)
+		reason, _ := a.Error.Details["reason"].(string)
+		if f.called || field != c.field || reason != string(c.reason) || a.Error.Message == "" {
+			t.Errorf("body %.40q: called %v, error %+v; want field %q, reason %q", c.body, f.called, a.Error, c.field, c.reason)
+		}
+	}
+}
+
+// Corrections would be lost: 409 with their number, and the German question for
+// an app that does not know the code.
+func TestRetry_HasCorrections(t *testing.T) {
+	f := &fakeRetrier{err: &core.EntryHasCorrectionsError{Count: 3}}
+	a := checkError(t, serveEntry(t, Dependencies{Retrier: f}, httptest.NewRequest(http.MethodPost, "/api/v1/entries/"+testID+"/retry", nil)),
+		http.StatusConflict, CodeEntryHasCorrections)
+	if a.Error.Details["count"] != 3.0 || a.Error.Message != "Beim erneuten Lesen gehen deine Korrekturen verloren." {
+		t.Errorf("error = %+v", a.Error)
+	}
+}
+
+// A ready entry whose new reading failed shows its values and why.
+func TestGetEntry_ReadyWithError(t *testing.T) {
+	e := fullEntry()
+	e.Error = &core.EntryErrorModelUnavailable
+	got := entryToJSON(e)
+	if got.Status != "ready" || got.Error == nil || got.Error.Code != "MODEL_UNAVAILABLE" || len(got.Facts) != len(e.Facts) || got.Type == nil {
+		t.Errorf("entry = %+v", got)
 	}
 }
 

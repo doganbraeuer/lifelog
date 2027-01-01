@@ -100,7 +100,7 @@ Base path stays `/api/v1`.
 | – | `POST /entries/{id}/routine-suggestions/{suggestionId}/confirm`, `DELETE /entries/{id}/routine-suggestions/{suggestionId}` (proposed, stage 2) |
 | – | `POST /entries/{id}/retry`, `PUT /entries/{id}/review` (since 2026-12-03) |
 | – | `GET /series` (since 2026-12-10, see "Values over time") |
-| – | `GET /kinds` (proposed, 2026-12-26, see "Kinds and their fields") |
+| – | `GET /kinds` (since 2027-01-01, see "Kinds and their fields") |
 
 ### Upload (multipart form fields)
 
@@ -121,7 +121,7 @@ The stored file name for a text import stays `text.txt`.
 | `sortierung=dokumentdatum` / `importdatum` | `sort=documentDate` / `importedAt` |
 | `richtung=absteigend` / `aufsteigend` | `order=desc` / `asc` |
 | – | `status=ready` / `all` (since 2026-12-03) |
-| – | `type=<kind>,<kind>` (proposed, 2026-12-26) |
+| – | `type=<kind>,<kind>` (since 2027-01-01) |
 
 ### Entry JSON
 
@@ -145,7 +145,7 @@ The stored file name for a text import stays `text.txt`.
 | – | `routineSuggestions` (proposed, stage 2, 2026-11-23, see "Routines") |
 | – | `status`: `processing`, `ready`, `failed`; `error` (`code`, `message`); `needsReview`; `reviewedAt` (since 2026-12-03; full entry and short form) |
 | – | `fileName` in the short form (since 2026-12-03; same value as `file.fileName`) |
-| – | `facts[].field`, `row`, `date`, `context` (proposed, 2026-12-26, see "Kinds and their fields") |
+| – | `facts[].field`, `row`, `date`, `context` (since 2027-01-01, see "Kinds and their fields") |
 
 List response: `eintraege` → `entries`, `anzahl` → `count`.
 
@@ -159,7 +159,7 @@ List response: `eintraege` → `entries`, `anzahl` → `count`.
 | `infos.<id>.wert` | `facts.<id>.value` |
 | `infos.<id>.einheit` | `facts.<id>.unit` |
 | `infos.<id>.name` | `facts.<id>.name` |
-| – | `facts.<id>.context`, `facts.<id>.date`, `facts.<id>.remove`; of a value being added `facts.field`, `facts.name`, `facts.value`, `facts.row`, `facts.date`, `facts.context` (proposed, 2026-12-26) |
+| – | `facts.<id>.context`, `facts.<id>.date`, `facts.<id>.remove`; of a value being added `facts.field`, `facts.name`, `facts.value`, `facts.row`, `facts.date`, `facts.context` (since 2027-01-01) |
 | `volltext` | `fullText` |
 
 The PATCH body uses the same keys as the entry JSON (`type`,
@@ -256,6 +256,7 @@ docs/API.md, section 1 "Language of a request".
 | 409 | – | `ROUTINE_LIMIT_REACHED` (since 2026-11-23) |
 | 409 | – | `ENTRY_NOT_READY` (since 2026-12-03) |
 | 409 | – | `ENTRY_NOT_FAILED` (since 2026-12-03) |
+| 409 | – | `ENTRY_HAS_CORRECTIONS` (since 2027-01-01; `details.count`) |
 | 409 | – | `ENTRY_HAS_CORRECTIONS` (proposed, 2026-12-26) |
 | 503 | – | `UPLOAD_TIMEOUT` (since 2026-12-17) |
 
@@ -301,9 +302,10 @@ Display names come from the app's ARB files; German and English are in
 
 ### Kinds and their fields (proposed, 2026-12-26)
 
-docs/API.md, section 2 "Kinds, rows and own dates" and 3.33. Not built. The
-app would get these names from `GET /kinds`, not from its ARB files. The
-answer has only the kinds that are switched on.
+docs/API.md, section 2 "Kinds, rows and own dates" and 3.33. Built
+since 2027-01-01: `GET /kinds`, the filter, the keys of a fact, the charts, adding and
+removing a value; the rest is proposed. The app gets these names from `GET /kinds`, not from its ARB files.
+The answer has only the kinds that are switched on.
 
 | German | English | Code | Note |
 |---|---|---|---|
@@ -323,7 +325,7 @@ answer has only the kinds that are switched on.
 | eingeschaltet | switched on | – | the server offers the kind to the model and the app |
 | Wert ergänzen | add a value | item of `facts` without `id` | `corrections[].recognized` is `null` |
 | ergänzten Wert entfernen | remove an added value | `"remove": true` in an item of `facts` | a recognized value cannot be removed |
-| erneut lesen (ein gelesener Eintrag) | read again | `POST /entries/{id}/retry` for a `ready` entry; `discardCorrections` | discards corrections only after the user agreed |
+| erneut lesen (ein gelesener Eintrag) | read again | `POST /entries/{id}/retry` for a `ready` entry; `discardCorrections` | discards corrections only after the user agreed; built since 2027-01-01 |
 
 | Kind | Code | Icon |
 |---|---|---|
@@ -619,9 +621,11 @@ Tight places: tab labels about 10 characters, the large button
 | – | `routines`: index `user_module` on `(userId, module)`; unique index `user_module_name_unique` on `(userId, module, nameKey)` (`nameKey`: the name in lower case, for the uniqueness check) (since 2026-11-23) |
 | – | `routineLogs`: unique index `routine_due_unique` on `(userId, routineId, dueLocal)`, partial `{dueLocal: {$type: "string"}}` (only logs with an occurrence; a log without one has no `dueLocal` at all; `dueLocal`: local date and time of the occurrence in the log's `timeZone`, e.g. `2026-11-23T08:00`); index `user_routine_taken` on `(userId, routineId, takenAt)` (since 2026-11-23); index `user_entry` on `(userId, entryId)` (deleting an entry; proposed, comes with stage 2) |
 | – | field `timeZone` on `users` (since 2026-11-23; missing = `Europe/Vienna`) |
-| – | fields `status`, `error`, `reviewedAt` on `entries` (since 2026-12-03; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 7 minutes, so no second backend reads it); index `status_queued` on `(status, queuedAt)` for the worker |
+| – | fields `status`, `error`, `reviewedAt` on `entries` (since 2026-12-03; missing `status` = `ready`); internal only: `attempts` (how often the worker started the entry), `queuedAt` (place in the queue), `lockedUntil` (the entry being read is reserved until then, 7 minutes, so no second backend reads it), `rereading` (a `ready` entry is being read again, since 2027-01-01: the values in the document are still the old ones, the API shows the `processing` form); index `status_queued` on `(status, queuedAt)` for the worker |
 | – | field `revision` on `entries` (internal only, since 2026-12-17; `core.Entry.Revision`): raised by every write of the values or the verification (`SaveCorrection`, `SaveCheck`, `CompleteEntry`); a correction and `cmd/ocrcheck -write` store only if the entry still has the revision they read; missing = 0, no migration (API.md 4, concurrent corrections) |
-| – | field `facts.context` on `entries` (internal only, since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other` (only if the document names such a material, `core.Context.Named`), `none`; missing = no answer, also in every entry from before; no migration. The API shows only the label behind the `name` (API.md 2, `facts`) |
+| – | field `facts.context` on `entries` (since 2026-12-26; `core.Fact.Context`): what the value refers to, an ID from the list of the module (`core.Context`, `core.RulesFor`); for `health` `blood`, `urine`, `other` (only if the document names such a material, `core.Context.Named`), `none`; missing = no answer, also in every entry from before; no migration. The API returns it since 2027-01-01, `none` like no answer (`core.Fact.SaidContext`) |
+| – | fields `facts.field`, `facts.row`, `facts.date` on `entries` (since 2027-01-01; `core.Fact`): the same as in the API; missing = none, also in every entry from before; no migration |
+| – | field `reading` on `entries` (internal only, since 2027-01-01; `core.Reading`): how the entry was read: `model` (the one that answered, also a stand-in), `instruction` (the first 12 characters of the hash of instruction and schema, `reading.Version`, `reading.TextVersion`), `at`; missing = read before |
 
 ## Environment variables
 
@@ -714,7 +718,7 @@ Until 2026-11-11 outside the repository in `lifelog-demo` and
 | Lese-, Text-, Antwort-Anweisung | read, text, answer instruction (prompt) |
 | `lesbar` (schema field) | `readable` |
 | heutiges Datum im Text-Prompt (since 2026-11-23) | today in the text instruction | `textInstruction(rules, now)`; `Reader.ReadText(…, now)` |
-| Schutz des kalibrierten Datei-Prompts | read prompt guard | `readPromptSHA256`, `TestReadPrompt_Unchanged` (`internal/llm/gemini/prompt_guard_test.go`) |
+| Schutz des kalibrierten Datei-Prompts | read prompt guard | `readPromptSHA256`, `TestReadPrompt_Unchanged` (`internal/llm/reading/prompt_guard_test.go`) |
 
 ## Verification (OCR)
 
@@ -1134,7 +1138,7 @@ code.
 | welche Einträge die Zeitleiste zeigt | list status | query `status=ready` / `all`; Go `core.ListStatus` (`ListReady`, `ListAll`), `core.ParseListStatus` | |
 | Eintrag noch nicht gelesen bzw. nicht fehlgeschlagen (409) | entry not ready / not failed | Go `core.EntryNotReadyError`, `core.EntryNotFailedError` (field `Status` → `details.status`) | |
 | Wert nur in der Zeile seines Namens gesucht (Prüfregel, Plan-Punkt F) | name row rule | Go `core.Verification.NameRowRule`; BSON `verification.nameRowRule` (omitempty, missing = `false`; not in the API response) | |
-| Warteschlange, Verarbeitung im Backend | queue, worker | `service.UploadWorker` (`NewUploadWorker`, `Run`), `service.MaxAttempts` (3), `service.WorkerPoll` (30 s); store `ClaimNextEntry` (the only store function across users), `CompleteEntry`, `FailEntry` (`store/queue.go`); BSON `queuedAt`, `attempts`, `lockedUntil` | |
+| Warteschlange, Verarbeitung im Backend | queue, worker | `service.UploadWorker` (`NewUploadWorker`, `Run`), `service.MaxAttempts` (3), `service.WorkerPoll` (30 s); store `ClaimNextEntry` (the only store function across users), `CompleteEntry`, `FailEntry`, for an entry that is read again `RereadEntry`, `ReplaceReading`, `RestoreEntry` (`store/queue.go`); BSON `queuedAt`, `attempts`, `lockedUntil` | |
 | erneut verarbeiten | retry | `POST /entries/{id}/retry`; Go `Uploader.Retry`, store `RetryEntry`, api `Retrier` | „Erneut versuchen“ |
 | Eintrag noch nicht gelesen / nicht fehlgeschlagen (Fehlercodes) | entry not ready / not failed | `409 ENTRY_NOT_READY`, `409 ENTRY_NOT_FAILED`; Go `api.CodeEntryNotReady`, `api.CodeEntryNotFailed` | „Dieser Eintrag wird noch verarbeitet.“, „Dieser Eintrag konnte nicht verarbeitet werden.“, „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
 | Prüfung nötig | needs review | `needsReview`; Go `core.NeedsReview` (computed on every read; `core.EntrySummary.NeedsReview` for the short form); Dart `needsReview`, `needsOpenReview` | „Bitte prüfen“ |

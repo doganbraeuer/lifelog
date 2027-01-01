@@ -1,6 +1,6 @@
 # Lifelog REST API (prototype)
 
-Status: 2026-12-30 · Version `v1`
+Status: 2027-01-01 · Version `v1`
 (Changes: see [section 5](#5-changes))
 
 This document defines the interface between the Flutter app (`app/`) and the
@@ -14,8 +14,8 @@ suggestions on entries
 ([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29). The
 proposal of 2026-12-26 are the kinds of entries and their fields
 ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26) and its
-[check](#values-with-a-field-proposal-2026-12-26), 3.2, 3.5, 3.30, 3.32,
-[3.33](#333-kinds-and-their-fields-proposal-2026-12-26)).
+[check](#values-with-a-field-proposal-2026-12-26), 3.30); what of it
+is built says the note in section 2.
 
 The larger parts that came after the first version:
 
@@ -198,8 +198,7 @@ What the language controls:
 - the language of the answer to a question and of the fixed sentence for
   "nothing found" ([3.6](#36-ask-a-question)),
 - the language hint for the transcription ([3.9](#39-transcribe-a-recording)),
-- (proposal, 2026-12-26) the names in
-  [3.33](#333-kinds-and-their-fields-proposal-2026-12-26).
+- the names in [3.33](#333-kinds-and-their-fields) (since 2027-01-01).
 
 What it does not control: `message` in errors (see
 [error format](#error-format)), the codes (error codes, reason codes,
@@ -267,7 +266,7 @@ language:
 | 400 | `INVALID_PARAMETER` | Unknown value for a query parameter |
 | 400 | `INVALID_ID` | ID is not a valid ObjectId |
 | 400 | `FILE_MISSING` | Upload without `file` and without `text`, or the content is empty; transcription without `audio` |
-| 400 | `FIELD_NOT_CORRECTABLE` | Correction of a field that is not (yet) correctable, e.g. `fullText`; (proposal, 2026-12-26) removing a recognized value ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)) |
+| 400 | `FIELD_NOT_CORRECTABLE` | Correction of a field that is not (yet) correctable, e.g. `fullText`; since 2027-01-01 also removing a recognized value ([3.5](#kinds-own-dates-and-added-values)) |
 | 400 | `QUESTION_MISSING` | Question missing or only whitespace |
 | 400 | `QUESTION_TOO_LONG` | Question longer than 500 characters |
 | 400 | `WRONG_PASSWORD` | Password change: `currentPassword` is wrong (since 2026-11-18), or the password was replaced while the change was running (since 2026-12-22, see [3.14](#314-change-the-password)). `message`: „Das bisherige Passwort stimmt nicht.“ |
@@ -287,8 +286,8 @@ language:
 | 409 | `ROUTINE_NAME_TAKEN` | (since 2026-11-23) The user already has a routine with this name in the module; `details.routineId`. `message`: „Eine Routine mit diesem Namen gibt es schon.“ |
 | 409 | `ROUTINE_LIMIT_REACHED` | (since 2026-11-23) Too many routines, pauses or logs (3.16); `details.limit` (`routines`, `pauses`, `logs`) and `details.max`. `message` e.g.: „Du hast schon 50 Routinen. Lösche eine, bevor du eine neue anlegst.“ |
 | 409 | `ENTRY_NOT_READY` | (since 2026-12-03) The entry is still being read or reading it failed, so it cannot be corrected or marked as reviewed; `details.status` (`processing` or `failed`). `message`: „Dieser Eintrag wird noch verarbeitet.“ or „Dieser Eintrag konnte nicht verarbeitet werden.“ |
-| 409 | `ENTRY_NOT_FAILED` | (since 2026-12-03) Retry of an entry whose reading did not fail; `details.status` (`processing` or `ready`; proposal, 2026-12-26: only `processing`, see [3.30](#reading-a-ready-entry-again-proposal-2026-12-26)). `message`: „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
-| 409 | `ENTRY_HAS_CORRECTIONS` | (proposal, 2026-12-26) Reading a `ready` entry again would lose its corrections and added values ([3.30](#reading-a-ready-entry-again-proposal-2026-12-26)); `details.count` says how many. `message`: „Beim erneuten Lesen gehen deine Korrekturen verloren.“ An app from before does not know the code: in German it shows this `message`, in another language its general text with the code. |
+| 409 | `ENTRY_NOT_FAILED` | (since 2026-12-03) Retry of an entry whose reading did not fail; `details.status`: since 2027-01-01 only `processing`, before also `ready` ([3.30](#reading-a-ready-entry-again)). `message`: „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
+| 409 | `ENTRY_HAS_CORRECTIONS` | (since 2027-01-01) Reading a `ready` entry again would lose its corrections and added values ([3.30](#reading-a-ready-entry-again)); `details.count` says how many. `message`: „Beim erneuten Lesen gehen deine Korrekturen verloren.“ An app from before does not know the code: in German it shows this `message`, in another language its general text with the code. |
 | 413 | `FILE_TOO_LARGE` | File or recording larger than 10 MB, or text longer than 100,000 characters |
 | 413 | `AUDIO_TOO_LONG` | Recording longer than 5 minutes (since 2026-11-12) |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Upload: not JPEG, PNG, HEIC, WebP or PDF. Transcription: not one of the audio formats in 3.9 |
@@ -325,15 +324,15 @@ an exact text in its own language instead of the German `message`.
 | `reason` | Meaning | `min` / `max` |
 |---|---|---|
 | `required` | Missing, `null`, or empty after trimming | – |
-| `wrong_type` | Wrong JSON type, e.g. a number instead of a string, not a list, not an object, not a whole number; (proposal, 2026-12-26) anything but `true` for `remove`, also `false` | – |
+| `wrong_type` | Wrong JSON type, e.g. a number instead of a string, not a list, not an object, not a whole number; anything but `true` for `remove`, also `false` | – |
 | `too_short` | Text shorter than allowed | `min` |
 | `too_long` | Text longer than allowed | `max` |
 | `too_many` | A list or form field more often than allowed | `max` |
 | `out_of_range` | Number or date outside the limits | `min`, `max` where there are any |
 | `invalid_format` | A string in the wrong format (date, time, point in time, UTF-8), also a day that does not exist | – |
-| `unknown_value` | None of the allowed values (module, type, frequency, weekday, status, source, mode, time zone, occurrence of the routine; (proposal, 2026-12-26) field and context of a value) | – |
+| `unknown_value` | None of the allowed values (module, type, frequency, weekday, status, source, mode, time zone, occurrence of the routine, field and context of a value) | – |
 | `unknown_field` | The field does not exist | – |
-| `not_allowed` | The field exists, but not here: read-only, a field of another frequency, an amount for `skipped`; (proposal, 2026-12-26) keys of a fact that do not go together, e.g. `field` and `name` | – |
+| `not_allowed` | The field exists, but not here: read-only, a field of another frequency, an amount for `skipped`, keys of a fact that do not go together, e.g. `field` and `name` | – |
 | `duplicate` | A value appears twice in a list | – |
 | `before_start` | The range would end before it begins; `details.field` names the field sent (also `startDate` after the stored `endDate`, and `until` of a pause before today) | – |
 | `requires_amount` | A unit without an amount | – |
@@ -344,7 +343,7 @@ an exact text in its own language instead of the German `message`.
 Rule of thumb: a wrong JSON type is always `wrong_type`, a string in the
 wrong format always `invalid_format`. The assignment per endpoint is in
 the error tables of 3.1, 3.5, 3.6, 3.9, 3.13, 3.14, 3.15, 3.18, 3.20,
-3.21 and 3.26 (3.28 as 3.26; proposal, 2026-12-26: also 3.30).
+3.21, 3.26 and 3.30 (3.28 as 3.26).
 
 ### Important rules
 
@@ -445,7 +444,7 @@ return an entry:
 | `verification` | Object | Check of the recognized values by a second reader (PDF text layer or OCR), see [verification](#verification). Always present. |
 | `routineSuggestions` | List | (proposal, stage 2, 2026-11-23) Intakes or activities of the user's routines that the model found in the document, not yet confirmed, see [routine suggestions](#routine-suggestions-proposal-stage-2). Always present, `[]` if there are none. |
 | `status` | String | (since 2026-12-03) `processing`, `ready` or `failed`, see [processing status and review](#processing-status-and-review). Not the `status` of `verification`. |
-| `error` | Object or `null` | (since 2026-12-03) Why reading failed; only for `failed` (proposal, 2026-12-26: also for a `ready` entry whose [new reading](#reading-a-ready-entry-again-proposal-2026-12-26) failed). |
+| `error` | Object or `null` | (since 2026-12-03) Why reading failed; for `failed`, since 2027-01-01 also for a `ready` entry whose [new reading](#reading-a-ready-entry-again) failed. |
 | `needsReview` | Boolean | (since 2026-12-03) `true` if the user should check the recognized values against the original. Computed by the backend. |
 | `reviewReasons` | List | Since 2026-12-22. Why the entry needs a review: items `{ "reason", "field" }`, see [processing status and review](#processing-status-and-review). Always present, `[]` if `needsReview` is `false`. Not in the short form. |
 | `reviewedAt` | String or `null` | (since 2026-12-03) When the user marked the entry as checked (RFC 3339, UTC). |
@@ -455,15 +454,15 @@ return an entry:
 | Field | Type | Note |
 |---|---|---|
 | `id` | String | Stable ID within the entry (`f1`, `f2`, …). Assigned by the backend on upload, without gaps even if it drops incomplete facts (see 3.1). Facts are corrected via this ID. |
-| `name` | String | Label, e.g. `"Hämoglobin"`. Since 2026-12-26 it also says what the value refers to if that is not blood: `"Kreatinin (Urin)"`, `"Kreatinin (anderes Material)"`. The vision LLM takes this from the document (title, heading, column or row), and the backend puts the label behind the name, always in German. `"(anderes Material)"` only if the document names such a material, e.g. stool, saliva or a swab. No label: a blood value, a document that does not say it, and a name that says it itself (`"Kreatinin im Harn"`). (Proposal, 2026-12-26: a value of a field for which the document prints no name has the German name of the field, `"Menge"`, see [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26), rule 4.) |
+| `name` | String | Label, e.g. `"Hämoglobin"`. Since 2026-12-26 it also says what the value refers to if that is not blood: `"Kreatinin (Urin)"`, `"Kreatinin (anderes Material)"`. The vision LLM takes this from the document (title, heading, column or row), and the backend puts the label behind the name, always in German. `"(anderes Material)"` only if the document names such a material, e.g. stool, saliva or a swab. No label: a blood value, a document that does not say it, and a name that says it itself (`"Kreatinin im Harn"`). Since 2027-01-01 a value of a field for which the document prints no name has the German name of the field, `"Menge"`, see [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26), rule 4. |
 | `value` | String | Always a string, exactly as on the document (`"14,2"`, `"<0,5"`, `"positiv"`). Nothing is lost by converting to numbers. Since 2026-12-25 it can be `""`: the model named the fact but read no value for it. The app then shows „nicht erkannt“; the user can enter the value ([3.5](#35-correct-recognized-values)). |
 | `unit` | String, optional | Missing if the document names no unit |
 | `flag` | String, optional | The lab's own mark next to the value for "outside the reference range", exactly as printed (`"H"`, `"L"`, `"+"`, `"*"`, `"↑"`; at most 3 characters). Missing if none is printed. Never computed by the backend or the model (no assessment of values). Since 2026-12-03 (plan of 30.11., point H). The app shows it in the values over time ([3.32](#332-values-over-time)): „Vom Labor markiert: H“. Still open: showing it in the entry, as „vom Labor als außerhalb des Referenzbereichs markiert“ with the fixed sentence „Besprich markierte Werte mit deiner Ärztin oder deinem Arzt.“ |
 | `reference` | String, optional | Reference range as printed (`"12,0 - 16,0"`, `"< 35"`). Missing if none is printed. |
-| `field` | String, optional | (proposal, 2026-12-26) ID of a field of the entry's kind, e.g. `amount`, see [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26). Missing: the value belongs to no field. It is kept and shown as today. |
-| `row` | Number, optional | (proposal, 2026-12-26) From 1. Values with the same `row` belong together, e.g. one infusion of a card or one medicine of a plan. Missing if the document has only one. |
-| `date` | String, optional | (proposal, 2026-12-26) `YYYY-MM-DD`, only if the document gives this value a date of its own. Missing: `documentDate` counts. |
-| `context` | String, optional | (proposal, 2026-12-26) What a laboratory value refers to: `blood`, `urine` or `other`. Missing: the document does not say, or it is no laboratory value. The backend stores the answer since 2026-12-26, but does not return it yet. |
+| `field` | String, optional | Since 2027-01-01. ID of a field of the entry's kind, e.g. `amount`, see [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26). Missing: the value belongs to no field. It is kept and shown as today. |
+| `row` | Number, optional | Since 2027-01-01. From 1. Values with the same `row` belong together, e.g. one infusion of a card or one medicine of a plan. Missing if the document has only one. |
+| `date` | String, optional | Since 2027-01-01. `YYYY-MM-DD`, only if the document gives this value a date of its own. Missing: `documentDate` counts. |
+| `context` | String, optional | Since 2027-01-01, for values read since 2026-12-26. What a laboratory value refers to: `blood`, `urine` or `other`. Missing: the document does not say, or it is no laboratory value. |
 
 **`file`**
 
@@ -482,8 +481,8 @@ The file itself is not part of the JSON. The app loads it via
 
 | Field | Type | Note |
 |---|---|---|
-| `field` | String | Path of the corrected field: `type`, `documentDate`, `issuer`, `facts.<id>.value` or `facts.<id>.unit` (proposal, 2026-12-26: also `facts.<id>.context` and `facts.<id>.date`) |
-| `recognized` | String or `null` | Value originally recognized by the vision LLM. (Proposal, 2026-12-26: `null` at `facts.<id>.value` says that a person added the value, [3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26). A value the model did not read is `""`, not `null`.) |
+| `field` | String | Path of the corrected field: `type`, `documentDate`, `issuer`, `facts.<id>.value` or `facts.<id>.unit`, since 2027-01-01 also `facts.<id>.context` and `facts.<id>.date` |
+| `recognized` | String or `null` | Value originally recognized by the vision LLM. Since 2027-01-01 `null` at `facts.<id>.value` says that a person added the value, [3.5](#kinds-own-dates-and-added-values). A value the model did not read is `""`, not `null`. |
 | `corrected` | String or `null` | Current, corrected value |
 | `correctedAt` | String | Time of the last correction of this field |
 
@@ -1113,12 +1112,22 @@ or a quote.
 
 ### Kinds, rows and own dates (proposal, 2026-12-26)
 
-> **Proposal of 2026-12-26 (Dylan), extended on 2026-12-30. Nothing of it is
-> implemented.** With the merge of pull request #103 it is agreed between
-> Dylan and Dogan, with the answers in
+> **Proposal of 2026-12-26 (Dylan), extended on 2026-12-30, built in parts.**
+> With the merge of pull request #103 it is agreed between Dylan and Dogan,
+> with the answers in
 > [section 4](#answers-on-kinds-and-fields-proposed-on-2026-12-30-agreed-with-the-merge).
 > The marks "(proposal, 2026-12-26)" stay: the pull request that builds a
 > part takes its mark away.
+>
+> Built since 2027-01-01: the backend checks, stores and returns `field`,
+> `row`, `date` and `context` of a value, `GET /kinds`
+> ([3.33](#333-kinds-and-their-fields)), the filter by `type`
+> ([3.2](#32-list-entries-for-the-timeline)), the values over time
+> ([3.32](#fields-and-own-dates)), correcting, adding and removing a value
+> ([3.5](#kinds-own-dates-and-added-values)) and reading a `ready` entry again
+> ([3.30](#reading-a-ready-entry-again)). Not yet: the models are not asked
+> for a field, a row or a date, so no entry has one, and the six new kinds are
+> switched off.
 
 `type` becomes the **kind** of an entry. It says which details to look for:
 its **fields**. The vision LLM (for a text import the language model)
@@ -1138,12 +1147,12 @@ chooses exactly one kind, and the user can correct it.
 | `other` | Sonstiges / Other | none |
 
 The names, units and types of the fields are in
-[3.33](#333-kinds-and-their-fields-proposal-2026-12-26). The same ID means
+[3.33](#333-kinds-and-their-fields). The same ID means
 the same thing in every kind.
 
 **The kinds come one by one.** The server offers a kind only when it is
 switched on; the four types of today are on from the start.
-[`GET /kinds`](#333-kinds-and-their-fields-proposal-2026-12-26) lists only
+[`GET /kinds`](#333-kinds-and-their-fields) lists only
 the kinds that are on, the model chooses only among them, and `type` takes
 only them: any other one is `unknown_value` in [3.5](#35-correct-recognized-values)
 and `INVALID_PARAMETER` in [3.2](#32-list-entries-for-the-timeline). An entry
@@ -1188,7 +1197,7 @@ Rules:
    no name for a value of a field, and for a value that a person added to a
    field, `name` is the German name of the field, whatever the language of
    the request. For a value with a `field` the app shows the name from
-   [3.33](#333-kinds-and-their-fields-proposal-2026-12-26), otherwise `name`.
+   [3.33](#333-kinds-and-their-fields), otherwise `name`.
 5. A field of the type `date` keeps the words of the document in `value`
    („in drei Monaten“, „10/2036“, „19.11.2026“). Nothing is computed from
    them.
@@ -1205,7 +1214,7 @@ How a value of a field is checked against the original:
 Upload, review, questions and routines do not change. An entry from before
 has no `field`, `row` or `date` and stays as it is; nothing is migrated. The
 user can have it
-[read again](#reading-a-ready-entry-again-proposal-2026-12-26). An app from
+[read again](#reading-a-ready-entry-again). An app from
 before shows an unknown kind as its code with the neutral icon,
 and of a fact only `name`, `value` and `unit`. So it shows the rows of a
 card without their dates.
@@ -1233,7 +1242,7 @@ Every entry gets four fields, in the full entry and in the short form:
 | Field | Type | Note |
 |---|---|---|
 | `status` | String | `processing`: accepted, being read in the background ([3.1](#in-the-background)). `ready`: read and stored, like every entry so far. `failed`: reading failed, see `error`; the original file is kept. Entries stored before, and every synchronous upload, have `ready`. |
-| `error` | Object or `null` | Only for `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload (the app shows its own text per `code`, see [error format](#error-format)). `null` otherwise. (Proposal, 2026-12-26: also for a `ready` entry whose [new reading](#reading-a-ready-entry-again-proposal-2026-12-26) failed.) |
+| `error` | Object or `null` | For `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload (the app shows its own text per `code`, see [error format](#error-format)). Since 2027-01-01 also for a `ready` entry whose [new reading](#reading-a-ready-entry-again) failed. `null` otherwise. |
 | `needsReview` | Boolean | `true` if the user should check the recognized values against the original, see below. Always `false` for `processing` and `failed`. The full entry also says why: `reviewReasons`, see below. |
 | `reviewedAt` | String or `null` | When the user marked the entry as checked ([3.31](#331-mark-an-entry-as-reviewed)), RFC 3339, UTC. `null` until then. |
 
@@ -1322,8 +1331,10 @@ missing on the server; since 2026-12-16): the entry stays `unchecked`, so a
 second reading would change nothing. A date or issuer counts as read the
 same if both models read it and it is equal (the issuer normalized as for
 the check). A fact counts if the second model read a fact of the same name
-(paired as for the check) with the same value, unit and lab mark (H/L),
-compared strictly:
+(paired as for the check) with the same value, unit and lab mark (H/L). A
+fact with a `field` or a `date` of its own is paired by field, date and row
+first (since 2027-01-01), and another date or row is another reading. Values
+are compared strictly:
 only Unicode NFKC, whitespace at the edges, runs of whitespace inside (one
 space), a decimal comma between two digits (`14,2` = `14.2`) and, in a
 value, spaces after a comparison sign (`< 0,5` = `<0,5`, since 2026-12-26)
@@ -1474,10 +1485,10 @@ Since 2026-12-03 the short form also carries `status`,
 | `DELETE` | `/api/v1/routines/{id}/logs/{logId}` | (since 2026-11-23) Delete a log |
 | `POST` | `/api/v1/entries/{id}/routine-suggestions/{suggestionId}/confirm` | (proposal, stage 2) Confirm a routine suggestion; creates a log |
 | `DELETE` | `/api/v1/entries/{id}/routine-suggestions/{suggestionId}` | (proposal, stage 2) Reject a routine suggestion |
-| `POST` | `/api/v1/entries/{id}/retry` | (since 2026-12-03) Read a failed entry again; (proposal, 2026-12-26) also a ready one |
+| `POST` | `/api/v1/entries/{id}/retry` | (since 2026-12-03) Read a failed entry again; (since 2027-01-01) also a ready one |
 | `PUT` | `/api/v1/entries/{id}/review` | (since 2026-12-03) Mark an entry as checked by the user |
 | `GET` | `/api/v1/series` | (since 2026-12-10) Lab values over time, grouped into series |
-| `GET` | `/api/v1/kinds` | (proposal, 2026-12-26) The kinds of entries of a module, with their fields |
+| `GET` | `/api/v1/kinds` | (since 2027-01-01) The kinds of entries of a module, with their fields |
 
 ### 3.1 Upload and extract a file or text
 
@@ -1881,7 +1892,7 @@ GET /api/v1/entries?module=health&sort=documentDate&order=desc
 | `sort` | `documentDate`, `importedAt` | `documentDate` |
 | `order` | `desc`, `asc` | `desc` |
 | `status` | (since 2026-12-03) `ready`, `all` | `ready` |
-| `type` | (proposal, 2026-12-26) one kind, or several with commas between them (`infusion,lab_report`) | all |
+| `type` | (since 2027-01-01) one kind, or several with commas between them (`infusion,lab_report`) | all |
 
 All parameters are optional. The list only contains the user's own entries
 of the chosen module, never those of other users (see
@@ -1949,12 +1960,12 @@ of `sort` and `order`, the newest first by `importedAt` (with the same
 `importedAt`, the larger `id` first): they have no date yet, and a failed
 entry needs the user. `count` counts all entries in the list.
 
-(Proposal, 2026-12-26: with `type`, the list only contains entries of these
+With `type` (since 2027-01-01), the list only contains entries of these
 [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26). An entry that is not
 read yet has no type, so it is left out as soon as `type` is given, also
 with `status=all`. An unknown kind, or one that is not switched on, is
-`400 INVALID_PARAMETER` with `details.parameter` `type` and `details.value`.
-The short form does not change.)
+`400 INVALID_PARAMETER` with `details.parameter` `type` and `details.value`,
+the first kind of the list that is not allowed. The short form does not change.
 
 **Errors**
 
@@ -2061,21 +2072,20 @@ unchanged.
 | `type` | String | One of the allowed types of the entry's module (section 2). `null` is not allowed. |
 | `documentDate` | String or `null` | Format `YYYY-MM-DD`, must be a valid calendar date. `null` removes the date. |
 | `issuer` | String or `null` | `null` removes the issuer. |
-| `facts` | List | Per item `id` (required) plus `value` and/or `unit`. `"unit": null` removes the unit. `"value": null` is not allowed; a fact always has a value. |
+| `facts` | List | Per item `id` plus `value` and/or `unit`. `"unit": null` removes the unit. `"value": null` is not allowed; a fact always has a value. Since 2027-01-01 also `context`, `date` and `remove`, and items without `id`, see [below](#kinds-own-dates-and-added-values). |
 
 `fullText` is not correctable in the prototype and leads to
 `400 FIELD_NOT_CORRECTABLE` (extension see [open points](#4-open-points)).
 The same applies to `id`, `module`, `importedAt`, `file`, `corrections` and
-the `name` of a fact (`facts.<id>.name`). Adding or deleting facts is not
-possible in the prototype either.
+the `name` of a fact (`facts.<id>.name`). A recognized fact cannot be deleted.
 
 Further rules:
 
 - **Whitespace** at the start and end is removed, as on upload. If nothing
   remains for `issuer` or `unit`, this counts as `null`. An empty `value` is
   an error.
-- **Each fact `id`** may appear only once. An item without `value` and
-  without `unit` is an error.
+- **Each fact `id`** may appear only once. An item with an `id` that changes
+  nothing is an error.
 - **An empty body** (`{}`) is an error. A request whose values already
   apply, however, is valid: the response is `200` with the unchanged entry,
   and no correction is created.
@@ -2193,9 +2203,9 @@ The body not being a JSON object and an empty body have no `field` and no
 | `documentDate` | Not `YYYY-MM-DD`, or the day does not exist | `invalid_format` | `value` |
 | `issuer` | Neither a string nor `null` | `wrong_type` | `value` |
 | `facts` | Not a list, or an element is not an object | `wrong_type` | – |
-| `facts` | A fact without `id` | `required` | – |
+| `facts` | A fact without `id`, `field` and `name`, or an `id` that is no text or empty | `required` | – |
 | `facts` | The same fact `id` twice | `duplicate` | `factId` |
-| `facts` | A fact with neither `value` nor `unit` | `no_change` | `factId` |
+| `facts` | A fact with an `id` and nothing to change | `no_change` | `factId` |
 | `facts.<id>.value` | `null`, or empty after trimming | `required` | `value` (if empty) |
 | `facts.<id>.value` | Not a string | `wrong_type` | `value` |
 | `facts.<id>.unit` | Neither a string nor `null` | `wrong_type` | `value` |
@@ -2210,10 +2220,10 @@ The body not being a JSON object and an empty body have no `field` and no
 }
 ```
 
-#### Kinds, own dates and added values (proposal, 2026-12-26)
+#### Kinds, own dates and added values
 
-Not implemented. Until then everything above holds, also that facts cannot
-be added.
+Implemented since 2027-01-01 (proposal of 2026-12-26). An app from before sends
+none of it and gets the same answers as before.
 
 - **`type`** also takes the new
   [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26), each once it is
@@ -2224,7 +2234,9 @@ be added.
   moves to the other series of the
   [values over time](#332-values-over-time). `other` counts here also if the
   document names no material. The printed name never changes: „Kreatinin im
-  Harn“ keeps its name and with it its series.
+  Harn“ keeps its name and with it its series. A name that is printed with
+  the very label („Kreatinin (Urin)“) cannot be told apart from one where the
+  backend put it there, so another `context` takes it away.
 - **`facts[].date`**: `YYYY-MM-DD` or `null` (`documentDate` counts).
 - **Adding a value:** an item without `id`. It has either `field` and
   `value`, this is how the user fills an empty field, or `name` and `value`
@@ -2246,7 +2258,7 @@ be added.
 - **The same addition twice** is stored once, e.g. if the first answer got
   lost: an item equal in `field` or `name`, `value`, `unit`, `row`, `date`
   and `context` to a value a person added before adds nothing, and the answer
-  is `200` with the entry as it is.
+  is `200` with the entry as it is. Twice in one request counts as once.
 - **Removing an added value:** `{ "id": "f5", "remove": true }` removes a
   value that a person added, with its corrections. Sent again, it is
   `404 FACT_NOT_FOUND`: the value is gone. A recognized value cannot be
@@ -2311,8 +2323,9 @@ everywhere. An added value has no ID yet, so its path has none:
 | `facts.<id>.context`, `facts.context` | None of `blood`, `urine`, `other` | `unknown_value` |
 | `facts.<id>.date`, `facts.date` | Not `YYYY-MM-DD`, or the day does not exist | `invalid_format` |
 | `facts.<id>.remove` | Anything but `true` | `wrong_type` |
-| `facts.<id>.<key>` | Any other key beside `remove`, e.g. `facts.f5.value` | `not_allowed` |
+| `facts.<id>.<key>` | Any other known key beside `remove`, e.g. `facts.f5.value` | `not_allowed` |
 | `facts.field` | The kind of the entry has no such field (if the request changes `type`, the new kind counts) | `unknown_value` |
+| `facts.field` | `null` | `required` |
 | `facts.name` | `field` and `name` in one item | `not_allowed` |
 | `facts.name` | `null`, or empty after trimming | `required` |
 | `facts.remove` | In an item without `id` | `not_allowed` |
@@ -2481,7 +2494,9 @@ No body. `{id}` is the ID of the entry.
 3. Delete the original file.
 4. Delete the entry.
 5. Delete the stored words once more: a check by `cmd/ocrcheck -write` may
-   have stored them between steps 2 and 4. The entry is gone already, so a
+   have stored them between steps 2 and 4. The chunks too: the worker may
+   have read the entry in between, since 2027-01-01 also one that was `ready`
+   ([3.30](#reading-a-ready-entry-again)). The entry is gone already, so a
    failure here is only logged, and the delete counts as done.
 
 (Proposal, stage 2, 2026-11-23: before step 4 the backend also deletes the routine
@@ -4439,12 +4454,14 @@ No body. Removes the suggestion from the entry; nothing else changes.
 POST /api/v1/entries/6750a1b2c3d4e5f6a7b8c9d0/retry
 ```
 
-No body. For an entry with status `failed`, e.g. after
-`MODEL_UNAVAILABLE`. The app offers it as „Erneut versuchen“.
+For an entry with status `failed`, e.g. after `MODEL_UNAVAILABLE`; no body
+needed. The app offers it as „Erneut versuchen“. Since 2027-01-01 also for an
+entry that is `ready`:
+[reading a ready entry again](#reading-a-ready-entry-again).
 
 **Processing in the backend**
 
-1. The entry must belong to the user (`404`) and be `failed` (`409
+1. The entry must belong to the user (`404`) and not be `processing` (`409
    ENTRY_NOT_FAILED`).
 2. Count it against the daily limit `uploads`, like a new upload: reading
    calls the vision LLM again.
@@ -4461,20 +4478,20 @@ No body. For an entry with status `failed`, e.g. after
 |---|---|---|
 | 400 | `INVALID_ID` | `{id}` is not a valid ObjectId |
 | 404 | `ENTRY_NOT_FOUND` | No entry with this ID, or it belongs to another user |
-| 409 | `ENTRY_NOT_FAILED` | The entry is `processing` or `ready`; `details.status` |
+| 409 | `ENTRY_NOT_FAILED` | The entry is `processing`; `details.status` |
 | 429 | `LIMIT_REACHED` | Daily limit reached, `details.limit`: `uploads` |
 | 500 | `INTERNAL_ERROR` | |
 
-#### Reading a ready entry again (proposal, 2026-12-26)
+#### Reading a ready entry again
 
-Not implemented. Until then a `ready` entry is `409 ENTRY_NOT_FAILED`. An
-entry from before the [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26)
-has no fields, and uploading its file again is `409 DUPLICATE`. So this
+Implemented since 2027-01-01 (proposal of 2026-12-26). Before, a `ready`
+entry was `409 ENTRY_NOT_FAILED`. An entry from before the
+[kinds](#kinds-rows-and-own-dates-proposal-2026-12-26) has no fields, and uploading its file again is `409 DUPLICATE`. So this
 request also takes an entry that is `ready`. The daily limit, the queue and
 the answer `202` are the same as above.
 
 - **Body:** none, `{}` or `{ "discardCorrections": true }`; `false` counts
-  as missing.
+  as missing. Until 2027-01-01 a body was ignored.
 - **Corrections:** if the entry has corrections or added values, reading it
   again would lose them. The answer is then `409 ENTRY_HAS_CORRECTIONS`, and
   nothing changes; `details.count` is the number of items in `corrections`,
@@ -4485,8 +4502,9 @@ the answer `202` are the same as above.
   cannot be corrected, and questions and the values over time leave it out.
 - **The old reading stays stored** until the new one is complete. Then
   everything recognized is replaced in one step: `type`, `documentDate`,
-  `issuer`, `fullText`, `facts` and `verification`. `corrections` is `[]` and
-  `reviewedAt` is `null`, because nobody has checked the new values. `id`,
+  `issuer`, `fullText`, `facts` and `verification`, together with the chunks
+  and the words read from the original (one transaction). `corrections` is
+  `[]` and `reviewedAt` is `null`, because nobody has checked the new values. `id`,
   `importedAt` and the original file stay.
 - **If the new reading fails for good** (after `MODEL_UNAVAILABLE` only when
   the pauses of 3.1, step 4 are over), the entry is `ready` again as it was,
@@ -4559,7 +4577,9 @@ builds the series from the entries on every request.
 
 - Only facts of the user's own `ready` entries of the module, never of a
   prescription (`type: prescription`): a dose like „Ibuprofen 400 mg“ is
-  no lab value.
+  no lab value. Since 2027-01-01 the definition of the
+  [kind](#kinds-rows-and-own-dates-proposal-2026-12-26) says so, and a value
+  with a `field` follows [fields and own dates](#fields-and-own-dates).
 - Only values the app may show as checked: the field is `confirmed` or
   `corrected_confirmed` in [`verification`](#verification), or the user
   marked the entry as reviewed (`reviewedAt` set, [3.31](#331-mark-an-entry-as-reviewed)).
@@ -4570,9 +4590,11 @@ builds the series from the entries on every request.
   so is a `confirmed` one that the second model read differently
   (`read_differently` in `reviewReasons`, since 2026-12-25).
 - A fact whose `value` is `""` is never a point.
-- Only entries with a `documentDate` (the chart needs a date).
+- Only entries with a `documentDate` (the chart needs a date), or since
+  2027-01-01 values with a `date` of their own.
 - The current value counts: after a correction ([3.5](#35-correct-recognized-values)) the corrected one.
-- One entry gives at most one point per series. If two of its values fall
+- One entry gives at most one point per series, without the values that have a
+  `date` of their own. If two of its values fall
   into the same series (e.g. „Kreatinin“ from blood and from urine in an
   entry from before 2026-12-26, both in mg/dl), both are left out: which
   one belongs to the course is ambiguous.
@@ -4719,9 +4741,9 @@ in its language.
 - Values from routines (amounts) in the same chart.
 - Converting between kinds of units (mg/dl ↔ mmol/l).
 
-#### Fields and own dates (proposal, 2026-12-26)
+#### Fields and own dates
 
-Not implemented. Until then everything above holds. With the
+Implemented since 2027-01-01 (proposal of 2026-12-26). With the
 [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26):
 
 - The `date` of a point is the `date` of the fact, otherwise the
@@ -4731,22 +4753,26 @@ Not implemented. Until then everything above holds. With the
   and of one day, in the order of the document. For values without one, the
   rule above stays: two in the same series are both left out.
 - A fact with a `field` is a point only if the field has `"chart": true`
-  ([3.33](#333-kinds-and-their-fields-proposal-2026-12-26)). A fact without
+  ([3.33](#333-kinds-and-their-fields)). A fact without
   one counts as above, so never in a prescription. The fields of a
-  prescription are not drawn, so its doses stay out of the charts.
+  prescription are not drawn, so its doses stay out of the charts. A `field`
+  that the kind does not have (after a correction of `type`) counts as none.
+- The series has the German name of the field, and the synonyms of rule 1
+  apply to it: a „Puls“ and a printed „Herzfrequenz“ are one series.
 - An `amount` belongs to the `preparation` in its row, and the series has
   the name that stands there: „Ferromust“ in mg. Two preparations are two
   series. If no value has a `row`, the only `preparation` of the entry
-  counts; without one, or with several, the amount is left out.
+  counts; without one, or with several, the amount is left out. The
+  `preparation` has to be checked like the amount, because it is the name of
+  the series.
 - This name stays as it stands: the list of synonyms (rule 1 under
   "Grouping") is for names of lab values and does not apply to it. Case and
   spaces do not matter, as there.
 - `mg`, `g` and `µg` differ only by a prefix, so they are one series (rule 2
-  under "Grouping"). Today the backend only knows the units per volume (g/l,
-  mg/dl …) and would make several.
+  under "Grouping"), like the units per volume (g/l, mg/dl …).
 - If a value with a `field` has no `unit`, and the field has exactly one
   usual unit (`units` in
-  [3.33](#333-kinds-and-their-fields-proposal-2026-12-26)), the value counts
+  [3.33](#333-kinds-and-their-fields)), the value counts
   with this unit: a dictated „Puls 68“ is in the series in /min. The `unit`
   of the point is then this unit; the fact in the entry stays without one.
 - Only here, „zu“ between the two numbers of a `blood_pressure` counts as a
@@ -4759,10 +4785,11 @@ A complete answer for a user whose only entry is
 has one series, „Ferromust“ in g with a value converted from mg. The second
 preparation has only one value, so it has no series.
 
-### 3.33 Kinds and their fields (proposal, 2026-12-26)
+### 3.33 Kinds and their fields
 
-> **Proposal of 2026-12-26 (Dylan), to be agreed with Dogan. Not
-> implemented:** today this path is `404 NOT_FOUND`.
+> **Implemented since 2027-01-01** (proposal of 2026-12-26). Switched on are
+> the four kinds from before. A backend from before answers
+> `404 NOT_FOUND`.
 
 ```http
 GET /api/v1/kinds?module=health
@@ -4953,10 +4980,10 @@ Planned behaviour:
   [open questions on background uploads](#open-questions-on-background-uploads-2026-12-02).
 - **Pagination** of the timeline once there are many entries.
 - **Adding and deleting facts**, in case the vision LLM misses a value.
-  Adding a value, and removing one that a person added, is proposed since
-  2026-12-26 ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)).
+  Adding a value, and removing one that a person added: done on 2027-01-01
+  ([3.5](#kinds-own-dates-and-added-values)).
   Still open: removing a recognized value.
-- **Filter by `type`** in the timeline. Proposed since 2026-12-26
+- **Filter by `type`** in the timeline: done on 2027-01-01
   ([3.2](#32-list-entries-for-the-timeline)).
 - **Further modules** (nutrition, recipes, sport): upload, list and question
   already accept `module` (see [modules](#modules)). A `type` only ever
@@ -5226,7 +5253,7 @@ unless marked as decided.
 
 The proposal of 2026-12-26
 ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26), 3.2, 3.5, 3.32,
-[3.33](#333-kinds-and-their-fields-proposal-2026-12-26)) had ten open
+[3.33](#333-kinds-and-their-fields)) had ten open
 questions. These are the answers; with the merge of pull request #103 they
 are agreed.
 
@@ -5242,15 +5269,15 @@ are agreed.
    The app shows the name from 3.33.
 6. **„128 zu 82“:** `value` stays as the document says it, so the check finds
    it. Only the values over time read „zu“ like a slash and take mmHg if the
-   text names no unit ([3.32](#fields-and-own-dates-proposal-2026-12-26)).
+   text names no unit ([3.32](#fields-and-own-dates)).
 7. **Checking a field whose name is not printed:** value and unit have to
    stand in the document and, if the entry has several rows, beside their own
    row ([verification](#values-with-a-field-proposal-2026-12-26)). Lab reports
    stay as strict as today.
 8. **`context` outside lab reports:** one list per module, next to `kinds`
-   ([3.33](#333-kinds-and-their-fields-proposal-2026-12-26)).
+   ([3.33](#333-kinds-and-their-fields)).
 9. **The same addition twice** is stored once
-   ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)).
+   ([3.5](#kinds-own-dates-and-added-values)).
 10. **What adding could not do:** a value the document names itself, e.g. a
     lab value the model missed, is added with its `name`. An added value can
     be removed again, a recognized one cannot (3.5).
@@ -5259,12 +5286,63 @@ Still open:
 
 - Amounts from routines in the same chart (4).
 - Reading an entry again as another kind that the user names. The
-  proposal ([3.30](#reading-a-ready-entry-again-proposal-2026-12-26)) lets
+  proposal ([3.30](#reading-a-ready-entry-again)) lets
   the model choose the kind again.
 
 ---
 
 ## 5. Changes
+
+### 2027-01-01: Read a ready entry again (Dogan)
+
+The next part of the [proposal of 2026-12-26](#kinds-rows-and-own-dates-proposal-2026-12-26):
+[reading a ready entry again](#reading-a-ready-entry-again) in 3.30.
+
+1. **`POST /entries/{id}/retry`** also takes an entry that is `ready`, so an
+   entry from before gets its kind and fields. It has a body now:
+   `discardCorrections`. Only an entry that is `processing` is
+   `409 ENTRY_NOT_FAILED`.
+2. **New error code** `409 ENTRY_HAS_CORRECTIONS` with `details.count`.
+3. **`error`** can stand in an entry that is `ready`: its new reading failed,
+   and everything is as it was before.
+
+### 2027-01-01: Correct context and date, add and remove a value (Dogan)
+
+The next part of the [proposal of 2026-12-26](#kinds-rows-and-own-dates-proposal-2026-12-26):
+[kinds, own dates and added values](#kinds-own-dates-and-added-values) in 3.5.
+`PATCH` takes `context` and `date` of a fact, adds a value to a field or by its
+name, and removes a value that a person added. No new code and no new `reason`;
+`out_of_range` comes with `details.min` here too. Additive, nothing is migrated.
+
+Until a value with a `field` is checked without its printed name
+([verification](#values-with-a-field-proposal-2026-12-26)), such a value stays
+`corrected_unconfirmed` if the document does not print the name.
+
+### 2027-01-01: Values over time with fields and own dates (Dogan)
+
+The next part of the [proposal of 2026-12-26](#kinds-rows-and-own-dates-proposal-2026-12-26):
+[fields and own dates](#fields-and-own-dates) in 3.32. An infusion card or a
+blood pressure diary gives one point per row. The answer has no new field.
+
+Different for entries of today: `mg`, `g` and `µg` without a volume are one
+series (so far one each), and `converted` says which points were converted.
+Everything else needs a `field` or a `date`, which no entry has until the
+models are asked for them.
+
+### 2027-01-01: Kinds in the API, the place of a value, filter by kind (Dogan)
+
+The first part of the [proposal of 2026-12-26](#kinds-rows-and-own-dates-proposal-2026-12-26).
+Additive: an entry from before looks as it did, except for `context`, and
+nothing is migrated.
+
+1. **New endpoint** `GET /kinds` ([3.33](#333-kinds-and-their-fields)).
+2. **Facts** ([section 2](#2-data-model-entry)): `field`, `row`, `date` and
+   `context`, each missing if there is nothing to say. What a model answers is
+   checked: a field the kind does not have, a row below 1 and a date that is no
+   valid day are left out, and the value stays. Until the models are asked for
+   them, only `context` occurs.
+3. **List** ([3.2](#32-list-entries-for-the-timeline)): filter by `type`, one
+   kind or several.
 
 ### 2026-12-31: Italics, references before the result, narrow rows
 
@@ -5349,15 +5427,15 @@ entries and an app from before keep working, nothing is migrated.
    its values gets into a chart
    ([measurement](ocr/2026-12-26-kinds.md)).
 3. **New endpoint** `GET /kinds`
-   ([3.33](#333-kinds-and-their-fields-proposal-2026-12-26)): the kinds with
+   ([3.33](#333-kinds-and-their-fields)): the kinds with
    an icon key and their fields, for the app. `contexts` belongs to the
    module.
-4. **Correct** ([3.5](#kinds-own-dates-and-added-values-proposal-2026-12-26)):
+4. **Correct** ([3.5](#kinds-own-dates-and-added-values)):
    `context` and `date` of a fact, adding a value to a field or by its name,
    and removing a value that a person added.
 5. **List** (3.2): filter by `type`.
 6. **Values over time**
-   ([3.32](#fields-and-own-dates-proposal-2026-12-26)): the own date of a
+   ([3.32](#fields-and-own-dates)): the own date of a
    value counts, and the field says whether it is drawn. `mg`, `g` and `µg`
    are one series. A value without a unit gets the one its field usually has.
 7. **Verification**
@@ -5365,7 +5443,7 @@ entries and an app from before keep working, nothing is migrated.
    with a `field` needs no printed name, but it has to stand beside its own
    row.
 8. **Read again**
-   ([3.30](#reading-a-ready-entry-again-proposal-2026-12-26)): retry also
+   ([3.30](#reading-a-ready-entry-again)): retry also
    takes a `ready` entry, so that an entry from before gets its kind and
    fields. Nothing is lost if the new reading fails.
 

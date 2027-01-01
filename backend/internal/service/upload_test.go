@@ -143,6 +143,11 @@ func (s *fakeStore) RetryEntry(_ context.Context, userID, _ string, _ time.Time)
 	return false, nil
 }
 
+func (s *fakeStore) RereadEntry(_ context.Context, userID, _ string, _ int, _ time.Time) (bool, error) {
+	s.call("RereadEntry", userID)
+	return false, nil
+}
+
 // isEmpty: after a failed upload nothing may be left.
 func (s *fakeStore) isEmpty() bool {
 	return len(s.entries) == 0 && len(s.chunks) == 0 && len(s.files) == 0 && len(s.ocr) == 0
@@ -585,5 +590,74 @@ func TestUpload_SynchronousEntryIsReady(t *testing.T) {
 	}
 	if s.store.entries[0].Status != core.EntryReady {
 		t.Errorf("stored status %q, want ready", s.store.entries[0].Status)
+	}
+}
+
+// What a reading model says about the place of a value reaches the stored entry.
+// A date that is no day costs only the date; the log names the field of the
+// answer, never the value.
+func TestUpload_FieldRowAndDateAreStored(t *testing.T) {
+	var log bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	day, noDay := "2026-03-09", "GEHEIMER-TAG-42"
+	x := extraction()
+	x.Type = "doctor_letter"
+	x.Facts = []core.ExtractedFact{
+		{Value: "Kontrolle beim Hausarzt", Field: "next", Row: 1, Date: &day},
+		{Value: "Ruhe", Field: "treatment", Row: 2, Date: &noDay},
+	}
+	s := newSetup()
+	s.uploader.reader = &fake.Reader{Extraction: x}
+	if _, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf)}); err != nil {
+		t.Fatal(err)
+	}
+	facts := s.store.entries[0].Facts
+	if len(facts) != 2 {
+		t.Fatalf("facts %+v", facts)
+	}
+	if f := facts[0]; f.Name != "Nächster Termin" || f.Field != "next" || f.Row != 1 || f.Date == nil || *f.Date != day {
+		t.Errorf("first value %+v", f)
+	}
+	if f := facts[1]; f.Name != "Behandlung" || f.Field != "treatment" || f.Row != 2 || f.Date != nil || f.Value != "Ruhe" {
+		t.Errorf("second value %+v", f)
+	}
+	if !strings.Contains(log.String(), "facts[1].date") || strings.Contains(log.String(), noDay) {
+		t.Errorf("log: %s", log.String())
+	}
+}
+
+// The stored entry says which model read it and with which instruction, also if
+// the second model stood in. An answer without a model (an older client) leaves
+// it open.
+func TestUpload_StoresHowItWasRead(t *testing.T) {
+	x := extraction()
+	x.Model, x.Instruction = "first-model", "0123456789ab"
+	s := newSetup()
+	s.reader.Extraction = x
+	e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := s.store.entries[0].Reading; r == nil || r.Model != "first-model" || r.Instruction != "0123456789ab" || !r.At.Equal(e.ImportedAt) {
+		t.Errorf("reading %+v, want the first model at %v", r, e.ImportedAt)
+	}
+
+	x.Model = "second-model"
+	s = newSetup()
+	s.reader.Err = llm.ErrUnavailable
+	s = withSecond(s, &fake.Reader{Extraction: x})
+	if _, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf)}); err != nil {
+		t.Fatal(err)
+	}
+	if r := s.store.entries[0].Reading; r == nil || r.Model != "second-model" {
+		t.Errorf("stand-in: reading %+v", r)
+	}
+
+	s = newSetup()
+	if _, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(pdf)}); err != nil || s.store.entries[0].Reading != nil {
+		t.Errorf("%v, reading %+v, want none", err, s.store.entries[0].Reading)
 	}
 }

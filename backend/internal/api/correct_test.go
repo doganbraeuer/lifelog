@@ -2,10 +2,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -260,5 +262,134 @@ func TestCorrect_CanceledWritesNothing(t *testing.T) {
 	rec := correct(t, &fakeCorrector{err: context.Canceled}, correctionID, `{"type": "prescription"}`)
 	if rec.Body.Len() != 0 {
 		t.Errorf("body on cancel: %s", rec.Body)
+	}
+}
+
+// The cases of the second table in API.md 3.5 that the JSON alone shows, and
+// what can never be changed.
+func TestCorrect_FactJSONErrors(t *testing.T) {
+	for _, c := range []struct{ fact, code, details string }{
+		{`{"id": "f1", "context": 1}`, CodeInvalidRequest, "map[field:facts.f1.context reason:wrong_type value:1]"},
+		{`{"id": "f1", "date": 20260309}`, CodeInvalidRequest, "map[field:facts.f1.date reason:wrong_type value:2.0260309e+07]"},
+		{`{"id": "f1", "field": "next"}`, CodeFieldNotCorrectable, "map[field:facts.f1.field]"},
+		{`{"id": "f1", "row": 2}`, CodeFieldNotCorrectable, "map[field:facts.f1.row]"},
+
+		{`{"id": "f1", "remove": false}`, CodeInvalidRequest, "map[field:facts.f1.remove reason:wrong_type value:false]"},
+		{`{"id": "f1", "remove": null}`, CodeInvalidRequest, "map[field:facts.f1.remove reason:wrong_type]"},
+		{`{"id": "f1", "remove": "true"}`, CodeInvalidRequest, "map[field:facts.f1.remove reason:wrong_type value:true]"},
+		{`{"id": "f1", "remove": true, "value": "1"}`, CodeInvalidRequest, "map[field:facts.f1.value reason:not_allowed]"},
+		{`{"id": "f1", "remove": true, "name": "Hb"}`, CodeInvalidRequest, "map[field:facts.f1.name reason:not_allowed]"},
+		{`{"id": "f1", "remove": true, "foo": 1}`, CodeInvalidRequest, "map[field:facts.f1.foo reason:unknown_field]"},
+
+		{`{"remove": true}`, CodeInvalidRequest, "map[field:facts reason:required]"},
+		{`{"unit": "mg", "row": 1}`, CodeInvalidRequest, "map[field:facts reason:required]"},
+		{`{"id": "", "field": "next", "value": "Mai"}`, CodeInvalidRequest, "map[field:facts reason:required]"},
+		{`{"field": "next", "value": "Mai", "remove": true}`, CodeInvalidRequest, "map[field:facts.remove reason:not_allowed]"},
+		{`{"field": "next", "name": "Kontrolle", "value": "Mai"}`, CodeInvalidRequest, "map[field:facts.name reason:not_allowed]"},
+		{`{"field": "next", "name": null, "value": "Mai"}`, CodeInvalidRequest, "map[field:facts.name reason:not_allowed]"},
+		{`{"field": null, "value": "Mai"}`, CodeInvalidRequest, "map[field:facts.field reason:required]"},
+		{`{"field": 1, "value": "Mai"}`, CodeInvalidRequest, "map[field:facts.field reason:wrong_type value:1]"},
+		{`{"name": null, "value": "Mai"}`, CodeInvalidRequest, "map[field:facts.name reason:required]"},
+		{`{"name": 1, "value": "Mai"}`, CodeInvalidRequest, "map[field:facts.name reason:wrong_type value:1]"},
+		{`{"name": "x", "value": null}`, CodeInvalidRequest, "map[field:facts.value reason:required]"},
+		{`{"name": "x", "value": 1}`, CodeInvalidRequest, "map[field:facts.value reason:wrong_type value:1]"},
+		{`{"name": "x", "value": "1", "unit": 1}`, CodeInvalidRequest, "map[field:facts.unit reason:wrong_type value:1]"},
+		{`{"name": "x", "value": "1", "row": "2"}`, CodeInvalidRequest, "map[field:facts.row reason:wrong_type value:2]"},
+		{`{"name": "x", "value": "1", "row": 1.5}`, CodeInvalidRequest, "map[field:facts.row reason:wrong_type value:1.5]"},
+		{`{"name": "x", "value": "1", "row": null}`, CodeInvalidRequest, "map[field:facts.row reason:wrong_type]"},
+		{`{"name": "x", "value": "1", "flag": "H"}`, CodeInvalidRequest, "map[field:facts.flag reason:unknown_field]"},
+	} {
+		t.Run(c.fact, func(t *testing.T) {
+			fc := &fakeCorrector{}
+			a := checkError(t, correct(t, fc, correctionID, `{"facts": [`+c.fact+`]}`), 400, c.code)
+			if got := details(a); got != c.details {
+				t.Errorf("details = %s, want %s", got, c.details)
+			}
+			if fc.called || a.Error.Message == "" {
+				t.Errorf("service called %v, message %q", fc.called, a.Error.Message)
+			}
+		})
+	}
+}
+
+// details.min comes with out_of_range (API.md, reasons for field errors).
+func TestCorrect_RowOutOfRange(t *testing.T) {
+	_, _, err := core.Correct(core.Entry{Module: "health", Type: "doctor_letter"},
+		core.Change{Facts: []core.FactChange{{Name: ptr("x"), Value: ptr("1"), Row: new(int)}}}, time.Now())
+	a := checkError(t, correct(t, &fakeCorrector{err: err}, correctionID, `{"facts": [{"name": "x", "value": "1", "row": 0}]}`), 400, CodeInvalidRequest)
+	if got := details(a); got != "map[field:facts.row min:1 reason:out_of_range value:0]" {
+		t.Errorf("details = %s", got)
+	}
+}
+
+func TestParseChange_Facts(t *testing.T) {
+	two := 2
+	got, err := parseChange([]byte(`{"facts": [
+		{"id": "f1", "context": "urine", "date": null},
+		{"id": "f2", "remove": true},
+		{"field": "next", "value": "Mai", "row": 2, "date": "2026-03-09", "context": null, "unit": null},
+		{"name": "Ferritin", "value": "18", "unit": "µg/l"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	null := core.Nullable{Set: true}
+	value := func(s string) core.Nullable { return core.Nullable{Set: true, Value: &s} }
+	want := []core.FactChange{
+		{ID: "f1", Context: value("urine"), Date: null},
+		{ID: "f2", Remove: true},
+		{Field: ptr("next"), Value: ptr("Mai"), Row: &two, Date: value("2026-03-09"), Context: null, Unit: null},
+		{Name: ptr("Ferritin"), Value: ptr("18"), Unit: value("µg/l")},
+	}
+	if !reflect.DeepEqual(got.Facts, want) {
+		t.Errorf("got %+v, want %+v", got.Facts, want)
+	}
+}
+
+// exampleCorrector corrects the infusion card with the real rules. Its check
+// against the original is the one of the example: today a value without a
+// printed name is never found (check-by-kind changes that).
+type exampleCorrector struct{ verification core.Verification }
+
+func (c exampleCorrector) Correct(_ context.Context, _, _ string, ch core.Change) (core.Entry, error) {
+	e, _, err := core.Correct(infusionCard(), ch, time.Date(2026, 12, 30, 9, 31, 12, 0, time.UTC))
+	e.Verification = c.verification
+	return e, err
+}
+
+// Request and answer are the example of the contract.
+func TestCorrect_Example(t *testing.T) {
+	file, err := os.ReadFile("../../../docs/examples/patch_infusion_card.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var example struct{ Request, Response json.RawMessage }
+	if err := json.Unmarshal(file, &example); err != nil {
+		t.Fatal(err)
+	}
+
+	v := infusionCard().Verification
+	checked := time.Date(2026, 12, 30, 9, 31, 12, 0, time.UTC)
+	v.CheckedAt, v.Confirmed, v.Corrected = &checked, 12, 4
+	for i := range v.Fields {
+		switch f := &v.Fields[i]; f.Field {
+		case "facts.f8", "facts.f9", "facts.f10":
+			f.Status = core.FieldCorrectedConfirmed
+		case "facts.f11": // removed; the added value comes in its place
+			*f = core.FieldCheck{Field: "facts.f12", Status: core.FieldCorrectedConfirmed, Source: core.SourcePDFText,
+				Locations: []core.Location{{Page: 1, Box: core.Box{X: 0.2176, Y: 0.3264, W: 0.0841, H: 0.011}}}}
+		}
+	}
+	router := NewRouter(withTestUser(Dependencies{DB: fakePinger{}, Corrector: exampleCorrector{v}}))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, authorized(jsonRequest(http.MethodPatch, "/api/v1/entries/"+infusionCard().ID, string(example.Request))))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	var got, want any
+	if err := errors.Join(json.Unmarshal(rec.Body.Bytes(), &got), json.Unmarshal(example.Response, &want)); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range differences("", got, want) {
+		t.Errorf("patch_infusion_card.json%s", d)
 	}
 }
