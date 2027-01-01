@@ -20,6 +20,7 @@ type checkRules struct {
 	oftenNegativeKeys []string
 	referenceLabels   map[string]bool
 	usual             map[string][]*usualUnit // by name (normalizeName)
+	additions         []nameAddition
 }
 
 // moduleRules: the rules of every module with settings.
@@ -66,7 +67,7 @@ func rulesFor(e Entry) *checkRules {
 }
 
 func newCheckRules(s checkSettings) *checkRules {
-	r := &checkRules{listed: true, alone: map[string]bool{}, byCase: map[string]bool{}, doubtful: map[string][]string{}, referenceLabels: map[string]bool{}, shapes: map[string]string{}}
+	r := &checkRules{listed: true, additions: s.NameAdditions, alone: map[string]bool{}, byCase: map[string]bool{}, doubtful: map[string][]string{}, referenceLabels: map[string]bool{}, shapes: map[string]string{}}
 	keysOf := func(units []string) []string {
 		keys := make([]string, 0, len(units))
 		for _, u := range units {

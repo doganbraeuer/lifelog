@@ -411,7 +411,9 @@ at the start, and nothing uses them yet.
 `usual_units.json` beside it is optional: the values documents of the module print
 (`core.usualValue`), one per line, each with
 
-- `names`: as printed, in lower case, and only ones that can mean nothing else;
+- `names`: as printed, in lower case, and only ones that can mean nothing else. Words
+  that make no other value of a name (`im Serum`, `37 °C`, `absolut`) are not repeated
+  here: they are the `name_additions` of `check_settings`;
 - `units`: the ones it usually has, in a spelling of `check_settings`. On a scan they
   tell which unit a misread word is (`un` behind a GPT is `U/l`);
 - `id`: under this name its values are drawn over time. Without one the names are for

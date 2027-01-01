@@ -245,6 +245,13 @@ func (s checkSettings) valid() error {
 			return fmt.Errorf("reference_labels: %q, want %q", label, normalizeKey(label))
 		}
 	}
+	for _, a := range s.NameAdditions {
+		for _, w := range a.Words {
+			if w == "" || w != normalizeName(w) {
+				return fmt.Errorf("name_additions: %q, want %q", w, normalizeName(w))
+			}
+		}
+	}
 	return nil
 }
 

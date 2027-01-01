@@ -168,7 +168,7 @@ func (r *usualRead) name() string {
 // forName returns the readings of the file as they count for a fact with this name, d
 // itself if the module has no table or the name is not in it.
 func (d *document) forName(name string) *document {
-	usual := d.rules.usual[normalizeName(name)]
+	usual := d.rules.usualFor(name)
 	if len(usual) == 0 || len(d.file) == 0 {
 		return d
 	}
@@ -180,6 +180,45 @@ func (d *document) forName(name string) *document {
 	}
 	views[0].more = views[1:]
 	return views[0]
+}
+
+// usualFor returns the usual units of a name, also of one with additions
+// (checkSettings.NameAdditions) before or behind it: "GPT (ALAT) 37 °C". nil: the name is
+// not in the table.
+func (r *checkRules) usualFor(name string) []*usualUnit {
+	var without []string
+	for rest := normalizeName(name); rest != ""; {
+		if usual := r.usual[rest]; usual != nil {
+			return slices.DeleteFunc(slices.Clone(usual), func(u *usualUnit) bool {
+				return slices.ContainsFunc(u.spellings, func(s string) bool { return slices.Contains(without, s) })
+			})
+		}
+		shorter, addition := r.withoutAddition(rest)
+		if addition == nil {
+			return nil
+		}
+		rest, without = shorter, append(without, addition.Without...)
+	}
+	return nil
+}
+
+// withoutAddition takes one addition off the name, the longest one; nil if it has none.
+func (r *checkRules) withoutAddition(name string) (rest string, a *nameAddition) {
+	rest = name
+	for i := range r.additions {
+		for _, w := range r.additions[i].Words {
+			for _, w := range []string{w, "(" + w + ")"} {
+				s, ok := strings.CutSuffix(name, " "+w)
+				if !ok {
+					s, ok = strings.CutPrefix(name, w+" ")
+				}
+				if s = strings.Trim(s, " ,"); ok && len(s) < len(rest) {
+					rest, a = s, &r.additions[i]
+				}
+			}
+		}
+	}
+	return rest, a
 }
 
 // usualAt returns what the word at token i counts as by the table, nil if the table

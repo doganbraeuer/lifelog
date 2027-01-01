@@ -148,6 +148,18 @@ type checkSettings struct {
 	// ReferenceLabels: after these words a row holds the reference, not the
 	// result. Normalized, so "Ref." is "ref".
 	ReferenceLabels []string `json:"reference_labels"`
+	// NameAdditions: words a document prints before or behind the name of a value that
+	// do not make another value of it: how or in what it was measured. A name with them
+	// has the usual units of the name without them (usualFor).
+	NameAdditions []nameAddition `json:"name_additions"`
+}
+
+// nameAddition: words as in usualValue.Names, they also count in brackets.
+type nameAddition struct {
+	Words []string `json:"words"`
+	// Without: usual units the value does not have with one of these words, as a number
+	// of cells is no share of them. In the spelling of usualValue.Units.
+	Without []string `json:"without"`
 }
 
 // usualValue is a measured value as documents of a module print it (usualUnitsFile).

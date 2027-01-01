@@ -70,6 +70,16 @@
       "Sphäre", "Sphere", "Sph", "Zylinder", "Zyl", "Cylinder", "Cyl",
       "GLS", "Strain", "Longitudinalstrain"
     ],
-    "reference_labels": ["ref", "referenz", "referenzbereich", "norm", "normbereich"]
+    "reference_labels": ["ref", "referenz", "referenzbereich", "norm", "normbereich"],
+    "name_additions": [
+      {
+        "words": [
+          "37c", "37 c", "37°c", "37 °c", "im serum", "i. s.", "i.s.", "serum", "im plasma", "plasma",
+          "nüchtern", "quantitativ", "ifcc", "ngsp", "hplc", "clia", "eclia", "cmia", "elisa", "turbidimetrisch",
+          "nephelometrisch", "photometrisch", "enzymatisch", "jaffé", "jaffe", "clauss", "friedewald"
+        ]
+      },
+      { "words": ["absolut", "abs."], "without": ["%", "‰"] }
+    ]
   }
 }
