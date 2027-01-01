@@ -18,7 +18,7 @@ func TestLanguages(t *testing.T) {
 		// its own words (no fallback to English, no code).
 		for _, module := range Modules() {
 			for _, typ := range AllowedTypes(module) {
-				if name, ok := typeNames[code][module][typ]; !ok || name == "" || name == typ {
+				if k, _ := KindOf(module, typ); k.Name[code] == "" || k.Name[code] == typ {
 					t.Errorf("%s: no name for %s/%s", code, module, typ)
 				}
 			}

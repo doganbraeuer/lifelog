@@ -1,0 +1,26 @@
+{
+  "id": "doctor_letter",
+  "name": { "de": "Arztbrief", "en": "Doctor's letter" },
+  "icon": "letter",
+  "recognize": "a letter or report written by a doctor or a clinic",
+  "fields": [
+    {
+      "id": "reason", "name": { "de": "Grund", "en": "Reason" }, "type": "text",
+      "find": "why the person was there"
+    },
+    {
+      "id": "result", "name": { "de": "Ergebnis", "en": "Result" }, "type": "text",
+      "find": "what was found, one detail per finding"
+    },
+    {
+      "id": "treatment", "name": { "de": "Behandlung", "en": "Treatment" }, "type": "text",
+      "find": "what was done or recommended, one detail each"
+    },
+    {
+      "id": "next", "name": { "de": "Nächster Termin", "en": "Next appointment" }, "type": "date",
+      "find": "when the person should come again, in the words of the document"
+    }
+  ],
+  "check": "value",
+  "on": true
+}

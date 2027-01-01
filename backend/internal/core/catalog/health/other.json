@@ -1,0 +1,9 @@
+{
+  "id": "other",
+  "name": { "de": "Sonstiges", "en": "Other" },
+  "icon": "file",
+  "recognize": "",
+  "fields": [],
+  "check": "value",
+  "on": true
+}

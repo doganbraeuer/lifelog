@@ -1,0 +1,30 @@
+{
+  "id": "infusion",
+  "name": { "de": "Infusion", "en": "Infusion" },
+  "icon": "drip",
+  "recognize": "one or more infusions or injections that were given, also a card or list of them",
+  "fields": [
+    {
+      "id": "preparation", "name": { "de": "Präparat", "en": "Preparation" }, "type": "text",
+      "find": "what was given"
+    },
+    {
+      "id": "amount", "name": { "de": "Menge", "en": "Amount" }, "type": "number",
+      "find": "how much of it was given", "units": ["mg", "g", "ml"], "chart": { "name_from": "preparation" }
+    },
+    {
+      "id": "place", "name": { "de": "Ort", "en": "Place" }, "type": "text",
+      "find": "where it was given"
+    },
+    {
+      "id": "symptoms", "name": { "de": "Beschwerden", "en": "Symptoms" }, "type": "text",
+      "find": "what the person felt, one detail per symptom"
+    },
+    {
+      "id": "next", "name": { "de": "Nächster Termin", "en": "Next appointment" }, "type": "date",
+      "find": "when the person should come again, in the words of the document"
+    }
+  ],
+  "check": "value",
+  "on": false
+}

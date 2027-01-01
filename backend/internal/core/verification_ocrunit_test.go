@@ -99,7 +99,8 @@ func TestOCRUnit_ValueWithUnitStays(t *testing.T) {
 // No two different units have the same form: a misreading must not turn one
 // into another.
 func TestOCRUnit_KeepsUnitsApart(t *testing.T) {
-	units := slices.Concat(moduleChecks["health"].Units, slices.Concat(moduleChecks["health"].UnitGroups...), strings.Fields(`
+	health := catalog["health"].Check
+	units := slices.Concat(health.Units, slices.Concat(health.UnitGroups...), strings.Fields(`
 		kg g mg µg ng pg fg l dl ml µl nl pl fl m cm mm µm nm mm² m² mm³ µm³ h min s sec Sek. ms d
 		g/l g/dl mg/l mg/dl mg/ml mg/µl µg/l µg/dl µg/ml ng/l ng/dl ng/ml pg/l pg/dl pg/ml g/ml g/cm³ kg/l kg/m² g/m²
 		mol/l mmol/l µmol/l nmol/l pmol/l fmol/l mmol/dl nmol/ml pmol/ml mval/l mosm/kg mosmol/kg mosmol/l mOsm/l

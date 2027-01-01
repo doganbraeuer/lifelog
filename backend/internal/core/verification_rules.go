@@ -21,13 +21,17 @@ type checkRules struct {
 }
 
 // moduleRules: the rules of every module with settings.
-var moduleRules = func() map[string]*checkRules {
+var moduleRules = catalog.checkRules()
+
+func (c catalogData) checkRules() map[string]*checkRules {
 	all := map[string]*checkRules{}
-	for module, s := range moduleChecks {
-		all[module] = newCheckRules(s)
+	for module, a := range c {
+		if a.Check != nil {
+			all[module] = newCheckRules(*a.Check)
+		}
 	}
 	return all
-}()
+}
 
 // rulesFor returns the rules for an entry. Without settings for its module the
 // known units are those of its own values.

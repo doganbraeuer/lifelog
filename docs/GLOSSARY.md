@@ -732,7 +732,8 @@ the text layer of a PDF, or OCR for photos and scans.
 | Prüfung suchte jeden Wert nur in der Zeile seines Namens (since 2026-12-03) | `verification.nameRowRule` (BSON only, see [Background uploads](#background-uploads-2026-12-03)) |
 | gängige Verlesung einer Einheit durch die OCR („Hg/l“ für „µg/l“; since 2026-12-30) | misread unit; `core.ocrUnit`, `readUnit`, `readsUnit` |
 | Form einer Einheit, in der ähnliche Striche gleich sind (since 2026-12-30) | unit shape | `core.unitShape`, `looksLikeUnit` |
-| Einstellungen eines Moduls für die Prüfung (Einheiten, Schreibweisen, Referenzwörter; since 2026-12-30) | check settings | `core.checkSettings`, `moduleChecks` |
+| Definition einer Art von Einträgen (since 2026-12-30) | definition, a file in `backend/internal/core/catalog/<module>/`; `core.Kind`, `core.Field`; all of them: catalog, `core.Kinds`, `core.KindOf` |
+| Einstellungen eines Moduls für die Prüfung (Einheiten, Schreibweisen, Referenzwörter; since 2026-12-30) | check settings | `core.checkSettings`, `check_settings` in `area.json` |
 | Einheit, die nicht in der Zeile ihres Werts gefunden wurde, und was dort steht (since 2026-12-30) | missed unit; `core.MissedUnit`, `core.MissedUnits`; `cmd/ocrcheck -units` (stores nothing) |
 | Prüfung des erkannten Werts, aufbewahrt, solange eine Korrektur ohne die gelesenen Wörter nicht geprüft werden konnte (since 2026-12-16) | `verification.fields[].recognized` (BSON only, omitempty; not in the API response); Go `core.FieldCheck.Recognized`, `core.VerifyWithoutWords` |
 | Messung der OCR-Qualität, Prüfung nachtragen | `cmd/ocrcheck` (`-write`, `-values`, `-out`, `-demo`, `-upscale`, `-downscale`, `-extra`) |

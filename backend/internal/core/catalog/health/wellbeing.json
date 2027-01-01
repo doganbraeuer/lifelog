@@ -1,0 +1,22 @@
+{
+  "id": "wellbeing",
+  "name": { "de": "Befinden", "en": "Wellbeing" },
+  "icon": "mood",
+  "recognize": "how the person feels or slept, pain or symptoms",
+  "fields": [
+    {
+      "id": "sleep", "name": { "de": "Schlaf", "en": "Sleep" }, "type": "number",
+      "find": "how long the person slept", "units": ["h"], "chart": {}
+    },
+    {
+      "id": "mood", "name": { "de": "Stimmung", "en": "Mood" }, "type": "text",
+      "find": "how the person feels"
+    },
+    {
+      "id": "symptoms", "name": { "de": "Beschwerden", "en": "Symptoms" }, "type": "text",
+      "find": "what the person felt, one detail per symptom"
+    }
+  ],
+  "check": "value",
+  "on": false
+}
