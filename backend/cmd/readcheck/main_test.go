@@ -410,3 +410,18 @@ func TestOptions_DefaultPair(t *testing.T) {
 		}
 	}
 }
+
+// A value is the same one if the model gives it a row or a date of its own.
+func TestCrossCheck_RowAndOwnDateAreNotTheValue(t *testing.T) {
+	printed, day := fact("Ferritin", "18", "µg/l", ""), "2026-11-03"
+	for name, change := range map[string]func(*core.ExtractedFact){
+		"row":  func(f *core.ExtractedFact) { f.Row = 2 },
+		"date": func(f *core.ExtractedFact) { f.Date = &day },
+	} {
+		x := readingOf(printed)
+		change(&x.Facts[0])
+		if got, want := crossRow(t, document(t, printed), x, x), "| report.pdf | 1 | 0 | 0 | 0 |"; got != want {
+			t.Errorf("%s: row %s, want %s", name, got, want)
+		}
+	}
+}

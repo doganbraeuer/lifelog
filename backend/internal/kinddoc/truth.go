@@ -9,14 +9,14 @@ import (
 )
 
 // Truth returns the right answers as cmd/readcheck reads them: the FILE.truth.json
-// beside a document, as in testdata/readcheck-kinds. Which details belong together
-// is not in it, readcheck does not compare that.
+// beside a document, as in testdata/readcheck-kinds.
 func (c Case) Truth(look string) ([]byte, error) {
 	type detail struct {
 		Field string `json:"field"`
 		Value string `json:"value"`
 		Unit  string `json:"unit"`
 		Date  string `json:"date,omitempty"` // as printed
+		Row   int    `json:"row,omitempty"`  // details with the same one belong together
 	}
 	t := struct {
 		Kind         string   `json:"kind"`
@@ -43,7 +43,7 @@ func (c Case) Truth(look string) ([]byte, error) {
 		if field == "" {
 			field = markValue
 		}
-		t.Details = append(t.Details, detail{field, strings.Join(values, " | "), strings.Join(units, " | "), d.PrintedDate})
+		t.Details = append(t.Details, detail{field, strings.Join(values, " | "), strings.Join(units, " | "), d.PrintedDate, d.Row})
 	}
 	raw, err := json.MarshalIndent(t, "", " ")
 	return append(raw, '\n'), err

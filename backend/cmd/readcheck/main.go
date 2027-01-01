@@ -103,9 +103,13 @@ type result struct {
 	kind string // of the truth file; "" for a document measured by its values
 	// found: per detail the index of its fact in entry.Facts, -1 if the model
 	// did not read it.
-	found             []int
-	dated, datedTotal int  // details read with their own date, and all that have one
-	noDate            bool // the document has no date of its own
+	found []int
+	// Details read into their field, into their row and with their own date, and all
+	// that have one.
+	fields, fieldsTotal int
+	rows, rowsTotal     int
+	dated, datedTotal   int
+	noDate              bool // the document has no date of its own
 }
 
 const (
@@ -566,10 +570,10 @@ func pairFacts(want, got []core.Fact) []int {
 }
 
 // sameReading: would the upload count a and b as the same value, unit and
-// lab mark? The rule is core.CompareReadings; the names do not count here.
+// lab mark? The rule is core.CompareReadings; names, rows and own dates do not count here.
 func sameReading(a, b core.Fact) bool {
-	a.Name, b.Name = "", ""
-	return agree(a, b)
+	only := func(f core.Fact) core.Fact { return core.Fact{Value: f.Value, Unit: f.Unit, Flag: f.Flag} }
+	return agree(only(a), only(b))
 }
 
 func agree(a, b core.Fact) bool {
