@@ -1,6 +1,6 @@
 # Lifelog REST API (prototype)
 
-Status: 2027-01-01 · Version `v1`
+Status: 2027-01-02 · Version `v1`
 (Changes: see [section 5](#5-changes))
 
 This document defines the interface between the Flutter app (`app/`) and the
@@ -14,7 +14,7 @@ suggestions on entries
 ([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29). The
 proposal of 2026-12-26 are the kinds of entries and their fields
 ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26) and its
-[check](#values-with-a-field-proposal-2026-12-26), 3.30); what of it
+[check](#values-with-a-field), 3.30); what of it
 is built says the note in section 2.
 
 The larger parts that came after the first version:
@@ -953,15 +953,21 @@ is `corrected_unconfirmed` without `source`, `confidence` and `locations`,
 and every other field keeps its result. Setting it back to the recognized
 value restores the result from before the correction.
 
-#### Values with a field (proposal, 2026-12-26)
+#### Values with a field
 
-Not implemented. Rule 4 looks for a value in the row of its name. For many
+Proposed on 2026-12-26, built since 2027-01-02. Rule 4 looks for a value in
+the row of its name. For many
 [fields](#kinds-rows-and-own-dates-proposal-2026-12-26) the document prints
 no name („Grund“, „Menge“), so right values would stay unconfirmed. In a
 file of a kind other than `lab_report`, a value with a `field` is therefore
 checked like this:
 
-1. It counts as found if its `value` and its `unit` stand in the document.
+1. It counts as found if its `value` and its `unit` stand in the document: the
+   unit right behind the value, before it in its line (`Puls (/min): 68`) or in
+   the heading of its column. Whole words and numbers count: `Mangel` is not in
+   `Eisenmangel`, and 5 not in `< 5` or `5 - 10`. A text may go on in the next
+   line of its cell. A number without a `unit` is not found where the document
+   prints one behind it.
 2. If the entry has several rows, a value with a `row` has to stand in a
    line that also shows its own `date` or another detail of its `row`, and
    more of its own row than of any other one. So the 400 mg of one medicine
@@ -988,8 +994,27 @@ for in the row of its name as ever, and its date has to stand somewhere on the
 same page. In both cases the date is not asked for if a person corrected it or
 added the value.
 
-What this does not notice: a right word in the wrong field of an entry with
-one row.
+Several readings of a photo or a scan (rule 5) decide together here too: about the
+number, the row and the date. A whole number stays unconfirmed as well if one
+reading alone shows it with a digit, decimals or a decimal sign more. The OCR often
+reads a lone `g` or `l` behind a number as `9` or `1` (`7,5 g` as `7,59`). Such a digit
+counts as the unit only if the width of the word says so, other rows of the table
+print their unit behind the number, and two readings agree.
+
+What this does not notice:
+
+- a right word in the wrong field, if the entry has no rows or both stand in
+  one line;
+- what the sentence says about a word: `Anämie` counts as found in `Eisenmangel
+  ohne Anämie`;
+- a text that the model cut short at the edge of a word (`Ambulanz` for
+  `Ambulanz, Raum 3`), and values it did not read at all;
+- two values exchanged, if the document lists several things and the model gave
+  none of them a `row`: then each only has to stand in the document.
+
+What stays unconfirmed although it is right: values of several rows that share one
+merged cell with their date, a value whose date no reading shows, and one with
+another date between its title and its line.
 
 Lab reports, values without a `field` and text imports keep the rules above.
 Where [processing status and review](#processing-status-and-review) asks for
@@ -1164,9 +1189,10 @@ or a quote.
 > ([3.2](#32-list-entries-for-the-timeline)), the values over time
 > ([3.32](#fields-and-own-dates)), correcting, adding and removing a value
 > ([3.5](#kinds-own-dates-and-added-values)) and reading a `ready` entry again
-> ([3.30](#reading-a-ready-entry-again)). Not yet: the models are not asked
-> for a field, a row or a date, so no entry has one, and the six new kinds are
-> switched off.
+> ([3.30](#reading-a-ready-entry-again)). Since 2027-01-02 a value with a
+> `field` is checked [without its name](#values-with-a-field). Not yet: the
+> models are not asked for a field, a row or a date, so no entry has one, and
+> the six new kinds are switched off.
 
 `type` becomes the **kind** of an entry. It says which details to look for:
 its **fields**. The vision LLM (for a text import the language model)
@@ -1248,7 +1274,7 @@ A complete entry with three rows, two preparations and a lab value without a
 field: [examples/entry_infusion_card.json](examples/entry_infusion_card.json).
 
 How a value of a field is checked against the original:
-[verification](#values-with-a-field-proposal-2026-12-26).
+[verification](#values-with-a-field).
 
 Upload, review, questions and routines do not change. An entry from before
 has no `field`, `row` or `date` and stays as it is; nothing is migrated. The
@@ -5313,7 +5339,7 @@ are agreed.
    text names no unit ([3.32](#fields-and-own-dates)).
 7. **Checking a field whose name is not printed:** value and unit have to
    stand in the document and, if the entry has several rows, beside their own
-   row ([verification](#values-with-a-field-proposal-2026-12-26)). Lab reports
+   row ([verification](#values-with-a-field)). Lab reports
    stay as strict as today.
 8. **`context` outside lab reports:** one list per module, next to `kinds`
    ([3.33](#333-kinds-and-their-fields)).
@@ -5333,6 +5359,23 @@ Still open:
 ---
 
 ## 5. Changes
+
+### 2027-01-02: Values with a field are checked without their name
+
+The next part of the [proposal of 2026-12-26](#kinds-rows-and-own-dates-proposal-2026-12-26).
+No field, code or path is new or different.
+
+1. **[Values with a field](#values-with-a-field)** in a file of a kind other than
+   `lab_report` count as found if value and unit stand in the document, and beside
+   the other details of their own row.
+2. **New: the own `date`.** A value whose own date the document does not show with
+   it stays `unconfirmed`. This holds for every value with a `date`, also in a lab
+   report, unless a person corrected the date or added the value. In
+   [`entry_infusion_card.json`](examples/entry_infusion_card.json) the three
+   values with the misread day are therefore `unconfirmed` now.
+
+Lab reports without own dates, values without a `field` and text imports give the
+same results as before. Nothing has to be migrated.
 
 ### 2027-01-01: Usual units, numbers that lost a digit
 
@@ -5372,7 +5415,7 @@ name, and removes a value that a person added. No new code and no new `reason`;
 `out_of_range` comes with `details.min` here too. Additive, nothing is migrated.
 
 Until a value with a `field` is checked without its printed name
-([verification](#values-with-a-field-proposal-2026-12-26)), such a value stays
+([verification](#values-with-a-field), since 2027-01-02), such a value stays
 `corrected_unconfirmed` if the document does not print the name.
 
 ### 2027-01-01: Values over time with fields and own dates (Dogan)
@@ -5496,9 +5539,9 @@ entries and an app from before keep working, nothing is migrated.
    value counts, and the field says whether it is drawn. `mg`, `g` and `µg`
    are one series. A value without a unit gets the one its field usually has.
 7. **Verification**
-   ([values with a field](#values-with-a-field-proposal-2026-12-26)): a value
+   ([values with a field](#values-with-a-field)): a value
    with a `field` needs no printed name, but it has to stand beside its own
-   row.
+   row and, since 2027-01-02, with its own date.
 8. **Read again**
    ([3.30](#reading-a-ready-entry-again)): retry also
    takes a `ready` entry, so that an entry from before gets its kind and

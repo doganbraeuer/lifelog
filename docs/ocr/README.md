@@ -555,6 +555,46 @@ The five right values lost are whole numbers in which another reading has a digi
 too many: `23` beside `283`, `133` beside `4133`. On the real scans this guard would have
 cost none of 375 confirmed whole numbers. Nothing wrong is new.
 
+## 2027-01-02: the free exam without printed names
+
+A value with a field is no longer looked for in the row of its name, which nobody
+prints ([values with a field](../API.md#values-with-a-field)). `go run ./cmd/kindcheck
+-vary 6 -second deu_best`, 420 printed documents, and the same with `deu` alone:
+
+| Kind | Found before | Found now | with `deu` alone |
+|---|---|---|---|
+| lab_report | 502 of 504 | 502 of 504 | 499 of 504 |
+| doctor_letter | 42 of 294 | **294 of 294** | 294 of 294 |
+| wellbeing | 42 of 294 | **288 of 294** | 288 of 294 |
+| doctor_visit | 21 of 168 | **165 of 168** | 166 of 168 |
+| vaccination | 42 of 336 | **336 of 336** | 336 of 336 |
+| infusion | 63 of 609 | **599 of 609** | 599 of 609 |
+| prescription | 42 of 420 | **417 of 420** | 416 of 420 |
+| measurement | 40 of 378 | **377 of 378** | 377 of 378 |
+| examination | 0 of 189 | **189 of 189** | 189 of 189 |
+| **all** | **794 of 3192** | **3167 of 3192** | 3164 of 3192 |
+
+The exam tries more mistakes than before: the date of another row, a digit of the
+date misread, two rows exchanged, a unit read as one digit more, and the units of the
+fields. Accepted were 0 of 32,313 wrong answers and 0 of 38,199 wrong units, with both
+languages.
+
+**What is lost** are misread numbers and dates on scans and photos. In the infusions it
+is mostly the lone `g`. Tesseract reads `7,5 g` as `7,59`, and sometimes reads it
+twice: `7,59g` is as wide as `7,5 g`. So the width of the word decides what a `9` is.
+`infusion/trap.txt` holds the check against it: there `7,59 g` is really printed.
+
+**Lab reports** give the same result for every single value: in the exam, the recorded
+documents and the 50 invented pages, with both languages. Ten scanned pages take as
+long as before (80 s on four processors), and the check of 100 values on ten pages
+takes 1.8 s.
+
+**The eleven papers** of `testdata/readcheck-kinds`, which the exam does not know: 76 of
+98 found, 0 of 280 wrong values accepted. Open stay handwriting that was misread, a
+second number behind its unit (`Puls (/min) 68 72`), an intake `1 0 1` without a
+row, lab values of a letter that prints several numbers behind a name, and words the
+paper does not print next to each other.
+
 ## Adding a real photo
 
 Print a demo document, photograph it with a phone and save the photo
@@ -591,7 +631,9 @@ context" counts the values for which the model said something else.
 
 `-dir testdata/readcheck-kinds` reads documents and texts of every kind
 (letters, prescriptions, infusions, notes). Their truth files list details
-instead of values, and the report counts how many of them were read. This folder
+instead of values, and the report counts how many of them were read, and how many
+into their field, into their row and with their own date. A model may number the rows
+as it likes; only what it puts together counts. This folder
 stays as it is, for comparison with older results. New documents are made from
 texts with marks: `go run ./cmd/kindcheck -out <folder>` writes them with their
 truth files, and `readcheck -dir <folder>` reads them

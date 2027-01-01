@@ -394,8 +394,9 @@ so its `name`, `type`, `find` and `units` are the same in all of them.
 `GET /kinds` gives the app the kinds that are on, with their names, icons and
 fields, and the names of the contexts below. Every read value is checked against
 the fields of its kind (`core.CheckExtraction`). `chart` and `no_chart` say what
-is drawn (`core.BuildSeries`). `recognize`, `find` and `check` are read and checked
-at the start, and nothing uses them yet.
+is drawn (`core.BuildSeries`), and `check` how the
+[verification](#verification-text-layer-and-ocr) looks for a value (`core.Verify`).
+`recognize` and `find` are read and checked at the start, and nothing uses them yet.
 
 `area.json` in the same folder holds what is the same for the whole module:
 
@@ -475,6 +476,21 @@ value counts as found if one reading shows it and the others do not contradict i
 their spellings, reference labels, the usual units of a name) are settings of the
 module (`check_settings` in `core/catalog/<module>/area.json`, and
 `usual_units.json`); the rules name none.
+
+A kind with `check: value` prints no names beside its values. There a value with a
+field is looked for everywhere, with its unit, beside the other details of its row and
+with its own date (`core/verification_value.go`; the contract is docs/API.md, section
+2, "Values with a field"):
+
+| File | What |
+|---|---|
+| `verification_value.go` | the places of a value, its unit, its row |
+| `verification_value_readings.go` | what the other readings of a photo or scan show there |
+| `verification_value_letter.go` | a lone `g` or `l` that the OCR read as a digit |
+| `verification_value_date.go` | the own date, also printed without its year |
+
+After a change there, `go run ./cmd/kindcheck -vary 6 -second deu_best` has to accept
+no wrong value and find 95 of 100 details in every kind.
 
 It runs at the same time as the vision LLM (limit 30 s, in the background
 2 minutes), so an upload does not take longer: the first reading of all pages

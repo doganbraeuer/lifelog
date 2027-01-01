@@ -304,7 +304,7 @@ Display names come from the app's ARB files; German and English are in
 
 docs/API.md, section 2 "Kinds, rows and own dates" and 3.33. Built
 since 2027-01-01: `GET /kinds`, the filter, the keys of a fact, the charts, adding and
-removing a value; the rest is proposed. The app gets these names from `GET /kinds`, not from its ARB files.
+removing a value, and since 2027-01-02 the check; the rest is proposed. The app gets these names from `GET /kinds`, not from its ARB files.
 The answer has only the kinds that are switched on.
 
 | German | English | Code | Note |
