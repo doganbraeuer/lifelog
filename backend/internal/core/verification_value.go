@@ -37,6 +37,7 @@ type valueReading struct {
 	days    map[string][]match // by date
 	units   map[int]bool       // by token: does a unit start here (unitAnywhere)?
 	details map[int][]rowDetail
+	same    map[*valueReading]map[int]int // by line: the line of another reading that shows it, -1 for none
 }
 
 // place is where a value stands.
@@ -77,7 +78,7 @@ func newValueCheck(e Entry, d *document) *valueCheck {
 func readingsOf(e Entry, d *document) *valueCheck {
 	c := &valueCheck{entry: e}
 	for _, r := range d.readings() {
-		c.readings = append(c.readings, newValueReading(r))
+		c.readings = append(c.readings, newValueReading(r.withOneSign()))
 	}
 	return c
 }
@@ -133,6 +134,8 @@ func (c *valueCheck) find(f Fact) (by *document, runs []match, reason string) {
 		return first, nil, MissValue
 	case yes <= no: // a reading can put a cell into the line above or below
 		return first, nil, MissValueRow
+	case c.disagree(f, from, at):
+		return first, nil, MissReadings
 	}
 	return from.document, at.runs, ""
 }
@@ -387,6 +390,14 @@ func (c *valueCheck) rowsBeside(r *valueReading, f Fact, p place) map[int]int {
 	}
 	for _, m := range p.runs {
 		count(r, r.lineOf[m.first], p.runs)
+	}
+	for _, o := range c.readings { // one can have read a word of this line that is lost in r
+		if o == r {
+			continue
+		}
+		if line, ok := r.sameLineIn(o, r.lineOf[p.value.first]); ok {
+			count(o, line, nil)
+		}
 	}
 	return beside
 }
