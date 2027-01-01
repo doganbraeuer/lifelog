@@ -61,6 +61,9 @@ func (c *valueCheck) disagree(f Fact, by *valueReading, p place) bool {
 	if !hasDigit(value) {
 		return false
 	}
+	if c.letterCounted(f, by, p) {
+		return true
+	}
 	seen := tally{}
 	for _, r := range c.readings {
 		shown := value
@@ -78,7 +81,8 @@ func (c *valueCheck) disagree(f Fact, by *valueReading, p place) bool {
 			if !hasLetter(value) {
 				shown = withoutUnit(shown)
 			}
-			if leaderDots(shown, value) {
+			t, ok := r.numberAt(by.document, p.value)
+			if leaderDots(shown, value) || ok && r.readsLetter(f, value, t) {
 				shown = value
 			}
 			if longerNumber(shown, value) {

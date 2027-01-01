@@ -45,6 +45,17 @@ func TestVerify_ValuesWithAField_TextLayer(t *testing.T) {
 	if got := field(t, Verify(sign, columnsPage(SourcePDFText, "Menge  7,'5 mg"), checkTime), "facts.f1").Status; got != FieldUnconfirmed {
 		t.Errorf("two signs: %s", got)
 	}
+	page := letterPage([]string{"7,59|4"}, []string{"7,59|4"})
+	letter := valueEntry("infusion", fieldFact("amount", "7,5", "g", 2, ""), fieldFact("preparation", "Ferromust", "", 2, "2026-03-02"),
+		fieldFact("preparation", "Ferromust", "", 1, "2026-03-01"), fieldFact("amount", "200", "mg", 1, ""))
+	for _, words := range append([][]OCRWord{page.Words}, page.More...) {
+		for i := range words {
+			words[i].Source = SourcePDFText
+		}
+	}
+	if got := field(t, Verify(letter, page, checkTime), "facts.f1").Status; got != FieldUnconfirmed {
+		t.Errorf("a letter as a digit: %s", got)
+	}
 }
 
 // A line that two other ones share shows neither of them.

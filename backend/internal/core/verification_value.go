@@ -42,8 +42,9 @@ type valueReading struct {
 
 // place is where a value stands.
 type place struct {
-	runs  []match // with its unit; several if its cell goes on in the next line
-	value match   // the first of them without the unit
+	runs   []match // with its unit; several if its cell goes on in the next line
+	value  match   // the first of them without the unit
+	letter bool    // the unit was read as a digit (unitAsDigit)
 }
 
 // rowDetail is a word in a line that says to which row of the entry the line belongs.
@@ -134,7 +135,7 @@ func (c *valueCheck) find(f Fact) (by *document, runs []match, reason string) {
 		return first, nil, MissValue
 	case yes <= no: // a reading can put a cell into the line above or below
 		return first, nil, MissValueRow
-	case c.disagree(f, from, at):
+	case c.disagree(f, from, at) || at.letter && !c.letterHolds(f, from, at):
 		return first, nil, MissReadings
 	}
 	return from.document, at.runs, ""
@@ -144,6 +145,9 @@ func (c *valueCheck) find(f Fact) (by *document, runs []match, reason string) {
 // beside its row.
 func (c *valueCheck) ownPlaces(r *valueReading, f Fact) (places, own []place) {
 	places = c.placesOf(r, f)
+	if len(places) == 0 {
+		places = c.unitAsDigit(r, f)
+	}
 	for _, p := range places {
 		if c.besideItsRow(r, f, p) {
 			own = append(own, p)
