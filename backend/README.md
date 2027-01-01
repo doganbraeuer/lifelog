@@ -214,6 +214,12 @@ entry with `status: processing` and answers `202 Accepted` at once. Without
   `POST /entries/{id}/retry` puts it back into the queue. After
   `MODEL_UNAVAILABLE` the upload is given back to the daily limit (if one
   is set).
+- **Reading a ready entry again** (`POST /entries/{id}/retry`, docs/API.md
+  3.30): the entry goes through the same queue with the mark `rereading`. Its
+  old reading stays in the database, and everyone sees the `processing` form.
+  The new reading replaces entry, chunks and words in one transaction
+  (`store.ReplaceReading`). If it fails for good, the entry is `ready` again
+  as it was, and `error` says why (`store.RestoreEntry`).
 - **Lock:** taking an entry sets `lockedUntil` to now + 7 minutes, so a
   second backend on the same database never reads the same entry.
 - **Restart:** the entry being read when the backend stops stays

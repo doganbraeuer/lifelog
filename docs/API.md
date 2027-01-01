@@ -286,8 +286,8 @@ language:
 | 409 | `ROUTINE_NAME_TAKEN` | (since 2026-11-23) The user already has a routine with this name in the module; `details.routineId`. `message`: „Eine Routine mit diesem Namen gibt es schon.“ |
 | 409 | `ROUTINE_LIMIT_REACHED` | (since 2026-11-23) Too many routines, pauses or logs (3.16); `details.limit` (`routines`, `pauses`, `logs`) and `details.max`. `message` e.g.: „Du hast schon 50 Routinen. Lösche eine, bevor du eine neue anlegst.“ |
 | 409 | `ENTRY_NOT_READY` | (since 2026-12-03) The entry is still being read or reading it failed, so it cannot be corrected or marked as reviewed; `details.status` (`processing` or `failed`). `message`: „Dieser Eintrag wird noch verarbeitet.“ or „Dieser Eintrag konnte nicht verarbeitet werden.“ |
-| 409 | `ENTRY_NOT_FAILED` | (since 2026-12-03) Retry of an entry whose reading did not fail; `details.status` (`processing` or `ready`; proposal, 2026-12-26: only `processing`, see [3.30](#reading-a-ready-entry-again-proposal-2026-12-26)). `message`: „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
-| 409 | `ENTRY_HAS_CORRECTIONS` | (proposal, 2026-12-26) Reading a `ready` entry again would lose its corrections and added values ([3.30](#reading-a-ready-entry-again-proposal-2026-12-26)); `details.count` says how many. `message`: „Beim erneuten Lesen gehen deine Korrekturen verloren.“ An app from before does not know the code: in German it shows this `message`, in another language its general text with the code. |
+| 409 | `ENTRY_NOT_FAILED` | (since 2026-12-03) Retry of an entry whose reading did not fail; `details.status`: since 2027-01-01 only `processing`, before also `ready` ([3.30](#reading-a-ready-entry-again)). `message`: „Dieser Eintrag muss nicht erneut verarbeitet werden.“ |
+| 409 | `ENTRY_HAS_CORRECTIONS` | (since 2027-01-01) Reading a `ready` entry again would lose its corrections and added values ([3.30](#reading-a-ready-entry-again)); `details.count` says how many. `message`: „Beim erneuten Lesen gehen deine Korrekturen verloren.“ An app from before does not know the code: in German it shows this `message`, in another language its general text with the code. |
 | 413 | `FILE_TOO_LARGE` | File or recording larger than 10 MB, or text longer than 100,000 characters |
 | 413 | `AUDIO_TOO_LONG` | Recording longer than 5 minutes (since 2026-11-12) |
 | 415 | `UNSUPPORTED_FILE_TYPE` | Upload: not JPEG, PNG, HEIC, WebP or PDF. Transcription: not one of the audio formats in 3.9 |
@@ -343,7 +343,7 @@ an exact text in its own language instead of the German `message`.
 Rule of thumb: a wrong JSON type is always `wrong_type`, a string in the
 wrong format always `invalid_format`. The assignment per endpoint is in
 the error tables of 3.1, 3.5, 3.6, 3.9, 3.13, 3.14, 3.15, 3.18, 3.20,
-3.21 and 3.26 (3.28 as 3.26; proposal, 2026-12-26: also 3.30).
+3.21, 3.26 and 3.30 (3.28 as 3.26).
 
 ### Important rules
 
@@ -444,7 +444,7 @@ return an entry:
 | `verification` | Object | Check of the recognized values by a second reader (PDF text layer or OCR), see [verification](#verification). Always present. |
 | `routineSuggestions` | List | (proposal, stage 2, 2026-11-23) Intakes or activities of the user's routines that the model found in the document, not yet confirmed, see [routine suggestions](#routine-suggestions-proposal-stage-2). Always present, `[]` if there are none. |
 | `status` | String | (since 2026-12-03) `processing`, `ready` or `failed`, see [processing status and review](#processing-status-and-review). Not the `status` of `verification`. |
-| `error` | Object or `null` | (since 2026-12-03) Why reading failed; only for `failed` (proposal, 2026-12-26: also for a `ready` entry whose [new reading](#reading-a-ready-entry-again-proposal-2026-12-26) failed). |
+| `error` | Object or `null` | (since 2026-12-03) Why reading failed; for `failed`, since 2027-01-01 also for a `ready` entry whose [new reading](#reading-a-ready-entry-again) failed. |
 | `needsReview` | Boolean | (since 2026-12-03) `true` if the user should check the recognized values against the original. Computed by the backend. |
 | `reviewReasons` | List | Since 2026-12-22. Why the entry needs a review: items `{ "reason", "field" }`, see [processing status and review](#processing-status-and-review). Always present, `[]` if `needsReview` is `false`. Not in the short form. |
 | `reviewedAt` | String or `null` | (since 2026-12-03) When the user marked the entry as checked (RFC 3339, UTC). |
@@ -1094,8 +1094,9 @@ or a quote.
 > `row`, `date` and `context` of a value, `GET /kinds`
 > ([3.33](#333-kinds-and-their-fields)), the filter by `type`
 > ([3.2](#32-list-entries-for-the-timeline)), the values over time
-> ([3.32](#fields-and-own-dates)) and correcting, adding and removing a value
-> ([3.5](#kinds-own-dates-and-added-values)). Not yet: the models are not asked
+> ([3.32](#fields-and-own-dates)), correcting, adding and removing a value
+> ([3.5](#kinds-own-dates-and-added-values)) and reading a `ready` entry again
+> ([3.30](#reading-a-ready-entry-again)). Not yet: the models are not asked
 > for a field, a row or a date, so no entry has one, and the six new kinds are
 > switched off.
 
@@ -1184,7 +1185,7 @@ How a value of a field is checked against the original:
 Upload, review, questions and routines do not change. An entry from before
 has no `field`, `row` or `date` and stays as it is; nothing is migrated. The
 user can have it
-[read again](#reading-a-ready-entry-again-proposal-2026-12-26). An app from
+[read again](#reading-a-ready-entry-again). An app from
 before shows an unknown kind as its code with the neutral icon,
 and of a fact only `name`, `value` and `unit`. So it shows the rows of a
 card without their dates.
@@ -1212,7 +1213,7 @@ Every entry gets four fields, in the full entry and in the short form:
 | Field | Type | Note |
 |---|---|---|
 | `status` | String | `processing`: accepted, being read in the background ([3.1](#in-the-background)). `ready`: read and stored, like every entry so far. `failed`: reading failed, see `error`; the original file is kept. Entries stored before, and every synchronous upload, have `ready`. |
-| `error` | Object or `null` | Only for `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload (the app shows its own text per `code`, see [error format](#error-format)). `null` otherwise. (Proposal, 2026-12-26: also for a `ready` entry whose [new reading](#reading-a-ready-entry-again-proposal-2026-12-26) failed.) |
+| `error` | Object or `null` | For `failed`: `code` and `message` as in the [error format](#error-format), without `details`. `code` is one of `UNREADABLE`, `EXTRACTION_FAILED`, `MODEL_UNAVAILABLE`, `INTERNAL_ERROR`, with the same German `message` as for a synchronous upload (the app shows its own text per `code`, see [error format](#error-format)). Since 2027-01-01 also for a `ready` entry whose [new reading](#reading-a-ready-entry-again) failed. `null` otherwise. |
 | `needsReview` | Boolean | `true` if the user should check the recognized values against the original, see below. Always `false` for `processing` and `failed`. The full entry also says why: `reviewReasons`, see below. |
 | `reviewedAt` | String or `null` | When the user marked the entry as checked ([3.31](#331-mark-an-entry-as-reviewed)), RFC 3339, UTC. `null` until then. |
 
@@ -1455,7 +1456,7 @@ Since 2026-12-03 the short form also carries `status`,
 | `DELETE` | `/api/v1/routines/{id}/logs/{logId}` | (since 2026-11-23) Delete a log |
 | `POST` | `/api/v1/entries/{id}/routine-suggestions/{suggestionId}/confirm` | (proposal, stage 2) Confirm a routine suggestion; creates a log |
 | `DELETE` | `/api/v1/entries/{id}/routine-suggestions/{suggestionId}` | (proposal, stage 2) Reject a routine suggestion |
-| `POST` | `/api/v1/entries/{id}/retry` | (since 2026-12-03) Read a failed entry again; (proposal, 2026-12-26) also a ready one |
+| `POST` | `/api/v1/entries/{id}/retry` | (since 2026-12-03) Read a failed entry again; (since 2027-01-01) also a ready one |
 | `PUT` | `/api/v1/entries/{id}/review` | (since 2026-12-03) Mark an entry as checked by the user |
 | `GET` | `/api/v1/series` | (since 2026-12-10) Lab values over time, grouped into series |
 | `GET` | `/api/v1/kinds` | (since 2027-01-01) The kinds of entries of a module, with their fields |
@@ -2464,7 +2465,9 @@ No body. `{id}` is the ID of the entry.
 3. Delete the original file.
 4. Delete the entry.
 5. Delete the stored words once more: a check by `cmd/ocrcheck -write` may
-   have stored them between steps 2 and 4. The entry is gone already, so a
+   have stored them between steps 2 and 4. The chunks too: the worker may
+   have read the entry in between, since 2027-01-01 also one that was `ready`
+   ([3.30](#reading-a-ready-entry-again)). The entry is gone already, so a
    failure here is only logged, and the delete counts as done.
 
 (Proposal, stage 2, 2026-11-23: before step 4 the backend also deletes the routine
@@ -4422,12 +4425,14 @@ No body. Removes the suggestion from the entry; nothing else changes.
 POST /api/v1/entries/6750a1b2c3d4e5f6a7b8c9d0/retry
 ```
 
-No body. For an entry with status `failed`, e.g. after
-`MODEL_UNAVAILABLE`. The app offers it as „Erneut versuchen“.
+For an entry with status `failed`, e.g. after `MODEL_UNAVAILABLE`; no body
+needed. The app offers it as „Erneut versuchen“. Since 2027-01-01 also for an
+entry that is `ready`:
+[reading a ready entry again](#reading-a-ready-entry-again).
 
 **Processing in the backend**
 
-1. The entry must belong to the user (`404`) and be `failed` (`409
+1. The entry must belong to the user (`404`) and not be `processing` (`409
    ENTRY_NOT_FAILED`).
 2. Count it against the daily limit `uploads`, like a new upload: reading
    calls the vision LLM again.
@@ -4444,20 +4449,20 @@ No body. For an entry with status `failed`, e.g. after
 |---|---|---|
 | 400 | `INVALID_ID` | `{id}` is not a valid ObjectId |
 | 404 | `ENTRY_NOT_FOUND` | No entry with this ID, or it belongs to another user |
-| 409 | `ENTRY_NOT_FAILED` | The entry is `processing` or `ready`; `details.status` |
+| 409 | `ENTRY_NOT_FAILED` | The entry is `processing`; `details.status` |
 | 429 | `LIMIT_REACHED` | Daily limit reached, `details.limit`: `uploads` |
 | 500 | `INTERNAL_ERROR` | |
 
-#### Reading a ready entry again (proposal, 2026-12-26)
+#### Reading a ready entry again
 
-Not implemented. Until then a `ready` entry is `409 ENTRY_NOT_FAILED`. An
-entry from before the [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26)
-has no fields, and uploading its file again is `409 DUPLICATE`. So this
+Implemented since 2027-01-01 (proposal of 2026-12-26). Before, a `ready`
+entry was `409 ENTRY_NOT_FAILED`. An entry from before the
+[kinds](#kinds-rows-and-own-dates-proposal-2026-12-26) has no fields, and uploading its file again is `409 DUPLICATE`. So this
 request also takes an entry that is `ready`. The daily limit, the queue and
 the answer `202` are the same as above.
 
 - **Body:** none, `{}` or `{ "discardCorrections": true }`; `false` counts
-  as missing.
+  as missing. Until 2027-01-01 a body was ignored.
 - **Corrections:** if the entry has corrections or added values, reading it
   again would lose them. The answer is then `409 ENTRY_HAS_CORRECTIONS`, and
   nothing changes; `details.count` is the number of items in `corrections`,
@@ -4468,8 +4473,9 @@ the answer `202` are the same as above.
   cannot be corrected, and questions and the values over time leave it out.
 - **The old reading stays stored** until the new one is complete. Then
   everything recognized is replaced in one step: `type`, `documentDate`,
-  `issuer`, `fullText`, `facts` and `verification`. `corrections` is `[]` and
-  `reviewedAt` is `null`, because nobody has checked the new values. `id`,
+  `issuer`, `fullText`, `facts` and `verification`, together with the chunks
+  and the words read from the original (one transaction). `corrections` is
+  `[]` and `reviewedAt` is `null`, because nobody has checked the new values. `id`,
   `importedAt` and the original file stay.
 - **If the new reading fails for good** (after `MODEL_UNAVAILABLE` only when
   the pauses of 3.1, step 4 are over), the entry is `ready` again as it was,
@@ -5251,12 +5257,25 @@ Still open:
 
 - Amounts from routines in the same chart (4).
 - Reading an entry again as another kind that the user names. The
-  proposal ([3.30](#reading-a-ready-entry-again-proposal-2026-12-26)) lets
+  proposal ([3.30](#reading-a-ready-entry-again)) lets
   the model choose the kind again.
 
 ---
 
 ## 5. Changes
+
+### 2027-01-01: Read a ready entry again (Dogan)
+
+The next part of the [proposal of 2026-12-26](#kinds-rows-and-own-dates-proposal-2026-12-26):
+[reading a ready entry again](#reading-a-ready-entry-again) in 3.30.
+
+1. **`POST /entries/{id}/retry`** also takes an entry that is `ready`, so an
+   entry from before gets its kind and fields. It has a body now:
+   `discardCorrections`. Only an entry that is `processing` is
+   `409 ENTRY_NOT_FAILED`.
+2. **New error code** `409 ENTRY_HAS_CORRECTIONS` with `details.count`.
+3. **`error`** can stand in an entry that is `ready`: its new reading failed,
+   and everything is as it was before.
 
 ### 2027-01-01: Correct context and date, add and remove a value (Dogan)
 
@@ -5375,7 +5394,7 @@ entries and an app from before keep working, nothing is migrated.
    with a `field` needs no printed name, but it has to stand beside its own
    row.
 8. **Read again**
-   ([3.30](#reading-a-ready-entry-again-proposal-2026-12-26)): retry also
+   ([3.30](#reading-a-ready-entry-again)): retry also
    takes a `ready` entry, so that an entry from before gets its kind and
    fields. Nothing is lost if the new reading fails.
 

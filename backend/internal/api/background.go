@@ -11,22 +11,24 @@ import (
 	"lifelog/backend/internal/core"
 )
 
-// Read a failed entry again and mark an entry as reviewed (docs/API.md
-// 3.30, 3.31; proposal of 2026-12-02, background uploads).
+// Read an entry again and mark one as reviewed (docs/API.md 3.30, 3.31;
+// proposals of 2026-12-02, background uploads, and 2026-12-26, a ready entry).
 
 // Error codes of the processing status (API.md, section 1).
 const (
-	CodeEntryNotReady  = "ENTRY_NOT_READY"
-	CodeEntryNotFailed = "ENTRY_NOT_FAILED"
+	CodeEntryNotReady       = "ENTRY_NOT_READY"
+	CodeEntryNotFailed      = "ENTRY_NOT_FAILED"
+	CodeEntryHasCorrections = "ENTRY_HAS_CORRECTIONS"
 )
 
-// maxReviewBody: the review takes no body; an empty one or {} is accepted.
+// maxReviewBody: the review takes no body; an empty one or {} is accepted. The
+// retry takes one key.
 const maxReviewBody = 1 << 10
 
-// Retrier reads a failed entry of the user again. Implemented by
+// Retrier reads a failed or a ready entry of the user again. Implemented by
 // service.Uploader.
 type Retrier interface {
-	Retry(ctx context.Context, userID, id string) (core.Entry, error)
+	Retry(ctx context.Context, userID, id string, discardCorrections bool) (core.Entry, error)
 }
 
 // Reviewer marks an entry of the user as reviewed. Implemented by
@@ -36,7 +38,8 @@ type Reviewer interface {
 }
 
 // retryHandler answers POST /api/v1/entries/{id}/retry (API.md 3.30): 202
-// with the full entry in its processing form. Any body is ignored.
+// with the full entry in its processing form. The body is optional
+// (parseRetry).
 func retryHandler(rt Retrier) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		user, ok := requireUser(w, r)
@@ -48,8 +51,19 @@ func retryHandler(rt Retrier) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, CodeInvalidID, "Diese Eintrag-ID ist ungültig.", nil)
 			return
 		}
-		e, err := rt.Retry(r.Context(), user.ID, id)
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxReviewBody))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, CodeInvalidRequest, "Die Anfrage ist zu groß oder unvollständig.", nil)
+			return
+		}
+		discard, invalid := parseRetry(body)
+		if invalid != nil {
+			writeError(w, http.StatusBadRequest, CodeInvalidRequest, invalid.Message, correctionDetails(invalid))
+			return
+		}
+		e, err := rt.Retry(r.Context(), user.ID, id, discard)
 		var notFailed *core.EntryNotFailedError
+		var hasCorrections *core.EntryHasCorrectionsError
 		var limit *core.LimitReachedError
 		switch {
 		case err == nil:
@@ -57,6 +71,9 @@ func retryHandler(rt Retrier) http.HandlerFunc {
 		case errors.As(err, &notFailed):
 			writeError(w, http.StatusConflict, CodeEntryNotFailed, "Dieser Eintrag muss nicht erneut verarbeitet werden.",
 				map[string]any{"status": string(notFailed.Status)})
+		case errors.As(err, &hasCorrections):
+			writeError(w, http.StatusConflict, CodeEntryHasCorrections, "Beim erneuten Lesen gehen deine Korrekturen verloren.",
+				map[string]any{"count": hasCorrections.Count})
 		case errors.As(err, &limit):
 			writeLimitReached(w, limit)
 		default:
@@ -90,6 +107,31 @@ func reviewHandler(rv Reviewer) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, entryToJSON(e))
+	}
+}
+
+// parseRetry reads the body of a retry: none, {} or discardCorrections.
+func parseRetry(body []byte) (discardCorrections bool, err *core.CorrectionError) {
+	if len(bytes.TrimSpace(body)) == 0 {
+		return false, nil
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(body, &fields) != nil || fields == nil {
+		return false, core.Invalid("Bitte ohne Inhalt oder als JSON-Objekt schicken.", "", "", nil)
+	}
+	const key = "discardCorrections"
+	for _, name := range sortedKeys(fields) {
+		if name != key {
+			return false, core.Invalid("Unbekanntes Feld: "+name+".", name, core.FieldReasonUnknownField, nil)
+		}
+	}
+	switch raw := fields[key]; string(bytes.TrimSpace(raw)) {
+	case "true":
+		return true, nil
+	case "false", "": // "": the key is missing
+		return false, nil
+	default:
+		return false, core.Invalid(key+" kann nur true oder false sein.", key, core.FieldReasonWrongType, asValue(raw))
 	}
 }
 

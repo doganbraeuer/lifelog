@@ -60,6 +60,9 @@ type entryDoc struct {
 	// ModelWaits: how often reading was put off because the model was
 	// unavailable (PostponeEntry; core.Entry.ModelWaits).
 	ModelWaits int `bson:"modelWaits,omitempty"`
+	// Rereading (core.Entry.Rereading): a ready entry is being read again. Its
+	// fields above are still the old reading; toCore gives the processing form.
+	Rereading bool `bson:"rereading,omitempty"`
 	// Reading (core.Entry.Reading) is missing in entries read before 2027-01-01.
 	Reading *readingDoc `bson:"reading,omitempty"`
 	// Revision (core.Entry.Revision): raised by every write of the values
@@ -95,7 +98,7 @@ func (d *readingDoc) toCore() *core.Reading {
 	return &r
 }
 
-// entryErrorDoc is entry.error: why reading failed (only for failed).
+// entryErrorDoc is entry.error: why reading failed (core.Entry.Error).
 type entryErrorDoc struct {
 	Code    string `bson:"code"`
 	Message string `bson:"message"`
@@ -184,6 +187,7 @@ type entrySummaryDoc struct {
 	Status             string         `bson:"status,omitempty"`
 	Error              *entryErrorDoc `bson:"error,omitempty"`
 	ReviewedAt         *time.Time     `bson:"reviewedAt,omitempty"`
+	Rereading          bool           `bson:"rereading,omitempty"`
 	// Verification holds only status, source, total, nameRowRule,
 	// crossCheck and the field and status of each field (summaryProjection).
 	Verification *verificationDoc `bson:"verification,omitempty"`
@@ -209,6 +213,7 @@ var summaryProjection = bson.D{
 	{Key: "status", Value: 1},
 	{Key: "error", Value: 1},
 	{Key: "reviewedAt", Value: 1},
+	{Key: "rereading", Value: 1},
 	{Key: "verification.status", Value: 1},
 	{Key: "verification.source", Value: 1},
 	{Key: "verification.total", Value: 1},
@@ -281,7 +286,7 @@ func (d entryDoc) toCore() core.Entry {
 	for _, c := range d.Corrections {
 		corrections = append(corrections, core.Correction(c))
 	}
-	return core.Entry{
+	e := core.Entry{
 		ID:                 d.ID.Hex(),
 		UserID:             hexOrEmpty(d.UserID),
 		Module:             d.Module,
@@ -306,8 +311,13 @@ func (d entryDoc) toCore() core.Entry {
 		ReviewedAt:   utcOrNil(d.ReviewedAt),
 		ModelWaits:   d.ModelWaits,
 		Reading:      d.Reading.toCore(),
+		Rereading:    d.Rereading,
 		Revision:     d.Revision,
 	}
+	if e.Rereading {
+		return e.ProcessingForm()
+	}
+	return e
 }
 
 // hexOrEmpty: "" for a missing owner instead of 24 zeros.
@@ -321,6 +331,9 @@ func hexOrEmpty(id bson.ObjectID) string {
 // toCore also computes NeedsReview, with the same function as the full
 // entry, from the projected file type and verification.
 func (d entrySummaryDoc) toCore() core.EntrySummary {
+	if d.Rereading { // the processing form, as entryDoc.toCore
+		d.Type, d.DocumentDate, d.DocumentDateSource, d.Issuer, d.ReviewedAt, d.Verification = nil, nil, "", nil, nil, nil
+	}
 	s := core.EntrySummary{
 		ID:                 d.ID.Hex(),
 		Module:             d.Module,

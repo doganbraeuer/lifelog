@@ -119,14 +119,15 @@ func deleteData() *fakeDeleteStore {
 	}
 }
 
-// allSteps of deleting a ready entry; the last one is step 6, the words
-// once more.
+// allSteps of deleting an entry; the last two are step 6, the chunks and the
+// words once more.
 var allSteps = []string{
 	"GetEntry(" + idLab + ")",
 	"DeleteChunks(" + idLab + ")",
 	"DeleteOCR(" + idLab + ")",
 	"DeleteFile(" + throwawayFile + ")",
 	"DeleteEntry(" + idLab + ")",
+	"DeleteChunks(" + idLab + ")",
 	"DeleteOCR(" + idLab + ")",
 }
 

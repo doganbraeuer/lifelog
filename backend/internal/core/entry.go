@@ -73,7 +73,8 @@ type Entry struct {
 	// Status: processing, ready or failed (docs/API.md, section 2). ""
 	// counts as ready (StatusOrReady).
 	Status EntryStatus
-	// Error: why reading failed; only for EntryFailed, nil otherwise.
+	// Error: why reading failed; for EntryFailed, and for a ready entry whose
+	// new reading failed (Rereading). nil otherwise.
 	Error *EntryError
 	// ReviewedAt: when the user marked the entry as checked (PUT
 	// /entries/{id}/review); nil until then. UTC.
@@ -85,6 +86,11 @@ type Entry struct {
 	// Reading: how the entry was read; nil for one read before this was stored
 	// (2027-01-01). Internal, never part of the API.
 	Reading *Reading
+	// Rereading: a ready entry is being read again (docs/API.md 3.30). Only
+	// together with EntryProcessing. The store keeps the old reading until the
+	// new one is complete; whoever asks gets the ProcessingForm. Internal, never
+	// part of the API.
+	Rereading bool
 	// Revision counts the writes of the values and the verification
 	// (store: SaveCorrection, SaveCheck, CompleteEntry). A correction
 	// or a check is stored only if the entry still has the revision it was
@@ -123,6 +129,23 @@ type Fact struct {
 	// Date: the own date of the value, "YYYY-MM-DD"; nil if it has none, then
 	// the document date counts.
 	Date *string
+}
+
+// ProcessingForm is an entry while it is read (docs/API.md 3.1, "In the
+// background"): what it is called and where its file is, nothing that was
+// recognized, corrected or checked.
+func (e Entry) ProcessingForm() Entry {
+	return Entry{
+		ID: e.ID, UserID: e.UserID, Module: e.Module, ImportedAt: e.ImportedAt, File: e.File,
+		DocumentDateSource: DateSourceDocument,
+		Facts:              []Fact{},
+		Corrections:        []Correction{},
+		Verification:       Unchecked(ReasonNotRun),
+		Status:             EntryProcessing,
+		ModelWaits:         e.ModelWaits,
+		Rereading:          e.Rereading,
+		Revision:           e.Revision,
+	}
 }
 
 // Reading says how an entry was read, so that later it can be told which entries

@@ -10,6 +10,7 @@ package store
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -429,5 +430,201 @@ func TestIntegrationBackground_PostponeEntry(t *testing.T) {
 	}
 	if got, _, _ := s.GetEntry(ctx, userA, p.ID); got.ModelWaits != 0 {
 		t.Errorf("after RetryEntry: waits %d, want 0", got.ModelWaits)
+	}
+}
+
+// Reading a ready entry again: RereadEntry keeps the old reading and shows the
+// processing form, RestoreEntry gives it back with the error, and ReplaceReading
+// replaces the entry, its chunks and its words together or not at all.
+func TestIntegrationBackground_Reread(t *testing.T) {
+	s, ctx := testStore(t)
+	e := saveWithStatus(t, s, ctx, userA, "h-r", core.EntryReady, 1)
+	oid := mustOID(t, e.ID)
+	chunk := func(text string) []core.Chunk {
+		return []core.Chunk{{EntryID: e.ID, Module: "health", Position: 1, Text: text, Embedding: unitVector(0)}}
+	}
+	oldWords, newWords := reading("old", "14,2"), reading("new", "11,2")
+	if err := s.SaveChunks(ctx, userA, chunk("old")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveOCR(ctx, userA, e.ID, oldWords); err != nil {
+		t.Fatal(err)
+	}
+	get := func() core.Entry {
+		t.Helper()
+		got, found, err := s.GetEntry(ctx, userA, e.ID)
+		if err != nil || !found {
+			t.Fatalf("GetEntry: %v, %v", found, err)
+		}
+		return got
+	}
+	// parts returns the texts of the chunks and the engine of the words.
+	parts := func() (texts []string, engine string) {
+		t.Helper()
+		cur, err := s.chunks.Find(ctx, bson.D{{Key: "entryId", Value: oid}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var docs []chunkDoc
+		if err := cur.All(ctx, &docs); err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range docs {
+			texts = append(texts, d.Text)
+		}
+		w, _, err := s.GetOCR(ctx, userA, e.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return texts, w.Engine
+	}
+	wantParts := func(when, text, engine string) {
+		t.Helper()
+		if texts, w := parts(); !slices.Equal(texts, []string{text}) || w != engine {
+			t.Errorf("%s: chunks %q, words %q; want only %q and %q", when, texts, w, text, engine)
+		}
+	}
+	reread := func() {
+		t.Helper()
+		if found, err := s.RereadEntry(ctx, userA, e.ID, get().Revision, time.Date(2026, 12, 3, 11, 0, 0, 0, time.UTC)); err != nil || !found {
+			t.Fatalf("RereadEntry: %v, %v", found, err)
+		}
+	}
+	reviewed := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	if _, found, err := s.MarkReviewed(ctx, userA, e.ID, reviewed); err != nil || !found {
+		t.Fatalf("MarkReviewed: %v, %v", found, err)
+	}
+	before := get()
+
+	// Only the owner, only at the revision seen.
+	now := time.Date(2026, 12, 3, 11, 0, 0, 0, time.UTC)
+	if found, err := s.RereadEntry(ctx, userB, e.ID, before.Revision, now); err != nil || found {
+		t.Errorf("as another user: found %v, %v", found, err)
+	}
+	if found, err := s.RereadEntry(ctx, userA, e.ID, before.Revision+1, now); err != nil || found {
+		t.Errorf("another revision: found %v, %v", found, err)
+	}
+	reread()
+	if found, err := s.RereadEntry(ctx, userA, e.ID, before.Revision+1, now); err != nil || found {
+		t.Errorf("a second time: found %v, %v", found, err)
+	}
+
+	// While it is read: the processing form everywhere, no source of a question,
+	// no correction, and the worker knows that it is read again.
+	if got := get(); got.Status != core.EntryProcessing || got.Type != "" || len(got.Facts) != 0 || got.FullText != "" ||
+		got.ReviewedAt != nil || got.Revision != before.Revision+1 {
+		t.Errorf("while it is read: %+v", got)
+	}
+	all, err := s.ListSummaries(ctx, userA, "health", core.ListAll)
+	if err != nil || len(all) != 1 || all[0].Status != core.EntryProcessing || all[0].Type != "" || all[0].Issuer != nil || all[0].DocumentDate != nil {
+		t.Errorf("short form while it is read: %+v, %v", all, err)
+	}
+	if sources, err := s.SummariesByIDs(ctx, userA, []string{e.ID}); err != nil || len(sources) != 0 {
+		t.Errorf("source of a question while it is read: %v, %v", sources, err)
+	}
+	if series, err := s.SeriesEntries(ctx, userA, "health"); err != nil || len(series) != 0 {
+		t.Errorf("values over time while it is read: %v, %v", series, err)
+	}
+	if _, found, err := s.SaveCorrection(ctx, userA, before); err != nil || found {
+		t.Errorf("correction computed before: found %v, %v", found, err)
+	}
+	claimed, _, found, err := s.ClaimNextEntry(ctx, now, now.Add(5*time.Minute))
+	if err != nil || !found || claimed.ID != e.ID || !claimed.Rereading || claimed.File != e.File {
+		t.Errorf("claim: %+v, %v, %v", claimed, found, err)
+	}
+	wantParts("while it is read", "old", "old")
+
+	// The new reading failed: ready as before, with the error.
+	if found, err := s.RestoreEntry(ctx, userB, e.ID, core.EntryErrorUnreadable); err != nil || found {
+		t.Errorf("restore as another user: found %v, %v", found, err)
+	}
+	if found, err := s.RestoreEntry(ctx, userA, e.ID, core.EntryErrorUnreadable); err != nil || !found {
+		t.Fatalf("RestoreEntry: %v, %v", found, err)
+	}
+	got := get()
+	if got.Error == nil || *got.Error != core.EntryErrorUnreadable {
+		t.Errorf("error = %+v", got.Error)
+	}
+	want := before
+	want.Error, want.Revision = got.Error, got.Revision
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("after RestoreEntry\n%+v\nwant\n%+v", got, want)
+	}
+	wantParts("after RestoreEntry", "old", "old")
+	if found, err := s.RestoreEntry(ctx, userA, e.ID, core.EntryErrorInternal); err != nil || found {
+		t.Errorf("restore of a ready entry: found %v, %v", found, err)
+	}
+
+	// An error in the last of the three writes: words of someone else with this
+	// _id make it fail. Nothing of the first two stays.
+	reread()
+	if got := get(); got.Error != nil {
+		t.Errorf("error %+v while it is read again", got.Error)
+	}
+	if err := s.DeleteOCR(ctx, userA, e.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveOCR(ctx, userB, e.ID, oldWords); err != nil {
+		t.Fatal(err)
+	}
+	next := testEntry(e.ID, e.File.ID, e.File.Sha256)
+	next.Type, next.FullText = "doctor_letter", "new"
+	next.Reading = &core.Reading{Model: "model-2", Instruction: "0123456789ab", At: now}
+	if found, err := s.ReplaceReading(ctx, userA, next, chunk("new"), &newWords); err == nil {
+		t.Errorf("no error although the words could not be stored, found %v", found)
+	}
+	if texts, _ := parts(); !slices.Equal(texts, []string{"old"}) {
+		t.Errorf("chunks after the error: %q, want the old one", texts)
+	}
+	if got := get(); got.Status != core.EntryProcessing || !got.Rereading {
+		t.Errorf("after the error: %+v, want still being read", got)
+	}
+	if err := s.DeleteOCR(ctx, userB, e.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveOCR(ctx, userA, e.ID, oldWords); err != nil {
+		t.Fatal(err)
+	}
+
+	// Complete: everything new, nobody has reviewed it.
+	if found, err := s.ReplaceReading(ctx, userB, next, chunk("new"), &newWords); err != nil || found {
+		t.Errorf("replace as another user: found %v, %v", found, err)
+	}
+	wantParts("before it is complete", "old", "old")
+	if found, err := s.ReplaceReading(ctx, userA, next, chunk("new"), &newWords); err != nil || !found {
+		t.Fatalf("ReplaceReading: %v, %v", found, err)
+	}
+	wantParts("complete", "new", "new")
+	got = get()
+	if got.Status != core.EntryReady || got.Rereading || got.Type != "doctor_letter" || got.FullText != "new" || got.ReviewedAt != nil ||
+		got.Error != nil || !got.ImportedAt.Equal(e.ImportedAt) || got.File != e.File || !reflect.DeepEqual(got.Reading, next.Reading) {
+		t.Errorf("complete: %+v", got)
+	}
+	// Not read again: nothing changes. Without words, the old ones go.
+	if found, err := s.ReplaceReading(ctx, userA, next, chunk("other"), nil); err != nil || found {
+		t.Errorf("replace of a ready entry: found %v, %v", found, err)
+	}
+	wantParts("still complete", "new", "new")
+	reread()
+	if found, err := s.ReplaceReading(ctx, userA, next, chunk("text"), nil); err != nil || !found {
+		t.Fatalf("ReplaceReading without words: %v, %v", found, err)
+	}
+	wantParts("without words", "text", "")
+
+	// Deleted in the meantime: nothing is stored.
+	reread()
+	for _, err := range []error{s.DeleteChunks(ctx, userA, e.ID), s.DeleteOCR(ctx, userA, e.ID)} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.DeleteEntry(ctx, userA, e.ID); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := s.ReplaceReading(ctx, userA, next, chunk("new"), &newWords); err != nil || found {
+		t.Errorf("deleted entry: found %v, %v", found, err)
+	}
+	if texts, words := parts(); len(texts) != 0 || words != "" {
+		t.Errorf("deleted entry: chunks %q, words %q stored", texts, words)
 	}
 }

@@ -143,6 +143,11 @@ func (s *fakeStore) RetryEntry(_ context.Context, userID, _ string, _ time.Time)
 	return false, nil
 }
 
+func (s *fakeStore) RereadEntry(_ context.Context, userID, _ string, _ int, _ time.Time) (bool, error) {
+	s.call("RereadEntry", userID)
+	return false, nil
+}
+
 // isEmpty: after a failed upload nothing may be left.
 func (s *fakeStore) isEmpty() bool {
 	return len(s.entries) == 0 && len(s.chunks) == 0 && len(s.files) == 0 && len(s.ocr) == 0

@@ -2244,7 +2244,9 @@ auswählen“. A single file goes the same way.
   from the start, at the latest after 7 minutes. After three interrupted
   tries it is `failed`.
 - „Erneut versuchen“ is `POST /api/v1/entries/{id}/retry`
-  ([API.md 3.30](API.md#330-read-a-failed-entry-again)).
+  ([API.md 3.30](API.md#330-read-a-failed-entry-again)). Since 2027-01-01 it
+  also [reads a `ready` entry again](API.md#reading-a-ready-entry-again); the
+  app does not offer that yet.
 
 ### Limits
 

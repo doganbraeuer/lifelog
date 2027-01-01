@@ -230,6 +230,21 @@ func (m *memData) RetryEntry(_ context.Context, userID, id string, now time.Time
 	return true, nil
 }
 
+// RereadEntry puts the user's ready entry into the queue, like the store: only
+// if it is ready and nobody changed it.
+func (m *memData) RereadEntry(_ context.Context, userID, id string, revision int, now time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.record("RereadEntry", userID)
+	e, ok := m.entries[id]
+	if !ok || e.UserID != userID || core.StatusOrReady(e.Status) != core.EntryReady || e.Revision != revision {
+		return false, nil
+	}
+	e.Rereading, e.Revision = true, e.Revision+1
+	m.entries[id] = e.ProcessingForm()
+	return true, nil
+}
+
 // MarkReviewed sets reviewedAt of the user's ready entry once, like the
 // store.
 func (m *memData) MarkReviewed(_ context.Context, userID, id string, at time.Time) (core.Entry, bool, error) {

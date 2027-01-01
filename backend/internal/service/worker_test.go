@@ -87,6 +87,15 @@ type queued struct {
 	lockedUntil *time.Time
 }
 
+// view is the entry as store.Store returns it: while it is read again, e is
+// still the old reading, and everyone gets the processing form.
+func (q *queued) view() core.Entry {
+	if q.e.Rereading {
+		return q.e.ProcessingForm()
+	}
+	return copyEntry(q.e)
+}
+
 type storedFile struct {
 	owner string
 	data  []byte
@@ -120,8 +129,9 @@ type queueStore struct {
 	// onFirstDeleteChunks runs once, after the first DeleteChunks, outside
 	// the lock: to let the worker or a retry run in the middle of a delete.
 	onFirstDeleteChunks func()
-	// beforeRetry runs once at the start of RetryEntry, outside the lock.
-	beforeRetry func()
+	// beforeRetry runs once at the start of RetryEntry and RereadEntry, outside
+	// the lock. beforeReplace runs at the start of ReplaceReading.
+	beforeRetry, beforeReplace func()
 }
 
 func newQueueStore() *queueStore {
@@ -318,7 +328,7 @@ func (s *queueStore) GetEntry(_ context.Context, userID, id string) (core.Entry,
 	if q == nil {
 		return core.Entry{}, false, nil
 	}
-	return copyEntry(q.e), true, nil
+	return q.view(), true, nil
 }
 
 func (s *queueStore) DeleteEntry(_ context.Context, userID, id string) (bool, error) {
@@ -374,7 +384,7 @@ func (s *queueStore) ClaimNextEntry(_ context.Context, now, lockedUntil time.Tim
 	next.attempts++
 	until := lockedUntil
 	next.lockedUntil = &until
-	return copyEntry(next.e), next.attempts, true, nil
+	return next.view(), next.attempts, true, nil
 }
 
 func (s *queueStore) CompleteEntry(_ context.Context, userID string, e core.Entry) (bool, error) {
@@ -387,12 +397,85 @@ func (s *queueStore) CompleteEntry(_ context.Context, userID string, e core.Entr
 	if q == nil || q.e.Status != core.EntryProcessing {
 		return false, nil
 	}
+	q.complete(e)
+	return true, nil
+}
+
+// complete sets everything recognized and makes the entry ready.
+func (q *queued) complete(e core.Entry) {
 	q.e.Type, q.e.DocumentDate, q.e.DocumentDateSource, q.e.Issuer = e.Type, e.DocumentDate, e.DocumentDateSource, e.Issuer
 	q.e.FullText, q.e.Facts, q.e.Corrections, q.e.Verification = e.FullText, slices.Clone(e.Facts), slices.Clone(e.Corrections), e.Verification
 	q.e.Status, q.e.Error, q.lockedUntil = core.EntryReady, nil, nil
+	q.e.Reading, q.e.ReviewedAt, q.e.Rereading = e.Reading, nil, false
 	q.e.ModelWaits = 0
 	q.e.Revision++
+}
+
+// ReplaceReading as store.Store: the entry, its chunks and its words in one
+// step. An error set for it changes nothing.
+func (s *queueStore) ReplaceReading(_ context.Context, userID string, e core.Entry, chunks []core.Chunk, words *core.OCRResult) (bool, error) {
+	s.runHook(&s.beforeReplace)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.begin("ReplaceReading", userID); err != nil {
+		return false, err
+	}
+	q := s.own(userID, e.ID)
+	if q == nil || q.e.Status != core.EntryProcessing {
+		return false, nil
+	}
+	q.complete(e)
+	s.chunks[e.ID] = ownedChunks{owner: userID, chunks: slices.Clone(chunks)}
+	delete(s.ocr, e.ID)
+	if words != nil {
+		s.ocr[e.ID] = ownedWords{owner: userID, words: *words}
+	}
 	return true, nil
+}
+
+// RestoreEntry as store.Store: ready with the old reading, and the error.
+func (s *queueStore) RestoreEntry(_ context.Context, userID, id string, ee core.EntryError) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.begin("RestoreEntry", userID); err != nil {
+		return false, err
+	}
+	q := s.own(userID, id)
+	if q == nil || q.e.Status != core.EntryProcessing || !q.e.Rereading {
+		return false, nil
+	}
+	q.e.Status, q.e.Error, q.e.Rereading, q.e.ModelWaits, q.lockedUntil = core.EntryReady, &ee, false, 0, nil
+	return true, nil
+}
+
+// RereadEntry as store.Store: a ready entry at this revision joins the queue,
+// its reading stays.
+func (s *queueStore) RereadEntry(_ context.Context, userID, id string, revision int, now time.Time) (bool, error) {
+	s.runHook(&s.beforeRetry)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.begin("RereadEntry", userID); err != nil {
+		return false, err
+	}
+	q := s.own(userID, id)
+	if q == nil || core.StatusOrReady(q.e.Status) != core.EntryReady || q.e.Revision != revision {
+		return false, nil
+	}
+	q.e.Status, q.e.Error, q.attempts, q.queuedAt, q.lockedUntil = core.EntryProcessing, nil, 0, now, nil
+	q.e.Rereading, q.e.ModelWaits = true, 0
+	q.e.Revision++
+	return true, nil
+}
+
+// runHook runs *hook once, outside the lock.
+func (s *queueStore) runHook(hook *func()) {
+	s.mu.Lock()
+	h := *hook
+	*hook = nil
+	s.mu.Unlock()
+	if h != nil {
+		h()
+	}
 }
 
 func (s *queueStore) FailEntry(_ context.Context, userID, id string, ee core.EntryError) (bool, error) {
@@ -410,13 +493,7 @@ func (s *queueStore) FailEntry(_ context.Context, userID, id string, ee core.Ent
 }
 
 func (s *queueStore) RetryEntry(_ context.Context, userID, id string, now time.Time) (bool, error) {
-	s.mu.Lock()
-	hook := s.beforeRetry
-	s.beforeRetry = nil
-	s.mu.Unlock()
-	if hook != nil {
-		hook()
-	}
+	s.runHook(&s.beforeRetry)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.begin("RetryEntry", userID); err != nil {
@@ -917,7 +994,7 @@ func TestDelete_FailedEntryRetriedInTheMiddle(t *testing.T) {
 	b.reader.Err = nil
 	b.store.mu.Lock()
 	b.store.onFirstDeleteChunks = func() {
-		if _, err := b.uploader.Retry(context.Background(), testUser, e.ID); err != nil {
+		if _, err := b.uploader.Retry(context.Background(), testUser, e.ID, false); err != nil {
 			t.Errorf("retry: %v", err)
 		}
 		b.worker.next(context.Background())
@@ -1300,7 +1377,7 @@ func TestRetry_FailedEntry(t *testing.T) {
 	<-b.uploader.wake // the signal of the accept
 	b.clock.Advance(10 * time.Minute)
 
-	got, err := b.uploader.Retry(context.Background(), testUser, e.ID)
+	got, err := b.uploader.Retry(context.Background(), testUser, e.ID, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1330,7 +1407,7 @@ func TestRetry_Errors(t *testing.T) {
 	ctx := context.Background()
 
 	var nf *core.EntryNotFailedError
-	if _, err := b.uploader.Retry(ctx, testUser, processing.ID); !errors.As(err, &nf) || nf.Status != core.EntryProcessing {
+	if _, err := b.uploader.Retry(ctx, testUser, processing.ID, false); !errors.As(err, &nf) || nf.Status != core.EntryProcessing {
 		t.Errorf("processing: err = %v", err)
 	}
 	for _, c := range []struct {
@@ -1342,7 +1419,7 @@ func TestRetry_Errors(t *testing.T) {
 		{"invalid ID", testUser, "abc", core.ErrInvalidID},
 		{"no user", "", failed.ID, core.ErrNoUser},
 	} {
-		if _, err := b.uploader.Retry(ctx, c.user, c.id); !errors.Is(err, c.want) {
+		if _, err := b.uploader.Retry(ctx, c.user, c.id, false); !errors.Is(err, c.want) {
 			t.Errorf("%s: err = %v, want %v", c.name, err, c.want)
 		}
 	}
@@ -1351,7 +1428,7 @@ func TestRetry_Errors(t *testing.T) {
 	counted, _ := b.usage.counts()
 	b.usage.setLimit(counted)
 	var le *core.LimitReachedError
-	if _, err := b.uploader.Retry(ctx, testUser, failed.ID); !errors.As(err, &le) || le.Limit != core.LimitUploads {
+	if _, err := b.uploader.Retry(ctx, testUser, failed.ID, false); !errors.As(err, &le) || le.Limit != core.LimitUploads {
 		t.Errorf("limit: err = %v", err)
 	}
 	if b.entry(t, failed.ID).e.Status != core.EntryFailed {
@@ -1364,18 +1441,13 @@ func TestRetry_Errors(t *testing.T) {
 	b.store.beforeRetry = func() { _ = b.deleter.Delete(ctx, testUser, failed.ID) }
 	b.store.mu.Unlock()
 	_, refundedBefore := b.usage.counts()
-	if _, err := b.uploader.Retry(ctx, testUser, failed.ID); !errors.Is(err, core.ErrEntryNotFound) {
+	if _, err := b.uploader.Retry(ctx, testUser, failed.ID, false); !errors.Is(err, core.ErrEntryNotFound) {
 		t.Errorf("deleted meanwhile: err = %v", err)
 	}
 	if _, refunded := b.usage.counts(); refunded != refundedBefore+1 {
 		t.Errorf("refunded %d, want %d", refunded, refundedBefore+1)
 	}
 
-	// Ready: not failed either.
-	b.worker.next(ctx)
-	if _, err := b.uploader.Retry(ctx, testUser, processing.ID); !errors.As(err, &nf) || nf.Status != core.EntryReady {
-		t.Errorf("ready: err = %v", err)
-	}
 }
 
 func (s *queueStore) MarkReviewed(_ context.Context, userID, id string, at time.Time) (core.Entry, bool, error) {
@@ -1469,7 +1541,7 @@ func TestWorker_RetryResetsModelWaits(t *testing.T) {
 	if q := b.entry(t, e.ID); q.e.Status != core.EntryFailed {
 		t.Fatalf("status %q, want failed", q.e.Status)
 	}
-	if _, err := b.uploader.Retry(context.Background(), testUser, e.ID); err != nil {
+	if _, err := b.uploader.Retry(context.Background(), testUser, e.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	if q := b.entry(t, e.ID); q.e.Status != core.EntryProcessing || q.e.ModelWaits != 0 {

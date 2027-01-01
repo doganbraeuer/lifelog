@@ -61,7 +61,16 @@ func TestOwnerRequiredEverywhere(t *testing.T) {
 			_, err := s.PostponeEntry(ctx, u, id, time.Now())
 			return err
 		},
-		"RetryEntry": func(u string) error { _, err := s.RetryEntry(ctx, u, id, time.Now()); return err },
+		"RetryEntry":  func(u string) error { _, err := s.RetryEntry(ctx, u, id, time.Now()); return err },
+		"RereadEntry": func(u string) error { _, err := s.RereadEntry(ctx, u, id, 0, time.Now()); return err },
+		"RestoreEntry": func(u string) error {
+			_, err := s.RestoreEntry(ctx, u, id, core.EntryErrorInternal)
+			return err
+		},
+		"ReplaceReading": func(u string) error {
+			_, err := s.ReplaceReading(ctx, u, entry, nil, nil)
+			return err
+		},
 		"MarkReviewed": func(u string) error {
 			_, _, err := s.MarkReviewed(ctx, u, id, time.Now())
 			return err
