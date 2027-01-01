@@ -736,7 +736,7 @@ the text layer of a PDF, or OCR for photos and scans.
 | OCR-Ergebnis | OCR result | `OCRResult` |
 | erkanntes Wort | OCR word | `OCRWord` |
 | Lesung (einmal Lesen einer Seite; ein Foto oder Scan wird mehrmals gelesen, since 2026-12-30) | reading | `ocr.Reading` (engine, scale), `Pipeline.Again`; further readings: `OCRResult.More`; `core.readings` |
-| bereinigte Seite (Papier weiß, Zeilen gerade, Linien und Punktlinien entfernt) | cleaned page | `ocr.cleanPage` |
+| bereinigte Seite (Papier weiß, Zeilen gerade, Linien, Punktlinien und gefüllte Balken entfernt) | cleaned page | `ocr.cleanPage` |
 | Seite, die nur ein Bild ihres Texts ist (Textebene vom Scanner) | scanned page | `PDF.ScannedPages` |
 | Seite / Zeile | page / line | `OCRPage`, `Page`, `Line` |
 | sichtbare Zeile (aus Positionen gebildet) | row | `arrangeRows` |
