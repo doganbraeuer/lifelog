@@ -230,6 +230,9 @@ func (c *valueCheck) searchPlaces(r *valueReading, f Fact) []place {
 		}
 	}
 	for _, runs := range cells {
+		if !number && c.unitOfNumber(r, runs[0]) {
+			continue // "mg" in "600 mg" is no preparation "Mg"
+		}
 		last := len(runs) - 1
 		if number && (r.partOfNumber(runs[0], units) || !hasLetter(value) && (last > 0 || !r.tokensOnSameLine(runs[0].first, runs[0].last))) {
 			continue
@@ -248,6 +251,14 @@ func (c *valueCheck) searchPlaces(r *valueReading, f Fact) []place {
 	}
 	slices.SortStableFunc(places, func(a, b place) int { return a.value.first - b.value.first })
 	return places
+}
+
+// unitOfNumber: is the text m the unit of the number before it? Not behind a date or
+// the number of an item: "3. Mg".
+func (c *valueCheck) unitOfNumber(r *valueReading, m match) bool {
+	p := m.first - 1
+	return m.first == m.last && p >= 0 && numberStart(r.tokens[p].key) && !hasLetter(r.tokens[p].key) && !r.isDate(p) &&
+		!strings.HasSuffix(r.printedAt(p), ".") && r.sameCell(p, m.first) && c.unitAnywhere(r, m.first)
 }
 
 // partOfNumber: does more of a number stand before or behind m: 000 of "10 000", 5 of

@@ -123,6 +123,12 @@ func TestVerify_ValuesWithAField(t *testing.T) {
 		{"a limit", "infusion", list(fieldFact("amount", "5", "mg", 0, "")), false, []string{"Menge < 5 mg"}},
 		{"the end of a range", "infusion", list(fieldFact("amount", "10", "mg", 0, "")), false, []string{"Menge 5 - 10 mg"}},
 		{"the start of a range", "prescription", list(fieldFact("pack", "1000", "", 0, "")), false, []string{"Packung 1000 - 2000"}},
+		{"a text that is the unit of a number", "infusion", list(fieldFact("preparation", "Mg", "", 0, "")), false, []string{"Oxymust 600 mg"}},
+		{"a text like a unit, before its number", "infusion", list(fieldFact("preparation", "Mg", "", 0, "")), true, []string{"Mg 500 mg"}},
+		{"a text like a unit, behind the number of its item", "infusion", list(fieldFact("preparation", "Mg", "", 0, "")), true, []string{"3. Mg 500 mg"}},
+		{"a text like a unit, behind a date", "infusion", list(fieldFact("preparation", "Mg", "", 0, "")), true, []string{"12.01.2026 Mg 500 mg"}},
+		{"a text like a unit, in the cell behind a number", "infusion", list(fieldFact("preparation", "Mg", "", 0, "")), true, []string{"2  Mg"}},
+		{"a text behind a number", "infusion", list(fieldFact("preparation", "Magnemust", "", 0, "")), true, []string{"2 Magnemust"}},
 	} {
 		c.check(t, valueEntry(c.kind, c.facts...))
 	}
