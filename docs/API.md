@@ -1016,6 +1016,15 @@ checked like this:
    such a table a number takes its unit from the title of its line, also across
    the numbers of the other days. `Abnahme: 12.01.2026 Befund: 14.01.2026` and
    `12.01.2026 bis 14.01.2026` are no such titles: above a value both days count.
+   Neither are the dates in the head of a report (`Geburtsdatum | Abnahme |
+   Befund` above `01.01.1990 | 12.01.2026 | 14.01.2026`): there each of them
+   counts. What stands below, up to the next line with a date, tells a head from
+   titles: the value of one column with its unit or reference below another date,
+   several details of a row side by side, or a text that runs across the columns.
+   One date that lies 20 years or more from all others, such as a date of birth,
+   says so too. Like values below two of the dates (`140/90`, `130/82`) speak for
+   titles. If the lines do not say it clearly, the dates are titles, and only the
+   one above the value counts.
 5. An own `date` that is the `documentDate` says no more than none, because
    models often write the date of the document to every value. So it does not have
    to be found, and a date of birth or the next appointment above the value says
@@ -1025,8 +1034,9 @@ checked like this:
 
 A value of a lab report or without a `field` can have a `date` too. It is looked
 for in the row of its name as ever, and its date has to stand somewhere in the
-document, unless it is the `documentDate`. Below days that stand side by side it
-has to be the one above the value, the `documentDate` too. In both cases the
+document, unless it is the `documentDate`. Below days that stand side by side as
+titles (point 4) it has to be the one above the value, the `documentDate` too; the
+dates in the head of a report are none. In both cases the
 date is not asked for if a person corrected it or added the value.
 
 Several readings of a photo or a scan (rule 5) decide together here too: about
@@ -1054,14 +1064,17 @@ What this does not notice:
 - the day of another column, if only one day of the titles was read and the other
   cells of the line are not of the same form (`140/90`, `130/82`), or if the line
   of the titles also holds a text of the entry;
+- which date of a head belongs to a value: below `Geburtsdatum | Abnahme | Befund`
+  each of the three counts;
 - the day of the next row, if a reading puts both into one line, the own day is in no
   reading, and too few other lines show how far the page is tilted.
 
 What stays unconfirmed although it is right: values of several rows that share
 one merged cell with their date, a value that stands lower than its date by most
 of a line, a value whose date no reading shows, one with another date between
-its title and its line, and the last line of a list if it goes on with the one
-above but no row stands near it to compare the distance.
+its title and its line, the last line of a list if it goes on with the one
+above but no row stands near it to compare the distance, and a value with the
+date of the document below a head whose lines do not show that it is one.
 
 Lab reports, values without a `field` and text imports keep the rules above.
 Where [processing status and review](#processing-status-and-review) asks for
@@ -5417,7 +5430,8 @@ No field, code or path is new or different.
    the other details of their own row.
 2. **New: the own `date`.** A value whose own date the document does not show with
    it stays `unconfirmed`. In a table with a column per day it is the day above the
-   cell. The date of the document as own date changes nothing, unless the line of
+   cell; dates side by side in the head of a report are no such titles. The date
+   of the document as own date changes nothing, unless the line of
    the value or its column shows another day. This holds for every value with a
    `date`, also in a lab report, unless a person corrected the date or added the
    value. In

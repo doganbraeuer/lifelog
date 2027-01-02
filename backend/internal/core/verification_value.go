@@ -47,6 +47,7 @@ type valueReading struct {
 	slopes  []float64                     // by line (slopeAt)
 	datesOf map[int][]int                 // by line (dates)
 	above   map[askedAt]columnDay         // dayAbove, by field
+	signs   map[int]titleSigns            // by line of days (signsBelow)
 }
 
 // place is where a value stands.

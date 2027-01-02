@@ -7,6 +7,7 @@ import "slices"
 
 // columnDay is the day above a value.
 type columnDay struct {
+	titleSigns
 	titled bool          // days stand above it, one per column
 	by     *valueReading // nil if nobody can tell which one is above its cell
 	at     match
@@ -27,20 +28,25 @@ func (c *valueCheck) dayAbove(r *valueReading, f Fact, m match) columnDay {
 	if ok {
 		return day
 	}
-	for _, o := range append([]*valueReading{r}, c.readings...) {
+	signs := titleSigns{far: true} // one reading can have misread a year
+	for i, o := range append([]*valueReading{r}, c.readings...) {
 		at, ok := m, true
 		if o != r {
 			at, ok = o.wordAtPlace(r.document, m)
 		}
-		if !ok {
+		if !ok || i > 0 && o == r {
 			continue
 		}
-		if above := c.columnDay(o, f, at); above.by != nil {
-			day = above
-			break
-		} else if above.titled {
-			day.titled = true
+		above := c.columnDay(o, f, at)
+		day.titled = day.titled || above.titled
+		signs.columns, signs.head = signs.columns+above.columns, signs.head+above.head
+		signs.far = signs.far && (!above.titled || above.far)
+		if day.by == nil {
+			day.by, day.at = above.by, above.at
 		}
+	}
+	if signs.isHead() {
+		day = columnDay{}
 	}
 	if r.above == nil {
 		r.above = map[askedAt]columnDay{}
@@ -98,6 +104,8 @@ func (c *valueCheck) columnDay(r *valueReading, f Fact, m match) columnDay {
 	if !sideBySide && !c.cellsBelow(r, f, m, days) || c.textIn(r, l) {
 		return columnDay{}
 	}
+	signs := c.signsBelow(r, l, days)
+	signs.head += boolRank(r.textBelow(l, line, days))
 	for _, box := range []Box{r.cellAround(m.first), r.spanOf(m)} { // narrow columns can look like one cell
 		var above []match
 		for _, day := range days {
@@ -106,10 +114,10 @@ func (c *valueCheck) columnDay(r *valueReading, f Fact, m match) columnDay {
 			}
 		}
 		if len(above) == 1 {
-			return columnDay{true, r, above[0]}
+			return columnDay{signs, true, r, above[0]}
 		}
 	}
-	return columnDay{titled: true}
+	return columnDay{titleSigns: signs, titled: true}
 }
 
 // isAbove: does the title at m stand above this box of line l? On a tilted page a column
