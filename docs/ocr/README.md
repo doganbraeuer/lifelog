@@ -579,6 +579,13 @@ date misread, two rows exchanged, a unit read as one digit more, and the units o
 fields. Accepted were 0 of 32,313 wrong answers and 0 of 38,199 wrong units, with both
 languages.
 
+These numbers are from Tesseract 5.5.3. Version 5.3.4, the one of CI and of Ubuntu
+24.04, finds 3157 of 3192 with `deu_best`, every kind at least 97 %, and 3123 with
+`deu` alone (wellbeing 279 of 294, measurement 360 of 378), and accepts nothing wrong
+either. With one document per case, `deu` alone and 5.3.4, as CI runs `TestExam`, it is
+measurement 46 of 54, wellbeing 37 of 42, infusion 83 of 87, prescription 58 of 60,
+lab_report 69 of 72, doctor_visit 23 of 24, and everything in the other kinds.
+
 **What is lost** are misread numbers and dates on scans and photos. In the infusions it
 is mostly the lone `g`. Tesseract reads `7,5 g` as `7,59`, and sometimes reads it
 twice: `7,59g` is as wide as `7,5 g`. So the width of the word decides what a `9` is.
