@@ -312,6 +312,10 @@ class Fact {
     required this.name,
     required this.value,
     this.unit,
+    this.field,
+    this.row,
+    this.date,
+    this.context,
   });
 
   factory Fact.fromJson(Map<String, dynamic> json) => Fact(
@@ -319,6 +323,10 @@ class Fact {
     name: readString(json, 'name'),
     value: readString(json, 'value'),
     unit: readStringOrNull(json, 'unit'),
+    field: readStringOrNull(json, 'field'),
+    row: readIntOrNull(json, 'row'),
+    date: readDateOrNull(json, 'date'),
+    context: readStringOrNull(json, 'context'),
   );
 
   final String id;
@@ -328,6 +336,21 @@ class Fact {
   /// if no value was read for it.
   final String value;
   final String? unit;
+
+  /// ID of the field of the kind this value belongs to, e.g. `next`; `null`
+  /// for a value without a field and from an older backend.
+  final String? field;
+
+  /// Number of the row of a table or card, from 1. The values of a row
+  /// belong together.
+  final int? row;
+
+  /// The value's own date, if the document gives one that is not simply its
+  /// date.
+  final PlainDate? date;
+
+  /// What a laboratory value refers to, e.g. `urine`. [name] says it too.
+  final String? context;
 }
 
 /// Reference to the original file.

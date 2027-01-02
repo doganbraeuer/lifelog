@@ -16,6 +16,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import '../../model/verification.dart';
+import 'mock_examples.dart';
 import 'mock_files.dart';
 import 'mock_verification.dart';
 
@@ -391,6 +392,98 @@ List<MockEntry> sampleData() {
       ),
     ),
   ];
+}
+
+/// The infusion card of docs/examples/.
+const infusionCardId = '677265a8c2b4e5d6f7a8b9c0';
+
+/// Entries whose values have a field of their kind, for a mock with kinds:
+/// the card of docs/examples/ and a letter.
+///
+/// The card has the `verification` of the example, which the mock could not
+/// compute, and no original for the second reader: a correction does not
+/// check it again.
+List<MockEntry> kindsSampleData() {
+  final card = jsonDecode(infusionCardExample) as Map<String, dynamic>;
+  // Checked by the rules of today (mock_status.dart); not in the response.
+  (card['verification'] as Map)['nameRowRule'] = true;
+
+  const letterText =
+      'Ordination Dr. Max Probe\nProbeweg 3, 5020 Salzburg\n\n'
+      'Arztbrief vom 08.09.2026\n'
+      'Patient: Max Mustermann, geb. 01.01.1990\n\n'
+      'Grund: Kontrolle nach Erkältung\n'
+      'Ergebnis: Lunge frei\n'
+      'Behandlung: Zwei Wochen Schonung';
+  final letterPage = ['(Mock-Datei)', '', ...letterText.split('\n')];
+  final letterPdf = createMockPdf(letterPage);
+  final letter = <String, dynamic>{
+    'id': '6727a19ac2b4e5d6f7a8b9fc',
+    'module': 'health',
+    'type': 'doctor_letter',
+    'documentDate': '2026-09-08',
+    'importedAt': '2026-11-02T10:05:00Z',
+    'issuer': 'Ordination Dr. Max Probe, Salzburg',
+    'fullText': letterText,
+    'facts': [
+      {
+        'id': 'f1',
+        'name': 'Grund',
+        'value': 'Kontrolle nach Erkältung',
+        'field': 'reason',
+      },
+      {
+        'id': 'f2',
+        'name': 'Ergebnis',
+        'value': 'Lunge frei',
+        'field': 'result',
+      },
+      {
+        'id': 'f3',
+        'name': 'Behandlung',
+        'value': 'Zwei Wochen Schonung',
+        'field': 'treatment',
+      },
+    ],
+    'file': _fileJson(
+      '6727a19ac2b4e5d6f7a8b9fd',
+      'arztbrief_september.pdf',
+      'application/pdf',
+      letterPdf,
+    ),
+    'corrections': <dynamic>[],
+  };
+  return [
+    MockEntry(card, _infusionCardPdf()),
+    _checked(
+      letter,
+      letterPdf,
+      MockOriginal.page(VerificationSource.pdfText, letterPage),
+    ),
+  ];
+}
+
+/// The card with its texts where the example locates them. It shows the
+/// 15th of June, which was misread as the 16th.
+Uint8List _infusionCardPdf() {
+  const columns = [0.084, 0.2521, 0.437, 0.605];
+  const rows = [
+    (0.1554, ['Blutwert vor Beginn']),
+    (0.1791, ['Ferritin', '18 µg/l', 'L', '30 - 400']),
+    (0.2196, ['Datum', 'Präparat', 'Menge', 'Ort']),
+    (0.2433, ['12.01.2026', 'Ferromust', '500 mg', 'Ordination']),
+    (0.267, ['10.03.2026', 'Ferromust', '1 g', 'Ordination']),
+    (0.2907, ['15.06.2026', 'Magnemust', '200 mg', 'Ambulanz']),
+    (0.3312, ['Nächster Termin: 07.09.2026']),
+  ];
+  return createMockPdfAt([
+    (x: 0.084, y: 0.0617, size: 14, text: 'Ordination Dr. Erika Beispiel'),
+    (x: 0.084, y: 0.0879, size: 10, text: 'Infusionskarte'),
+    (x: 0.084, y: 0.1116, size: 10, text: 'Max Mustermann, geb. 01.01.1990'),
+    for (final (y, cells) in rows)
+      for (final (i, text) in cells.indexed)
+        (x: columns[i], y: y, size: 10, text: text),
+  ]);
 }
 
 /// An entry checked against [original]. The check ran at the upload or at

@@ -526,6 +526,8 @@ final mockNow = DateTime.utc(2026, 11, 4, 9, 30, 0);
 /// With [signedIn] (default) the mock already uses a token of `admin`, so
 /// that direct calls such as `listEntries` work as before the login
 /// existed. Tests of the login pass `signedIn: false`.
+///
+/// Without [withKinds] it is like a backend from before `GET /kinds`.
 MockApiClient fastMock({
   bool withSampleData = true,
   DateTime Function()? clock,
@@ -533,6 +535,7 @@ MockApiClient fastMock({
   bool signedIn = true,
   Duration backgroundDelay = Duration.zero,
   String Function()? language,
+  bool withKinds = false,
 }) {
   final mock = MockApiClient(
     withSampleData: withSampleData,
@@ -543,6 +546,7 @@ MockApiClient fastMock({
     clock: clock ?? () => mockNow,
     catalog: catalog,
     language: language,
+    withKinds: withKinds,
   );
   if (signedIn) mock.useToken(mock.signInForTest('admin'));
   return mock;

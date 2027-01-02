@@ -111,7 +111,31 @@ Uint8List createMockPdf(List<String> lines) => createMockPdfPages([lines]);
 /// A PDF with one page per list of lines (font Helvetica 11 pt, 15 pt line
 /// spacing, starting at the top left). The mock verification estimates its
 /// rectangles from this layout.
-Uint8List createMockPdfPages(List<List<String>> pages) {
+Uint8List createMockPdfPages(List<List<String>> pages) => _pdf([
+  for (final page in pages)
+    'BT\n/F1 11 Tf\n15 TL\n56 790 Td\n'
+        '${[for (final line in page) '(${_pdfText(line)}) Tj T*\n'].join()}ET',
+]);
+
+/// A one-page PDF with every text at its place: `x` and `y` of its upper
+/// left corner as a share of the page, like the `locations` of the API, and
+/// the font size in pt.
+Uint8List createMockPdfAt(
+  List<({double x, double y, double size, String text})> texts,
+) => _pdf([
+  [
+    'BT',
+    for (final t in texts)
+      '/F1 ${t.size} Tf 1 0 0 1 ${(t.x * 595).toStringAsFixed(1)} '
+          // 0.718: how far the capitals of Helvetica rise above the baseline.
+          '${(842 - t.y * 842 - t.size * 0.718).toStringAsFixed(1)} Tm '
+          '(${_pdfText(t.text)}) Tj',
+    'ET',
+  ].join('\n'),
+]);
+
+/// A PDF in A4 with one page per content stream.
+Uint8List _pdf(List<String> pages) {
   // Objects: 1 catalog, 2 page tree, 3 font, then per page the page and
   // its content stream.
   int pageObject(int index) => 4 + 2 * index;
@@ -128,12 +152,7 @@ Uint8List createMockPdfPages(List<List<String>> pages) {
     ),
   ];
   for (var i = 0; i < pages.length; i++) {
-    final content = StringBuffer('BT\n/F1 11 Tf\n15 TL\n56 790 Td\n');
-    for (final line in pages[i]) {
-      content.write('(${_pdfText(line)}) Tj T*\n');
-    }
-    content.write('ET');
-    final stream = _latin1(content.toString());
+    final stream = _latin1(pages[i]);
     objects
       ..add(
         _latin1(

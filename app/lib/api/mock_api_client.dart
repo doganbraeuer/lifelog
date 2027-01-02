@@ -24,6 +24,7 @@ import 'api_client.dart';
 import 'api_exception.dart';
 import 'mime_type.dart';
 import 'mock/mock_data.dart';
+import 'mock/mock_examples.dart';
 import 'mock/mock_routines.dart';
 import 'mock/mock_series.dart';
 import 'mock/mock_status.dart';
@@ -152,10 +153,14 @@ class MockApiClient implements ApiClient {
     DateTime Function()? clock,
     ModuleCatalog? catalog,
     this._language,
+    this.withKinds = false,
   }) : _clock = clock ?? (() => DateTime.now().toUtc()),
-       _catalog = catalog ?? ModuleCatalog.defaults() {
+       _catalog = (catalog ?? ModuleCatalog.defaults()).withKinds({
+         if (withKinds)
+           'health': KindsAnswer(language: 'de', kinds: _kinds(kindsExampleDe)),
+       }) {
     if (withSampleData) {
-      for (final e in sampleData()) {
+      for (final e in [...sampleData(), if (withKinds) ...kindsSampleData()]) {
         final id = e.json['id'] as String;
         _entries[id] = e.json;
         _files[id] = e.bytes;
@@ -164,6 +169,11 @@ class MockApiClient implements ApiClient {
       _routines.addSamples();
     }
   }
+
+  /// With the ten kinds of docs/examples/, an infusion card and a letter
+  /// with fields. Without them the mock is like a backend from before
+  /// `GET /kinds`, which answers 404.
+  final bool withKinds;
 
   /// Artificial delay per call, so that loading indicators become visible.
   final Duration delay;
@@ -1252,19 +1262,41 @@ class MockApiClient implements ApiClient {
   Future<List<Series>> listSeries({required String module}) async {
     await _wait(delay);
     _runWorker();
-    return mockSeries(_entries.values, _checkModuleParameter(module));
+    final moduleId = _checkModuleParameter(module);
+    final series = mockSeries(_entries.values, moduleId);
+    // The mock does not build series from fields and rows: as long as the
+    // card is there, its series is the one of the example.
+    if (moduleId != 'health' || !_entries.containsKey(infusionCardId)) {
+      return series;
+    }
+    return [
+      ...series,
+      ...readList(
+        asObject(jsonDecode(infusionSeriesExample), 'series'),
+        'series',
+        Series.fromJson,
+      ),
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
-  /// Like a backend from before `/kinds`.
   @override
   Future<List<Kind>> listKinds({required String module}) async {
+    final language = _answerLanguage;
     await _wait(delay);
-    throw const ApiException(
-      httpStatus: 404,
-      code: ErrorCode.notFound,
-      message: 'Diese Adresse gibt es nicht.',
-    );
+    if (!withKinds) {
+      throw const ApiException(
+        httpStatus: 404,
+        code: ErrorCode.notFound,
+        message: 'Diese Adresse gibt es nicht.',
+      );
+    }
+    return _checkModuleParameter(module) == 'health'
+        ? _kinds(language == 'de' ? kindsExampleDe : kindsExampleEn)
+        : const [];
   }
+
+  static List<Kind> _kinds(String example) =>
+      readList(asObject(jsonDecode(example), 'kinds'), 'kinds', Kind.fromJson);
 
   @override
   Future<Answer> ask(String question, {required String module}) async {
