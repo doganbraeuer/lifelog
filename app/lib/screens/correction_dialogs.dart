@@ -126,35 +126,40 @@ Future<Value<PlainDate?>?> showDocumentDateDialog(
   final action = await showModalBottomSheet<_DateAction>(
     context: context,
     showDragHandle: true,
+    // As high as it needs and no higher than the screen; then it scrolls.
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (context) {
       final l = context.l10n;
-      return SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.calendar_month_outlined),
-              title: Text(l.correctionPickDate),
-              onTap: () => Navigator.pop(context, _DateAction.pick),
-            ),
-            if (current != null)
+      return SingleChildScrollView(
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               ListTile(
-                leading: const Icon(Icons.event_busy_outlined),
-                title: Text(l.correctionRemoveDate),
-                onTap: () => Navigator.pop(context, _DateAction.remove),
+                leading: const Icon(Icons.calendar_month_outlined),
+                title: Text(l.correctionPickDate),
+                onTap: () => Navigator.pop(context, _DateAction.pick),
               ),
-            if (recognized != null)
-              ListTile(
-                leading: const Icon(Icons.undo),
-                title: Text(switch (recognized.value) {
-                  final date? => l.correctionRestoreDate(
-                    formatDate(date, context.appLocale),
-                  ),
-                  null => l.correctionRestoreNoDate,
-                }),
-                onTap: () => Navigator.pop(context, _DateAction.restore),
-              ),
-          ],
+              if (current != null)
+                ListTile(
+                  leading: const Icon(Icons.event_busy_outlined),
+                  title: Text(l.correctionRemoveDate),
+                  onTap: () => Navigator.pop(context, _DateAction.remove),
+                ),
+              if (recognized != null)
+                ListTile(
+                  leading: const Icon(Icons.undo),
+                  title: Text(switch (recognized.value) {
+                    final date? => l.correctionRestoreDate(
+                      formatDate(date, context.appLocale),
+                    ),
+                    null => l.correctionRestoreNoDate,
+                  }),
+                  onTap: () => Navigator.pop(context, _DateAction.restore),
+                ),
+            ],
+          ),
         ),
       );
     },
@@ -239,6 +244,7 @@ class _IssuerDialogState extends State<_IssuerDialog> {
     final correction = widget.correction;
     final l = context.l10n;
     return AlertDialog(
+      scrollable: true, // large text, above the keyboard
       title: Text(l.correctionIssuer),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -352,40 +358,39 @@ class _FactDialogState extends State<_FactDialog> {
     final unitCorrection = widget.unitCorrection;
     final l = context.l10n;
     return AlertDialog(
+      scrollable: true, // large text, above the keyboard
       title: Text(l.correctionFact(widget.fact.name)),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _DialogTextField(
-              controller: _value,
-              label: l.correctionValue,
-              error: _valueEmpty ? l.errorFieldFactValueEmpty : null,
-              help: l.correctionValueHelp,
-              clearTooltip: l.correctionClearValue,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _DialogTextField(
+            controller: _value,
+            label: l.correctionValue,
+            error: _valueEmpty ? l.errorFieldFactValueEmpty : null,
+            help: l.correctionValueHelp,
+            clearTooltip: l.correctionClearValue,
+          ),
+          // Not if no value was recognized: a fact cannot be set to "".
+          if (valueCorrection?.recognized case final recognized?
+              when recognized.isNotEmpty)
+            _UseRecognized(
+              recognized: recognized,
+              accept: () => _value.text = recognized,
             ),
-            // Not if no value was recognized: a fact cannot be set to "".
-            if (valueCorrection?.recognized case final recognized?
-                when recognized.isNotEmpty)
-              _UseRecognized(
-                recognized: recognized,
-                accept: () => _value.text = recognized,
-              ),
-            const SizedBox(height: 16),
-            _DialogTextField(
-              controller: _unit,
-              label: l.correctionUnit,
-              help: l.correctionUnitHelp,
-              clearTooltip: l.correctionClearUnit,
+          const SizedBox(height: 16),
+          _DialogTextField(
+            controller: _unit,
+            label: l.correctionUnit,
+            help: l.correctionUnitHelp,
+            clearTooltip: l.correctionClearUnit,
+          ),
+          if (unitCorrection != null)
+            _UseRecognized(
+              recognized: unitCorrection.recognized,
+              accept: () => _unit.text = unitCorrection.recognized ?? '',
             ),
-            if (unitCorrection != null)
-              _UseRecognized(
-                recognized: unitCorrection.recognized,
-                accept: () => _unit.text = unitCorrection.recognized ?? '',
-              ),
-          ],
-        ),
+        ],
       ),
       actions: [
         TextButton(
