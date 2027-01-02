@@ -137,7 +137,7 @@ func (c *valueCheck) find(f Fact) (by *document, runs []match, reason string) {
 		return first, nil, MissValue
 	case yes <= no: // a reading can put a cell into the line above or below
 		return first, nil, MissValueRow
-	case c.disagree(f, from, at) || at.letter && !c.letterHolds(f, from, at):
+	case c.disagree(f, from, at) || c.unitDisagrees(f, from, at) || at.letter && !c.letterHolds(f, from, at):
 		return first, nil, MissReadings
 	case !c.ownDayHolds(f):
 		return first, nil, MissOwnDate
@@ -380,13 +380,20 @@ func (c *valueCheck) unitBehind(r *valueReading, m match) bool {
 	return ok && c.unitAnywhere(r, t)
 }
 
-// unitInHeading: does the unit stand before the number in its line ("Puls (/min): 68")
-// or above it in its column? The nearest unit there decides. One behind a number
-// belongs to that number, and a number with anything behind it has no unit in the heading.
-// In a table with a column per day other numbers stand between the unit and the number.
+// unitInHeading: does the unit stand in the heading of the number (headingUnit)?
 func (c *valueCheck) unitInHeading(r *valueReading, f Fact, m match, units []string) bool {
+	_, own := c.headingUnit(r, f, m, units)
+	return own
+}
+
+// headingUnit returns the token of the unit that stands before the number in its line ("Puls
+// (/min): 68") or above it in its column, -1 if there is none. The nearest unit there
+// decides. One behind a number belongs to that number, and a number with anything behind it
+// has no unit in the heading. In a table with a column per day other numbers stand between
+// the unit and the number.
+func (c *valueCheck) headingUnit(r *valueReading, f Fact, m match, units []string) (t int, own bool) {
 	if n := m.last + 1; n < len(r.tokens) && r.sameCell(m.last, n) && !isFlag(r.tokens[n].key) {
-		return false
+		return -1, false
 	}
 	line := r.lineOf[m.first]
 	// free: does a unit that belongs to no number start at token t, and is it the one?
@@ -400,22 +407,25 @@ func (c *valueCheck) unitInHeading(r *valueReading, f Fact, m match, units []str
 	inColumn := c.dayAbove(r, f, m).by != nil
 	for t := m.first - 1; t >= r.lines[line][0] && (inColumn || !numberStart(r.tokens[t].key)); t-- {
 		if any, own := free(t); any {
-			return own
+			return t, own
 		}
 	}
 	box := r.spanOf(m)
 	for l := line - 1; l >= 0 && r.page(r.lines[l][0]) == r.page(m.first); l-- {
-		any, own := false, false
+		at, own := -1, false
 		for t := r.lines[l][0]; t <= r.lines[l][1]; t++ {
 			if a, o := free(t); a && overlap(r.cellAround(t), box) > 0 {
-				any, own = true, own || o
+				if at < 0 || o && !own {
+					at = t
+				}
+				own = own || o
 			}
 		}
-		if any {
-			return own
+		if at >= 0 {
+			return at, own
 		}
 	}
-	return false
+	return -1, false
 }
 
 // cellAround is the box around the cell of token t.
