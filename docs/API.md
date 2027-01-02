@@ -1499,6 +1499,14 @@ no value for a fact have not read the same (since 2026-12-25): it stays
 `unconfirmed`. A fact that only the second model names, without a value, is
 no reason `more_values`.
 
+If the two models spell a name differently, the original decides (since
+2027-01-02). One model often writes the word it knows where the paper has a
+misprint or an unusual abbreviation: `Zellvolumen` for a printed
+`Zellvolamen`. The entry then gets the `name` the second model read, if the
+value was not found with the first spelling and is found with the other one, value,
+unit and mark are the same in both readings, and the names differ in at most a third
+of their letters. Otherwise nothing changes.
+
 The second model reads only for users whose consent version
 (`consentVersion`, [3.15](#315-record-the-consent)) is a valid calendar date
 `YYYY-MM-DD` on or after the server's `SECOND_MODEL_CONSENT`. That setting
@@ -5451,6 +5459,14 @@ stayed `unconfirmed`, also in a clean PDF. **No longer confirmed:** the value of
 with the `context` of the other, which could happen on a photo if a reading lost the
 value of one row. Correcting the `context` of such a value therefore can change its
 status. Stored verifications change only when an entry is corrected or checked again.
+
+### 2027-01-02: The name as the original prints it (Dogan)
+
+**Second reading model**, only when a photo or a scan is read. No field,
+code or path is new or different. If the two models spell the name of a value
+differently and only the spelling of the second one is in the original, the entry gets
+this `name`. Before, the value was `unconfirmed`, and the other spelling counted as
+`more_values`. Stored entries do not change.
 
 ### 2027-01-02: Strokes of a pen on a scan (Dogan)
 
