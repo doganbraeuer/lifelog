@@ -966,7 +966,8 @@ checked like this:
    unit right behind the value, before it in its line (`Puls (/min): 68`) or in
    the heading of its column. Whole words and numbers count: `Mangel` is not in
    `Eisenmangel` or `Vitamin-D-Mangel`, and 5 not in `< 5`, `5 - 10` or
-   `5 mg - 10 mg`. A word also ends at any other sign: `Ferromust` is in
+   `5 mg - 10 mg`. Nor is `Mg` in `600 mg`: a text that only is the unit of a
+   number is no value. A word also ends at any other sign: `Ferromust` is in
    `A)Ferromust+Magnemust` and, behind a count, in `2xFerromust`. On a photo or
    scan a capital I and a small l between letters count as the same (`UBlc` for
    `UBIc`), because many prints show them alike. A text may go on in the next
@@ -1007,24 +1008,36 @@ checked like this:
    the year of a full date, such as a date of birth, is none), or else the one
    of `documentDate`. If that line shows two years, the date counts as not
    found.
+   A day counts only for the words that stand as high as it, along the slope of
+   the lines: a reading of a photo can put two printed rows into one line.
+   Where days stand side by side as titles above the values (`Datum | 4.4.2022 |
+   5.4.2022`), the day of a value is the one above its own cell, and only that
+   one. If it cannot be told which day is above, the value stays unconfirmed. In
+   such a table a number takes its unit from the title of its line, also across
+   the numbers of the other days. `Abnahme: 12.01.2026 Befund: 14.01.2026` and
+   `12.01.2026 bis 14.01.2026` are no such titles: above a value both days count.
 5. An own `date` that is the `documentDate` says no more than none, because
    models often write the date of the document to every value. So it does not have
    to be found, and a date of birth or the next appointment above the value says
    nothing. Only a line that shows another day speaks against it: that of the
-   value, or the nearest one above that is nothing but a date, as the title of
-   another part has it.
+   value, the day above its cell, or the nearest line above that is nothing but a
+   date, as the title of another part has it.
 
 A value of a lab report or without a `field` can have a `date` too. It is looked
 for in the row of its name as ever, and its date has to stand somewhere in the
-document, unless it is the `documentDate`. In both cases the date is not asked
-for if a person corrected it or added the value.
+document, unless it is the `documentDate`. Below days that stand side by side it
+has to be the one above the value, the `documentDate` too. In both cases the
+date is not asked for if a person corrected it or added the value.
 
-Several readings of a photo or a scan (rule 5) decide together here too: about the
-number, the row and the date. A whole number stays unconfirmed as well if one
-reading alone shows it with a digit, decimals or a decimal sign more. The OCR often
-reads a lone `g` or `l` behind a number as `9` or `1` (`7,5 g` as `7,59`). Such a digit
-counts as the unit only if the width of the word says so, other rows of the table
-print their unit behind the number, and two readings agree.
+Several readings of a photo or a scan (rule 5) decide together here too: about
+the number, the unit, the row and the date. If another reading shows another
+known unit there, the value stays unconfirmed unless more readings show its own
+one; `pg` says nothing against `µg`, because the OCR reads `µ` as `p`. A whole
+number stays unconfirmed as well if one reading alone shows it with a digit,
+decimals or a decimal sign more. The OCR often reads a lone `g` or `l` behind a
+number as `9` or `1` (`7,5 g` as `7,59`). Such a digit counts as the unit only
+if the width of the word says so, other rows of the table print their unit
+behind the number, and two readings agree.
 
 What this does not notice:
 
@@ -1036,13 +1049,19 @@ What this does not notice:
   `Ambulanz, Raum 3`), and values it did not read at all;
 - two values exchanged, if the document lists several things and the model gave
   none of them a `row`: then each only has to stand in the document;
-- the date of the document at a value of another day, unless its line or the
-  title above it shows that day (point 5).
+- the date of the document at a value of another day, unless its line, the day
+  above its cell or the title above it shows that day (point 5);
+- the day of another column, if only one day of the titles was read and the other
+  cells of the line are not of the same form (`140/90`, `130/82`), or if the line
+  of the titles also holds a text of the entry;
+- the day of the next row, if a reading puts both into one line, the own day is in no
+  reading, and too few other lines show how far the page is tilted.
 
-What stays unconfirmed although it is right: values of several rows that share one
-merged cell with their date, a value whose date no reading shows, one with
-another date between its title and its line, and the last line of a list if it goes
-on with the one above but no row stands near it to compare the distance.
+What stays unconfirmed although it is right: values of several rows that share
+one merged cell with their date, a value that stands lower than its date by most
+of a line, a value whose date no reading shows, one with another date between
+its title and its line, and the last line of a list if it goes on with the one
+above but no row stands near it to compare the distance.
 
 Lab reports, values without a `field` and text imports keep the rules above.
 Where [processing status and review](#processing-status-and-review) asks for
@@ -5397,9 +5416,11 @@ No field, code or path is new or different.
    `lab_report` count as found if value and unit stand in the document, and beside
    the other details of their own row.
 2. **New: the own `date`.** A value whose own date the document does not show with
-   it stays `unconfirmed`. The date of the document as own date changes nothing,
-   unless the line of the value shows another day. This holds for every value with a `date`, also in a lab
-   report, unless a person corrected the date or added the value. In
+   it stays `unconfirmed`. In a table with a column per day it is the day above the
+   cell. The date of the document as own date changes nothing, unless the line of
+   the value or its column shows another day. This holds for every value with a
+   `date`, also in a lab report, unless a person corrected the date or added the
+   value. In
    [`entry_infusion_card.json`](examples/entry_infusion_card.json) the three
    values with the misread day are therefore `unconfirmed` now.
 
