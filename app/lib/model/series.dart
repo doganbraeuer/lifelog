@@ -32,7 +32,8 @@ class Series {
   /// [SeriesPoint.high] are in it. `null` for values without a unit.
   final String? unit;
 
-  /// At least two, oldest first.
+  /// Oldest first. At least two, or a single one of a kind with fields (an
+  /// infusion): it is listed without a chart.
   final List<SeriesPoint> points;
 
   /// The points that can be drawn (with a number), oldest first.

@@ -2,6 +2,7 @@ package core
 
 import (
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -52,10 +53,12 @@ type SeriesPoint struct {
 	importedAt time.Time // for the order on the same date
 	order      int       // position of the fact in the entry
 	factor     float64   // prefix factor of Unit to the base unit; 0 without
+	ofField    bool      // the value of a field of its kind
 }
 
-// MinSeriesPoints: a series needs at least this many points; one value is
-// no course.
+// MinSeriesPoints: a series needs at least this many points; one lab value is
+// no course. A value with a field counts from the first one: when an infusion
+// was given is worth showing by itself.
 const MinSeriesPoints = 2
 
 // BuildSeries groups the facts of entries into series (API.md 3.32). Only
@@ -74,6 +77,9 @@ const MinSeriesPoints = 2
 // than a missing one. The facts are counted before the check filter, checked
 // or not: a confirmed Glukose 11 next to an unconfirmed Glukose 12 is just as
 // ambiguous.
+//
+// A card that was photographed again when it had more rows gives its values
+// once (withoutRepeats).
 //
 // The result is sorted by name, then unit, and never nil.
 func BuildSeries(entries []Entry) []Series {
@@ -119,6 +125,7 @@ func BuildSeries(entries []Entry) []Series {
 				importedAt: e.ImportedAt,
 				order:      i,
 				factor:     d.factor,
+				ofField:    d.ofField,
 				Issuer:     e.Issuer,
 			})
 		}
@@ -126,7 +133,8 @@ func BuildSeries(entries []Entry) []Series {
 
 	out := []Series{}
 	for key, points := range groups {
-		if len(points) < MinSeriesPoints {
+		points = withoutRepeats(points)
+		if len(points) < MinSeriesPoints && !points[0].ofField {
 			continue
 		}
 		sort.SliceStable(points, func(i, j int) bool {
@@ -176,6 +184,75 @@ func BuildSeries(entries []Entry) []Series {
 	return out
 }
 
+// withoutRepeats leaves out the values with a field that several entries have
+// for the same day: an infusion card is photographed again and again while it
+// fills up, and the letter of the doctor may name the same infusion. Of each
+// day and amount the entry that has it most often gives its points, so two
+// infusions of one day stay two. If several have it as often, the one imported
+// last does, which is the fullest card.
+//
+// points are those of one series. The other facts stay as they are: two reports
+// that print the same value on one day are two measurements.
+func withoutRepeats(points []SeriesPoint) []SeriesPoint {
+	type given struct{ date, amount string }
+	type source struct {
+		entry      string
+		importedAt time.Time
+		count      int
+	}
+	byEntry := map[given]map[string]*source{}
+	for _, p := range points {
+		if !p.ofField {
+			continue
+		}
+		g := given{p.Date, p.amount()}
+		if byEntry[g] == nil {
+			byEntry[g] = map[string]*source{}
+		}
+		if byEntry[g][p.EntryID] == nil {
+			byEntry[g][p.EntryID] = &source{entry: p.EntryID, importedAt: p.importedAt}
+		}
+		byEntry[g][p.EntryID].count++
+	}
+	from := map[given]string{}
+	for g, entries := range byEntry {
+		var best *source
+		for _, s := range entries {
+			if best == nil || s.count > best.count ||
+				s.count == best.count && (s.importedAt.After(best.importedAt) ||
+					s.importedAt.Equal(best.importedAt) && s.entry > best.entry) {
+				best = s
+			}
+		}
+		from[g] = best.entry
+	}
+	var out []SeriesPoint
+	for _, p := range points {
+		if !p.ofField || from[given{p.Date, p.amount()}] == p.EntryID {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// amount is the same for two values of a series that say the same: "1" g and
+// "1000" mg, "128/82" and "128 zu 82". What is no number counts as it stands.
+func (p SeriesPoint) amount() string {
+	factor := p.factor
+	if factor == 0 {
+		factor = 1
+	}
+	number := func(v *float64) string { return strconv.FormatFloat(*scaled(v, factor), 'g', -1, 64) }
+	if first, second, ok := ParsePair(p.numbers, p.Unit); ok {
+		return "=" + number(first) + "/" + number(second)
+	}
+	if v := ParseNumber(p.numbers); v != nil {
+		return "=" + number(v)
+	}
+	one := 1.0
+	return "~" + normalizeName(p.numbers) + "|" + number(&one)
+}
+
 // drawing says how a fact goes into the series.
 type drawing struct {
 	key     string // of its series: name and unit group
@@ -184,6 +261,7 @@ type drawing struct {
 	factor  float64
 	numbers string // the value as its numbers are read
 	namedBy string // ID of the fact that names the series; "" if none does
+	ofField bool   // it is the value of a field
 }
 
 // drawn returns how a fact of an entry of this kind is drawn. ok is false if it
@@ -194,8 +272,8 @@ type drawing struct {
 //     NoChart. So is one whose field the kind does not have (any more): the user
 //     corrected the type.
 //   - A fact with a field is drawn if the field has a chart, under the name of
-//     the field or, with NameFrom, under the value of that field in the same row.
-//     None or several of them there: nobody knows what was measured.
+//     the field or, with NameFrom, under the value of that field in the same row
+//     (namedFor). None or several of them there: nobody knows what was measured.
 func drawn(kind *Kind, facts []Fact, f Fact) (d drawing, ok bool) {
 	if f.Value == "" {
 		return drawing{}, false
@@ -214,6 +292,7 @@ func drawn(kind *Kind, facts []Fact, f Fact) (d drawing, ok bool) {
 	case field.Chart == nil:
 		return drawing{}, false
 	default:
+		d.ofField = true
 		if trimmed(f.Unit) == nil && len(field.Units) == 1 {
 			unit := field.Units[0]
 			d.unit = &unit
@@ -224,7 +303,7 @@ func drawn(kind *Kind, facts []Fact, f Fact) (d drawing, ok bool) {
 			nameKey = seriesName(d.name)
 			break
 		}
-		named, ok := onlyInRow(facts, field.Chart.NameFrom, f.Row)
+		named, ok := namedFor(facts, field.Chart.NameFrom, f.Row)
 		if !ok {
 			return drawing{}, false
 		}
@@ -235,6 +314,18 @@ func drawn(kind *Kind, facts []Fact, f Fact) (d drawing, ok bool) {
 	group, factor := unitGroupOf(d.unit)
 	d.key, d.factor = nameKey+"|"+group, factor
 	return d, true
+}
+
+// namedFor returns the fact with this field that stands for the row: the only one
+// in it. If no row has one, not even an empty one, it is the only one outside of
+// the rows: the head of a card names the preparation, its lines only say when
+// and how much.
+func namedFor(facts []Fact, field string, row int) (Fact, bool) {
+	inRows := slices.ContainsFunc(facts, func(f Fact) bool { return f.Field == field && f.Row != 0 })
+	if !inRows {
+		row = 0
+	}
+	return onlyInRow(facts, field, row)
 }
 
 // onlyInRow returns the fact with this field in the row, if there is exactly

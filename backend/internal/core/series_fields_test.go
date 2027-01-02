@@ -92,7 +92,7 @@ func TestBuildSeries_Fields(t *testing.T) {
 			[]string{"~ferromust|mg: 2026-01-12 200=200 2026-03-09 500=500"}},
 		{"no synonyms of lab values", []Entry{entryOf("a", "infusion", "", slices.Concat(
 			card(1, "Eisen", "200", "mg", "2026-01-12"), card(2, "Fe", "300", "mg", "2026-02-12"), card(3, "Eisen", "500", "mg", "2026-03-09"))...)},
-			[]string{"~eisen|mg: 2026-01-12 200=200 2026-03-09 500=500"}},
+			[]string{"~eisen|mg: 2026-01-12 200=200 2026-03-09 500=500", "~fe|mg: 2026-02-12 300=300"}},
 		{"no rows, the only preparation", []Entry{
 			entryOf("a", "infusion", "2026-01-12", card(0, "Ferromust", "200", "mg", "")...),
 			entryOf("b", "infusion", "2026-03-09", card(0, "Ferromust", "500", "mg", "")...)},
@@ -103,7 +103,8 @@ func TestBuildSeries_Fields(t *testing.T) {
 			entryOf("c", "infusion", "2026-04-09", placed("a0", "Menge", "500", "mg", "amount", 0, "")),
 			entryOf("d", "infusion", "2026-05-09", placed("a0", "Menge", "500", "mg", "amount", 0, ""))}, nil},
 		{"the preparation of another row does not count", []Entry{entryOf("a", "infusion", "",
-			append(card(1, "Ferromust", "200", "mg", "2026-01-12"), placed("a2", "Menge", "500", "mg", "amount", 2, "2026-03-09"))...)}, nil},
+			append(card(1, "Ferromust", "200", "mg", "2026-01-12"), placed("a2", "Menge", "500", "mg", "amount", 2, "2026-03-09"))...)},
+			[]string{"~ferromust|mg: 2026-01-12 200=200"}},
 		{"a preparation without a value gives no name", []Entry{entryOf("a", "infusion", "",
 			slices.Concat(card(1, "", "200", "mg", "2026-01-12"), card(2, "", "500", "mg", "2026-03-09"))...)}, nil},
 
@@ -111,10 +112,11 @@ func TestBuildSeries_Fields(t *testing.T) {
 			card(1, "Ferromust", "500", "mg", "2026-01-12"), card(2, "Ferromust", "250000", "ug", "2026-02-12"), card(3, "Ferromust", "7,5", "g", "2026-03-09"))...)},
 			[]string{"~ferromust|g: 2026-01-12 500=0.5 2026-02-12 250000=0.25 2026-03-09 7,5=7.5"}},
 		{"ml is no mass", []Entry{entryOf("a", "infusion", "", slices.Concat(
-			card(1, "Ferromust", "500", "mg", "2026-01-12"), card(2, "Ferromust", "100", "ml", "2026-02-12"))...)}, nil},
+			card(1, "Ferromust", "500", "mg", "2026-01-12"), card(2, "Ferromust", "100", "ml", "2026-02-12"))...)},
+			[]string{"~ferromust|mg: 2026-01-12 500=500", "~ferromust|ml: 2026-02-12 100=100"}},
 		{"several usual units: none is guessed", []Entry{entryOf("a", "infusion", "", slices.Concat(
 			card(1, "Ferromust", "500", "mg", "2026-01-12"), card(2, "Ferromust", "2", "", "2026-02-12"), card(3, "Ferromust", "1", "", "2026-03-09"))...)},
-			[]string{"~ferromust|: 2026-02-12 2=2 2026-03-09 1=1"}},
+			[]string{"~ferromust|: 2026-02-12 2=2 2026-03-09 1=1", "~ferromust|mg: 2026-01-12 500=500"}},
 
 		{"a dictated pressure and a printed one", []Entry{
 			entryOf("a", "measurement", "2026-01-12", placed("f1", "Blutdruck", "128 zu 82", "", "blood_pressure", 0, "")),
@@ -152,6 +154,125 @@ func TestBuildSeries_Fields(t *testing.T) {
 				t.Errorf("got\n  %s\nwant\n  %s", strings.Join(got, "\n  "), strings.Join(c.want, "\n  "))
 			}
 		})
+	}
+}
+
+// A card that names its preparation only in the head.
+func TestBuildSeries_NameInTheHead(t *testing.T) {
+	head := func(id, preparation string) Fact {
+		return placed(id, "Präparat", preparation, "", "preparation", 0, "")
+	}
+	rows := []Fact{placed("a1", "Menge", "200", "mg", "amount", 1, "2026-01-12"), placed("a2", "Menge", "500", "mg", "amount", 2, "2026-03-09")}
+	for _, c := range []struct {
+		name  string
+		facts []Fact
+		want  []string
+	}{
+		{"for every row", append([]Fact{head("p", "Ferromust")}, rows...), []string{"~ferromust|mg: 2026-01-12 200=200 2026-03-09 500=500"}},
+		{"two in the head", append([]Fact{head("p", "Ferromust"), head("q", "Magnemust")}, rows...), nil},
+		{"none at all", rows, nil},
+		{"a row with its own one: the others stay without a name", append([]Fact{head("p", "Ferromust"),
+			placed("p1", "Präparat", "Magnemust", "", "preparation", 1, "2026-01-12")}, rows...), []string{"~magnemust|mg: 2026-01-12 200=200"}},
+		{"a row with an empty one: nobody knows what it says", append([]Fact{head("p", "Ferromust"),
+			placed("p1", "Präparat", "", "", "preparation", 1, "2026-01-12")}, rows...), nil},
+		{"the name of a row does not count for an amount without a row", []Fact{
+			placed("p1", "Präparat", "Ferromust", "", "preparation", 1, "2026-01-12"), placed("a", "Menge", "200", "mg", "amount", 0, "2026-01-12")}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := drawnText(BuildSeries([]Entry{entryOf("a", "infusion", "2026-06-15", c.facts...)})); !slices.Equal(got, c.want) {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+
+	// The name has to be checked here too.
+	e := entryOf("a", "infusion", "", append([]Fact{head("p", "Ferromust")}, rows...)...)
+	e.Verification.Fields[0].Status = FieldUnconfirmed
+	if got := BuildSeries([]Entry{e}); len(got) != 0 {
+		t.Errorf("a name that nobody found: %q", drawnText(got))
+	}
+}
+
+// One value of a field is worth showing, one lab value is no course.
+func TestBuildSeries_OnePoint(t *testing.T) {
+	got := drawnText(BuildSeries([]Entry{
+		entryOf("a", "infusion", "", placed("p1", "Präparat", "Ferromust", "", "preparation", 1, "2026-01-12"),
+			placed("a1", "Menge", "500", "mg", "amount", 1, "2026-01-12"), placed("f1", "Ferritin", "18", "µg/l", "", 0, "2026-01-12")),
+		entryOf("b", "measurement", "2026-03-09", placed("w", "Gewicht", "81,5", "kg", "weight", 0, "")),
+		entryOf("c", "doctor_letter", "2026-03-09", placed("r", "RR", "135/85", "mmHg", "", 0, "")),
+	}))
+	if want := []string{"~ferromust|mg: 2026-01-12 500=500", "~gewicht|kg: 2026-03-09 81,5=81.5"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// The same card photographed again when it had more rows.
+func TestBuildSeries_CardPhotographedAgain(t *testing.T) {
+	type line struct{ amount, unit, date string }
+	card := func(id string, day int, lines ...line) Entry {
+		var facts []Fact
+		for i, l := range lines {
+			facts = append(facts, placed(fmt.Sprintf("p%d", i+1), "Präparat", "Ferromust", "", "preparation", i+1, l.date),
+				placed(fmt.Sprintf("a%d", i+1), "Menge", l.amount, l.unit, "amount", i+1, l.date))
+		}
+		e := entryOf(id, "infusion", "", facts...)
+		e.ImportedAt = time.Date(2026, 12, day, 9, 0, 0, 0, time.UTC)
+		return e
+	}
+	jan, mar, jun := line{"500", "mg", "2026-01-12"}, line{"500", "mg", "2026-03-09"}, line{"1", "g", "2026-06-15"}
+	weight := func(id, typ, field, value string) Entry {
+		return entryOf(id, typ, "2026-01-12", placed("w", "Gewicht", value, "kg", field, 0, ""))
+	}
+	for _, c := range []struct {
+		name    string
+		entries []Entry
+		want    string // entry and fact of each point
+	}{
+		{"every row once, from the fullest card", []Entry{card("a", 1, jan), card("b", 2, jan, mar), card("c", 3, jan, mar, jun)}, "c.a1 c.a2 c.a3"},
+		{"a row that only the older photo shows", []Entry{card("a", 1, jan, mar), card("b", 2, mar, jun)}, "a.a1 b.a1 b.a2"},
+		{"twice on one day on the same card stays twice", []Entry{card("a", 1, jan, jan, mar)}, "a.a1 a.a2 a.a3"},
+		{"and also if the card is there twice", []Entry{card("a", 1, jan, jan), card("b", 2, jan, jan, mar)}, "b.a1 b.a2 b.a3"},
+		{"as many as in the entry with the most", []Entry{card("a", 1, jan, jan), card("b", 2, jan, mar)}, "a.a1 a.a2 b.a2"},
+		{"1 g is 1000 mg", []Entry{card("a", 1, jun), card("b", 2, line{"1000", "mg", "2026-06-15"})}, "b.a1"},
+		{"0,1 g is 100,0 mg", []Entry{card("a", 1, line{"0,1", "g", "2026-06-15"}), card("b", 2, line{"100,0", "mg", "2026-06-15"})}, "b.a1"},
+		{"another amount on the day is another infusion", []Entry{card("a", 1, jan), card("b", 2, line{"200", "mg", "2026-01-12"})}, "a.a1 b.a1"},
+		{"another day too", []Entry{card("a", 1, jan), card("b", 2, mar)}, "a.a1 b.a1"},
+		{"an amount that is no number, as it stands", []Entry{card("a", 1, line{"ca.  500", "mg", "2026-01-12"}), card("b", 2, line{"Ca. 500", "mg", "2026-01-12"}),
+			card("c", 3, line{"ca. 500", "g", "2026-01-12"})}, "b.a1 c.a1"},
+		{"1.234 is no number, 1,234 is one", []Entry{card("a", 1, line{"1.234", "g", "2026-01-12"}), card("b", 2, line{"1,234", "g", "2026-01-12"})}, "a.a1 b.a1"},
+		{"imported at the same time", []Entry{card("b", 1, jan), card("a", 1, jan)}, "b.a1"},
+		{"said and printed", []Entry{weight("a", "measurement", "weight", "81,5"), weight("b", "measurement", "weight", "81.5")}, "b.w"},
+		{"values without a field are two measurements", []Entry{weight("a", "doctor_letter", "", "81,5"), weight("b", "doctor_letter", "", "81,5")}, "a.w b.w"},
+		{"a value without a field beside one with it", []Entry{weight("a", "doctor_letter", "", "81,5"), weight("b", "measurement", "weight", "81,5")}, "a.w b.w"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			for range 2 { // in both orders: the database gives none
+				var got []string
+				for _, s := range BuildSeries(c.entries) {
+					for _, p := range s.Points {
+						got = append(got, p.EntryID+"."+p.FactID)
+					}
+				}
+				if strings.Join(got, " ") != c.want {
+					t.Errorf("got %q, want %q", strings.Join(got, " "), c.want)
+				}
+				slices.Reverse(c.entries)
+			}
+		})
+	}
+}
+
+// Only checked values count, also when two entries have the same one.
+func TestBuildSeries_RepeatedOnlyOnceChecked(t *testing.T) {
+	entry := func(id string) Entry {
+		return entryOf(id, "infusion", "", placed("p1", "Präparat", "Ferromust", "", "preparation", 1, "2026-01-12"),
+			placed("a1", "Menge", "500", "mg", "amount", 1, "2026-01-12"))
+	}
+	a, b := entry("a"), entry("b")
+	b.Verification.Fields[1].Status = FieldUnconfirmed
+	got := BuildSeries([]Entry{a, b})
+	if len(got) != 1 || len(got[0].Points) != 1 || got[0].Points[0].EntryID != "a" {
+		t.Errorf("got %+v, want the value of a", got)
 	}
 }
 

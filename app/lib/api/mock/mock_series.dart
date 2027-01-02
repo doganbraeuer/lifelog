@@ -4,7 +4,8 @@ import '../../model/series.dart';
 // the same name (case and spaces do not matter) and exactly the same unit
 // form a series. The backend also merges known synonyms („Hb“ and
 // „Hämoglobin“) and converts between prefixes (g/l → g/dl); the mock does
-// neither, so `converted` is always false here.
+// neither, so `converted` is always false here. It knows no values with a
+// `field` either: no rows, no own dates, no series with a single point.
 
 /// The series of the mock's [entries] (stored JSON) in [module]: only ready
 /// entries with a document date and no prescriptions, only values that were

@@ -4744,6 +4744,8 @@ builds the series from the entries on every request.
   into the same series (e.g. „Kreatinin“ from blood and from urine in an
   entry from before 2026-12-26, both in mg/dl), both are left out: which
   one belongs to the course is ambiguous.
+- A value with a `field` that several entries have for the same day counts
+  once (since 2027-01-02, [fields and own dates](#fields-and-own-dates)).
 
 **Grouping: which values form one series**
 
@@ -4847,10 +4849,12 @@ print different ranges, so there is no common range per series.
 | `key` | String | Stable within the response, for the app (e.g. as a list key). Not for display, not stored. |
 | `name` | String | The name as printed in the newest document of the series |
 | `unit` | String or `null` | Unit of the series (the numbers of every point are in it); `null` for values without a unit |
-| `points` | List | At least 2 points, oldest `date` first; on the same date by `importedAt` of the entry, then by the order of the facts |
+| `points` | List | At least 2 points, or 1 if it is a value with a `field` (since 2027-01-02), oldest `date` first; on the same date by `importedAt` of the entry, then by the order of the facts |
 
-Series with only one point are left out: one value is no course. The list
-is sorted by `name` (case does not matter), then by `unit`.
+A series with only one point is left out, unless the point is a value with a
+`field`: one lab value is no course, but one infusion is worth showing. The app
+then shows the value without a chart. The list is sorted by `name` (case does not
+matter), then by `unit`.
 
 **`points[]`**
 
@@ -4862,7 +4866,7 @@ in its language.
 |---|---|---|
 | `entryId` | String | The entry; the app opens it on a tap |
 | `factId` | String | The fact in the entry (`f1`, …), for the jump to the original |
-| `date` | String | `documentDate` of the entry (`YYYY-MM-DD`) |
+| `date` | String | The own `date` of the fact, otherwise `documentDate` of the entry (`YYYY-MM-DD`) |
 | `value` | String | The value as printed |
 | `unit` | String or `null` | The unit as printed |
 | `reference` | String or `null` | The reference range as printed |
@@ -4907,10 +4911,22 @@ Implemented since 2027-01-01 (proposal of 2026-12-26). With the
   apply to it: a „Puls“ and a printed „Herzfrequenz“ are one series.
 - An `amount` belongs to the `preparation` in its row, and the series has
   the name that stands there: „Ferromust“ in mg. Two preparations are two
-  series. If no value has a `row`, the only `preparation` of the entry
-  counts; without one, or with several, the amount is left out. The
-  `preparation` has to be checked like the amount, because it is the name of
-  the series.
+  series. If no row has a `preparation` of its own, the only one outside of the
+  rows counts for every row (since 2027-01-02): the head of the card names it,
+  the lines only say when and how much. As soon as one row has its own, also an
+  empty one, an amount in a row without one is left out; so it is if the head
+  has none or several. The `preparation` has to be checked like the amount,
+  because it is the name of the series.
+- Since 2027-01-02: a card is often photographed again when it has more rows,
+  and a letter may name the same infusion. So values with a `field` in one
+  series count once if several entries have the same amount for the same day.
+  Amounts are compared after the conversion (1 g is 1000 mg); what is no
+  number, as it stands. Of each day and amount the entry that has it most often
+  gives its points: two infusions of one day on one card stay two points. If
+  several have it as often, the one imported last does, and a tap opens the
+  fullest card. Values without a `field` never count as repeated: two reports
+  with the same value on one day are two measurements.
+- Since 2027-01-02: a series of values with a `field` needs only one point.
 - This name stays as it stands: the list of synonyms (rule 1 under
   "Grouping") is for names of lab values and does not apply to it. Case and
   spaces do not matter, as there.
@@ -4928,8 +4944,9 @@ Implemented since 2027-01-01 (proposal of 2026-12-26). With the
 A complete answer for a user whose only entry is
 [examples/entry_infusion_card.json](examples/entry_infusion_card.json):
 [examples/series_infusion_card.json](examples/series_infusion_card.json). It
-has one series, „Ferromust“ in g with a value converted from mg. The second
-preparation has only one value, so it has no series.
+has one series, „Ferromust“ in g with a value converted from mg. The only amount
+of the second preparation is not confirmed (its day was misread), so it has no
+series before the user has reviewed the entry.
 
 ### 3.33 Kinds and their fields
 
@@ -5479,6 +5496,22 @@ No field, code or path is new or different.
 
 Lab reports without own dates, values without a `field` and text imports give the
 same results as before. Nothing has to be migrated.
+
+### 2027-01-02: Values with a field over time: repeated cards, the head of a card, one value (Dogan)
+
+[Values over time](#fields-and-own-dates), only for values with a `field`. No
+field, code or path is new or different. Nothing is stored, so it holds for
+entries from before too.
+
+1. **A card photographed again** gives its values once: the same amount on the
+   same day counts as often as in the entry that has it most often.
+2. **A `preparation` only in the head of a card** counts for all its rows, if no
+   row has one of its own.
+3. **One value is enough:** `points` can have a single point. An app from before
+   shows it as a list without a chart.
+
+Lab values and all other values without a `field` stay as they were. As long as
+the new kinds are switched off, no answer changes.
 
 ### 2027-01-01: Usual units, numbers that lost a digit
 
