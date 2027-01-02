@@ -460,7 +460,7 @@ return an entry:
 | `flag` | String, optional | The lab's own mark next to the value for "outside the reference range", exactly as printed (`"H"`, `"L"`, `"+"`, `"*"`, `"↑"`; at most 3 characters). Missing if none is printed. Never computed by the backend or the model (no assessment of values). Since 2026-12-03 (plan of 30.11., point H). The app shows it in the values over time ([3.32](#332-values-over-time)): „Vom Labor markiert: H“. Still open: showing it in the entry, as „vom Labor als außerhalb des Referenzbereichs markiert“ with the fixed sentence „Besprich markierte Werte mit deiner Ärztin oder deinem Arzt.“ |
 | `reference` | String, optional | Reference range as printed (`"12,0 - 16,0"`, `"< 35"`). Missing if none is printed. |
 | `field` | String, optional | Since 2027-01-01. ID of a field of the entry's kind, e.g. `amount`, see [kinds](#kinds-rows-and-own-dates-proposal-2026-12-26). Missing: the value belongs to no field. It is kept and shown as today. |
-| `row` | Number, optional | Since 2027-01-01. From 1. Values with the same `row` belong together, e.g. one infusion of a card or one medicine of a plan. Missing if the document has only one. |
+| `row` | Number, optional | Since 2027-01-01. From 1. Values with the same `row` belong together, e.g. one infusion of a card or one medicine of a plan. Missing if the document has only one. When a document is read, only a value with a `field` gets one: the lines of a lab report are not numbered. |
 | `date` | String, optional | Since 2027-01-01. `YYYY-MM-DD`, only if the document gives this value a date of its own. Missing: `documentDate` counts. |
 | `context` | String, optional | Since 2027-01-01, for values read since 2026-12-26. What a laboratory value refers to: `blood`, `urine` or `other`. Missing: the document does not say, or it is no laboratory value. |
 
@@ -1357,8 +1357,10 @@ same if both models read it and it is equal (the issuer normalized as for
 the check). A fact counts if the second model read a fact of the same name
 (paired as for the check) with the same value, unit and lab mark (H/L). A
 fact with a `field` or a `date` of its own is paired by field, date and row
-first (since 2027-01-01), and another date or row is another reading. Values
-are compared strictly:
+first (since 2027-01-01), and another date or row is another reading. A
+value without a `date` of its own is from the `documentDate` of its reading:
+if one model writes that day to every value and the other one only to the
+document, both read the same. Values are compared strictly:
 only Unicode NFKC, whitespace at the edges, runs of whitespace inside (one
 space), a decimal comma between two digits (`14,2` = `14.2`) and, in a
 value, spaces after a comparison sign (`< 0,5` = `<0,5`, since 2026-12-26)

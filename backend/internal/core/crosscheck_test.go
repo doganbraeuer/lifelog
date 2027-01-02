@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -247,6 +248,98 @@ func TestVerify_NoTextKeepsCrossCheck(t *testing.T) {
 	u := UncheckedAfter(e.Verification, ReasonOCRFailed)
 	if u.Status != VerificationUnchecked || u.Reason != ReasonOCRFailed || u.CrossCheck != cross || u.Fields == nil {
 		t.Errorf("UncheckedAfter = %+v", u)
+	}
+}
+
+// One model writes the date of the document to every value, the other one only to
+// the document. Both say the same: a value without a date of its own is from the
+// day of its document.
+func TestCompareReadings_DateOfTheDocument(t *testing.T) {
+	const day, other = "2026-03-09", "2026-01-12"
+	// lab is a lab report with four values; own: the own date of each, "" for none.
+	lab := func(document string, own ...string) Entry {
+		e := Entry{}
+		if document != "" {
+			e.DocumentDate = &document
+		}
+		for i, v := range []string{"Hämoglobin 14,2 g/dl", "Kalium 4,1 mmol/l", "Natrium 139 mmol/l", "Kreatinin 0,9 mg/dl"} {
+			p := strings.Fields(v)
+			e.Facts = append(e.Facts, placed(fmt.Sprintf("f%d", i+1), p[0], p[1], p[2], "", 0, own[i%len(own)]))
+		}
+		return e
+	}
+	// card has two rows of its own days; the second one is the day of the document.
+	card := func(document, second string) Entry {
+		e := Entry{DocumentDate: &document}
+		e.Facts = []Fact{placed("f1", "Menge", "200", "mg", "amount", 1, other), placed("f2", "Menge", "500", "mg", "amount", 2, second)}
+		return e
+	}
+	// history is the same value on two days, newest first.
+	history := func(newest string) Entry {
+		e := Entry{DocumentDate: ptr(day)}
+		e.Facts = []Fact{placed("f1", "Kreatinin", "1,3", "mg/dl", "", 0, newest), placed("f2", "Kreatinin", "1,1", "mg/dl", "", 0, other)}
+		return e
+	}
+	// visit is a field, printed under a name of its own.
+	visit := func(name, own string) Entry {
+		return Entry{DocumentDate: ptr(day), Facts: []Fact{placed("f1", name, "Mai", "", "next", 0, own)}}
+	}
+	for _, c := range []struct {
+		name          string
+		first, second Entry
+		agreed        int // values
+	}{
+		{"only the first one writes it to the values", lab(day, day), lab(day, ""), 4},
+		{"only the second one", lab(day, ""), lab(day, day), 4},
+		{"to some values", lab(day, day, ""), lab(day, "", day), 4},
+		{"both, and one reads no date of the document", lab(day, day), lab("", day), 4},
+		{"no own dates, different dates of the document", lab(day, ""), lab(other, ""), 4},
+		{"no own dates, one reads no date of the document", lab(day, ""), lab("", ""), 4},
+		{"another own day", lab(day, other), lab(day, ""), 0},
+		{"the own date is the one of the other document only", lab(other, day), lab(other, ""), 0},
+		{"an own date, and the other one knows no day at all", lab("", day), lab("", ""), 0},
+		{"a row of a card", card(day, day), card(day, ""), 2},
+		{"a row of a card from another day", card(day, "2026-03-08"), card(day, ""), 1},
+		{"a field under two names", visit("Kontrolle", day), visit("Nächster Termin", ""), 1},
+		{"two days of one value", history(day), history(""), 2},
+		{"two days of one value, the other way round", history(""), history(day), 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := CompareReadings(c.first, c.second, "m")
+			n := 0
+			for _, field := range got.Agreed {
+				if strings.HasPrefix(field, "facts.") {
+					n++
+				}
+			}
+			if n != c.agreed || got.Extra != 0 {
+				t.Errorf("agreed %v, extra %d; want %d values, 0", got.Agreed, got.Extra, c.agreed)
+			}
+		})
+	}
+}
+
+// One model numbers the lines of a lab report, the other one does not.
+func TestCompareReadings_NumberedLabReport(t *testing.T) {
+	read := func(numbered bool) Entry {
+		x := Extraction{Readable: true, Type: "lab_report", FullText: "x"}
+		for i, name := range []string{"Hämoglobin", "Kalium", "Natrium", "Kreatinin"} {
+			f := ExtractedFact{Name: name, Value: "1"}
+			if numbered {
+				f.Row = i + 1
+			}
+			x.Facts = append(x.Facts, f)
+		}
+		e, _, err := CheckExtraction(x, "health")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	for _, numbered := range []bool{true, false} {
+		if c := CompareReadings(read(numbered), read(!numbered), "m"); len(c.Agreed) != 4 || c.Extra != 0 {
+			t.Errorf("first one numbered %v: agreed %v, extra %d; want all four", numbered, c.Agreed, c.Extra)
+		}
 	}
 }
 

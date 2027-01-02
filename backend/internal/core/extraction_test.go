@@ -310,7 +310,8 @@ func TestCheckExtraction_FieldRowDate(t *testing.T) {
 
 		{"row 0", ExtractedFact{Name: "Puls", Value: "68", Row: 0}, got{"Puls", "", 0, ""}, nil},
 		{"row below 0", ExtractedFact{Name: "Puls", Value: "68", Row: -1}, got{"Puls", "", 0, ""}, nil},
-		{"first row", ExtractedFact{Name: "Puls", Value: "68", Row: 1}, got{"Puls", "", 1, ""}, nil},
+		{"first row", ExtractedFact{Name: "Kontrolle", Value: "Mai", Field: "next", Row: 1}, got{"Kontrolle", "next", 1, ""}, nil},
+		{"row without a field", ExtractedFact{Name: "Puls", Value: "68", Row: 3, Date: ptr("2026-03-09")}, got{"Puls", "", 0, "2026-03-09"}, nil},
 
 		{"empty date", ExtractedFact{Name: "Puls", Value: "68", Date: ptr(" ")}, got{"Puls", "", 0, ""}, nil},
 		{"no such day", ExtractedFact{Name: "Puls", Value: "68", Date: ptr("2026-02-30")}, got{"Puls", "", 0, ""}, []string{"facts[0].date"}},

@@ -23,7 +23,13 @@ import (
 // 2026-12-26 (context per fact): the instruction for fullText is unchanged
 // again, so cmd/calibrate was not run. What the change does to the values is
 // measured with cmd/readcheck (docs/ocr/README.md).
-const readPromptSHA256 = "e36f1794db4f427e1023b0ebadb180ffdd4ed3964ebd67e909f131ca8fdca78a"
+//
+// 2027-01-01 (kinds, fields, row and own date from the definitions; no words of
+// one area any more): the instruction for fullText is unchanged once more
+// (TestFullTextInstruction_Unchanged), so cmd/calibrate is not run. What the
+// models read of every kind with it: the exam in docs/ocr. Switching a kind on
+// changes the value too.
+const readPromptSHA256 = "4e1a41dccd3b3558d3e0cfb27212a15fac842553ff39aec19c16fb238237dc92"
 
 func TestReadPrompt_Unchanged(t *testing.T) {
 	rules := core.RulesFor("health")

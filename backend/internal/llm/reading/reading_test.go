@@ -200,3 +200,129 @@ func TestVersion(t *testing.T) {
 		t.Error("the same rules, another version")
 	}
 }
+
+// trips is an area nobody has written Go for.
+func trips() core.ReadRules {
+	name := map[string]string{"de": "x", "en": "x"}
+	distance := core.Field{ID: "distance", Name: name, Type: "number", Find: "how far it was", Units: []string{"km", "mi"}}
+	return core.ReadRules{
+		Types: []string{"log", "ticket", "other"},
+		Kinds: []core.Kind{
+			{ID: "log", Recognize: "one or more trips that were made", Fields: []core.Field{{ID: "route", Find: "from where to where"}, distance}},
+			{ID: "ticket", Recognize: "a ticket", Fields: []core.Field{distance}},
+			{ID: "other"},
+		},
+	}
+}
+
+// The instruction for an invented area holds its kinds and fields, and nothing of
+// another area: whatever a model is told about a kind comes from its definition.
+func TestNewArea(t *testing.T) {
+	rules := trips()
+	for name, a := range map[string]string{"file": Instruction(rules), "text": TextInstruction(rules, testNow)} {
+		for _, must := range []string{
+			`exactly one of these kinds. If none fits with certainty: "other".`,
+			"\n  - log: one or more trips that were made. Its details: route, distance\n  - ticket: a ticket. Its details: distance\n  - other\n",
+			"\n    - route: from where to where\n    - distance: how far it was (usually in km, mi)\n  - row: ",
+			`then name is ""`, "only for details with a field", "number the lines from 1", "Never inside the name.",
+		} {
+			if !strings.Contains(a, must) {
+				t.Errorf("%s: instruction does not contain %q:\n%s", name, must, a)
+			}
+		}
+		for _, not := range []string{"laborator", "lab value", "clinic", "practice", "medication", "dosage"} {
+			if strings.Contains(strings.ToLower(a), not) {
+				t.Errorf("%s: instruction says %q, a word of another area", name, not)
+			}
+		}
+		if n := strings.Count(a, "how far it was"); n != 1 {
+			t.Errorf("%s: a field of two kinds is explained %d times, want once", name, n)
+		}
+		for _, k := range core.Kinds("health") {
+			if k.ID != "other" && strings.Contains(a, k.ID) {
+				t.Errorf("%s: instruction names %q of another area", name, k.ID)
+			}
+		}
+	}
+
+	var s struct {
+		Properties struct {
+			Facts struct {
+				Items struct {
+					Required   []string
+					Properties map[string]struct {
+						Type any
+						Enum []string
+					}
+				}
+			}
+		}
+	}
+	raw, err := json.Marshal(Schema(rules))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &s); err != nil {
+		t.Fatal(err)
+	}
+	fact := s.Properties.Facts.Items
+	if got := fact.Properties["field"].Enum; !slices.Equal(got, []string{"route", "distance"}) {
+		t.Errorf("fields to choose from: %q", got)
+	}
+	for _, optional := range []string{"field", "row", "date"} {
+		if _, ok := fact.Properties[optional]; !ok || slices.Contains(fact.Required, optional) {
+			t.Errorf("%s: in the schema %v, required %v; want optional", optional, ok, slices.Contains(fact.Required, optional))
+		}
+	}
+}
+
+// An area whose kinds have no fields is not asked for a place: there is nothing
+// to number or to date.
+func TestNoFields_NoPlace(t *testing.T) {
+	rules := core.ReadRules{Types: []string{"note"}, Kinds: []core.Kind{{ID: "note", Recognize: "a note"}}}
+	a := Instruction(rules)
+	if strings.Contains(a, "- field:") || strings.Contains(a, "- row:") || strings.Contains(a, `"other"`) || !strings.Contains(a, "- note: a note\n") {
+		t.Errorf("instruction:\n%s", a)
+	}
+	raw, _ := json.Marshal(Schema(rules))
+	if strings.Contains(string(raw), `"row"`) {
+		t.Errorf("schema: %s", raw)
+	}
+}
+
+// The text of a document makes its chunks and vectors, and the search threshold
+// was measured with them. So its instruction stays word for word, whatever else
+// changes (docs/API.md 4, "Recalibrate the threshold").
+func TestFullTextInstruction_Unchanged(t *testing.T) {
+	const line = "\n- fullText: the complete text of the document in reading order, verbatim in the document's original language. " +
+		"Do not translate. Line breaks as in the document, paragraphs separated by an empty line. Do not summarize.\n"
+	for name, rules := range map[string]core.ReadRules{"health": core.RulesFor("health"), "trips": trips()} {
+		if !strings.Contains(Instruction(rules), line) {
+			t.Errorf("%s: another instruction for fullText", name)
+		}
+	}
+}
+
+// Field, row and date are taken over, and none is fine too. A row that is no
+// whole number is none: it never costs the document.
+func TestParse_FieldRowDate(t *testing.T) {
+	for given, want := range map[string]string{
+		``: ` 0 -`,
+		`, "field": "next", "row": 2, "date": "2026-03-09"`: `next 2 2026-03-09`,
+		`, "field": null, "row": null, "date": null`:        ` 0 -`,
+		`, "row": "2"`: ` 0 -`, `, "row": 1.5`: ` 0 -`, `, "row": [1]`: ` 0 -`,
+	} {
+		x, err := Parse(`{"readable": true, "type": "other", "fullText": "x", "facts": [{"name": "", "value": "Mai", "unit": null` + given + `}]}`)
+		if err != nil || len(x.Facts) != 1 {
+			t.Errorf("%s: %v, %+v", given, err, x.Facts)
+			continue
+		}
+		f, date := x.Facts[0], "-"
+		if f.Date != nil {
+			date = *f.Date
+		}
+		if got := fmt.Sprintf("%s %d %s", f.Field, f.Row, date); got != want || f.Value != "Mai" {
+			t.Errorf("%s: %q, want %q", given, got, want)
+		}
+	}
+}
