@@ -33,6 +33,20 @@ func (r *valueReading) rowLines(l int) []int {
 	return lines
 }
 
+// twoRows: did the reading put two printed rows into line l? Then words stand above each
+// other in it.
+func (r *valueReading) twoRows(l int) bool {
+	for t := r.lines[l][0]; t <= r.lines[l][1]; t++ {
+		a := r.words[r.tokens[t].word].Box
+		for n := t + 1; n <= r.lines[l][1]; n++ {
+			if b := r.words[r.tokens[n].word].Box; r.tokens[t].word != r.tokens[n].word && overlap(a, b) > min(a.W, b.W)/2 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // closeLines: the lines of one text are at most this far apart, as a share of the next rows.
 const closeLines = 0.93
 
@@ -49,7 +63,7 @@ func (r *valueReading) goesOn(l, first int) bool {
 		return false
 	}
 	rows := r.rowStep(l, first)
-	return r.step(l) < closeLines*rows && r.wrapped(l, first)
+	return r.step(l) < closeLines*rows && r.wrapped(l, first) && !(l-1 == first && r.twoRows(first))
 }
 
 // yearInside: a date with its year, behind which no other one can stand.
@@ -57,13 +71,12 @@ var yearInside = regexp.MustCompile(`\d\d[./-]\d{1,2}[./-]\d\d`)
 
 // dayEnd returns the last token of the first date in line l, -1 if it has none.
 func (r *valueReading) dayEnd(l int) int {
-	for t := r.lines[l][0]; t <= r.lines[l][1]; t++ {
-		if r.isDate(t) {
-			if t < r.lines[l][1] && !yearInside.MatchString(r.printedAt(t)) && r.yearBehind(match{t, t}) {
-				t++
-			}
-			return t
+	if dates := r.dates(l); len(dates) > 0 {
+		t := dates[0]
+		if t < r.lines[l][1] && !yearInside.MatchString(r.printedAt(t)) && r.yearBehind(match{t, t}) {
+			t++
 		}
+		return t
 	}
 	return -1
 }

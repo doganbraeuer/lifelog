@@ -163,9 +163,9 @@ func (c *valueCheck) rowsBeside(r *valueReading, f Fact, p place) map[int]beside
 	}
 	seen := map[int]beside{}
 	r.beside[at] = seen
-	look := func(r *valueReading, line int, counts func(m match) bool) {
+	look := func(r *valueReading, line int, counts func(x rowDetail) bool) {
 		for _, x := range c.detailsOf(r).lines[line] {
-			if !counts(x.at) {
+			if !counts(x) {
 				continue
 			}
 			b, ok := seen[x.row]
@@ -183,10 +183,10 @@ func (c *valueCheck) rowsBeside(r *valueReading, f Fact, p place) map[int]beside
 			seen[x.row] = b
 		}
 	}
-	for _, m := range p.runs {
+	for _, m := range p.parts() {
 		for _, line := range r.rowLines(r.lineOf[m.first]) {
-			look(r, line, func(at match) bool {
-				return !slices.ContainsFunc(p.runs, func(m match) bool { return at.first <= m.last && at.last >= m.first })
+			look(r, line, func(x rowDetail) bool {
+				return !slices.ContainsFunc(p.runs, func(m match) bool { return x.at.first <= m.last && x.at.last >= m.first }) && r.sameRow(m, line, r, x.at)
 			})
 			for _, o := range c.readings { // one can have read a word of this line that is lost in r
 				if o == r {
@@ -196,37 +196,13 @@ func (c *valueCheck) rowsBeside(r *valueReading, f Fact, p place) map[int]beside
 				if !ok {
 					continue
 				}
-				// It can also have taken two lines for one: only what is as high counts.
-				look(o, in, func(at match) bool { return r.asHigh(line, o.spanOf(at)) })
-				for _, next := range o.rowLines(in) {
-					if next != in {
-						look(o, next, func(match) bool { return true })
-					}
+				for _, l := range o.rowLines(in) {
+					look(o, l, func(x rowDetail) bool { return l != in || r.sameRow(m, line, o, x.at) })
 				}
 			}
 		}
 	}
 	return seen
-}
-
-// asHigh: does a word with this box stand in line l, by the word of the line that is nearest
-// to it?
-func (r *valueReading) asHigh(l int, box Box) bool {
-	near := r.nearest(l, box)
-	return min(near.Y+near.H, box.Y+box.H)-max(near.Y, box.Y) >= 0.5*min(near.H, box.H)
-}
-
-// nearest returns the box of the word of line l that is nearest to box in its column.
-func (r *valueReading) nearest(l int, box Box) Box {
-	var near Box
-	far := 2.0 // wider than the page
-	for t := r.lines[l][0]; t <= r.lines[l][1]; t++ {
-		w := r.words[r.tokens[t].word].Box
-		if d := max(w.X-box.X-box.W, box.X-w.X-w.W); d < far {
-			near, far = w, d
-		}
-	}
-	return near
 }
 
 // rowDetails is what a reading shows of the rows.

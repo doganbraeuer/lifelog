@@ -180,18 +180,24 @@ func (c *valueCheck) ownDayHolds(f Fact) bool {
 // value only a line that is nothing but a date.
 func (c *valueCheck) dayOf(r *valueReading, f Fact, p place) (own, other bool) {
 	days := c.daysOf(r, *f.Date)
-	in := func(l int) (own, other bool) {
-		if slices.ContainsFunc(days, func(m match) bool { return r.lineOf[m.first] == l }) {
+	// in: what the dates of line l say that count.
+	in := func(l int, counts func(m match) bool) (own, other bool) {
+		if slices.ContainsFunc(days, func(m match) bool { return r.lineOf[m.first] == l && counts(m) }) {
 			return true, false
 		}
-		for t := r.lines[l][0]; t <= r.lines[l][1]; t++ {
-			other = other || r.isDate(t) && !slices.ContainsFunc(p.runs, func(m match) bool { return m.first <= t && t <= m.last })
+		for _, t := range r.dates(l) {
+			other = other || counts(match{t, t})
 		}
 		return false, other
 	}
-	for _, m := range p.runs {
+	lost := false // its line shows a day, but that of another row
+	for _, m := range p.parts() {
 		for _, l := range r.rowLines(r.lineOf[m.first]) {
-			if own, other = in(l); own || other {
+			if own, other = in(l, func(day match) bool {
+				outside := !slices.ContainsFunc(p.runs, func(m match) bool { return m.first <= day.first && day.first <= m.last })
+				lost = lost || outside
+				return outside && r.sameRow(m, l, r, day)
+			}); own || other {
 				return own, other
 			}
 		}
@@ -202,16 +208,16 @@ func (c *valueCheck) dayOf(r *valueReading, f Fact, p place) (own, other bool) {
 			continue
 		}
 		if l, ok := r.sameLineIn(o, line); ok && slices.ContainsFunc(c.daysOf(o, *f.Date), func(m match) bool {
-			return slices.Contains(o.rowLines(l), o.lineOf[m.first]) && (o.lineOf[m.first] != l || r.asHigh(line, o.spanOf(m)))
+			return slices.Contains(o.rowLines(l), o.lineOf[m.first]) && (o.lineOf[m.first] != l || r.sameRow(p.value, line, o, m))
 		}) {
 			return true, false
 		}
 	}
-	if c.inRows(f) && c.datesInLines(r) {
+	if lost || c.inRows(f) && c.datesInLines(r) {
 		return false, false
 	}
 	for l := line - 1; l >= 0; l-- {
-		if own, other = in(l); own || other && (!repeatsDocument(c.entry, f) || r.onlyDate(l)) {
+		if own, other = in(l, func(match) bool { return true }); own || other && (!repeatsDocument(c.entry, f) || r.onlyDate(l)) {
 			return own, other
 		}
 	}
@@ -251,6 +257,23 @@ func (c *valueCheck) datesInLines(r *valueReading) bool {
 }
 
 var fullDate = regexp.MustCompile(`^(\d{1,2}\.\d{1,2}\.(\d\d|\d{4})?|\d{4}-\d\d-\d\d|\d{1,2}[/-]\d{1,2}[/-]\d{4})$`)
+
+// dates returns the tokens of line l that are dates (isDate).
+func (r *valueReading) dates(l int) []int {
+	dates, ok := r.datesOf[l]
+	if !ok {
+		for t := r.lines[l][0]; t <= r.lines[l][1]; t++ {
+			if r.isDate(t) {
+				dates = append(dates, t)
+			}
+		}
+		if r.datesOf == nil {
+			r.datesOf = map[int][]int{}
+		}
+		r.datesOf[l] = dates
+	}
+	return dates
+}
 
 // isDate: does a date stand at token t, whichever it is?
 func (d *document) isDate(t int) bool {

@@ -44,6 +44,8 @@ type valueReading struct {
 	looks   *valueReading                 // sameLooks
 	rowOf   []int                         // by line: the first line of its printed row (rowLines)
 	cellsOf map[int][]match               // by line
+	slopes  []float64                     // by line (slopeAt)
+	datesOf map[int][]int                 // by line (dates)
 }
 
 // place is where a value stands.
@@ -52,6 +54,10 @@ type place struct {
 	value  match   // the first of them without the unit
 	letter bool    // the unit was read as a digit (unitAsDigit)
 }
+
+// parts returns the value in every line of its cell, without its unit: in a line of two
+// printed rows that can stand in the other one.
+func (p place) parts() []match { return append([]match{p.value}, p.runs[1:]...) }
 
 // newValueCheck returns nil if the kind of the entry does not check its values so.
 func newValueCheck(e Entry, d *document) *valueCheck {
@@ -206,7 +212,11 @@ func (c *valueCheck) searchPlaces(r *valueReading, f Fact) []place {
 	for _, u := range units { // "500mg"
 		for _, m := range r.find(value + u) {
 			if r.tokensOnSameLine(m.first, m.last) && !(number && r.partOfNumber(m, units)) {
-				places = append(places, place{runs: []match{m}, value: m})
+				p := place{runs: []match{m}, value: m}
+				if v, ok := r.matchAt(m.first, value); ok {
+					p.value = v
+				}
+				places = append(places, p)
 			}
 		}
 	}

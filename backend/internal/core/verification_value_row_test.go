@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -63,6 +64,8 @@ func TestVerify_RowsOfAList(t *testing.T) {
 	const oneDay = "12.01.2026  I Ferromust: 36 ml\n12.01.2026  Inf: Magnemust, xorem\n26.01.2026  Zinkomust"
 	const merged = "12.01.2026  Ferromust\n&26.01.2026  Magnemust"
 	const apart = "12.01.2026  Ferromust\n26.01.2026  Magnemust"
+	const lost = "12.01.2026  Fenomust\n26.01.2026  Magnemust"
+	const sameDay = "12.01.2026  Ferromust 36 ml\n&12.01.2026  Magnemust\n26.01.2026  Zinkomust"
 	const twice = "12.01.2026  Magnemust\n26.01.2026  Magnemust"
 	const misread = "12.01.2026  Maqnernust\n26.01.2026  Magnemust"
 	commonRows := func(asked Fact, other Fact) []Fact { return list(asked, other, volume("500", 2, day2)) }
@@ -91,7 +94,25 @@ func TestVerify_RowsOfAList(t *testing.T) {
 		{"one reading merges two lines, row 1", "", list(preparation("Ferromust", 1, day1), preparation("Magnemust", 2, day2)), true, []string{merged, apart, apart}},
 		{"one reading merges two lines, row 2", "", list(preparation("Magnemust", 2, day2), preparation("Ferromust", 1, day1)), true, []string{merged, apart, apart}},
 		{"one reading merges two lines, exchanged", "", list(preparation("Ferromust", 2, day2), preparation("Magnemust", 1, day1)), false, []string{merged, apart, apart}},
+		{"one reading merges two lines, the day of the row below", "", list(preparation("Ferromust", 1, day2), preparation("Magnemust", 2, day2)), false, []string{merged, apart, apart}},
+		{"another reading merges two lines, the day of the row below", "", list(preparation("Ferromust", 1, day2), preparation("Magnemust", 2, day2)), false, []string{apart, merged, apart}},
+		{"the last reading merges two lines, the day of the row below", "", list(preparation("Ferromust", 1, day2), preparation("Magnemust", 2, day2)), false, []string{apart, apart, merged}},
+		{"one reading merges two lines, the day of the row above", "", list(preparation("Magnemust", 2, day1), preparation("Ferromust", 1, day1)), false, []string{merged, apart, apart}},
+		{"another reading merges two lines, the day of the row above", "", list(preparation("Magnemust", 2, day1), preparation("Ferromust", 1, day1)), false, []string{apart, merged, apart}},
+		{"the others have lost the word", "", list(preparation("Ferromust", 1, day2), preparation("Magnemust", 2, day2)), false, []string{merged, lost, lost}},
+		{"the others have lost the word, no row", "", list(preparation("Ferromust", 0, day2)), false, []string{merged, lost, lost}},
 		{"every reading merges them", "", list(preparation("Ferromust", 2, day2), preparation("Magnemust", 1, day1)), false, []string{merged, merged}},
+		{"every reading merges them, row 1", "", list(preparation("Ferromust", 1, day1), preparation("Magnemust", 2, day2)), true, []string{merged, merged}},
+		{"every reading merges them, row 2", "", list(preparation("Magnemust", 2, day2), preparation("Ferromust", 1, day1)), true, []string{merged}},
+		{"every reading merges them, the day of the row below", "", list(preparation("Ferromust", 1, day2), preparation("Magnemust", 2, day2)), false, []string{merged}},
+		{"every reading merges them, the day of the row above", "", list(preparation("Magnemust", 2, day1), preparation("Ferromust", 1, day1)), false, []string{merged, merged}},
+		{"every reading merges them, no row", "", list(preparation("Ferromust", 0, day2)), false, []string{merged, merged}},
+		{"every reading merges two lines of one day, the amount of the other one", "", list(volume("36", 2, day1), preparation("Magnemust", 2, day1), preparation("Ferromust", 1, day1)), false, []string{sameDay}},
+		{"every reading merges two lines of one day, its amount", "", list(volume("36", 1, day1), preparation("Ferromust", 1, day1), preparation("Magnemust", 2, day1)), true, []string{sameDay}},
+		{"the day of the merged line is that of the row below", "", list(preparation("Magnemust", 0, day1)), false, []string{"12.01.2026  Ferromust\n_  Magnemust\n&26.01.2026  Zinkomust"}},
+		{"the unit is that of the row below", "", list(volume("36", 0, day2)), false, []string{"12.01.2026  36\n&_  ml 26.01.2026"}},
+		{"the lines above are merged and lost a day", "", list(preparation("Zinkomust", 3, day3), preparation("Ferromust", 1, day1), preparation("Ferramust", 2, day2)), true,
+			[]string{"12.01.2026  Ferromust\n&_  Vitamust\n26.01.2026  Ferramust\n&_  Fluvamust\n09.02.2026  Zinkomust"}},
 
 		// The same word in another row is that row's own.
 		{"misread in two readings, in another row as well", "", list(preparation("Magnemust", 1, day1), preparation("Magnemust", 2, day2)), true, []string{misread, twice, misread}},
@@ -99,7 +120,7 @@ func TestVerify_RowsOfAList(t *testing.T) {
 		{"the number of the other row, put there by one reading", "", list(volume("20", 1, day1), volume("20", 2, day2)), false,
 			[]string{"12.01.2026  20 ml\n26.01.2026  400 ml", "12.01.2026  400 ml\n26.01.2026  20 ml", "12.01.2026  400 ml\n26.01.2026  20 ml"}},
 
-		// A row with one detail has nothing it could stand beside.
+		// Another row has the word as well, or the line shows nothing of the own row.
 		{"the same in two rows, misread where the other page has it", "", list(preparation("Magnemust", 1, day1), preparation("Magnemust", 2, day2)), true,
 			[]string{"12.01.2026  Magnemust\n%26.01.2026  Magnemust", "12.01.2026  Magnernust\n%26.01.2026  Magnemust"}},
 		{"two lines of one day have it", "", list(preparation("Ferromust", 1, day1), preparation("Zinkomust", 2, day1)), true,
@@ -118,6 +139,8 @@ func TestVerify_RowsOfAList(t *testing.T) {
 			[]string{"12.O1.2O26  Ferromust\n26.01.2026  Magnemust", "12.01.2026  Fenomust\n&26.01.2026  Magnemust"}},
 		{"one reading has it only where nothing tells the row", "", list(preparation("Ferromust", 1, day1), preparation("Magnemust", 2, day2)), true,
 			[]string{apart, "12.01.2026  Fenomust\n26.01.2026  Magnemust\n^_  Ferromust"}},
+
+		// A row with one detail has nothing it could stand beside.
 		{"a list of medicines, row 1", "prescription", list(fieldFact("medicine", "Musterol", "", 1, ""), fieldFact("medicine", "Beispielan", "", 2, "")), true, []string{"Musterol\nBeispielan"}},
 		{"a list of medicines, row 2", "prescription", list(fieldFact("medicine", "Beispielan", "", 2, ""), fieldFact("medicine", "Musterol", "", 1, "")), true, []string{"Musterol\nBeispielan"}},
 		{"a list of medicines, one that is not in it", "prescription", list(fieldFact("medicine", "Zinkomust", "", 2, ""), fieldFact("medicine", "Musterol", "", 1, "")), false, []string{"Musterol\nBeispielan"}},
@@ -159,6 +182,7 @@ func TestVerify_RowOfSeveralLines(t *testing.T) {
 		{"it has a day of its own", "infusion", rows(preparation("Magnemust", 1, day1)), false, []string{strings.ReplaceAll(cell, "100 ml\n", "01.02.2026\n")}},
 		{"an empty line before the next row", "infusion", rows(preparation("Magnemust", 1, day1)), false,
 			[]string{"09.02.2026  Oxymust\n" + strings.NewReplacer("+", "", "\n26", "\n^26").Replace(cell)}},
+		{"the line above it is a merged one", "infusion", rows(preparation("Magnemust", 1, day1)), false, []string{"12.01.2026  Oxymust\n&" + strings.Replace(cell, "12.01.2026", "_", 1)}},
 		{"on the next page", "infusion", rows(preparation("Magnemust", 1, day1)), false, []string{strings.ReplaceAll(cell, "+", "%")}},
 		{"no reading has both the day and the word", "infusion", rows(preparation("Magnemust", 1, day1)), true,
 			[]string{strings.ReplaceAll(cell, "12.01.2026", "12.O1.2O26"), strings.ReplaceAll(cell, "Magnemust", "Magnernust")}},
@@ -188,4 +212,50 @@ func TestValueReading_Step(t *testing.T) {
 	if got := r.step(1); math.Abs(got-step) > 0.0001 {
 		t.Errorf("step %.4f, want %.4f", got, step)
 	}
+}
+
+// On a photo the rows are narrow and tilted: the day of the next row can stand nearer to a
+// word than its own one. Only the slope of the lines tells them apart.
+func TestVerify_MergedRowsOfATiltedPage(t *testing.T) {
+	const above = "05.01.2026  Oxymust in 100 ml Kochsalz\n06.01.2026  Oxymust in 100 ml Kochsalz\n07.01.2026  Oxymust in 100 ml Kochsalz\n"
+	const merged = above + "12.01.2026  Ferromust\n&26.01.2026  Magnemust"
+	const lost = above + "_  Ferromust\n&26.01.2026  Magnemust"
+	page := func(slope, lower, high float64) func(string, ...string) OCRResult {
+		return func(source string, readings ...string) OCRResult {
+			tilt := slope
+			if source != SourceOCR {
+				tilt = 0 // a text layer has none
+			}
+			r := listPage(source, readings...)
+			for _, words := range append([][]OCRWord{r.Words}, r.More...) {
+				for i := range words {
+					b := &words[i].Box
+					b.Y = 0.1 + 0.6*(b.Y-0.1) + tilt*(b.X+b.W/2)
+					b.H = high
+					if words[i].Line > 3 && b.X >= 0.2 {
+						b.Y += lower
+					}
+				}
+			}
+			return r
+		}
+	}
+	for _, slope := range []float64{0, 0.08, -0.08} {
+		for _, c := range []valueCase{
+			{"the upper row", "infusion", list(preparation("Ferromust", 1, day1), preparation("Magnemust", 2, day2)), true, []string{merged}},
+			{"the lower row", "infusion", list(preparation("Magnemust", 2, day2), preparation("Ferromust", 1, day1)), true, []string{merged}},
+			{"the upper row with the day below", "infusion", list(preparation("Ferromust", 1, day2), preparation("Magnemust", 2, day2)), false, []string{merged}},
+			{"the lower row with the day above", "infusion", list(preparation("Magnemust", 2, day1), preparation("Ferromust", 1, day1)), false, []string{merged}},
+			{"the day of the upper row is lost", "infusion", list(preparation("Ferromust", 1, day2), preparation("Magnemust", 2, day2)), false, []string{lost}},
+			{"the day of the upper row is lost, no row", "infusion", list(preparation("Ferromust", 0, day2)), false, []string{lost}},
+		} {
+			c.name = fmt.Sprint(c.name, ", slope ", slope)
+			c.checkOn(t, valueEntry(c.kind, c.facts...), page(slope, 0, 0.014))
+			c.name += ", the words reach into the next row"
+			c.checkOn(t, valueEntry(c.kind, c.facts...), page(slope, 0, 0.02))
+		}
+	}
+	// Beside a cell of two lines a word can stand half a line lower than its day.
+	cell := valueCase{"half a line lower", "infusion", list(preparation("Ferromust", 1, day1), preparation("Magnemust", 2, day2)), true, []string{above + "12.01.2026  Ferromust\n26.01.2026  Magnemust"}}
+	cell.checkOn(t, valueEntry(cell.kind, cell.facts...), page(0, 0.007, 0.014))
 }
