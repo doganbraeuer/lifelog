@@ -605,8 +605,14 @@ func (u *Uploader) refundUpload(ctx context.Context, in input, err error) error 
 // cancels them earlier, at a time counted from its start (lim,
 // SyncReadLimit), and has less time for reading the original (OCRTimeout).
 // If the model is unavailable, the upload is given back to the daily limit
-// (refundIfUnavailable). Nothing is stored here.
-func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedAt time.Time, lim readLimits) (readResult, error) {
+// (refundIfUnavailable). Nothing is stored here. A panic, here or in a
+// goroutine whose result is needed here, is an error like any other.
+func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedAt time.Time, lim readLimits) (result readResult, err error) {
+	defer func() {
+		if perr := panicked(recover(), base.ID, "read"); perr != nil {
+			result, err = readResult{}, perr
+		}
+	}()
 	module := in.module
 	if in.second != nil && !u.secondAllowed(ctx, in.userID) {
 		// Not agreed to the consent that names the second provider.
@@ -618,12 +624,12 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	// before its result is needed, the deferred cancel stops it.
 	ocrCtx, cancelOCR := context.WithTimeout(ctx, lim.ocr)
 	defer cancelOCR()
-	ocrDone, enough := u.startOCR(ocrCtx, in)
+	ocrDone, enough := u.startOCR(ocrCtx, in, base.ID)
 	defer enough()
 	// The second model reads a photo at the same time (WithSecondReader).
 	secondCtx, cancelSecond := until(ctx, lim.crossCheck)
 	defer cancelSecond()
-	secondDone := u.startSecond(secondCtx, in)
+	secondDone := u.startSecond(secondCtx, in, base.ID)
 
 	firstCtx, cancelFirst := until(ctx, lim.first)
 	defer cancelFirst()
@@ -643,6 +649,7 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 		if secondDone != nil && !in.secondLean {
 			select {
 			case out = <-secondDone:
+				raise(out.err)
 			case <-standInCtx.Done():
 				out = secondOutcome{err: standInCtx.Err()}
 			}
@@ -704,7 +711,7 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	// Check the values. Only now wait for the second reader: it has had
 	// all the time of the model calls.
 	var words *core.OCRResult
-	var more <-chan core.OCRResult
+	var more <-chan ocrOutcome
 	entry.Verification, words, more = u.verify(entry, in, ocrDone, checkedAt)
 	// checkAgain checks with the further readings of a scan, if there are any.
 	checkAgain := func() {
@@ -714,8 +721,10 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 		if !lim.allReadings {
 			enough()
 		}
-		if all := <-more; len(all.More) > 0 {
-			entry.Verification, words = verificationFrom(entry, all, nil, checkedAt)
+		all := <-more
+		raise(all.err)
+		if len(all.result.More) > 0 {
+			entry.Verification, words = verificationFrom(entry, all.result, nil, checkedAt)
 		}
 		more = nil
 	}
@@ -759,15 +768,21 @@ type secondOutcome struct {
 // a photo not if no OCR can read it (ocrCanRead): it then stays unchecked,
 // and crossCheck never compares. Standing in for an overloaded first model
 // does not need this reading; it calls in.second itself. Buffered, so the
-// goroutine never blocks.
-func (u *Uploader) startSecond(ctx context.Context, in input) <-chan secondOutcome {
+// goroutine never blocks. Its panic arrives as the error of the outcome (raise).
+func (u *Uploader) startSecond(ctx context.Context, in input, entryID string) <-chan secondOutcome {
 	if in.second == nil || in.mimeType == core.MimePDF || !u.ocrCanRead(in.mimeType) {
 		return nil
 	}
 	done := make(chan secondOutcome, 1)
 	go func() {
-		x, err := in.secondValues(ctx)
-		done <- secondOutcome{x, err}
+		var out secondOutcome
+		defer func() {
+			if perr := panicked(recover(), entryID, "second model"); perr != nil {
+				out.err = perr
+			}
+			done <- out
+		}()
+		out.extraction, out.err = in.secondValues(ctx)
 	}()
 	return done
 }
@@ -790,7 +805,9 @@ func (u *Uploader) ocrCanRead(mimeType string) bool {
 // already running (done), or a new call if none runs.
 func (u *Uploader) awaitValues(ctx context.Context, in input, done <-chan secondOutcome) secondOutcome {
 	if done != nil {
-		return <-done
+		out := <-done
+		raise(out.err)
+		return out
 	}
 	x, err := in.secondValues(ctx)
 	return secondOutcome{x, err}
@@ -839,39 +856,49 @@ func (u *Uploader) crossCheck(ctx context.Context, in input, e core.Entry, done 
 }
 
 // ocrOutcome is the result of the second reader: its first reading, and where
-// the result with all readings arrives (nil if there are no further ones).
+// the outcome with all readings arrives (nil if there are no further ones). That
+// one has an error only after a panic.
 type ocrOutcome struct {
 	result core.OCRResult
 	err    error
-	more   <-chan core.OCRResult
+	more   <-chan ocrOutcome
 }
 
 // startOCR starts reading the original in its own goroutine and returns
 // the channel its result arrives on. nil for a text import or if OCR is
 // switched off. The channels are buffered, so the goroutine never blocks,
 // even if nobody waits for it anymore (failed upload). enough ends the further
-// readings of a scan (ocr.Rereader); those done so far count.
-func (u *Uploader) startOCR(ctx context.Context, in input) (done <-chan ocrOutcome, enough context.CancelFunc) {
+// readings of a scan (ocr.Rereader); those done so far count. A panic arrives as the
+// error of the outcome that was being read (raise).
+func (u *Uploader) startOCR(ctx context.Context, in input, entryID string) (done <-chan ocrOutcome, enough context.CancelFunc) {
 	if in.text || u.recognizer == nil {
 		return nil, func() {}
 	}
 	moreCtx, enough := context.WithCancel(ctx)
 	first := make(chan ocrOutcome, 1)
 	go func() {
+		var out ocrOutcome // what is being read, and next is where it goes
+		next := first
+		defer func() {
+			if perr := panicked(recover(), entryID, "original"); perr != nil {
+				out = ocrOutcome{err: perr}
+			}
+			next <- out
+		}()
 		rereader, ok := u.recognizer.(ocr.Rereader)
 		if !ok {
-			r, err := u.recognizer.Recognize(ctx, in.data, in.mimeType)
-			first <- ocrOutcome{result: r, err: err}
+			out.result, out.err = u.recognizer.Recognize(ctx, in.data, in.mimeType)
 			return
 		}
 		r, again, err := rereader.First(ctx, in.data, in.mimeType)
 		if err != nil {
-			first <- ocrOutcome{err: err}
+			out.err = err
 			return
 		}
-		more := make(chan core.OCRResult, 1)
+		more := make(chan ocrOutcome, 1)
 		first <- ocrOutcome{result: r, more: more}
-		more <- again(moreCtx)
+		next = more
+		out.result = again(moreCtx)
 	}()
 	return first, enough
 }
@@ -882,7 +909,7 @@ func (u *Uploader) startOCR(ctx context.Context, in input) (done <-chan ocrOutco
 // the upload goes on. words is what to store for later checks (PATCH), nil
 // if there is nothing to store. more is where the result with the further
 // readings arrives, nil if there are none. now is the time of the check.
-func (u *Uploader) verify(e core.Entry, in input, ocrDone <-chan ocrOutcome, now time.Time) (v core.Verification, words *core.OCRResult, more <-chan core.OCRResult) {
+func (u *Uploader) verify(e core.Entry, in input, ocrDone <-chan ocrOutcome, now time.Time) (v core.Verification, words *core.OCRResult, more <-chan ocrOutcome) {
 	if in.text {
 		return core.VerifyText(e, now), nil, nil
 	}
@@ -890,6 +917,7 @@ func (u *Uploader) verify(e core.Entry, in input, ocrDone <-chan ocrOutcome, now
 		return core.Unchecked(core.ReasonOCRUnavailable), nil, nil
 	}
 	out := <-ocrDone
+	raise(out.err)
 	v, words = verificationFrom(e, out.result, out.err, now)
 	return v, words, out.more
 }

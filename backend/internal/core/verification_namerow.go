@@ -931,7 +931,7 @@ func (d *document) numberGoesOn(t int, units []string) int {
 	}
 	key, next := d.tokens[t].key, d.tokens[n].key
 	switch {
-	case isUnit(n) || next == "x" && isUnit(n+1): // "6,8 x 10^9/l"
+	case isUnit(n) || next == "x" && n+1 < len(d.tokens) && isUnit(n+1): // "6,8 x 10^9/l"
 		return t
 	case next == "x" && n+1 < len(d.tokens) && d.sameCell(n, n+1) && factor.MatchString(d.tokens[n+1].key):
 		return n + 1

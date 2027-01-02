@@ -113,11 +113,18 @@ func (w *UploadWorker) Run(ctx context.Context) {
 // next claims one entry and reads it. It returns false if nothing is
 // waiting, if the worker is stopping, or if the database failed (claim,
 // complete or fail): then the worker waits for the next tick or wake
-// instead of trying again at once.
-func (w *UploadWorker) next(ctx context.Context) bool {
+// instead of trying again at once. The same after a panic outside process
+// (claim or fail): the entry is read again when its lock ends.
+func (w *UploadWorker) next(ctx context.Context) (goOn bool) {
 	if ctx.Err() != nil {
 		return false
 	}
+	var e core.Entry
+	defer func() {
+		if panicked(recover(), e.ID, "queue") != nil {
+			goOn = false
+		}
+	}()
 	now := w.now()
 	e, attempts, found, err := w.store.ClaimNextEntry(ctx, now, now.Add(entryLock))
 	if err != nil {
@@ -135,24 +142,37 @@ func (w *UploadWorker) next(ctx context.Context) bool {
 	return w.process(ctx, e)
 }
 
-// process reads the claimed entry: load the original, steps 4–6, store.
-func (w *UploadWorker) process(ctx context.Context, e core.Entry) bool {
+// process reads the claimed entry: load the original, steps 4–6, store. A
+// panic ends the step like an error of it.
+func (w *UploadWorker) process(ctx context.Context, e core.Entry) (goOn bool) {
 	start := time.Now()
 	ectx, cancel := context.WithTimeout(ctx, w.timeout)
 	defer cancel()
+	step := "load"
+	defer func() {
+		if perr := panicked(recover(), e.ID, step); perr != nil {
+			if step == "save" {
+				goOn = w.settle(ctx, e, perr, start)
+			} else {
+				goOn = w.fail(ctx, e, step, perr, start)
+			}
+		}
+	}()
 
 	data, err := readOriginal(ectx, w.store, e.UserID, e.File.ID)
 	if err != nil {
-		return w.fail(ctx, e, "load", err, start)
+		return w.fail(ctx, e, step, err, start)
 	}
+	step = "read"
 	in := w.uploader.inputOf(e, data)
 	in.noRefund = e.ModelWaits > 0 // given back at the first unavailable attempt already
 	// No client is waiting: no earlier limits for the model calls, and more
 	// time for reading the original.
 	r, err := w.uploader.read(ectx, in, e, w.now().UTC().Truncate(time.Millisecond), readLimits{ocr: BackgroundOCRTimeout, allReadings: true})
 	if err != nil {
-		return w.fail(ctx, e, "read", err, start)
+		return w.fail(ctx, e, step, err, start)
 	}
+	step = "save"
 	return w.save(ctx, ectx, e, r, start)
 }
 

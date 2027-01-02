@@ -141,6 +141,11 @@ func TestTranscribe_Off(t *testing.T) {
 	}
 }
 
+// panickingSpeech panics in its health check, which runs beside the request.
+type panickingSpeech struct{ Transcriber }
+
+func (panickingSpeech) Ping(context.Context) error { panic("speech") }
+
 func TestStatus_Speech(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -150,6 +155,7 @@ func TestStatus_Speech(t *testing.T) {
 		{"running", &speechfake.Transcriber{}, "ok"},
 		{"whisper down", &speechfake.Transcriber{PingErr: speech.ErrUnavailable}, "unavailable"},
 		{"switched off", nil, "off"},
+		{"its check panics", panickingSpeech{}, "unavailable"},
 	} {
 		rec := serve(tt.t, httptest.NewRequest(http.MethodGet, "/api/v1/status", nil))
 		if rec.Code != http.StatusOK {
