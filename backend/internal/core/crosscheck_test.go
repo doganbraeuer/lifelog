@@ -251,8 +251,6 @@ func TestVerify_NoTextKeepsCrossCheck(t *testing.T) {
 	}
 }
 
-// A card has the same names in every row. Field, own date and row pair its
-// values, and a value in another row or of another day is another reading.
 // One model writes the date of the document to every value, the other one only to
 // the document. Both say the same: a value without a date of its own is from the
 // day of its document.
@@ -345,6 +343,8 @@ func TestCompareReadings_NumberedLabReport(t *testing.T) {
 	}
 }
 
+// A card has the same names in every row. Field, own date and row pair its
+// values, and a value in another row or of another day is another reading.
 func TestCompareReadings_Places(t *testing.T) {
 	// A row of the card: f<n>0 is the preparation, f<n>1 the amount.
 	row := func(n, number int, preparation, amount, date string) []Fact {
