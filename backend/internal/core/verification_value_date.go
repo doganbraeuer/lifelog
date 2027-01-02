@@ -161,7 +161,7 @@ func (c *valueCheck) ownDayHolds(f Fact) bool {
 	}
 	yes, no := 0, 0
 	for _, r := range c.readings {
-		if _, places := c.ownPlaces(r, f); len(places) > 0 {
+		if places := c.ownPlaces(r, f).own; len(places) > 0 {
 			own, other := c.dayOf(r, f, places[0])
 			if own {
 				yes++
@@ -190,8 +190,10 @@ func (c *valueCheck) dayOf(r *valueReading, f Fact, p place) (own, other bool) {
 		return false, other
 	}
 	for _, m := range p.runs {
-		if own, other = in(r.lineOf[m.first]); own || other {
-			return own, other
+		for _, l := range r.rowLines(r.lineOf[m.first]) {
+			if own, other = in(l); own || other {
+				return own, other
+			}
 		}
 	}
 	line := r.lineOf[p.value.first]
@@ -199,7 +201,9 @@ func (c *valueCheck) dayOf(r *valueReading, f Fact, p place) (own, other bool) {
 		if o == r {
 			continue
 		}
-		if l, ok := r.sameLineIn(o, line); ok && slices.ContainsFunc(c.daysOf(o, *f.Date), func(m match) bool { return o.lineOf[m.first] == l }) {
+		if l, ok := r.sameLineIn(o, line); ok && slices.ContainsFunc(c.daysOf(o, *f.Date), func(m match) bool {
+			return slices.Contains(o.rowLines(l), o.lineOf[m.first]) && (o.lineOf[m.first] != l || r.asHigh(line, o.spanOf(m)))
+		}) {
 			return true, false
 		}
 	}
@@ -236,7 +240,7 @@ func isWeekday(key string) bool {
 
 // datesInLines: does a line show a value of a row beside the date of that row?
 func (c *valueCheck) datesInLines(r *valueReading) bool {
-	for _, details := range c.detailsOf(r) {
+	for _, details := range c.detailsOf(r).lines {
 		for _, x := range details {
 			if x.fact == "" && slices.ContainsFunc(details, func(o rowDetail) bool { return o.row == x.row && o.fact != "" }) {
 				return true

@@ -11,6 +11,7 @@ func TestVerify_WordsBetweenSigns(t *testing.T) {
 		{"behind a bracket, the second", "infusion", prep("Magnemust"), true, []string{glued}},
 		{"before a plus", "infusion", prep("Zinkomust"), true, []string{glued}},
 		{"between a plus and two dashes", "infusion", prep("Oxymust"), true, []string{glued}},
+		{"behind two dashes", "infusion", prep("Oxymust"), true, []string{"47--Oxymust"}},
 		{"two words, the first behind a bracket", "infusion", prep("Ferromust forte"), true, []string{"A)Ferromust forte"}},
 		{"two words, a plus behind the second", "infusion", prep("Ferromust forte"), true, []string{"Ferromust forte+Magnemust"}},
 		{"with a number", "infusion", prep("Vit. B12"), true, []string{"Inf: A)Vit. B12+Magnemust"}},
@@ -25,7 +26,8 @@ func TestVerify_WordsBetweenSigns(t *testing.T) {
 		{"a count before the word", "infusion", prep("Ferromust"), true, []string{"A) 2xFerromust"}},
 		{"a count before a word with a number", "infusion", prep("VitB12"), true, []string{"A) 2xVitB12"}},
 		{"a count before another word", "infusion", prep("VitB"), false, []string{"A) 2xVitC"}},
-		{"no count", "infusion", prep("orem"), false, []string{"A) Axorem 2Axorem"}},
+		{"no count", "infusion", prep("orem"), false, []string{"A) Axorem 2Axorem B12xorem"}},
+		{"a part of a number", "infusion", list(fieldFact("amount", "500", "ml", 0, "")), false, []string{"A) 2.500 ml"}},
 	} {
 		c.check(t, valueEntry(c.kind, c.facts...))
 	}
@@ -45,6 +47,8 @@ func TestVerify_CapitalIAndSmallL(t *testing.T) {
 		{"a digit", "UBIc", "UB1c", false, false},
 		{"at the start", "Ironmust", "lronmust", false, false},
 		{"at the end", "Vitamin CI", "Vitamin Cl", false, false},
+		{"behind a sign", "lronmust", "A)Ironmust", false, false},
+		{"before a sign", "VitaminCl", "VitaminCI+Magnemust", false, false},
 	} {
 		for source, want := range map[string]bool{SourceOCR: c.ocr, SourcePDFText: c.pdf} {
 			valueCase{c.name, "infusion", nil, want, nil}.checkOn(t, valueEntry("infusion", fieldFact("preparation", c.value, "", 0, "")), func(s string, _ ...string) OCRResult {

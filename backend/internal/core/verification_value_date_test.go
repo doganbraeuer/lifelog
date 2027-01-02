@@ -131,6 +131,7 @@ func TestVerify_DocumentDateAsOwnDate(t *testing.T) {
 			[]string{"Ausdruck 09.03.2026\n12.01.2026  Ferromust\n26.01.2026  Magnemust"}},
 		{"a title of another day", "infusion", amount, false, []string{"12.01.2026\nFerromust 250 mg\n26.01.2026\nFerromust 500 mg"}},
 		{"a title of another day with its weekday", "infusion", amount, false, []string{"Ausdruck 09.03.2026\nMo., 26.01.2026\nFerromust 500 mg"}},
+		{"a title of another day with the month as a word", "infusion", amount, false, []string{"Ausdruck 09.03.2026\n9. Februar 2026\nFerromust 500 mg"}},
 		{"its own title, another one above", "infusion", amount, true, []string{"26.01.2026\nFerromust 250 mg\n09.03.2026\nFerromust 500 mg"}},
 		{"one reading shows another day in the line", "infusion", amount, false, []string{"Ferromust 500 mg", "12.01.2026 Ferromust 500 mg", "Ferromust 500 mg"}},
 		{"the line of its row in a list", "infusion", twoRows(day), true, []string{"26.01.2026  Magnemust  20 mg\n09.03.2026  Ferromust  500 mg"}},

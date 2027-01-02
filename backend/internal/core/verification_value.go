@@ -25,6 +25,7 @@ type valueCheck struct {
 	entry    Entry
 	units    []string // of the fields of the kind
 	rows     bool     // the entry has several
+	byRow    map[int]*entryRow
 	readings []*valueReading
 }
 
@@ -36,9 +37,13 @@ type valueReading struct {
 	places  map[string][]place // by value and unit
 	days    map[string][]match // by date
 	units   map[int]bool       // by token: does a unit start here (unitAnywhere)?
-	details map[int][]rowDetail
+	details *rowDetails
+	owned   map[string]valuePlaces        // by fact (ownPlaces)
+	beside  map[askedAt]map[int]beside    // rowsBeside
 	same    map[*valueReading]map[int]int // by line: the line of another reading that shows it, -1 for none
 	looks   *valueReading                 // sameLooks
+	rowOf   []int                         // by line: the first line of its printed row (rowLines)
+	cellsOf map[int][]match               // by line
 }
 
 // place is where a value stands.
@@ -46,13 +51,6 @@ type place struct {
 	runs   []match // with its unit; several if its cell goes on in the next line
 	value  match   // the first of them without the unit
 	letter bool    // the unit was read as a digit (unitAsDigit)
-}
-
-// rowDetail is a word in a line that says to which row of the entry the line belongs.
-type rowDetail struct {
-	row  int
-	fact string // ID; "" for the own date of the row
-	at   match
 }
 
 // newValueCheck returns nil if the kind of the entry does not check its values so.
@@ -69,16 +67,12 @@ func newValueCheck(e Entry, d *document) *valueCheck {
 	for _, f := range k.Fields {
 		c.units = append(c.units, f.Units...)
 	}
-	row := 0
-	for _, f := range e.Facts {
-		c.rows = c.rows || f.Row > 0 && row > 0 && f.Row != row
-		row = max(row, f.Row)
-	}
+	c.rows = len(c.byRow) > 1
 	return c
 }
 
 func readingsOf(e Entry, d *document) *valueCheck {
-	c := &valueCheck{entry: e}
+	c := &valueCheck{entry: e, byRow: rowsOf(e)}
 	for _, r := range d.readings() {
 		c.readings = append(c.readings, newValueReading(r.withOneSign()))
 	}
@@ -86,7 +80,7 @@ func readingsOf(e Entry, d *document) *valueCheck {
 }
 
 func newValueReading(d *document) *valueReading {
-	r := &valueReading{document: d, lineOf: make([]int, len(d.tokens)), places: map[string][]place{}, days: map[string][]match{}, units: map[int]bool{}}
+	r := &valueReading{document: d, lineOf: make([]int, len(d.tokens)), places: map[string][]place{}, days: map[string][]match{}, units: map[int]bool{}, owned: map[string]valuePlaces{}, beside: map[askedAt]map[int]beside{}}
 	for t := range d.tokens {
 		if t == 0 || !d.tokensOnSameLine(t-1, t) {
 			r.lines = append(r.lines, [2]int{t, t})
@@ -110,22 +104,22 @@ func (c *valueCheck) find(f Fact) (by *document, runs []match, reason string) {
 	if value == "" {
 		return first, nil, MissValue
 	}
-	if !c.inRows(f) && f.Unit == nil && !hasLetter(value) && utf8.RuneCountInString(value) <= shortValueChars {
+	if (!c.inRows(f) || c.alone(f)) && f.Unit == nil && !hasLetter(value) && utf8.RuneCountInString(value) <= shortValueChars {
 		return first, nil, MissValueShort // "30" stands on many pages
 	}
 	var from *valueReading
 	var at place
 	shown, yes, no := false, 0, 0
 	for _, r := range c.readings {
-		places, own := c.ownPlaces(r, f)
-		shown = shown || len(places) > 0
+		places := c.ownPlaces(r, f)
+		shown = shown || places.any
 		switch {
-		case len(own) > 0:
+		case len(places.own) > 0:
 			yes++
 			if from == nil {
-				from, at = r, own[0]
+				from, at = r, places.own[0]
 			}
-		case slices.ContainsFunc(places, func(p place) bool { return len(c.rowsBeside(r, f, p)) > 0 }):
+		case places.others:
 			no++
 		}
 	}
@@ -144,26 +138,50 @@ func (c *valueCheck) find(f Fact) (by *document, runs []match, reason string) {
 	return from.document, at.runs, ""
 }
 
-// ownPlaces returns the places of the value in reading r, and those of them that are
-// beside its row, the ones with its own date first.
-func (c *valueCheck) ownPlaces(r *valueReading, f Fact) (places, own []place) {
-	places = c.placesOf(r, f)
-	if len(places) == 0 {
-		places = c.unitAsDigit(r, f)
+// valuePlaces is where a reading shows a value.
+type valuePlaces struct {
+	any    bool    // anywhere
+	own    []place // in its row, the ones with its own date first
+	others bool    // in another row that does not have the same value
+}
+
+// ownPlaces looks for the value in reading r and in its row. Of several rows that claim the
+// same value, and that the lines do not tell apart, each needs a line.
+func (c *valueCheck) ownPlaces(r *valueReading, f Fact) valuePlaces {
+	if v, ok := r.owned[f.ID]; ok {
+		return v
 	}
-	for _, p := range places {
-		if c.besideItsRow(r, f, p) {
-			own = append(own, p)
+	all := c.placesOf(r, f)
+	if len(all) == 0 {
+		all = c.unitAsDigit(r, f)
+	}
+	v := valuePlaces{any: len(all) > 0}
+	lines, claims, free := map[int]bool{}, map[int]bool{}, false
+	for _, p := range all {
+		switch row := c.rowAt(r, f, p); {
+		case row.own:
+			v.own = append(v.own, p)
+			lines[r.rowLines(r.lineOf[p.value.first])[0]] = true
+			for _, id := range row.shared {
+				claims[id] = true
+			}
+			free = free || len(row.shared) == 0
+		case row.others:
+			v.others = true
 		}
 	}
-	if len(own) > 1 && !keepsDay(c.entry, f) {
-		slices.SortStableFunc(own, func(a, b place) int {
-			withA, _ := c.dayOf(r, f, a)
-			withB, _ := c.dayOf(r, f, b)
-			return boolRank(withB) - boolRank(withA)
-		})
+	if !free && len(lines) <= len(claims) {
+		v.own = nil
 	}
-	return places, own
+	if len(v.own) > 1 && !keepsDay(c.entry, f) {
+		dated := map[match]bool{}
+		for _, p := range v.own {
+			dated[p.value], _ = c.dayOf(r, f, p)
+		}
+		slices.SortStableFunc(v.own, func(a, b place) int { return boolRank(dated[b.value]) - boolRank(dated[a.value]) })
+	}
+	r.owned[f.ID] = v
+	return v
 }
 
 // placesOf returns every place of the value with its unit in reading r, whatever row
@@ -397,99 +415,4 @@ func (r *valueReading) cellAround(t int) Box {
 		b++
 	}
 	return r.spanOf(match{a, b})
-}
-
-// besideItsRow: does the line of p show more of the value's own row than of any other?
-// Rows with the same details, such as a medicine twice a day, count as one.
-func (c *valueCheck) besideItsRow(r *valueReading, f Fact, p place) bool {
-	if !c.inRows(f) {
-		return true
-	}
-	beside := c.rowsBeside(r, f, p)
-	for row, n := range beside {
-		if row != f.Row && n >= beside[f.Row] && !c.sameDetails(row, f) {
-			return false
-		}
-	}
-	return beside[f.Row] > 0
-}
-
-// rowsBeside counts what the line of p shows of every row: its date and the values of
-// its other fields.
-func (c *valueCheck) rowsBeside(r *valueReading, f Fact, p place) map[int]int {
-	if !c.inRows(f) {
-		return nil
-	}
-	beside, counted := map[int]int{}, map[rowDetail]bool{}
-	fields := map[string]string{}
-	for _, o := range c.entry.Facts {
-		fields[o.ID] = o.Field
-	}
-	count := func(r *valueReading, line int, not []match) {
-		for _, x := range c.detailsOf(r)[line] {
-			key := rowDetail{row: x.row, fact: x.fact}
-			if counted[key] || x.fact != "" && (x.fact == f.ID || fields[x.fact] == f.Field) ||
-				slices.ContainsFunc(not, func(m match) bool { return x.at.first <= m.last && x.at.last >= m.first }) {
-				continue
-			}
-			counted[key] = true
-			beside[x.row]++
-		}
-	}
-	for _, m := range p.runs {
-		count(r, r.lineOf[m.first], p.runs)
-	}
-	for _, o := range c.readings { // one can have read a word of this line that is lost in r
-		if o == r {
-			continue
-		}
-		if line, ok := r.sameLineIn(o, r.lineOf[p.value.first]); ok {
-			count(o, line, nil)
-		}
-	}
-	return beside
-}
-
-// detailsOf returns by line what reading r shows of the rows.
-func (c *valueCheck) detailsOf(r *valueReading) map[int][]rowDetail {
-	if r.details != nil {
-		return r.details
-	}
-	r.details = map[int][]rowDetail{}
-	add := func(x rowDetail) { r.details[r.lineOf[x.at.first]] = append(r.details[r.lineOf[x.at.first]], x) }
-	for _, f := range c.entry.Facts {
-		if f.Row == 0 {
-			continue
-		}
-		if f.Date != nil {
-			for _, m := range c.daysOf(r, *f.Date) {
-				add(rowDetail{f.Row, "", m})
-			}
-		}
-		for _, p := range c.placesOf(r, f) {
-			for _, m := range p.runs {
-				add(rowDetail{f.Row, f.ID, m})
-			}
-		}
-	}
-	return r.details
-}
-
-// sameDetails: do row and the row of f say the same in all other fields, and on the
-// same day?
-func (c *valueCheck) sameDetails(row int, f Fact) bool {
-	list := func(row int) []string {
-		var all []string
-		for _, o := range c.entry.Facts {
-			if o.Row == row && o.Field != f.Field {
-				all = append(all, strings.Join([]string{o.Field, normalizeKey(o.Value), strOrEmpty(o.Unit)}, "|"))
-			}
-			if o.Row == row && o.Date != nil {
-				all = append(all, *o.Date)
-			}
-		}
-		slices.Sort(all)
-		return slices.Compact(all)
-	}
-	return slices.Equal(list(row), list(f.Row))
 }

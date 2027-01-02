@@ -484,7 +484,10 @@ with its own date (`core/verification_value.go`; the contract is docs/API.md, se
 
 | File | What |
 |---|---|
-| `verification_value.go` | the places of a value, its unit, its row |
+| `verification_value.go` | the places of a value, its unit |
+| `verification_value_row.go` | to which row of the entry its line belongs |
+| `verification_value_cell.go` | the lines of a list that go on with the row above |
+| `verification_value_word.go` | words printed in one piece with other signs, or with `I` for `l` |
 | `verification_value_readings.go` | what the other readings of a photo or scan show there |
 | `verification_value_letter.go` | a lone `g` or `l` that the OCR read as a digit |
 | `verification_value_date.go` | the own date, also printed without its year |
