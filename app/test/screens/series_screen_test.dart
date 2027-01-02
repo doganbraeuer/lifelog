@@ -400,6 +400,35 @@ void main() {
     expect(find.text('<0,5 mg/dl'), findsNWidgets(2));
   });
 
+  // The backend sends it only for a value of a kind with fields.
+  testWidgets('a single value: no chart, a tap opens its entry', (
+    tester,
+  ) async {
+    await openSeries(
+      tester,
+      SeriesMock([
+        Series(
+          key: '~ferromust|mg',
+          name: 'Ferromust',
+          unit: 'mg',
+          points: [point('2026-01-12', '500', unit: 'mg', number: 500)],
+        ),
+      ]),
+    );
+    expect(find.text('1 Wert · zuletzt 500 mg am 12.01.2026'), findsOneWidget);
+    await tester.tap(find.text('Ferromust (mg)'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LineChart), findsNothing);
+    expect(
+      find.text('Zu wenige Zahlen für ein Diagramm. Die Werte stehen unten.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('500 mg'));
+    await tester.pumpAndSettle();
+    expect(find.text('Laborbefund'), findsWidgets);
+  });
+
   testWidgets('no band when one point has no range', (tester) async {
     final gap = Series(
       key: 'k',

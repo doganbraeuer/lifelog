@@ -16,7 +16,8 @@ import '../widgets/mock_banner.dart';
 import '../widgets/navigation.dart';
 
 /// Tab „Werte“ of a module: the values that occur in at least two checked
-/// documents (docs/API.md 3.32), one row per series. A tap opens the chart.
+/// documents, and those of a kind with fields from the first one (docs/API.md
+/// 3.32), one row per series. A tap opens the chart.
 ///
 /// Only what is printed in the documents: no trend, no average, no
 /// assessment (CLAUDE.md). The lab's own marks are shown as they are.
@@ -292,7 +293,7 @@ class _SeriesDetailScreenState extends State<SeriesDetailScreen> {
     if (current != null) {
       setState(() => _series = current);
     } else if (ModalRoute.isCurrentOf(context) == true) {
-      // Fewer than two points, or a different key after a correction.
+      // Too few points left, or a different key after a correction.
       Navigator.of(context).pop();
     }
   }
