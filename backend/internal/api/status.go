@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"time"
 )
 
@@ -31,7 +32,17 @@ func statusHandler(db Pinger, speech Transcriber) http.HandlerFunc {
 		defer cancel()
 
 		speechState := make(chan string, 1)
-		go func() { speechState <- speechStatus(ctx, speech) }()
+		go func() {
+			state := "unavailable"
+			defer func() {
+				// withRecover does not reach this goroutine: a panic would end the server.
+				if p := recover(); p != nil {
+					slog.Error("panic in the speech status", "stack", string(debug.Stack()))
+				}
+				speechState <- state
+			}()
+			state = speechStatus(ctx, speech)
+		}()
 
 		resp := statusResponse{Status: "ok", Database: "ok"}
 		status := http.StatusOK
