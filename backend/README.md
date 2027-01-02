@@ -232,6 +232,12 @@ entry with `status: processing` and answers `202 Accepted` at once. Without
   `upload worker: entry ready entry=… step=save duration=23.4s` or
   `upload worker: entry failed … code=UNREADABLE`; only for
   `INTERNAL_ERROR` also the cause (driver or store message, never content).
+- **Panics** (`service.panicked`): whatever panics while one entry is read, also in
+  a goroutine beside it (second model, OCR), makes only that entry `failed` with
+  `INTERNAL_ERROR`, like any other error in a step. The log has one line with the
+  entry ID and the place in the code
+  (`panic while an entry was read entry=… step=read kind=… place=…`), never the
+  text of the panic. A new goroutine that reads an entry has to recover too.
 
 Entries stored before have no `status` and count as `ready`; nothing needs
 to be migrated. Each entry also gets `needsReview` and, in the full entry,

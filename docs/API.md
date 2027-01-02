@@ -1643,7 +1643,8 @@ them; a suggestion never fails the upload. See
 If a step fails, the backend stores nothing. No half entry is left behind.
 Exception: if reading the original fails, the upload still succeeds and
 the entry gets `verification.status` `unchecked` with a `reason`. The
-verification never causes an error code.
+verification never causes an error code, unless the program itself has a fault
+there (`INTERNAL_ERROR`, since 2027-01-02).
 
 The call is **synchronous** and normally takes up to about 60 seconds, with
 a second reading model up to about 85 seconds. The app shows a loading
@@ -1803,10 +1804,13 @@ This also works for `text`.
    entries as sources, so it never finds an entry that is not read
    ([3.6](#36-ask-a-question)).
 4. If a step fails, the worker stores nothing of what it read, keeps the
-   original file and sets `status: failed` with `error`. As before, the
-   verification never makes an entry fail. After `MODEL_UNAVAILABLE` the
-   upload is given back to the daily limit, as described in
-   [daily limits](#daily-limits).
+   original file and sets `status: failed` with `error`. As before, a
+   verification that finds nothing or cannot read the original never makes an
+   entry fail. Since 2027-01-02 a fault of the program that one document
+   triggers, in whatever part of the reading, does: this entry becomes `failed`
+   with `INTERNAL_ERROR`, and the worker goes on with the next one; before, it
+   ended the whole backend. After `MODEL_UNAVAILABLE` the upload is given back
+   to the daily limit, as described in [daily limits](#daily-limits).
    **Exception, since 2026-12-03:** if the model is unavailable
    (`MODEL_UNAVAILABLE`, e.g. Gemini overloaded), the entry does **not**
    become `failed` at once. It stays `processing` and is read again after
