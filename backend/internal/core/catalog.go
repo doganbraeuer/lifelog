@@ -296,7 +296,7 @@ func (c Context) valid() error {
 	case c.Named && len(c.Words) == 0:
 		return errors.New("named without words")
 	}
-	for _, w := range slices.Concat(c.Words, c.Except) {
+	for _, w := range slices.Concat(c.Words, c.Except, c.Titles) {
 		if w == "" || w != strings.ToLower(w) {
 			return fmt.Errorf("word %q: lower case only", w)
 		}

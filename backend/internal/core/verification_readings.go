@@ -39,6 +39,9 @@ func (d *document) findInReadings(f Fact, corrected bool) (by *document, all []m
 		by, unitBy, all = d.unitElsewhere(f, corrected)
 	}
 	if len(all) > 0 {
+		if by.inOtherPart(f, all[0]) {
+			return d, nil, MissAmbiguousName
+		}
 		if d.readingsDisagree(f, corrected, by, unitBy, all[0]) || d.digitLost(f, by, all[0]) {
 			return d, nil, MissReadings
 		}
@@ -145,7 +148,7 @@ func (d *document) readingsDisagree(f Fact, corrected bool, by, unitBy *document
 	for _, r := range d.readings() {
 		var seen match
 		key := ""
-		places, ambiguous := r.namePlaces(f.Name, true, units)
+		places, ambiguous := r.namePlaces(f, true, units)
 		for _, p := range places {
 			switch p.result.kind {
 			case resultSign:

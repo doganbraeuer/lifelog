@@ -51,7 +51,7 @@ func MissedUnits(e Entry, r OCRResult) map[MissedUnit]int {
 // name, lab marks skipped, as far as it may be printed.
 func (d *document) wordAfterValue(f Fact) string {
 	value, units := normalizeKey(f.Value), d.factUnits(f)
-	places, _ := d.namePlaces(f.Name, hasDigit(value), units)
+	places, _ := d.namePlaces(f, hasDigit(value), units)
 	for _, p := range places {
 		m, _, ok := d.resultSpells(p.result, value, units)
 		if !ok {

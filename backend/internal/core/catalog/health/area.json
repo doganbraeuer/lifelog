@@ -8,7 +8,12 @@
     {
       "id": "blood",
       "name": { "de": "Blut", "en": "Blood" },
-      "hint": "blood, serum or plasma"
+      "hint": "blood, serum or plasma",
+      "words": ["blut", "vollblut", "serum", "plasma", "blood"],
+      "titles": [
+        "blutbild", "differentialblutbild", "differenzialblutbild", "blutchemie", "blutbefund",
+        "blutuntersuchung", "hämatologie", "hematology", "haematology"
+      ]
     },
     {
       "id": "urine",
@@ -18,6 +23,12 @@
       "words": [
         "urin", "harn", "urine", "spontanurin", "spontanharn", "sammelurin",
         "sammelharn", "morgenurin", "morgenharn"
+      ],
+      "titles": [
+        "harnstatus", "urinstatus", "harnbefund", "urinbefund", "harnuntersuchung",
+        "urinuntersuchung", "harnanalyse", "urinanalyse", "harnchemie", "urinchemie",
+        "harnsediment", "urinsediment", "sediment", "mikroskopie", "harnstreifen",
+        "urinstreifen", "harnteststreifen", "urinteststreifen", "teststreifen", "urinalysis"
       ]
     },
     {
