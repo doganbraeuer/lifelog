@@ -5,6 +5,7 @@ import '../api/api_exception.dart';
 import '../model/answer.dart';
 import '../model/entry.dart';
 import '../model/entry_patch.dart';
+import '../model/kind.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/series.dart';
@@ -113,6 +114,10 @@ class GuardedApiClient implements ApiClient {
   @override
   Future<List<Series>> listSeries({required String module}) =>
       _guard(() => inner.listSeries(module: module));
+
+  @override
+  Future<List<Kind>> listKinds({required String module}) =>
+      _guard(() => inner.listKinds(module: module));
 
   @override
   Future<Transcript> transcribe(Uint8List bytes, String fileName) =>

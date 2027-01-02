@@ -1,10 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/widgets.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../platform/support_file.dart';
 
 /// „Symbolgröße“ under „Einstellungen“: how large the status icons are in
 /// the timeline, the entry screen and the review series.
@@ -43,31 +42,16 @@ abstract interface class DisplaySettingsStore {
   Future<void> write(String json);
 }
 
-/// `display_settings.json` in the app's support folder: outside the
-/// temporary folder that `LocalData.clear` empties and outside the folder
-/// of the upload queue.
+/// `display_settings.json` in the app's support folder ([SupportFile]).
 class FileDisplaySettingsStore implements DisplaySettingsStore {
   static const fileName = 'display_settings.json';
-
-  Future<File> _file() async {
-    final base = await getApplicationSupportDirectory();
-    return File('${base.path}${Platform.pathSeparator}$fileName');
-  }
+  static const _file = SupportFile(fileName);
 
   @override
-  Future<String?> read() async {
-    final file = await _file();
-    return await file.exists() ? file.readAsString() : null;
-  }
+  Future<String?> read() => _file.read();
 
   @override
-  Future<void> write(String json) async {
-    // A new file, then replace the old one: never half a file.
-    final file = await _file();
-    final temporary = File('${file.path}.new');
-    await temporary.writeAsString(json, flush: true);
-    await temporary.rename(file.path);
-  }
+  Future<void> write(String json) => _file.write(json);
 }
 
 /// The display settings of this device. A change takes effect at once on

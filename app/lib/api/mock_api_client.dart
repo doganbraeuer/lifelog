@@ -11,6 +11,7 @@ import '../model/plain_date.dart';
 import '../model/entry.dart';
 import '../model/entry_patch.dart';
 import '../model/json_helpers.dart';
+import '../model/kind.dart';
 import '../model/routine.dart';
 import '../model/series.dart';
 import '../model/server_status.dart';
@@ -1252,6 +1253,17 @@ class MockApiClient implements ApiClient {
     await _wait(delay);
     _runWorker();
     return mockSeries(_entries.values, _checkModuleParameter(module));
+  }
+
+  /// Like a backend from before `/kinds`.
+  @override
+  Future<List<Kind>> listKinds({required String module}) async {
+    await _wait(delay);
+    throw const ApiException(
+      httpStatus: 404,
+      code: ErrorCode.notFound,
+      message: 'Diese Adresse gibt es nicht.',
+    );
   }
 
   @override

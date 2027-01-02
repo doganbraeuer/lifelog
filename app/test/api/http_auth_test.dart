@@ -53,6 +53,7 @@ Future<http.Response> anyEndpoint(http.Request request) async {
     }),
     ('GET' || 'PATCH', '/me') => jsonResponse(userJson),
     ('GET', '/series') => jsonResponse({'series': <dynamic>[]}),
+    ('GET', '/kinds') => jsonResponse({'kinds': <dynamic>[]}),
     ('POST', '/questions') => jsonResponse({
       'answer': 'Dazu finde ich nichts in deinen Dokumenten.',
       'found': false,
@@ -108,6 +109,7 @@ final protectedCalls = <String, Future<Object?> Function(HttpApiClient)>{
   'reviewEntry': (api) => api.reviewEntry(labReportId),
   'ask': (api) => api.ask('Wie war der Wert?', module: 'health'),
   'listSeries': (api) => api.listSeries(module: 'health'),
+  'listKinds': (api) => api.listKinds(module: 'health'),
   'transcribe': (api) => api.transcribe(testM4a(), 'note.m4a'),
   'logout': (api) => api.logout(),
   'me': (api) => api.me(),

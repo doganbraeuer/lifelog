@@ -53,9 +53,9 @@ void main() {
       );
     });
 
-    test('an unknown type shows its code in every language', () {
-      expect(catalog.typeName(de, 'health', 'x_ray'), 'x_ray');
-      expect(catalog.typeName(en, 'health', 'x_ray'), 'x_ray');
+    test('an unknown type is a document in every language', () {
+      expect(catalog.typeName(de, 'health', 'x_ray'), 'Dokument');
+      expect(catalog.typeName(en, 'health', 'x_ray'), 'Document');
     });
 
     test('an entry without type and file name: „Dokument“, „Document“', () {

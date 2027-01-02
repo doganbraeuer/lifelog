@@ -9,6 +9,7 @@ import '../model/answer.dart';
 import '../model/entry.dart';
 import '../model/entry_patch.dart';
 import '../model/json_helpers.dart';
+import '../model/kind.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/series.dart';
@@ -266,6 +267,16 @@ class HttpApiClient implements ApiClient {
       defaultTimeout,
     );
     return _read(response, (json) => readList(json, 'series', Series.fromJson));
+  }
+
+  @override
+  Future<List<Kind>> listKinds({required String module}) async {
+    final uri = _uri('/kinds').replace(queryParameters: {'module': module});
+    final response = await _send(
+      () => _client.get(uri, headers: _authJsonHeaders),
+      defaultTimeout,
+    );
+    return _read(response, (json) => readList(json, 'kinds', Kind.fromJson));
   }
 
   @override

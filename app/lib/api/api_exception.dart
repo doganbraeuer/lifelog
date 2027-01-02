@@ -9,6 +9,7 @@ abstract final class ErrorCode {
   static const fieldNotCorrectable = 'FIELD_NOT_CORRECTABLE';
   static const questionMissing = 'QUESTION_MISSING';
   static const questionTooLong = 'QUESTION_TOO_LONG';
+  static const notFound = 'NOT_FOUND';
   static const entryNotFound = 'ENTRY_NOT_FOUND';
   static const factNotFound = 'FACT_NOT_FOUND';
   static const duplicate = 'DUPLICATE';

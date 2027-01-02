@@ -14,6 +14,7 @@ import 'package:lifelog/main.dart';
 import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/entry_patch.dart';
 import 'package:lifelog/model/verification.dart';
+import 'package:lifelog/module/kinds_loader.dart';
 import 'package:lifelog/module/module_catalog.dart';
 import 'package:lifelog/platform/device_time_zone.dart';
 import 'package:lifelog/platform/file_chooser.dart';
@@ -68,6 +69,7 @@ LifelogApp testApp(
   Reminders? reminders,
   QueueStorage? queueStorage,
   MemoryDisplaySettingsStore? displaySettingsStore,
+  KindsStore? kindsStore,
   DateTime Function()? clock,
 }) => LifelogApp(
   clock: clock ?? () => mockNow,
@@ -75,6 +77,7 @@ LifelogApp testApp(
   fileChooser: chooser ?? FakeFileChooser(),
   voiceRecorder: recorder ?? FakeVoiceRecorder(),
   catalog: catalog ?? ModuleCatalog.defaults(),
+  kindsStore: kindsStore ?? MemoryKindsStore(),
   sessionStore: store ?? signedInStore(api),
   localData: localData ?? FakeLocalData(),
   deviceTimeZone: deviceTimeZone ?? FakeDeviceTimeZone(),
@@ -105,6 +108,20 @@ MaterialApp localizedApp(Widget home, {Locale locale = const Locale('de')}) =>
       locale: locale,
       home: home,
     );
+
+/// The last answer of `GET /kinds` (`kinds.json`) in memory; [json] can be
+/// set before the app starts.
+class MemoryKindsStore implements KindsStore {
+  MemoryKindsStore([this.json]);
+
+  String? json;
+
+  @override
+  Future<String?> read() async => json;
+
+  @override
+  Future<void> write(String json) async => this.json = json;
+}
 
 /// The display settings (`display_settings.json`) in memory; [json] can be
 /// set before the app starts, as if stored by an earlier start.

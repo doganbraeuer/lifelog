@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_language.dart';
 import '../l10n/app_localizations.dart';
 import '../model/entry.dart';
+import '../model/kind.dart';
 import 'module_definition.dart';
 
 /// The modules of Lifelog. A new module is a new item here.
@@ -18,7 +20,9 @@ final defaultModules = <ModuleDefinition>[
     icon: Icons.monitor_heart_outlined,
     color: Colors.teal,
     active: true,
-    // Exactly the types from docs/API.md, section 2.
+    // The four kinds from before `GET /kinds`. They apply until the backend
+    // has answered it, and with a backend that does not know it
+    // ([ModuleCatalog.withKinds]); their colors always apply.
     // Colors of the dots on the timeline axis, based on the balls in the
     // app icon (orange, blue). Prescription gets violet instead of red: red
     // looks like a warning in a health timeline. The colors only mark the
@@ -79,10 +83,25 @@ final defaultModules = <ModuleDefinition>[
   ),
 ];
 
+/// The picture for the `icon` of a kind (docs/API.md 3.33); the neutral one
+/// for a key the app does not know.
+IconData kindIcon(String key) => switch (key) {
+  'letter' => Icons.description_outlined,
+  'lab' => Icons.science_outlined,
+  'pill' => Icons.medication_outlined,
+  'visit' => Icons.medical_services_outlined,
+  'drip' => Icons.water_drop_outlined,
+  'syringe' => Icons.vaccines_outlined,
+  'gauge' => Icons.speed_outlined,
+  'mood' => Icons.mood_outlined,
+  'scan' => Icons.image_search_outlined,
+  _ => ModuleCatalog.unknownIcon,
+};
+
 /// The list of modules with lookup functions.
 ///
-/// Today the list comes from [defaultModules]. Later it can be loaded from
-/// the backend; then only the place that creates the catalog changes.
+/// The modules come from [defaultModules], the types of a module from the
+/// backend as soon as it has answered ([withKinds]).
 class ModuleCatalog {
   ModuleCatalog(List<ModuleDefinition> modules)
     : modules = List.unmodifiable(modules) {
@@ -95,6 +114,37 @@ class ModuleCatalog {
   factory ModuleCatalog.defaults() => ModuleCatalog(defaultModules);
 
   final List<ModuleDefinition> modules;
+
+  /// This catalog with the kinds the backend answered per module: their
+  /// order, names, icons and fields. A module without an answer keeps its
+  /// types, and a kind that is known here keeps its color.
+  ///
+  /// The names are in the language of the answer. While the app already uses
+  /// another one, a kind that is known here has its name from the ARB files.
+  ModuleCatalog withKinds(Map<String, KindsAnswer> answers) => ModuleCatalog([
+    for (final module in modules)
+      switch (answers[module.id]) {
+        null => module,
+        final answer => module.withTypes([
+          for (final kind in answer.kinds)
+            _type(kind, module.typeById(kind.id), answer.language),
+        ]),
+      },
+  ]);
+
+  static TypeDefinition _type(
+    Kind kind,
+    TypeDefinition? known,
+    String language,
+  ) => TypeDefinition(
+    id: kind.id,
+    label: (l) => known == null || l.locale.toLanguageTag() == language
+        ? kind.name
+        : known.label(l),
+    icon: kindIcon(kind.icon),
+    color: known?.color,
+    fields: kind.fields,
+  );
 
   /// The IDs of the modules that can be opened; each has its own routines.
   List<String> get activeIds => [
@@ -119,10 +169,10 @@ class ModuleCatalog {
   /// Allowed types of a module; empty if the module is unknown.
   List<TypeDefinition> types(String moduleId) => byId(moduleId)?.types ?? [];
 
-  /// Display name of a type in the language of [l]. Unknown types (e.g.
-  /// from a newer backend) are shown unchanged, as their code.
+  /// Display name of a type in the language of [l]. A type the app has no
+  /// name for (e.g. a kind that is switched off again) is a „Dokument“.
   String typeName(AppLocalizations l, String moduleId, String typeId) =>
-      byId(moduleId)?.typeById(typeId)?.label(l) ?? typeId;
+      byId(moduleId)?.typeById(typeId)?.label(l) ?? l.entryTitleFallback;
 
   /// Icon of a type; [unknownIcon] for an unknown type or none (an entry
   /// that is not read yet).

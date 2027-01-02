@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../model/answer.dart';
 import '../model/entry.dart';
 import '../model/entry_patch.dart';
+import '../model/kind.dart';
 import '../model/plain_date.dart';
 import '../model/routine.dart';
 import '../model/series.dart';
@@ -105,6 +106,11 @@ abstract interface class ApiClient {
   /// `GET /series` (3.32): the checked values of a module grouped into
   /// series over time, for the charts on „Werte“.
   Future<List<Series>> listSeries({required String module});
+
+  /// `GET /kinds` (3.33): the kinds of entries of a module with their fields,
+  /// in the order for display and with names in the app's language. A backend
+  /// from before answers with the status 404.
+  Future<List<Kind>> listKinds({required String module});
 
   /// `POST /transcriptions` with the field `audio`: turn a recording into
   /// text. Nothing is stored; the app saves the checked text with

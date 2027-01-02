@@ -1,19 +1,22 @@
 import 'package:flutter/widgets.dart';
 
 import '../l10n/app_localizations.dart';
+import '../model/kind.dart';
 
 /// A text of the app in the language of the given [AppLocalizations], e.g.
 /// `(l) => l.typeLabReport` („Laborbefund“, „Lab report“). Names of modules
 /// and types are such functions, so that they follow the app's language.
 typedef LocalizedText = String Function(AppLocalizations l);
 
-/// An allowed document type within a module.
+/// An allowed document type within a module: what the API calls the kind of
+/// an entry (docs/API.md 3.33).
 class TypeDefinition {
   const TypeDefinition({
     required this.id,
     required this.label,
     required this.icon,
     this.color,
+    this.fields = const [],
   });
 
   /// Value of `type` in the API, e.g. `lab_report`.
@@ -26,6 +29,10 @@ class TypeDefinition {
   /// Color of the dot on the timeline axis. It only marks the type, never a
   /// value. If it is missing, the module's color applies.
   final Color? color;
+
+  /// The fields of the kind in the order for display; only the backend
+  /// knows them.
+  final List<KindField> fields;
 }
 
 /// An area of Lifelog, e.g. health or sport.
@@ -64,6 +71,17 @@ class ModuleDefinition {
   /// Allowed document types. A `type` only ever applies within its module
   /// (docs/API.md, further modules).
   final List<TypeDefinition> types;
+
+  /// The same module with other [types].
+  ModuleDefinition withTypes(List<TypeDefinition> types) => ModuleDefinition(
+    id: id,
+    label: label,
+    description: description,
+    icon: icon,
+    color: color,
+    types: types,
+    active: active,
+  );
 
   /// `false`: shown as „Bald verfügbar“ and not usable.
   final bool active;

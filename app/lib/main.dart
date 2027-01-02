@@ -7,6 +7,7 @@ import 'api/api_client.dart';
 import 'api/api_client_factory.dart';
 import 'l10n/app_language.dart';
 import 'l10n/app_localizations.dart';
+import 'module/kinds_loader.dart';
 import 'module/module_catalog.dart';
 import 'platform/device_time_zone.dart';
 import 'platform/file_chooser.dart';
@@ -43,6 +44,7 @@ Future<void> main() async {
       fileChooser: PluginFileChooser(),
       voiceRecorder: PluginVoiceRecorder(),
       catalog: ModuleCatalog.defaults(),
+      kindsStore: FileKindsStore(),
       sessionStore: SecureSessionStore(),
       localData: PluginLocalData(),
       deviceTimeZone: PluginDeviceTimeZone(),
@@ -66,6 +68,7 @@ class LifelogApp extends StatefulWidget {
     required this.fileChooser,
     required this.voiceRecorder,
     required this.catalog,
+    required this.kindsStore,
     required this.sessionStore,
     required this.localData,
     required this.deviceTimeZone,
@@ -84,8 +87,12 @@ class LifelogApp extends StatefulWidget {
   /// Microphone for spoken notes. A fake in tests.
   final VoiceRecorder voiceRecorder;
 
-  /// The modules with their types. Tests may pass their own catalog.
+  /// The modules with their types; the backend's kinds replace the types
+  /// ([KindsLoader]). Tests may pass their own catalog.
   final ModuleCatalog catalog;
+
+  /// Where the last answer of `GET /kinds` is kept. In memory in tests.
+  final KindsStore kindsStore;
 
   /// Where the token is kept between starts. A fake in tests.
   final SessionStore sessionStore;
@@ -132,6 +139,18 @@ class _LifelogAppState extends State<LifelogApp> with WidgetsBindingObserver {
     clock: widget.clock,
   );
 
+  /// The kinds of entries from the backend; they stay after logout.
+  late final _kinds = KindsLoader(
+    store: widget.kindsStore,
+    api: _session.api,
+    modules: widget.catalog.activeIds,
+    language: () => currentAppLocale(_display).toLanguageTag(),
+    clock: widget.clock,
+  );
+
+  /// The modules with the kinds of the backend.
+  late var _catalog = widget.catalog;
+
   /// Display preferences of this device; they stay after logout.
   late final _display = widget.displaySettings;
 
@@ -158,7 +177,13 @@ class _LifelogAppState extends State<LifelogApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _locale = currentAppLocale(_display);
-    _display.addListener(_replanIfLanguageChanged);
+    _display.addListener(_checkLanguage);
+    _kinds.addListener(
+      () => setState(() {
+        _catalog = widget.catalog.withKinds(_kinds.answers);
+      }),
+    );
+    _kinds.load();
     WidgetsBinding.instance.addObserver(this);
     _session.addListener(_sessionChanged);
     _lifecycle; // create it
@@ -201,8 +226,9 @@ class _LifelogAppState extends State<LifelogApp> with WidgetsBindingObserver {
     _backgroundLogs.close();
     _lifecycle.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    _display.removeListener(_replanIfLanguageChanged);
+    _display.removeListener(_checkLanguage);
     _session.removeListener(_sessionChanged);
+    _kinds.dispose();
     _session.dispose();
     _sync.dispose();
     _queue.dispose();
@@ -211,9 +237,9 @@ class _LifelogAppState extends State<LifelogApp> with WidgetsBindingObserver {
   }
 
   /// At the start of every session (also after a login or the consent) the
-  /// sync runs. When a session ends (logout, 401, …) or the app starts
-  /// without one, every reminder is removed: none of a previous user stays
-  /// on the phone.
+  /// sync runs and the kinds are asked for. When a session ends (logout,
+  /// 401, …) or the app starts without one, every reminder is removed: none
+  /// of a previous user stays on the phone.
   ///
   /// The upload queue sends only while the session is ready. Signed out
   /// (logout, 401, expired, or a start without a session) deletes it with
@@ -224,6 +250,7 @@ class _LifelogAppState extends State<LifelogApp> with WidgetsBindingObserver {
     final ready = phase == SessionPhase.ready;
     if (ready && !_wasReady) {
       _sync.refresh();
+      _kinds.ask();
       if (_session.user case final user?) _queue.start(user.id);
     }
     if (!ready && (_wasReady || phase == SessionPhase.signedOut)) {
@@ -240,22 +267,25 @@ class _LifelogAppState extends State<LifelogApp> with WidgetsBindingObserver {
   void _refreshIfReady() {
     if (_session.phase != SessionPhase.ready) return;
     _sync.refresh();
+    _kinds.askIfDue();
     // A pause (no connection, daily limit) gets another try.
     _queue.resume();
   }
 
   /// The phone's languages changed, which counts for „Wie am Handy“.
   @override
-  void didChangeLocales(List<Locale>? locales) => _replanIfLanguageChanged();
+  void didChangeLocales(List<Locale>? locales) => _checkLanguage();
 
   /// The phone keeps the text of every planned reminder, so a new language
-  /// needs a new plan. Other display settings (the icon size) do not.
-  void _replanIfLanguageChanged() {
+  /// needs a new plan, and the names of the kinds come in the new language.
+  /// Other display settings (the icon size) change neither.
+  void _checkLanguage() {
     final locale = currentAppLocale(_display);
     if (locale == _locale) return;
     _locale = locale;
     // Without a session nothing is planned; its start plans anyway.
     _sync.refresh();
+    if (_session.phase == SessionPhase.ready) _kinds.ask();
   }
 
   /// The screen for the current state of the session.
@@ -288,7 +318,7 @@ class _LifelogAppState extends State<LifelogApp> with WidgetsBindingObserver {
     // RoutineSyncScope.maybeOf. The display settings stay when the
     // session ends.
     return ModuleCatalogScope(
-      catalog: widget.catalog,
+      catalog: _catalog,
       child: DisplaySettingsScope(
         settings: _display,
         child: SessionScope(
