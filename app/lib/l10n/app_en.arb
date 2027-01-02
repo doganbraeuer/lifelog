@@ -2353,6 +2353,41 @@
       }
     }
   },
+  "timelineAllTypes": "All types",
+  "@timelineAllTypes": {
+    "description": "Timeline: button above the list while it shows the entries of all types; opens the sheet timelineFilterTitle. Also the first item of that sheet. At most about 15 characters."
+  },
+  "timelineFilterTitle": "Filter by type",
+  "@timelineFilterTitle": {
+    "description": "Timeline: title of the sheet with the types to choose from, e.g. Lab report or Prescription. After choosing one, the list shows only its entries."
+  },
+  "timelineTypeCount": "{type} ({count})",
+  "@timelineTypeCount": {
+    "description": "Timeline, sheet timelineFilterTitle: a type and how many entries of it there are.",
+    "placeholders": {
+      "type": {
+        "type": "String",
+        "description": "Name of the type.",
+        "example": "Lab report"
+      },
+      "count": {
+        "type": "int",
+        "description": "How many entries of this type there are, 1 or more.",
+        "example": "4"
+      }
+    }
+  },
+  "timelineFilterRemove": "Remove filter “{type}”",
+  "@timelineFilterRemove": {
+    "description": "Timeline, screen reader only: button above the list that shows the name of the chosen type and a cross. It shows all entries again.",
+    "placeholders": {
+      "type": {
+        "type": "String",
+        "description": "Name of the type.",
+        "example": "Lab report"
+      }
+    }
+  },
   "timelineRetried": "{count, plural, =1{1 entry is being processed again.} other{{count} entries are being processed again.}}",
   "@timelineRetried": {
     "description": "Timeline: message at the bottom after timelineRetryAll: how many failed entries are being read again.",

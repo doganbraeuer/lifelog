@@ -11,6 +11,7 @@ import '../l10n/l10n.dart';
 import '../model/entry.dart';
 import '../model/timeline_groups.dart';
 import '../module/module_catalog.dart';
+import '../module/type_choices.dart';
 import '../uploads/upload_queue.dart';
 import '../widgets/motion.dart';
 import '../widgets/error_view.dart';
@@ -39,6 +40,10 @@ const pollPauses = [
 /// at the top; each row shows its status as an icon. While something is
 /// being read, the list reloads quietly every 5 s, but only while the app
 /// is in the foreground.
+///
+/// „Alle Typen“ above the list shows one type only. The app filters what it
+/// has loaded: the list is always complete, and so it still notices when an
+/// entry it does not show is ready.
 class TimelineScreen extends StatefulWidget {
   const TimelineScreen({
     super.key,
@@ -90,6 +95,10 @@ class TimelineScreenState extends State<TimelineScreen> {
   /// Set by [reload] with `toTop`; the next loaded list is a new one.
   var _newListPending = false;
 
+  /// The chosen type, a key of [typeChoices]; `null` shows all entries. Not
+  /// stored.
+  String? _filter;
+
   late final AppLifecycleListener _lifecycle;
 
   /// The app is in the foreground; only then the list is polled.
@@ -114,6 +123,13 @@ class TimelineScreenState extends State<TimelineScreen> {
     _lastSent = widget.queue?.sent ?? 0;
     widget.queue?.addListener(_queueChanged);
     reload();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The catalog may name other types now.
+    _endFilterWithoutEntries();
   }
 
   @override
@@ -169,6 +185,7 @@ class TimelineScreenState extends State<TimelineScreen> {
         _entries = entries;
         _loading = false;
         _error = null;
+        _endFilterWithoutEntries();
         // Only now, with the new order, so the new list is built in it.
         if (_newListPending) {
           _newListPending = false;
@@ -215,6 +232,65 @@ class TimelineScreenState extends State<TimelineScreen> {
   }
 
   // -------------------------------------------------------------------------
+  // Filter
+  // -------------------------------------------------------------------------
+
+  Map<String, int> _typeChoices() => typeChoices(
+    ModuleCatalog.of(context),
+    widget.moduleId,
+    _entries ?? const [],
+  );
+
+  /// The entries the list shows.
+  List<EntrySummary> _shown(List<EntrySummary> entries) {
+    final filter = _filter;
+    if (filter == null) return entries;
+    final catalog = ModuleCatalog.of(context);
+    return [
+      for (final entry in entries)
+        if (entry.type case final type?)
+          if (typeChoice(catalog, widget.moduleId, type) == filter) entry,
+    ];
+  }
+
+  /// Shows the entries of [type], `null`: all. The list starts at the top.
+  void _setFilter(String? type) {
+    if (type == _filter) return;
+    setState(() {
+      _filter = type;
+      _listGeneration++;
+      _endFilterWithoutEntries();
+    });
+  }
+
+  /// Without an entry of the chosen type (the last one was deleted or
+  /// corrected) the list shows all again, so it is never empty by the filter.
+  void _endFilterWithoutEntries() {
+    if (_filter == null || _typeChoices().containsKey(_filter)) return;
+    _filter = null;
+    _listGeneration++;
+  }
+
+  Future<void> _chooseType(Map<String, int> choices) async {
+    final type = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      // Many types with large text are as high as the screen.
+      useSafeArea: true,
+      builder: (_) => _TypeSheet(moduleId: widget.moduleId, choices: choices),
+    );
+    if (type != null && mounted) _setFilter(type);
+  }
+
+  /// After an import: all entries from the top, so that the new one is
+  /// visible.
+  Future<void> reloadAfterImport() {
+    _setFilter(null);
+    return reload(toTop: true);
+  }
+
+  // -------------------------------------------------------------------------
   // Upload queue
   // -------------------------------------------------------------------------
 
@@ -228,6 +304,9 @@ class TimelineScreenState extends State<TimelineScreen> {
     final queue = widget.queue!;
     final sent = queue.sent;
     final more = sent > _lastSent;
+    // The first file of a batch ends the filter; the others leave one alone
+    // that was chosen meanwhile.
+    if (more && _lastSent == 0) _setFilter(null);
     _lastSent = sent;
     if (queue.isDone && sent > 0) widget.onEntriesChanged?.call();
     if (!more || _queueTimer != null) return;
@@ -427,8 +506,33 @@ class TimelineScreenState extends State<TimelineScreen> {
     );
   }
 
-  /// Soft switch between skeleton, list, empty state and error.
-  Widget _content() => FadeThroughSwitcher(child: _state());
+  /// Soft switch between skeleton, list, empty state and error; above it the
+  /// filter, which does not scroll away.
+  Widget _content() => Column(
+    children: [
+      if (_filter case final filter? when _error == null) _filterLine(filter),
+      Expanded(child: FadeThroughSwitcher(child: _state())),
+    ],
+  );
+
+  /// „Infusion ✕“: the whole button removes the filter.
+  Widget _filterLine(String type) {
+    final l = context.l10n;
+    final name = ModuleCatalog.of(context).typeName(l, widget.moduleId, type);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FilledButton.icon(
+          key: const Key('removeFilter'),
+          onPressed: () => _setFilter(null),
+          icon: const Icon(Icons.close),
+          iconAlignment: IconAlignment.end,
+          label: Text(name, semanticsLabel: l.timelineFilterRemove(name)),
+        ),
+      ),
+    );
+  }
 
   Widget _state() {
     final error = _error;
@@ -449,18 +553,21 @@ class TimelineScreenState extends State<TimelineScreen> {
       onRefresh: reload,
       child: entries.isEmpty
           ? _EmptyTimeline(moduleId: widget.moduleId, onUpload: widget.onUpload)
-          : _timelineAxis(entries),
+          : _timelineAxis(_shown(entries)),
     );
   }
 
   /// Timeline axis: month headers, on the left a continuous line with one
-  /// dot per entry. Above it the buttons for many entries at once.
+  /// dot per entry. Above it the buttons for many entries at once and the
+  /// one for the filter, while there is something to choose.
   Widget _timelineAxis(List<EntrySummary> entries) {
     final groups = groupTimeline(entries, _sort, context.appLocale);
     final toReview = entries.where((e) => e.needsOpenReview).length;
     final failed = entries.where((e) => e.isFailed).length;
+    final choices = _typeChoices();
+    final canFilter = _filter == null && choices.length >= 2;
     final lines = <Widget>[
-      if (toReview > 0 || failed >= 2)
+      if (toReview > 0 || failed >= 2 || canFilter)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Wrap(
@@ -480,6 +587,13 @@ class TimelineScreenState extends State<TimelineScreen> {
                   onPressed: _retrying ? null : () => _retryAll(entries),
                   icon: const Icon(Icons.refresh),
                   label: Text(context.l10n.timelineRetryAll(failed)),
+                ),
+              if (canFilter)
+                OutlinedButton.icon(
+                  key: const Key('filter'),
+                  onPressed: () => _chooseType(choices),
+                  icon: const Icon(Icons.filter_list),
+                  label: Text(context.l10n.timelineAllTypes),
                 ),
             ],
           ),
@@ -514,6 +628,63 @@ class TimelineScreenState extends State<TimelineScreen> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: lines,
+    );
+  }
+}
+
+/// The types to choose from, each with its number. Closes with the chosen
+/// one, with „Alle Typen“ without one.
+class _TypeSheet extends StatelessWidget {
+  const _TypeSheet({required this.moduleId, required this.choices});
+
+  final String moduleId;
+
+  /// From [typeChoices].
+  final Map<String, int> choices;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final catalog = ModuleCatalog.of(context);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  l.timelineFilterTitle,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+            ),
+            // The sheet only opens while all types are shown.
+            ListTile(
+              leading: const Icon(Icons.filter_list),
+              title: Text(l.timelineAllTypes),
+              trailing: const Icon(Icons.check),
+              selected: true,
+              onTap: () => Navigator.pop(context),
+            ),
+            for (final MapEntry(key: type, value: count) in choices.entries)
+              ListTile(
+                leading: Icon(catalog.typeIcon(moduleId, type)),
+                title: Text(
+                  l.timelineTypeCount(
+                    catalog.typeName(l, moduleId, type),
+                    count,
+                  ),
+                ),
+                onTap: () => Navigator.pop(context, type),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

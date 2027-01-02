@@ -2510,6 +2510,30 @@ abstract class AppLocalizations {
   /// **'Try all again ({count})'**
   String timelineRetryAll(int count);
 
+  /// Timeline: button above the list while it shows the entries of all types; opens the sheet timelineFilterTitle. Also the first item of that sheet. At most about 15 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'All types'**
+  String get timelineAllTypes;
+
+  /// Timeline: title of the sheet with the types to choose from, e.g. Lab report or Prescription. After choosing one, the list shows only its entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by type'**
+  String get timelineFilterTitle;
+
+  /// Timeline, sheet timelineFilterTitle: a type and how many entries of it there are.
+  ///
+  /// In en, this message translates to:
+  /// **'{type} ({count})'**
+  String timelineTypeCount(String type, int count);
+
+  /// Timeline, screen reader only: button above the list that shows the name of the chosen type and a cross. It shows all entries again.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove filter “{type}”'**
+  String timelineFilterRemove(String type);
+
   /// Timeline: message at the bottom after timelineRetryAll: how many failed entries are being read again.
   ///
   /// In en, this message translates to:

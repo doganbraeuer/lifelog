@@ -19,6 +19,7 @@ import 'package:lifelog/l10n/app_language.dart';
 import 'package:lifelog/l10n/app_localizations.dart';
 import 'package:lifelog/model/entry.dart';
 import 'package:lifelog/model/entry_patch.dart';
+import 'package:lifelog/model/kind.dart';
 import 'package:lifelog/model/plain_date.dart';
 import 'package:lifelog/model/series.dart';
 import 'package:lifelog/model/verification.dart';
@@ -266,6 +267,26 @@ Future<CrowdedMock> crowdedMock() async {
   return mock;
 }
 
+const longType = 'Impfung und Auffrischung laut Impfpass';
+
+/// The backend calls one type [longType].
+class LongTypeMock extends MockApiClient {
+  LongTypeMock()
+    : super(
+        delay: Duration.zero,
+        uploadDelay: Duration.zero,
+        clock: () => mockNow,
+      ) {
+    useToken(signInForTest('admin'));
+  }
+
+  @override
+  Future<List<Kind>> listKinds({required String module}) async => const [
+    Kind(id: 'lab_report', name: 'Laborbefund', icon: 'lab', fields: []),
+    Kind(id: 'prescription', name: longType, icon: 'syringe', fields: []),
+  ];
+}
+
 /// Six-digit counts give the value axis a wider label than blood pressure.
 Future<void> showValues(WidgetTester tester, AppLocalizations l) async {
   final counts = Series(
@@ -358,6 +379,18 @@ final cases = [
     await tester.tap(find.text(l.timelineSortImportedAt));
     await tester.pumpAndSettle();
     expect(find.text(l.timelineSortLine('importedAt', 'desc')), findsOneWidget);
+  }),
+  TimelineCase('timeline: types to choose from', (tester, l) async {
+    final mock = fastMock(withKinds: true, language: () => l.localeName);
+    await showTimeline(tester, l, mock: mock);
+    await tap(tester, find.text(l.timelineAllTypes));
+    expect(find.text(l.timelineFilterTitle), findsOneWidget);
+  }),
+  TimelineCase('timeline: one type with a long name', (tester, l) async {
+    await showTimeline(tester, l, mock: LongTypeMock());
+    await tap(tester, find.text(l.timelineAllTypes));
+    await tap(tester, find.text(l.timelineTypeCount(longType, 1)));
+    expect(find.text(longType), findsNWidgets(2));
   }),
   TimelineCase('timeline: empty', (tester, l) async {
     await showTimeline(tester, l, mock: fastMock(withSampleData: false));

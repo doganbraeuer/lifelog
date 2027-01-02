@@ -126,7 +126,7 @@ class _ModuleShellState extends State<ModuleShell> {
   /// Only in the module it was sent from.
   void _legacySingleUpload(String entryId, String module) {
     if (module != widget.module.id || !mounted) return;
-    _timeline.currentState?.reload(toTop: true);
+    _timeline.currentState?.reloadAfterImport();
     _openEntry(entryId, review: true);
   }
 
@@ -180,8 +180,7 @@ class _ModuleShellState extends State<ModuleShell> {
   }
 
   void _uploaded(Entry entry) {
-    // The timeline starts at the top, so that the new entry is visible.
-    _timeline.currentState?.reload(toTop: true);
+    _timeline.currentState?.reloadAfterImport();
     _entriesChanged();
     // Opens for review: „Speichern“ or „Verwerfen“ (wish of 16.11.).
     _openEntry(entry.id, review: true);
@@ -251,7 +250,7 @@ class _ModuleShellState extends State<ModuleShell> {
               uploaded: _uploaded,
               openEntry: _openEntry,
               showTimeline: () {
-                _timeline.currentState?.reload(toTop: true);
+                _timeline.currentState?.reloadAfterImport();
                 _showPage(ModulePage.timeline.index);
               },
             ),

@@ -1560,6 +1560,22 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get timelineAllTypes => 'Alle Typen';
+
+  @override
+  String get timelineFilterTitle => 'Nach Typ filtern';
+
+  @override
+  String timelineTypeCount(String type, int count) {
+    return '$type ($count)';
+  }
+
+  @override
+  String timelineFilterRemove(String type) {
+    return 'Filter „$type“ entfernen';
+  }
+
+  @override
   String timelineRetried(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
