@@ -38,6 +38,7 @@ type valueReading struct {
 	units   map[int]bool       // by token: does a unit start here (unitAnywhere)?
 	details map[int][]rowDetail
 	same    map[*valueReading]map[int]int // by line: the line of another reading that shows it, -1 for none
+	looks   *valueReading                 // sameLooks
 }
 
 // place is where a value stands.
@@ -191,7 +192,15 @@ func (c *valueCheck) searchPlaces(r *valueReading, f Fact) []place {
 			}
 		}
 	}
-	for _, runs := range r.findCells(value) {
+	cells := r.findCells(value)
+	if isText(value) {
+		for _, runs := range r.sameLooks().findCells(normalizeKey(capitalIAsL(f.Value))) {
+			if !slices.ContainsFunc(cells, func(c []match) bool { return c[0].first == runs[0].first }) {
+				cells = append(cells, runs)
+			}
+		}
+	}
+	for _, runs := range cells {
 		last := len(runs) - 1
 		if number && (r.partOfNumber(runs[0], units) || !hasLetter(value) && (last > 0 || !r.tokensOnSameLine(runs[0].first, runs[0].last))) {
 			continue
@@ -238,7 +247,11 @@ const cellLines = 3
 func (r *valueReading) findCells(key string) [][]match {
 	var found [][]match
 	for t := range r.tokens {
-		if m, ok := r.matchAt(t, key); ok {
+		m, ok := r.matchAt(t, key)
+		if !ok {
+			m, ok = r.wordAt(t, key)
+		}
+		if ok {
 			found = append(found, []match{m})
 		} else if runs := r.cellFrom(t, key, cellLines); len(runs) > 1 {
 			found = append(found, runs)

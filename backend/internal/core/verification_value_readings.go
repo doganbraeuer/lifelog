@@ -74,7 +74,7 @@ func (c *valueCheck) disagree(f Fact, by *valueReading, p place) bool {
 		case !hasDigit(shown):
 			continue
 		case !numberStart(value): // "Raum 3": only its numbers
-			if slices.Equal(digitRuns.FindAllString(shown, -1), digitRuns.FindAllString(value, -1)) {
+			if holdsWord(shown, value) || slices.Equal(digitRuns.FindAllString(shown, -1), digitRuns.FindAllString(value, -1)) {
 				shown = value
 			}
 		default:

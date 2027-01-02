@@ -39,12 +39,17 @@ type valueCase struct {
 
 func (c valueCase) check(t *testing.T, e Entry) {
 	t.Helper()
+	c.checkOn(t, e, columnsPage)
+}
+
+func (c valueCase) checkOn(t *testing.T, e Entry, makePage func(source string, readings ...string) OCRResult) {
+	t.Helper()
 	sources := []string{SourceOCR}
 	if len(c.readings) == 1 {
 		sources = append(sources, SourcePDFText)
 	}
 	for _, source := range sources {
-		page := columnsPage(source, c.readings...)
+		page := makePage(source, c.readings...)
 		if got := field(t, Verify(e, page, checkTime), "facts.f1").Status == FieldConfirmed; got != c.want {
 			t.Errorf("%s (%s): confirmed %t, want %t; %v", c.name, source, got, c.want, FactMissReasons(e, page))
 		}
