@@ -79,6 +79,9 @@ Name: Max Mustermann, ausgestellt am 30.11.2026
 
 - A line that begins with `# ` is a title, one between two `|` a row of a table.
   Square brackets are only for marks.
+- A table that is too wide for the page goes on in the next line in the cells of its
+  widest column, a little closer than the next row, as practices print their lists
+  (`infusion/list.txt`).
 - **What belongs together:** the details in one row of a list. A table is a list if
   one of its rows has two marks or more. A table with one mark per row is a form;
   its details have no row, and neither do several details in a line of text.
@@ -97,11 +100,16 @@ go run ./cmd/kindcheck -second deu_best                 # as the server, with it
 
 A wrong value is the value of another row or place, one digit misread, the last
 digit lost or a lone `g` or `l` read as one more. Counted with them: a detail or a
-whole row with the date of another one or with a digit of its date misread, and two
-rows exchanged. The right value is asked for with every other unit the check knows as
-well; `-show` lists these as `UNIT ACCEPTED`. `-vary` changes the digits, the size
-of the print and the tilt: use it after every change of the check, a single page
-shows too little.
+whole row with the date of another one or with a digit of its date misread, two rows
+exchanged, and a detail moved into the row below. The right value is asked for with
+every other unit the check knows as well; `-show` lists these as `UNIT ACCEPTED`.
+`-vary` changes the digits, the size of the print and the tilt: use it after every
+change of the check, a single page shows too little.
+
+Many models write the date of the document to every detail that has no own one. The
+last line of the exam says how many details are found then; it has to be as many, and
+`-show` lists the others.
+
 `infusion/trap.txt` really prints amounts like `7,59 g`, which look like a misread
 `7,5 g`. Notes are counted apart: a typed text is compared with itself.
 

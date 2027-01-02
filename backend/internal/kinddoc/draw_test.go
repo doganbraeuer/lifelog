@@ -181,3 +181,24 @@ func TestFonts_HaveTheSignsOfAPDF(t *testing.T) {
 		}
 	}
 }
+
+// A text that is too long for its table goes on in the next line, which is closer than the
+// next row. A number stays with its unit.
+func TestLayout_LongCell(t *testing.T) {
+	c, err := parse("looks: clean\n---\n| [distance:5 km] | "+strings.Repeat("Donauweg ", 14)+"|\n| [distance:7 km] | Park |\n", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := c.layout(normalSize)
+	if err != nil || len(p.texts) != 6 { // two days, two lines, one text, the footer
+		t.Fatalf("%+v, %v", p.texts, err)
+	}
+	first, next, below := p.texts[1], p.texts[2], p.texts[3]
+	if line, row := next.y-first.y, below.y-next.y; next.x != first.x || line != normalSize*lineStep || row <= line || row > 1.3*line {
+		t.Errorf("first line %+v, second %+v, next row %+v", first, next, below)
+	}
+	wide := width("Park 12 k", regular, normalSize)
+	if got := wrap("Park 12 km weit", regular, normalSize, wide); !slices.Equal(got, []string{"Park", "12 km", "weit"}) {
+		t.Errorf("%q", got)
+	}
+}

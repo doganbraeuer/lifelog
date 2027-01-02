@@ -107,7 +107,7 @@ func TestParse_Errors(t *testing.T) {
 		{"sign that no PDF font has", good + "5 ≥ 4\n", ", line 4: a PDF cannot show '≥'"},
 		{"tab", good + "a\tb\n", `, line 4: a PDF cannot show '\t'`},
 		{"line too long", good + strings.Repeat("Donauweg ", 20) + "\n", ", line 4: too long for the page, "},
-		{"table too wide", good + "| " + strings.Repeat("Donauweg ", 6) + "| " + strings.Repeat("Donauweg ", 6) + "|\n", ", line 4: the table is too wide for the page"},
+		{"table too wide", good + strings.Repeat("| Donauweg ", 10) + "|\n", ", line 4: the table is too wide for the page"},
 		{"too many lines", good + strings.Repeat("Park\n", 60), ", line 46: the page is full"},
 	} {
 		_, err := parse(tc.text, 0)

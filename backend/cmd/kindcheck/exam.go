@@ -25,6 +25,7 @@ type document struct {
 // score counts what the check did with the right and the wrong values.
 type score struct {
 	docs, found, all, accepted, wrong int
+	dated                             int           // found with the date of the document as own date (withDocumentDate)
 	units, wrongUnits                 int           // accepted and asked for: the right number with another unit
 	took                              time.Duration // of the text recognition
 }
@@ -33,6 +34,7 @@ func (s *score) add(o score) {
 	s.docs += o.docs
 	s.found += o.found
 	s.all += o.all
+	s.dated += o.dated
 	s.accepted += o.accepted
 	s.wrong += o.wrong
 	s.units += o.units
@@ -54,6 +56,7 @@ type result struct {
 	missing  []string // right values that were not found
 	accepted []string // wrong ones that were
 	units    []string // right ones that were with another unit
+	undated  []string // right ones that were found, but not with the date of the document
 	err      error
 }
 
@@ -110,13 +113,20 @@ func examineOne(ctx context.Context, p *ocr.Pipeline, d document) result {
 // measure takes the right answers as those of a perfect model and counts what the
 // check finds. Then it counts what is accepted of wrong answers: another value or
 // another own date at one detail, another date at all details of a row, two rows
-// exchanged, and the right value with every other unit the check knows.
+// exchanged, a detail moved into the row below, and the right value with every other unit
+// the check knows. The right answers are asked for once more with the date of the document
+// at every detail without an own one, as many models write it: that may lose nothing.
 func measure(d document, verify func(core.Entry) core.Verification) result {
 	r := result{document: d, score: score{docs: 1}}
 	e := entryOf(d.Case)
-	found := confirmed(verify(e))
+	found, dated := confirmed(verify(e)), confirmed(verify(withDocumentDate(e)))
 	for i, detail := range d.Details {
 		r.all++
+		if id := e.Facts[i].ID; dated[id] {
+			r.dated++
+		} else if found[id] {
+			r.undated = append(r.undated, label(detail))
+		}
 		if found[e.Facts[i].ID] {
 			r.found++
 		} else {
@@ -210,6 +220,17 @@ func entryOf(c kinddoc.Case) core.Entry {
 	return e
 }
 
+// withDocumentDate gives every detail without an own date that of the document.
+func withDocumentDate(e core.Entry) core.Entry {
+	e.Facts = slices.Clone(e.Facts)
+	for i := range e.Facts {
+		if e.Facts[i].Date == nil {
+			e.Facts[i].Date = e.DocumentDate
+		}
+	}
+	return e
+}
+
 // confirmed: the IDs of the facts the check found.
 func confirmed(v core.Verification) map[string]bool {
 	ids := map[string]bool{}
@@ -282,7 +303,8 @@ type rowPlace struct {
 
 // wrongRows returns the mistakes that are tried for the own dates and the rows: another
 // date (that of another row, or one digit misread) for one detail and for its whole row,
-// and two rows exchanged, so that each keeps its date and has the details of the other.
+// two rows exchanged, so that each keeps its date and has the details of the other, and
+// one detail moved into the row below.
 func wrongRows(details []kinddoc.Detail) []wrongRow {
 	var all []wrongRow
 	rows, days := map[rowPlace][]int{}, map[string]bool{}
@@ -324,6 +346,18 @@ func wrongRows(details []kinddoc.Detail) []wrongRow {
 	}
 	places := slices.SortedFunc(maps.Keys(rows), func(a, b rowPlace) int { return cmp.Or(a.row-b.row, strings.Compare(a.date, b.date)) })
 	for n, a := range places {
+		if n+1 < len(places) {
+			below := places[n+1]
+			for _, i := range rows[a] {
+				d := details[i]
+				// On the same day it is wrong only if the row above keeps something.
+				if (a.date != below.date || len(rows[a]) > 1) && !slices.ContainsFunc(details, func(o kinddoc.Detail) bool {
+					return o.Row != d.Row && o.Date == below.date && o.Field == d.Field && o.Name == d.Name && o.Value == d.Value && o.Unit == d.Unit
+				}) {
+					all = append(all, wrongRow{"moved into the row below:", moved([]int{i}, below), []int{i}})
+				}
+			}
+		}
 		for _, date := range wrongDates(a.date, printed) {
 			add(date+" as the date of the whole row of", moved(rows[a], rowPlace{a.row, date}))
 		}

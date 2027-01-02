@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -322,7 +323,8 @@ func TestKinds_MadeDocuments(t *testing.T) {
 		if tr.DocumentDate == "" {
 			x.DocumentDate = nil
 		}
-		text := printedText(t, file)
+		text := countedWord.ReplaceAllString(printedText(t, file), "$1 $2")
+		rows := printedRows(text)
 		for _, d := range tr.Details {
 			d = d.printed()
 			f := core.ExtractedFact{Name: strings.TrimSpace("detail " + d.Date), Value: d.Value, Unit: &d.Unit, Row: d.Row}
@@ -331,10 +333,10 @@ func TestKinds_MadeDocuments(t *testing.T) {
 			}
 			x.Facts = append(x.Facts, f)
 			// The unit of a table can stand in its heading.
-			if !d.in(words(text)) || !slices.ContainsFunc(strings.Split(text, "\n"), func(line string) bool {
+			if !d.in(words(text)) || !slices.ContainsFunc(rows, func(line string) bool {
 				return detail{Value: d.Value}.in(words(line)) && (d.Date == "" || hasDate(words(line), d.Date))
 			}) {
-				t.Errorf("%s: %q is in no line of the document", filepath.Base(file), d)
+				t.Errorf("%s: %q is in no row of the document", filepath.Base(file), d)
 			}
 		}
 		if mimeOf(file) == core.MimePDF && !(detail{Value: tr.DocumentDate}.in(words(text)) && detail{Value: tr.Issuer}.in(words(text))) {
@@ -346,3 +348,24 @@ func TestKinds_MadeDocuments(t *testing.T) {
 		}
 	}
 }
+
+// countedWord is a word with its count: "2xFerromust".
+var countedWord = regexp.MustCompile(`\b(\d+x)(\pL)`)
+
+// printedRows returns the lines of a text. One without a date also goes with the line above
+// that has one: the cell of a list can go on there.
+func printedRows(text string) []string {
+	rows := strings.Split(text, "\n")
+	dated := ""
+	for _, line := range strings.Split(text, "\n") {
+		if datePattern.MatchString(line) {
+			dated = line
+		} else if dated != "" {
+			dated += " " + line
+			rows = append(rows, dated)
+		}
+	}
+	return rows
+}
+
+var datePattern = regexp.MustCompile(`\d\d?\.\d\d?\.`)

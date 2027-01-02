@@ -69,10 +69,11 @@ var reached = map[string]float64{
 }
 
 // The exam of all kinds, as the server reads and checks. No wrong value and no right
-// value with another unit may be accepted.
+// value with another unit may be accepted, and the date of the document as the own date of
+// a detail may lose nothing.
 func TestExam(t *testing.T) {
 	if testing.Short() {
-		t.Skip("reads about 40 pages")
+		t.Skip("reads about 60 pages")
 	}
 	p, missing := local.New(tesseract.DefaultLanguage, "")
 	if missing.PDF != nil || missing.Engine != nil {
@@ -90,6 +91,9 @@ func TestExam(t *testing.T) {
 		}
 		for _, u := range r.units {
 			t.Errorf("%s %s %s: accepted %s", r.Kind, r.Name, r.look, u)
+		}
+		for _, u := range r.undated {
+			t.Errorf("%s %s %s: not found with the date of the document: %s", r.Kind, r.Name, r.look, u)
 		}
 		if r.look == kinddoc.LookNote {
 			if len(r.missing) > 0 {
@@ -228,6 +232,25 @@ func TestMeasure(t *testing.T) {
 	}
 }
 
+// The right answers once more with the date of the document at every detail that has no own
+// one: what is lost by that is listed.
+func TestMeasure_DocumentDate(t *testing.T) {
+	d := document{Case: kinddoc.Case{Module: "health", Kind: "infusion", Date: "2026-03-09", Details: []kinddoc.Detail{
+		{Field: "preparation", Way: kinddoc.Way{Value: "Ferromust"}}, {Field: "preparation", Way: kinddoc.Way{Value: "Magnemust"}, Date: "2026-01-12"},
+	}}, look: kinddoc.LookClean}
+	r := measure(d, func(e core.Entry) (v core.Verification) {
+		for _, f := range e.Facts {
+			if f.Date == nil || *f.Date == "2026-01-12" {
+				v.Fields = append(v.Fields, core.FieldCheck{Field: "facts." + f.ID, Status: core.FieldConfirmed})
+			}
+		}
+		return v
+	})
+	if r.found != 2 || r.dated != 1 || !slices.Equal(r.undated, []string{"preparation Ferromust"}) {
+		t.Errorf("found %d, with the date of the document %d, lost %q", r.found, r.dated, r.undated)
+	}
+}
+
 func TestWrongValues(t *testing.T) {
 	d := func(field, value string, row int, other ...string) kinddoc.Detail {
 		x := kinddoc.Detail{Field: field, Way: kinddoc.Way{Value: value}, Row: row}
@@ -279,10 +302,17 @@ func TestWrongRows(t *testing.T) {
 		"2026-02-02 as the date of the whole row of 500=2/2026-02-02", // Ferromust was given on this day too
 		"2026-06-05 as the date of the whole row of Ferromust=2/2026-06-05 500=2/2026-06-05",
 		"rows 1 and 2 exchanged: 200=2/2026-05-05 500=1/2026-02-02",
+		"moved into the row below: 200=2/2026-05-05", // but not Ferromust, which stands there too
 	} {
 		if !slices.Contains(got, want) {
 			t.Errorf("%q is not in %q", want, got)
 		}
+	}
+	// On one day it is wrong only if the row above keeps something.
+	got = describe([]kinddoc.Detail{d("preparation", "Ferromust", 1, "2026-02-02"), d("preparation", "Magnemust", 2, "2026-02-02"), d("amount", "500", 2, "2026-02-02"),
+		d("preparation", "Zinkomust", 3, "2026-02-02")})
+	if slices.Contains(got, "moved into the row below: Ferromust=2/2026-02-02") || !slices.Contains(got, "moved into the row below: Magnemust=3/2026-02-02") {
+		t.Errorf("moved on one day: %q", got)
 	}
 	// Without dates the number of a row means nothing, and a date alone has no other one.
 	if got := describe([]kinddoc.Detail{d("medicine", "Musterol", 1, ""), d("medicine", "Beispielan", 2, "")}); len(got) > 0 {
@@ -319,7 +349,7 @@ func TestWrongUnits(t *testing.T) {
 
 func TestDocuments_Options(t *testing.T) {
 	documents, err := options{dir: healthCases, kind: "infusion", look: kinddoc.LookScan, vary: 2}.documents()
-	if err != nil || len(documents) != 9 { // card, record, trap
+	if err != nil || len(documents) != 12 { // card, list, record, trap
 		t.Errorf("%d documents, %v", len(documents), err)
 	}
 	broken := t.TempDir()

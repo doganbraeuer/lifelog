@@ -4,8 +4,9 @@
 // reads them with the text recognition of the server, and takes their right answers
 // as those of a perfect model. Per kind it counts what the check finds in the
 // original and what it accepts that is wrong: the value of another row, one digit
-// misread, the last digit lost, the right value with another unit. How to write a
-// case: testdata/kinds/README.md.
+// misread, the last digit lost, the right value with another unit. Its last line says
+// how many details are found if a model writes the date of the document to every one.
+// How to write a case: testdata/kinds/README.md.
 //
 //	go run ./cmd/kindcheck
 //	go run ./cmd/kindcheck -kind infusion -look scan -show
@@ -163,6 +164,9 @@ func exam(ctx context.Context, w io.Writer, p *ocr.Pipeline, documents []documen
 			for _, m := range r.missing {
 				fmt.Fprintf(w, "%s %s %d %s: not found: %s\n", kind, r.Name, r.Variant, r.look, m)
 			}
+			for _, u := range r.undated {
+				fmt.Fprintf(w, "%s %s %d %s: not found with the date of the document: %s\n", kind, r.Name, r.Variant, r.look, u)
+			}
 			for _, a := range r.accepted {
 				fmt.Fprintf(w, "%s %s %d %s: ACCEPTED: %s\n", kind, r.Name, r.Variant, r.look, a)
 			}
@@ -182,6 +186,9 @@ func exam(ctx context.Context, w io.Writer, p *ocr.Pipeline, documents []documen
 					s.accepted, s.wrong, s.units, s.wrongUnits, s.took.Seconds()/float64(s.docs))
 			}
 		}
+	}
+	if s := sums[key{"all", "printed"}]; s != nil {
+		fmt.Fprintf(w, "\nWith the date of the document at every detail without an own one: %d of %d found\n", s.dated, s.all)
 	}
 	return errors.Join(failed...)
 }
