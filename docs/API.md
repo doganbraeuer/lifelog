@@ -1405,7 +1405,8 @@ set, if at least one of these applies:
    Here a value only counts as safe once a second model has read it too
    (since 2026-12-12, see "Second reading model" below): every field the
    second model did not read the same needs a review (a corrected field
-   excepted, rule 2 covers it), and so does a value only the second model
+   excepted, rule 2 covers it, and since 2027-01-02 an `issuer` that was found in
+   the original), and so does a value only the second model
    read. Without a second reading the user checks every photo and scan. A
    digital PDF (`pdf_text`) counts as safe only if the check required
    every value in the row of its name (`nameRowRule`, since 2026-12-03);
@@ -1443,7 +1444,7 @@ The full entry names the reasons, so that the app can say where to look.
 |---|---|---|---|
 | `not_checked` | 1 | `null` | The values were not compared with the original; `verification.reason` says why. |
 | `not_found` | 2 | the field | The field is `unconfirmed` or `corrected_unconfirmed`. |
-| `read_differently` | 3 | the field | The field is `confirmed`, but the second model did not read the same. |
+| `read_differently` | 3 | the field | The field is `confirmed`, but the second model did not read the same. Never the `issuer` (since 2027-01-02). |
 | `more_values` | 3 | `null` | The second model read a value the first one did not. |
 | `no_second_reading` | 3 | `null` | A photo or a scanned page that no second model has read. |
 | `older_check` | 3 | `null` | A digital PDF checked before the row rule (`nameRowRule`). |
@@ -5459,6 +5460,14 @@ stayed `unconfirmed`, also in a clean PDF. **No longer confirmed:** the value of
 with the `context` of the other, which could happen on a photo if a reading lost the
 value of one row. Correcting the `context` of such a value therefore can change its
 status. Stored verifications change only when an entry is corrected or checked again.
+
+### 2027-01-02: Another issuer is no reason for a review (Dogan)
+
+[When an entry needs a review](#processing-status-and-review), rule 3. No field, code or path is new or
+different. **No longer a reason:** `read_differently` for `issuer`. It only came if the
+original shows the issuer: the second model had named another part of the letterhead,
+such as the practice instead of the doctor. An issuer that the original does not show is
+`not_found` as before. Computed on every read, so it holds for stored entries too.
 
 ### 2027-01-02: The name as the original prints it (Dogan)
 

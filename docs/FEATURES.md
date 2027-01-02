@@ -723,7 +723,8 @@ marked:
   fact but read no value for it (since 2026-12-25), „nicht erkannt“ stands
   in place of the value, with the same red line; the pencil enters it.
 - **Read differently** (`read_differently` in `reviewReasons`, since
-  2026-12-22; only photos and scans): the value was found, but the
+  2026-12-22; only photos and scans; since 2027-01-02 not for the issuer): the
+  value was found, but the
   [second reading model](#20-the-second-reading-model) did not read the
   same. A red line „Bitte prüfen: von zwei KI-Modellen nicht gleich gelesen“
   under the value. The app would also show

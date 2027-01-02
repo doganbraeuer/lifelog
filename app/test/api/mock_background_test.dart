@@ -482,6 +482,8 @@ void main() {
       );
       // Found by OCR, but the second model read something else.
       expect(needsReviewFor(photo(both, agreed: ['issuer'])), isTrue);
+      // Another issuer is no reason if the original shows this one.
+      expect(needsReviewFor(photo(both, agreed: ['facts.f1'])), isFalse);
       // The second model read a value the first one did not.
       expect(
         needsReviewFor(photo(both, agreed: ['issuer', 'facts.f1'], extra: 1)),

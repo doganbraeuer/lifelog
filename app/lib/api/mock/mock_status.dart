@@ -57,7 +57,9 @@ List<Map<String, dynamic>> reviewReasonsFor(Map<String, dynamic> json) {
     if (byOcr && crossCheck == null) reason('no_second_reading'), // rule 3
     if (byOcr && crossCheck != null) ...[
       for (final field in fields)
+        // Not the issuer: the original shows it (since 2027-01-02).
         if (field['status'] == 'confirmed' &&
+            field['field'] != 'issuer' &&
             !(crossCheck['agreed'] as List).contains(field['field']))
           reason('read_differently', field['field']),
       if (crossCheck['extra'] as int > 0) reason('more_values'),
