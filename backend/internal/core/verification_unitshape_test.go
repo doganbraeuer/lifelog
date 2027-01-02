@@ -47,6 +47,8 @@ func TestUnitShape_NotTheUnit(t *testing.T) {
 		{"Wert 58 I", "58", "l", "a lone stroke"},
 		{"Wert TA 58", "58", "T/l", "a word of the name"},
 		{"Wert 58 kmA", "58", "km/h", "another unit"},
+		{"Wert 58 km/Ml", "58", "km/l", "an m, not a stroke"},
+		{"Wert 58 km/Nl", "58", "km/l", "an m, not a stroke"},
 	} {
 		if boatConfirms(c.row, c.value, c.unit) {
 			t.Errorf("%q confirms %s %s (%s)", c.row, c.value, c.unit, c.why)

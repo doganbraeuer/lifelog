@@ -414,6 +414,14 @@ that is not usual: the OCR also makes an `S` of a `%`. A scan does not tell `g/l
 from `G/l`: now the one counts that is usual for the name. Everything else is as
 before, and so is a name that is not in the table.
 
+**No `/l` is a misread `/ml`** (2027-01-02). `un`, `mUn` and `ur` are common for a printed
+`U/l` and `mU/l`, so an `n` or `r` counted as its strokes, also in `U/rnl`, `U/nl` and
+`Urnl`, where it is rather the `m` of `U/ml`. Of the 6066 readings of a printed unit per
+liter one had such a letter behind a slash that can be read (`kUu/M`), none was `U/n`,
+and five had a stroke behind it (`unl`, `kunl`). So it counts only alone at the end, or
+in `unl`. Nothing is lost by it: the exam, the recorded documents and the invented pages
+give the same result for every value, with `deu_best` and with `deu` alone.
+
 The names and units are from public lists: the manual of a hospital laboratory in Vienna
 ([Klinik Ottakring, 2025](https://klinik-ottakring.gesundheitsverbund.at/wp-content/uploads/sites/4/2025/11/klinik-ottakring-labormappe-11-2025.pdf)),
 the reference ranges of a German one

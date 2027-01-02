@@ -47,9 +47,15 @@ type unitLook struct {
 }
 
 // What the OCR makes of the signs of a unit, as parts of a regexp.
+//
+// An m is also read as "rn", "nn", "in" or "n". So an n or r counts as strokes only alone and at
+// the end: "un" is "U/l", but "U/rnl", "U/nl" and "Uinl" can be "U/ml", a factor of 1000. Of
+// 6000 printed "/l" one had such a letter behind a slash that can be read, and that was an M.
 const (
 	readStroke = `[/lI1|!iıjJtL]`              // of a slash, l, I, i or 1
-	readRun    = `[/lI1|!iıjJtLVYWNAMnrv]`     // of several side by side, which also melt into a letter
+	readRun    = `[/lI1|!iıjJtLVYWA]`          // of several side by side, which also melt into a letter
+	readThin   = `[lI1|!iıjJtL]`               // of one that is no slash
+	readMelted = `[VYWA]?[NMnr]`               // of a slash and an l, in front of which no slash can be read
 	readMicro  = `[uyhwvpYHWVPM\x{b5}\x{3bc}]` // of a micro sign, also as two letters
 )
 
@@ -76,7 +82,11 @@ func lookOf(spelling string) (l unitLook, ok bool) {
 		var sign string
 		switch {
 		case strokes > 1:
-			sign = readRun + []string{2: `{1,4}`, 3: `{2,5}`, 4: `{3,6}`}[min(strokes, 4)]
+			melted := strings.Repeat(readThin, strokes-2) + readMelted
+			if at(i-1) == 'U' {
+				melted += `|n` + readThin // "unl" is a common "U/l", and never was a "U/ml"
+			}
+			sign = `(?:` + readRun + []string{2: `{1,4}`, 3: `{2,5}`, 4: `{3,6}`}[min(strokes, 4)] + `|` + melted + `)`
 			i += strokes - 1
 		case strokes == 1 && i == 0:
 			sign = readStroke

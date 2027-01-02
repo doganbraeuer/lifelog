@@ -16,6 +16,7 @@ import (
 const (
 	thinStrokes = `lI1|!iıj/\])}` // look like one stroke
 	wideLetters = "VYWNAM"        // what the OCR makes of two or more strokes
+	wideOfM     = "NM"            // those of them that an m can be too: behind a slash they are no strokes
 	microSigns  = "µ\u03bcuyhHwWvV"
 
 	thin, melted = '|', '#' // in a shape
@@ -44,7 +45,7 @@ func unitShape(s string, micro bool) string {
 		last := len(shape) - 1
 		run := shape[last] == thin || shape[last] == melted
 		switch {
-		case strings.ContainsRune(wideLetters, r):
+		case strings.ContainsRune(wideLetters, r) && !(i > 0 && rest[i-1] == '/' && strings.ContainsRune(wideOfM, r)):
 			if run {
 				shape = shape[:last]
 			}

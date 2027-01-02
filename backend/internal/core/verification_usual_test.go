@@ -37,6 +37,17 @@ func TestUsualUnits(t *testing.T) {
 	}{
 		{[]string{"GPT 31 un 10 - 50"}, "31", "U/l", "/µl g/l mU/l µkat/l U/ml"},
 		{[]string{"GPT 31 unl"}, "31", "U/l", "/µl g/l mU/l"},
+		{[]string{"GPT 31 ul"}, "31", "U/l", "U/ml"},
+		{[]string{"GPT 31 UA"}, "31", "U/l", "U/ml"},
+		{[]string{"GPT 31 U/I"}, "31", "U/l", "U/ml"},
+		{[]string{"GPT 31 U/1"}, "31", "U/l", "U/ml"},
+		{[]string{"GPT 31 U//l"}, "31", "U/l", "U/ml"},
+		{[]string{"GPT 31 U/!"}, "31", "U/l", "U/ml"},
+		{[]string{"GPT 31 ur"}, "31", "U/l", "U/ml"},
+		{[]string{"TSH 2,1 mUn"}, "2,1", "mU/l", "mU/ml"},
+		{[]string{"IgE 31 kUAN"}, "31", "kU/l", "kU/ml"},
+		{[]string{"IgE 31 kUAn"}, "31", "kU/l", "kU/ml"},
+		{[]string{"Kalium 4,1 mmoln"}, "4,1", "mmol/l", "mmol/ml"},
 		{[]string{"Lipase 31 vl 13 - 60"}, "31", "U/l", "g/l /µl"},
 		{[]string{"Ferritin 31 Hg/l", "Ferritin 31 ng/l"}, "31", "µg/l ng/ml", "ng/l mg/l pg/ml g/l"},
 		{[]string{"Ferritin 31 ng/l", "Ferritin 31 Hg/l"}, "31", "µg/l", "ng/l mg/l"},
@@ -120,12 +131,62 @@ func TestUsualUnits_Refused(t *testing.T) {
 		{"the micro sign lost", []string{"Ferritin 31 g/l"}, "31", "µg/l g/l"},
 		{"grams of a day", []string{"Albumin 44 g/24h"}, "44", "g/l"},
 		{"a longer unit", []string{"GFR 92 mlmin/1,73m?"}, "92", "ml/min"},
+		{"a misread U/ml", []string{"GPT 31 U/rnl", "GPT 31 U/ml", "GPT 31 U/ml"}, "31", "U/l"},
+		{"a misread mg/ml without its slash", []string{"CRP 31 mgnl"}, "31", "mg/l"},
+		{"a misread mg/ml, only its m is left", []string{"CRP 31 mgin"}, "31", "mg/l"},
 		{"behind a reference label", []string{"GPT 31 Ref. 10 - 50 un"}, "31", "U/l"},
 	} {
 		for _, u := range strings.Fields(c.units) {
 			if readingsConfirm(c.value, u, c.readings...) {
 				t.Errorf("%s: %q confirms %s %s", c.name, c.readings, c.value, u)
 			}
+		}
+	}
+}
+
+// What the OCR makes of a printed "/ml" is no "/l", which is a factor of 1000: for every name
+// of the table and every unit per liter, and for the units of health without the table.
+func TestUsualUnits_MilliliterIsNoLiter(t *testing.T) {
+	milliliters := strings.Fields("/rnl /rn1 /rnI /nnl /nl /n1 /n /inl /iril /rl /r /Ml /Nl rnl rn1 rnI nnl inl in1 irnl /irnl rl rn nn")
+	rules := moduleRules["health"]
+	units := map[string]bool{}
+	check := func(d *document, name, unit, read string) {
+		if _, ok := d.matchAnyAt(2, rules.unitKeys(unit)); ok {
+			t.Errorf("%s: %s counts as %s", name, read, unit)
+		}
+	}
+	pagesOf := map[string]map[string]*document{}
+	read := func(unit string) map[string]*document {
+		head, ok := strings.CutSuffix(unit, "/l")
+		if !ok || head == "" || strings.ContainsAny(head, "0123456789") || pagesOf[unit] != nil {
+			return pagesOf[unit]
+		}
+		pages := map[string]*document{}
+		for _, ml := range milliliters {
+			for _, h := range []string{head, strings.Replace(head, "µ", "H", 1), strings.Replace(head, "µ", "u", 1)} {
+				pages[h+ml] = newReadings(Entry{}, scanned("Wert 31 "+h+ml+" 10 - 50"))
+			}
+		}
+		pagesOf[unit] = pages
+		return pages
+	}
+	for _, v := range catalog["health"].usual {
+		for _, u := range v.Units {
+			for word, page := range read(u) {
+				units[u] = true
+				check(page, "no name", u, word)
+				for _, name := range v.Names {
+					check(page.forName(name), name, u, word)
+				}
+			}
+		}
+	}
+	if len(units) < 10 {
+		t.Errorf("only %d units per liter in the table", len(units))
+	}
+	for _, group := range rules.units {
+		for word, page := range read(group[0]) {
+			check(page, "no name", group[0], word)
 		}
 	}
 }
