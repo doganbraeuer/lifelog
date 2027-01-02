@@ -21,7 +21,14 @@ flutter run
 The badge „Mock“ shows that no backend is connected. The login screen names
 two accounts, `tester01` and `admin`, with their passwords. The mock starts
 with sample documents and routines and keeps everything in memory: after a
-restart of the app the sample data is back.
+restart of the app the sample data is back. It knows all ten types of entries
+(`GET /kinds`), also those a server does not offer yet, and has the infusion
+card of [docs/examples](../docs/examples/). In tests it has both only with
+`withKinds: true`; otherwise it is like a server that does not know `/kinds`.
+
+`lib/api/mock/mock_examples.dart` holds copies of `docs/examples/`;
+`test/api/contract_examples_test.dart` compares them and reads every example
+with the client for the real backend. When an example changes, copy it.
 
 **With a backend.** Start it first ([backend/README.md](../backend/README.md))
 and create an account there. Its address goes in with `API_BASE_URL`,

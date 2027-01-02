@@ -304,7 +304,9 @@ Display names come from the app's ARB files; German and English are in
 
 docs/API.md, section 2 "Kinds, rows and own dates" and 3.33. Built
 since 2027-01-01: `GET /kinds`, the filter, the keys of a fact, the charts, adding and
-removing a value, and since 2027-01-02 the check; the rest is proposed. The app gets these names from `GET /kinds`, not from its ARB files.
+removing a value, and since 2027-01-02 the check; the rest is proposed. The app gets these names from `GET /kinds`, not from its ARB files
+(only the four types from before have a name there too, for a backend without
+`/kinds`).
 The answer has only the kinds that are switched on.
 
 | German | English | Code | Note |
@@ -414,7 +416,7 @@ Tight places: tab labels about 10 characters, the large button
 | Laborbefund | Lab report | type `lab_report` |
 | Rezept | Prescription | type `prescription` (medical) |
 | Sonstiges | Other | type `other` |
-| Dokument | Document | entry title without type and file name |
+| Dokument | Document | entry title without type and file name, and for a type the app has no name for |
 | Übersicht | Home | large button back to the modules; about 8 characters |
 | Zeitleiste | Timeline | tab; about 10 characters |
 | Routinen | Routines | tab |
@@ -455,6 +457,12 @@ Tight places: tab labels about 10 characters, the large button
 | Quelle unbekannt | Issuer unknown | entry; also a source of an answer without an issuer |
 | Volltext | Full text | entry |
 | Erkannte Angaben | Details found | the `facts`; „Keine Angaben erkannt.“ → „No details found.“ |
+| Zeile 2 | Row 2 | heading of a row without a date of its own; with one the heading is the date |
+| Datum: 12.01.2026 | Date: Jan 12, 2026 | below a value with a date of its own |
+| Alle Angaben vom 12.01.2026 | All details from Jan 12, 2026 | above all details that share one date |
+| Weitere Angaben | More details | heading of the details that belong to no field |
+| Noch leer: Ort, Nächster Termin | Still empty: Place, Next appointment | fields without a value; nothing has to be filled in |
+| Von dir ergänzt | Added by you | below a value a person added, in the place of „korrigiert“ |
 | Angaben | Document | entry, section with type, document date and issuer |
 | nicht erkannt | not detected | entry, a field without a value |
 | Wert / Einheit | Value / Unit | fact; the value and unit themselves are never translated |
@@ -464,6 +472,7 @@ Tight places: tab labels about 10 characters, the large button
 | im Original gefunden / nicht im Original gefunden | found in original / not found in original | after a correction note: „Changed (detected: 6,3) · found in original“; “not found” only once the user has checked the entry, before that the red line below the note |
 | Bitte prüfen: nicht im Original gefunden | Please check: not found in original | red line below a value, also below the note of a corrected one, until the user has checked the entry |
 | Nicht im Original gefunden | Not found in original | the same value afterwards, if it is not corrected: a neutral grey line |
+| Bitte prüfen: Wert oder Datum nicht im Original gefunden | Please check: value or date not found in the original | the same line for a value with a date of its own; afterwards „Wert oder Datum nicht im Original gefunden“ → “Value or date not found in the original” |
 | Bitte prüfen: von zwei KI-Modellen nicht gleich gelesen | Please check: not read the same by two AI models | red line below a value (`read_differently`), until the user has checked the entry |
 | Bitte vergleiche die Werte mit dem Original. | Please compare the values with the original. | card of the comparison while the entry waits for a check; the sentence of each reason: ARB keys `reviewReason…` |
 | durch den Abgleich bestätigt oder von dir geprüft | confirmed by the comparison or checked by you | empty page „Werte im Verlauf“: which values count there. „bestätigt“ covers values read the same by two AI models too; it is said only of this rule, never of a single value. „Rezepte zählen nicht mit.“ → „Prescriptions do not count.“ |

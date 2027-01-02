@@ -10,7 +10,9 @@ into the same pull request as the text and needs the same agreement. In
 API.md itself the examples are shortened.
 
 Built and tested in the backend since 2027-01-01: the two answers of
-`GET /kinds`, the entry, the series and the `PATCH`.
+`GET /kinds`, the entry, the series and the `PATCH`. Since 2027-01-02 a test of
+the app reads all of them too, except for the request of the `PATCH`: the app
+cannot make these changes yet.
 
 | File | What | API.md |
 |---|---|---|

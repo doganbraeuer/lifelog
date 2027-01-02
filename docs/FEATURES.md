@@ -132,6 +132,14 @@ marked „Bald verfügbar“ cannot be opened yet.
   modules use the same screens; a new module is a new item in that list.
   Each type has a display name, an icon and a color for its dot on the
   timeline (only to tell types apart, never to rate a value).
+- **Types from the backend:** the app asks `GET /kinds`
+  ([API.md 3.33](API.md#333-kinds-and-their-fields)) when a session starts
+  and after a change of its language, and again when it comes back to the
+  foreground if that failed or the answer is older than a day. Order, names,
+  icons and fields of the types come from the answer. The last one is kept
+  on the phone. With a backend that does not know `/kinds` the four types of
+  the catalog apply. A type without a name is a „Dokument“ with a neutral
+  icon.
 - **API:** upload, list and question take an optional `module` (default
   `health`); every entry stores it. The app always sends it explicitly.
 - **Backend:** knows only `health`; its types are `doctor_letter`
@@ -1050,7 +1058,18 @@ From top to bottom:
   screen reader gets only the button, not the preview.
 - **„Angaben“:** „Typ“, „Dokumentdatum“, „Quelle“, „Importiert“.
 - **„Erkannte Angaben“:** every fact with „Wert“ and „Einheit“, or „Keine
-  Angaben erkannt.“
+  Angaben erkannt.“ If a fact has a field of the type, in groups:
+  - the values of the fields, with the names and in the order of the type;
+  - the rows of a card or table, each below its own date, or below „Zeile
+    2“ without one;
+  - „Weitere Angaben“: all other facts;
+  - one grey line with the fields without a value, e.g. „Noch leer:
+    Nächster Termin“. Nothing has to be filled in.
+
+  A date of its own stands below a value („Datum: 12.01.2026“) only if it is
+  not already above it or the date of the document. If all facts of an entry
+  without fields share one, it stands once above them: „Alle Angaben vom
+  12.01.2026“. A value that a person added says „Von dir ergänzt“.
 - **„Volltext“:** the full text, selectable.
 - Pencil buttons to [correct](#9-correction), the trash button in the app
   bar to [delete](#13-delete).
@@ -1078,7 +1097,9 @@ waits for a review, its icon is red and it says why; after „Geprüft“ it say
 „Von dir geprüft am 03.11.2026“. „Dokumentdatum“, „Quelle“ and every
 fact found in the original carries no mark (since 2026-11-22); one not
 found gets the red line „Bitte prüfen: nicht im Original gefunden“ (after
-„Geprüft“ a grey „Nicht im Original gefunden“), one a second AI model read
+„Geprüft“ a grey „Nicht im Original gefunden“), or „Bitte prüfen: Wert oder
+Datum nicht im Original gefunden“ if it has a date of its own, because the
+comparison searches both together; one a second AI model read
 differently „Bitte prüfen: von zwei KI-Modellen nicht gleich gelesen“. A value
 text recognition did not find but two AI models read the same (`source:
 model`, since 2026-12-13) gets the neutral grey line „Von zwei KI-Modellen
@@ -1104,6 +1125,8 @@ original ([Original](#12-original)).
 ### Limits
 
 - Read-only except for the correctable fields (see [correction](#9-correction)).
+- An empty field cannot be filled in yet, and the own date of a value cannot
+  be corrected, also if the date is what was misread.
 - No sharing or exporting of an entry.
 
 ### Status
