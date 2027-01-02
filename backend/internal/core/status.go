@@ -121,7 +121,9 @@ const (
 //     scanned page). They count as safe only if a second reading model read
 //     every field the same (CrossCheck, plan of 10.12.). read_differently:
 //     a confirmed field it did not read the same; a corrected field is
-//     excepted (rule 2 covers it). more_values: it read a value the first
+//     excepted (rule 2 covers it), and the issuer, which the original shows:
+//     the other model only chose another part of the letterhead, such as the
+//     practice for the doctor. more_values: it read a value the first
 //     model did not (Extra). no_second_reading: there is no CrossCheck, so
 //     no field can be named. older_check: found in a PDF text layer
 //     (pdf_text), but the check did not yet require every value in the row
@@ -153,7 +155,7 @@ func ReviewReasons(e Entry) []ReviewReason {
 			break
 		}
 		for _, f := range v.Fields {
-			if f.Status == FieldConfirmed && !c.agreed(f.Field) {
+			if f.Status == FieldConfirmed && f.Field != "issuer" && !c.agreed(f.Field) {
 				reasons = append(reasons, ReviewReason{Reason: ReviewReadDifferently, Field: f.Field})
 			}
 		}

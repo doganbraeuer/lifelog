@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"lifelog/backend/internal/core"
@@ -71,6 +72,36 @@ func TestSecond_PhotoBothAgreeNoReview(t *testing.T) {
 	}
 	if got := s.store.entries[0].Verification.CrossCheck; got == nil {
 		t.Error("stored entry lost the cross-check")
+	}
+}
+
+// The paper has a misprint. The first model writes the word it knows, the second
+// one what stands there: the name becomes the printed one, and nothing is left to
+// review. What the original does not show changes nothing.
+func TestSecond_NameAsTheOriginalPrintsIt(t *testing.T) {
+	first, other := correctExtraction(), correctExtraction()
+	first.Facts[0].Name, other.Facts[0].Name = "Zellvolumen", "Zellvolamen"
+	shown := "14.10.2026\nLabor Muster GmbH\nZellvolamen 14,2 g/dl\nCRP <0,5 mg/l"
+	for name, text := range map[string]string{"printed so": shown, "not readable": strings.Replace(shown, "Zellvolamen", "Zxxxxxxamen", 1)} {
+		s := newSetup()
+		s.reader.Extraction = first
+		s.ocr.Result = ocrResult(text)
+		s = withSecond(s, &fake.Reader{Extraction: other})
+		e, err := s.uploader.Upload(context.Background(), testUser, Upload{Data: []byte(jpeg), FileName: "foto.jpg"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := e.Verification.CrossCheck
+		if name == "printed so" {
+			if e.Facts[0].Name != "Zellvolamen" || fieldSource(t, e.Verification, "facts.f1") != core.SourceOCR || c.Extra != 0 || core.NeedsReview(e) {
+				t.Errorf("%s: name %q, extra %d, reasons %v", name, e.Facts[0].Name, c.Extra, core.ReviewReasons(e))
+			}
+		} else if e.Facts[0].Name != "Zellvolumen" || c.Extra != 1 || !core.NeedsReview(e) {
+			t.Errorf("%s: name %q, extra %d", name, e.Facts[0].Name, c.Extra)
+		}
+		if got := s.store.entries[0].Facts[0].Name; got != e.Facts[0].Name {
+			t.Errorf("%s: stored name %q", name, got)
+		}
 	}
 }
 

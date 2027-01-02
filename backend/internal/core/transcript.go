@@ -122,23 +122,29 @@ func WordErrorRate(reference, hypothesis string) float64 {
 		}
 		return 1
 	}
-	prev := make([]int, len(hyp)+1)
-	cur := make([]int, len(hyp)+1)
+	return float64(editDistance(ref, hyp)) / float64(len(ref))
+}
+
+// editDistance: how many parts of a must be replaced, deleted or inserted to get b
+// (Levenshtein distance).
+func editDistance[T comparable](a, b []T) int {
+	prev := make([]int, len(b)+1)
+	cur := make([]int, len(b)+1)
 	for j := range prev {
 		prev[j] = j
 	}
-	for i := 1; i <= len(ref); i++ {
+	for i := 1; i <= len(a); i++ {
 		cur[0] = i
-		for j := 1; j <= len(hyp); j++ {
+		for j := 1; j <= len(b); j++ {
 			cost := 1
-			if ref[i-1] == hyp[j-1] {
+			if a[i-1] == b[j-1] {
 				cost = 0
 			}
 			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
 		}
 		prev, cur = cur, prev
 	}
-	return float64(prev[len(hyp)]) / float64(len(ref))
+	return prev[len(b)]
 }
 
 // TextContains reports whether the words of term appear in text one after

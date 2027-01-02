@@ -14,11 +14,11 @@ import (
 )
 
 // cleanPage prepares a scanned page or a photo for the engine: grey, the paper
-// white and the print dark, the lines of text level, and without the ruled and
-// dotted lines of tables and the bars beside their units. The engine reads those
-// as letters ("|g/l" as "Ig/l") or loses the whole row to them
-// ("Hämoglobin ........ 14,5"). It returns the page and the angle it was turned
-// by (tiltBack). It stops between its steps when ctx ends.
+// white and the print dark, the lines of text level, and without the strokes of a
+// blue or green pen, the ruled and dotted lines of tables and the bars beside their
+// units. The engine reads those as letters ("|g/l" as "Ig/l") or loses the whole
+// row to them ("Hämoglobin ........ 14,5"). It returns the page and the angle it
+// was turned by (tiltBack). It stops between its steps when ctx ends.
 //
 // Memory: about 7 bytes per pixel, 60 MB for a page rendered at 3508 pixels.
 func cleanPage(ctx context.Context, data []byte) (*image.Gray, float64, error) {
@@ -29,6 +29,7 @@ func cleanPage(ctx context.Context, data []byte) (*image.Gray, float64, error) {
 	b := src.Bounds()
 	g := image.NewGray(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(g, g.Bounds(), src, b.Min, draw.Src)
+	erasePen(g, src)
 	src = nil
 	eraseBars(g)
 	contrast(g)

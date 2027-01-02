@@ -125,13 +125,26 @@
       "status": "ready", "reviewedAt": null, "mimeType": "application/pdf",
       "verification": {
         "status": "checked", "source": "mixed", "nameRowRule": true, "total": 2,
+        "crossCheck": { "agreed": ["issuer"], "extra": 0 },
+        "fields": [
+          { "field": "issuer", "status": "confirmed" },
+          { "field": "facts.f1", "status": "confirmed" }
+        ]
+      },
+      "reasons": [{ "reason": "read_differently", "field": "facts.f1" }]
+    },
+    {
+      "name": "rule 3: another issuer is no reason, the original shows this one",
+      "status": "ready", "reviewedAt": null, "mimeType": "application/pdf",
+      "verification": {
+        "status": "checked", "source": "mixed", "nameRowRule": true, "total": 2,
         "crossCheck": { "agreed": ["facts.f1"], "extra": 0 },
         "fields": [
           { "field": "issuer", "status": "confirmed" },
           { "field": "facts.f1", "status": "confirmed" }
         ]
       },
-      "reasons": [{ "reason": "read_differently", "field": "issuer" }]
+      "reasons": []
     },
     {
       "name": "rule 3: a digital PDF checked with the row of the name",

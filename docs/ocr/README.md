@@ -665,6 +665,34 @@ Known limits: a value stays open if its title has a number (`Harn vom 12.01.2026
 than three words, or was not read; two rows of one name below a title without a known word
 count as blood.
 
+## 2027-01-02: strokes of a pen
+
+Reports that were talked through with a doctor have circles around values, lines
+under names and notes beside the table. The OCR reads the strokes as letters
+(`(104` as `1104`) or loses the row. In the two cleaned readings what is blue or green
+and longer than a letter goes now, with the small pieces beside it
+(`internal/ocr/pen.go`). The first reading stays the page as it is.
+
+Measured on invented pages with 22 values each, and the date and the issuer, as scans
+and as photos with warm light and a shadow, and on the four photos in
+`testdata/readcheck`; three readings with `deu` alone (Tesseract 5), and for every
+value the same one with mistakes:
+
+| | Before | Now |
+|---|---|---|
+| 8 pages with a pen (blue, violet, green), black print: right values confirmed | 150 of 192 | **178 of 192** |
+| 4 pages with a pen and print in blue or red | 83 of 96 | **89 of 96** |
+| 12 pages without a pen, 6 of them with print in blue or red | 346 of 360 | 346 of 360 |
+| Wrong values confirmed (of 9272) | 7 | **2** |
+
+No page lost a value. It takes 0.06 s per page.
+
+- **Red stays:** laboratories print values outside the range in red. So notes with a
+  red pen stay too, and those in black, which have no colour to tell them by.
+- **Print in blue stays:** its letters are small, or filled and thick. If more of the
+  blue is small than long, nothing is taken away.
+- **Not measured:** `deu_best`, and a felt pen (strokes over 1 mm stay).
+
 ## Adding a real photo
 
 Print a demo document, photograph it with a phone and save the photo

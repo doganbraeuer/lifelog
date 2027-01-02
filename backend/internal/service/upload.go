@@ -731,17 +731,27 @@ func (u *Uploader) read(ctx context.Context, in input, base core.Entry, checkedA
 	if words == nil {
 		checkAgain() // the first reading found no text
 	}
+	compared := false
+	var second core.Entry
 	if !readBySecond && words != nil {
 		checkCtx, cancelCheck := until(ctx, lim.crossCheck)
 		defer cancelCheck()
-		if c := u.crossCheck(checkCtx, in, entry, secondDone); c != nil {
+		if second, compared = u.crossCheck(checkCtx, in, entry, secondDone); compared {
 			// Check again with the cross-check: values OCR did not find but
 			// both models read the same count as confirmed.
-			entry.Verification.CrossCheck = c
-			entry.Verification = core.Verify(entry, *words, checkedAt)
+			entry.Verification = u.verifyCompared(entry, second, *words, checkedAt)
 		}
 	}
 	checkAgain()
+	if compared && words != nil {
+		// Only now, with all readings: a name both models spell differently is the
+		// one the original shows.
+		if facts, n := core.PrintedNames(entry, second, *words, checkedAt); n > 0 {
+			slog.Info("names as the original prints them", "entry", entry.ID, "names", n)
+			entry.Facts = facts
+			entry.Verification = u.verifyCompared(entry, second, *words, checkedAt)
+		}
+	}
 	// Only IDs and counts, never values or the file name.
 	slog.Info("verification", "entry", entry.ID, "user", in.userID,
 		"status", entry.Verification.Status, "reason", entry.Verification.Reason,
@@ -813,21 +823,30 @@ func (u *Uploader) awaitValues(ctx context.Context, in input, done <-chan second
 	return secondOutcome{x, err}
 }
 
-// crossCheck compares the entry with the second model's reading, if the
+// verifyCompared checks the entry with its comparison to the second reading. Only
+// counts go into the log, never values.
+func (u *Uploader) verifyCompared(e, second core.Entry, words core.OCRResult, now time.Time) core.Verification {
+	c := core.CompareReadings(e, second, u.secondModel)
+	slog.Info("cross-check", "entry", e.ID, "model", c.Model, "agreed", len(c.Agreed), "extra", c.Extra)
+	e.Verification.CrossCheck = &c
+	return core.Verify(e, words, now)
+}
+
+// crossCheck returns the second model's reading to compare the entry with, if the
 // entry needs it: a file whose values were found by OCR (photo, scanned
-// page). A PDF with a text layer is exact enough on its own. nil if there
+// page). A PDF with a text layer is exact enough on its own. ok is false if there
 // is no second model or it failed: the entry then needs a review as
-// before. Only counts and field names go into the log, never values.
-func (u *Uploader) crossCheck(ctx context.Context, in input, e core.Entry, done <-chan secondOutcome) *core.CrossCheck {
+// before. Only field names go into the log, never values.
+func (u *Uploader) crossCheck(ctx context.Context, in input, e core.Entry, done <-chan secondOutcome) (second core.Entry, ok bool) {
 	v := e.Verification
 	if in.second == nil || v.Status != core.VerificationChecked ||
 		(v.Source != core.SourceOCR && v.Source != core.SourceMixed) {
-		return nil
+		return core.Entry{}, false
 	}
 	out := u.awaitValues(ctx, in, done)
 	if out.err != nil {
 		slog.Warn("second model failed, no cross-check", "entry", e.ID, "error", out.err)
-		return nil
+		return core.Entry{}, false
 	}
 	// Read without its full text (ValuesReader): CheckExtraction needs
 	// one, also to see whether the document names a material
@@ -848,11 +867,9 @@ func (u *Uploader) crossCheck(ctx context.Context, in input, e core.Entry, done 
 		} else {
 			slog.Warn("second model: no cross-check", "entry", e.ID, "error", err)
 		}
-		return nil
+		return core.Entry{}, false
 	}
-	c := core.CompareReadings(e, second, u.secondModel)
-	slog.Info("cross-check", "entry", e.ID, "model", c.Model, "agreed", len(c.Agreed), "extra", c.Extra)
-	return &c
+	return second, true
 }
 
 // ocrOutcome is the result of the second reader: its first reading, and where

@@ -527,7 +527,8 @@ text stays `pdf_text`.
 
 **Several readings** (since 2026-12-30): the OCR reads a photo or a scanned page
 more than once: first the page as it is, then twice a cleaned one (paper white,
-lines level, ruled and dotted lines and filled bars removed). Each reading
+lines level, ruled and dotted lines and filled bars removed, since 2027-01-02 also
+what was written on it with a blue or green pen). Each reading
 misreads something else. The scanner's own text layer is one more reading. A
 field counts as found if **one** reading shows it by the rules below, unless the
 readings together contradict it (rule 5). `source`, `confidence` and
@@ -1404,7 +1405,8 @@ set, if at least one of these applies:
    Here a value only counts as safe once a second model has read it too
    (since 2026-12-12, see "Second reading model" below): every field the
    second model did not read the same needs a review (a corrected field
-   excepted, rule 2 covers it), and so does a value only the second model
+   excepted, rule 2 covers it, and since 2027-01-02 an `issuer` that was found in
+   the original), and so does a value only the second model
    read. Without a second reading the user checks every photo and scan. A
    digital PDF (`pdf_text`) counts as safe only if the check required
    every value in the row of its name (`nameRowRule`, since 2026-12-03);
@@ -1442,7 +1444,7 @@ The full entry names the reasons, so that the app can say where to look.
 |---|---|---|---|
 | `not_checked` | 1 | `null` | The values were not compared with the original; `verification.reason` says why. |
 | `not_found` | 2 | the field | The field is `unconfirmed` or `corrected_unconfirmed`. |
-| `read_differently` | 3 | the field | The field is `confirmed`, but the second model did not read the same. |
+| `read_differently` | 3 | the field | The field is `confirmed`, but the second model did not read the same. Never the `issuer` (since 2027-01-02). |
 | `more_values` | 3 | `null` | The second model read a value the first one did not. |
 | `no_second_reading` | 3 | `null` | A photo or a scanned page that no second model has read. |
 | `older_check` | 3 | `null` | A digital PDF checked before the row rule (`nameRowRule`). |
@@ -1497,6 +1499,14 @@ unclear dash, so the field stays `unconfirmed` and the entry needs a review
 no value for a fact have not read the same (since 2026-12-25): it stays
 `unconfirmed`. A fact that only the second model names, without a value, is
 no reason `more_values`.
+
+If the two models spell a name differently, the original decides (since
+2027-01-02). One model often writes the word it knows where the paper has a
+misprint or an unusual abbreviation: `Zellvolumen` for a printed
+`Zellvolamen`. The entry then gets the `name` the second model read, if the
+value was not found with the first spelling and is found with the other one, value,
+unit and mark are the same in both readings, and the names differ in at most a third
+of their letters. Otherwise nothing changes.
 
 The second model reads only for users whose consent version
 (`consentVersion`, [3.15](#315-record-the-consent)) is a valid calendar date
@@ -5450,6 +5460,29 @@ stayed `unconfirmed`, also in a clean PDF. **No longer confirmed:** the value of
 with the `context` of the other, which could happen on a photo if a reading lost the
 value of one row. Correcting the `context` of such a value therefore can change its
 status. Stored verifications change only when an entry is corrected or checked again.
+
+### 2027-01-02: Another issuer is no reason for a review (Dogan)
+
+[When an entry needs a review](#processing-status-and-review), rule 3. No field, code or path is new or
+different. **No longer a reason:** `read_differently` for `issuer`. It only came if the
+original shows the issuer: the second model had named another part of the letterhead,
+such as the practice instead of the doctor. An issuer that the original does not show is
+`not_found` as before. Computed on every read, so it holds for stored entries too.
+
+### 2027-01-02: The name as the original prints it (Dogan)
+
+**Second reading model**, only when a photo or a scan is read. No field,
+code or path is new or different. If the two models spell the name of a value
+differently and only the spelling of the second one is in the original, the entry gets
+this `name`. Before, the value was `unconfirmed`, and the other spelling counted as
+`more_values`. Stored entries do not change.
+
+### 2027-01-02: Strokes of a pen on a scan (Dogan)
+
+[Verification](#verification), several readings. No field, code, path or rule is new
+or different. On a scan or a photo more values are found if somebody circled,
+underlined or annotated them with a blue or green pen. Stored verifications change
+only when an entry is checked again.
 
 ### 2027-01-02: A misread "/ml" is no "/l"
 
