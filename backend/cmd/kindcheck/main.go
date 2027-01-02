@@ -4,8 +4,9 @@
 // reads them with the text recognition of the server, and takes their right answers
 // as those of a perfect model. Per kind it counts what the check finds in the
 // original and what it accepts that is wrong: the value of another row, one digit
-// misread, the last digit lost, the right value with another unit. Its last line says
-// how many details are found if a model writes the date of the document to every one.
+// misread, the last digit lost, the right value with another unit or with
+// the context of another value of the same name. Its last line says how many details are
+// found if a model writes the date of the document to every one.
 // How to write a case: testdata/kinds/README.md.
 //
 //	go run ./cmd/kindcheck

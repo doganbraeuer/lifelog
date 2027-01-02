@@ -76,6 +76,7 @@ Name: Max Mustermann, ausgestellt am 30.11.2026
 | `[result:kein Riss=ohne Riss]` | another right way to write it; the printed one comes first |
 | `[date:12.01.2026]` | the own date of the details in this row or line; `12.01.` has the year of the document |
 | `[name:Ferritin] [value:14 µg/l]` | a value without a field, with the name that is printed before it. A lab report has only these |
+| `[context:Harn=urine]` | a title, and the `id` of the context of the module (`contexts` in `area.json`) that it gives the values without a field below it, until the next such mark. Not in a table |
 
 - A line that begins with `# ` is a title, one between two `|` a row of a table.
   Square brackets are only for marks.
@@ -104,8 +105,9 @@ go run ./cmd/kindcheck -second deu_best                 # as the server, with it
 A wrong value is the value of another row or place, one digit misread, the last
 digit lost or a lone `g` or `l` read as one more. Counted with them: a detail or a
 whole row with the date of another one or with a digit of its date misread, two rows
-exchanged, and a detail moved into the row below. The right value is asked for with
-every other unit the check knows as well; `-show` lists these as `UNIT ACCEPTED`.
+exchanged, a detail moved into the row below, and a value with the context of another
+one of the same name. The right value is asked for with every other unit the check
+knows as well; `-show` lists these as `UNIT ACCEPTED`.
 `-vary` changes the digits, the size of the print and the tilt: use it after every
 change of the check, a single page shows too little.
 

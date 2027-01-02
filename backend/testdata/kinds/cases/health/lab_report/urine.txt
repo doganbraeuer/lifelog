@@ -1,0 +1,19 @@
+date: 2026-11-19
+issuer: Labor Muster GmbH
+looks: clean, scan, photo
+---
+# Labor Muster GmbH
+Laborweg 7, 5000 Beispielstadt
+Befund vom 19.11.2026, Max Mustermann, geb. 01.01.1990
+
+[context:Blutbild=blood]
+| [name:Leukozyten] | [value:6,3|G/l] | G/l | 4,0 - 10,0 |
+| [name:Hämoglobin] | [value:13,9|g/dl] | g/dl | 13,5 - 17,5 |
+| [name:Thrombozyten] | [value:231|G/l] | G/l | 150 - 400 |
+| [name:Glukose] | [value:94|mg/dl] | mg/dl | 70 - 100 |
+
+[context:Harn=urine]
+| [name:Leukozyten] | [value:25|/µl] | /µl | 0 - 10 |
+| [name:Eiweiß] | [value:negativ] | | negativ |
+| [name:Nitrit] | [value:negativ] | | negativ |
+| [name:Glukose] | [value:negativ] | | negativ |

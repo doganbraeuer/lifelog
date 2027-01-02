@@ -59,6 +59,9 @@ type Case struct {
 type Detail struct {
 	Field string // "" for a value without a field, which has Name
 	Name  string // as printed beside the value
+	// Context is what the title above says the value refers to (core.Fact.Context), "" if none
+	// does. Only for a value without a field.
+	Context string
 	Way
 	Other []Way // further right ways to write it
 	Row   int   // details with the same row belong together; 0: none
@@ -90,9 +93,10 @@ var (
 
 // Marks that are no field. If a kind has a field of that name, it is the field.
 const (
-	markDate  = "date"
-	markName  = "name"
-	markValue = "value"
+	markDate    = "date"
+	markName    = "name"
+	markContext = "context"
+	markValue   = "value"
 )
 
 // Files returns the paths of all cases of a folder.
@@ -225,6 +229,7 @@ type parser struct {
 
 	table   []tableRow // the rows of the open one
 	lastRow int        // of all lists so far
+	context string     // that the last title says
 	days    []day      // above the columns of the open table, by cell; nil: none
 }
 
@@ -345,6 +350,14 @@ func (p *parser) marks(number int, text string) (printed string, details []Detai
 			}
 			days = append(days, day{date: date, printed: content, place: span{b.Len(), b.Len() + len(content)}})
 			b.WriteString(content)
+		case !isField && id == markContext:
+			printed, context, _ := strings.Cut(content, "=")
+			if printed == "" || strings.HasPrefix(text, "|") ||
+				!slices.ContainsFunc(core.Contexts(p.c.Module), func(c core.Context) bool { return c.ID == context }) {
+				return "", nil, nil, nil, inLine(number, "[%s:%s]: want a title as in [context:Harn=urine], above the table", id, content)
+			}
+			p.context = context
+			b.WriteString(printed)
 		case !isField && id == markName:
 			if name != "" {
 				return "", nil, nil, nil, inLine(number, "name %q without a value", name)
@@ -354,7 +367,7 @@ func (p *parser) marks(number int, text string) (printed string, details []Detai
 		case !isField && id != markValue:
 			return "", nil, nil, nil, inLine(number, "%q is no field of %s", id, p.kind.ID)
 		default:
-			d := Detail{Name: name}
+			d := Detail{Name: name, Context: p.context}
 			if isField {
 				d = Detail{Field: id}
 			} else if name == "" {

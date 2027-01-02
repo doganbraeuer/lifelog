@@ -127,6 +127,31 @@ func TestParse_Errors(t *testing.T) {
 	}
 }
 
+// A title says what the values below it refer to, until the next title. The contexts are
+// those of the module.
+func TestParse_Context(t *testing.T) {
+	const file, head = "health/lab_report/a.txt", "looks: clean\n---\n"
+	parse := func(text string) (Case, error) {
+		return Parse(fstest.MapFS{file: {Data: []byte(head + text)}}, file, 0, core.KindOf)
+	}
+	c, err := parse("[name:Kalium] [value:4,1]\n[context:Harn=urine]\n| [name:Nitrit] | [value:negativ] |\n[context:Blut=blood]\n[name:Eisen] [value:52]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, d := range c.Details {
+		got = append(got, d.Name+" "+d.Context)
+	}
+	if want := []string{"Kalium ", "Nitrit urine", "Eisen blood"}; !slices.Equal(got, want) || c.lines[1].text != "Harn" {
+		t.Errorf("details %q, want %q, title %q", got, want, c.lines[1].text)
+	}
+	for _, mark := range []string{"[context:Harn]", "[context:Harn=harn]", "[context:=urine]", "| [context:Harn=urine] |"} {
+		if _, err := parse(mark + "\n"); err == nil || !strings.Contains(err.Error(), "line 3: [context:") {
+			t.Errorf("%s: error %v", mark, err)
+		}
+	}
+}
+
 // A field that is called like one of the other marks is the field.
 func TestParse_FieldNamedLikeAMark(t *testing.T) {
 	c, err := Parse(fstest.MapFS{clubFile: {Data: []byte("looks: clean\n---\n[name:Max] am [date:bald]\n")}}, clubFile, 0, func(string, string) (core.Kind, bool) {
