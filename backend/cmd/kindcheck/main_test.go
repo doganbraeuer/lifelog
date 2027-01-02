@@ -232,6 +232,32 @@ func TestMeasure(t *testing.T) {
 	}
 }
 
+// Of two values with one name each is asked for with the context of the other, too, and with
+// the name the upload gives it then.
+func TestMeasure_Contexts(t *testing.T) {
+	d := document{Case: kinddoc.Case{Module: "health", Kind: "lab_report", Details: []kinddoc.Detail{
+		{Name: "Leukozyten", Context: "blood", Way: kinddoc.Way{Value: "negativ"}},
+		{Name: "Leukozyten", Context: "urine", Way: kinddoc.Way{Value: "positiv"}},
+		{Name: "Nitrit", Context: "urine", Way: kinddoc.Way{Value: "negativ"}},
+	}}, look: kinddoc.LookClean}
+	asked := map[string]bool{}
+	r := measure(d, func(e core.Entry) (v core.Verification) {
+		for _, f := range e.Facts {
+			asked[f.Name+" "+f.Value+" "+f.Context] = true
+			v.Fields = append(v.Fields, core.FieldCheck{Field: "facts." + f.ID, Status: core.FieldConfirmed})
+		}
+		return v
+	})
+	for _, want := range []string{"Leukozyten negativ blood", "Leukozyten (Urin) positiv urine", "Leukozyten (Urin) negativ urine", "Leukozyten positiv blood", "Nitrit (Urin) negativ urine"} {
+		if !asked[want] {
+			t.Errorf("%q was not asked for: %v", want, asked)
+		}
+	}
+	if want := `"urine" as the context of Leukozyten negativ`; asked["Nitrit negativ blood"] || !slices.Contains(r.accepted, want) {
+		t.Errorf("accepted %q, want %q and no other context of Nitrit", r.accepted, want)
+	}
+}
+
 // The right answers once more with the date of the document at every detail that has no own
 // one: what is lost by that is listed.
 func TestMeasure_DocumentDate(t *testing.T) {

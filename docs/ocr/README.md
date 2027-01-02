@@ -594,13 +594,12 @@ it, the same details are found. Before the check knew the head of a report, its 
 counted as titles of columns, and 3304 were.
 
 These numbers are from Tesseract 5.5.3. Version 5.3.4, the one of CI and of Ubuntu
-24.04, was measured with `deu_best` before the two heads were in the cases: it finds
-3780 of 3822 (doctor_letter 294 of 294, doctor_visit 168 of 168, examination 189 of 189,
-infusion 970 of 987, lab_report 498 of 504, measurement 619 of 630, prescription 416 of
-420, vaccination 336 of 336, wellbeing 290 of 294), the same with the date of the
-document, and accepts 0 of 45,258 wrong answers and 0 of 46,431 wrong units. `deu` alone
-was measured without the list and the table with a column per day: 3123 of 3192
-(wellbeing 279 of 294, measurement 360 of 378), nothing wrong accepted. With one
+24.04, finds 3779 of 3822 with `deu_best` (doctor_letter 294 of 294, doctor_visit 168 of
+168, examination 189 of 189, infusion 970 of 987, lab_report 497 of 504, measurement 619
+of 630, prescription 416 of 420, vaccination 336 of 336, wellbeing 290 of 294), the same
+with the date of the document, and accepts nothing wrong. `deu` alone was measured without
+the heads, the list and the table with a column per day: 3123 of 3192 (wellbeing 279 of
+294, measurement 360 of 378), nothing wrong accepted. With one
 document per case, `deu` alone and 5.3.4, as CI runs `TestExam`, and without the list
 and that table, it is measurement 46 of 54, wellbeing 37 of 42, infusion 83 of 87,
 prescription 58 of 60, lab_report 69 of 72, doctor_visit 23 of 24, and everything in the
@@ -636,6 +635,35 @@ all ten pages 4.4 s.
 second number behind its unit (`Puls (/min) 68 72`), an intake `1 0 1` without a
 row, lab values of a letter that prints several numbers behind a name, and words the
 paper does not print next to each other.
+
+## 2027-01-02: one name in the blood and in the urine part
+
+A report with both prints `Leukozyten` and `Glukose` twice, with different results. So the
+name alone was ambiguous, and none of these values was confirmed, also in a clean PDF. Now
+the titles above the rows tell which one is meant (rule 4 of the
+[verification](../API.md#verification)). `lab_report/urine.txt` is such a report, and the
+exam also asks for each of these values with the `context` of the other one.
+`go run ./cmd/kindcheck -vary 6 -second deu_best`, and with `deu` alone:
+
+| | Before | Now | with `deu` alone |
+|---|---|---|---|
+| `lab_report/urine.txt`: right values confirmed | 85 of 168 | **156 of 168** | 149 of 168 |
+| the other cases of lab_report | 502 of 504 | 502 of 504 | 498 of 504 |
+| all kinds | 3873 of 3990 | **3944 of 3990** | 3935 of 3990 |
+| wrong answers accepted | 3 of 46,485 | **0 of 46,485** | 0 of 46,485 |
+
+The three were values with the `context` of the other part, on photos on which the first
+reading lost the value of the other row: there the name had one result only. What stays
+open are units and numbers misread on photos and scans.
+
+Value by value against the state before, both languages: the exam, the recorded documents
+and the invented pages give the same result without a `context`. With `blood` at every
+value eight more are confirmed, the four blood values of the recorded report with both
+materials, as a PDF and as a scan; nothing is lost, and nothing wrong is new.
+
+Known limits: a value stays open if its title has a number (`Harn vom 12.01.2026`) or more
+than three words, or was not read; two rows of one name below a title without a known word
+count as blood.
 
 ## Adding a real photo
 

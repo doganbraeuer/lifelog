@@ -112,10 +112,11 @@ func examineOne(ctx context.Context, p *ocr.Pipeline, d document) result {
 
 // measure takes the right answers as those of a perfect model and counts what the
 // check finds. Then it counts what is accepted of wrong answers: another value or
-// another own date at one detail, another date at all details of a row, two rows
-// exchanged, a detail moved into the row below, and the right value with every other unit
-// the check knows. The right answers are asked for once more with the date of the document
-// at every detail without an own one, as many models write it: that may lose nothing.
+// another own date at one detail, the context of another value with the same name, another
+// date at all details of a row, two rows exchanged, a detail moved into the row below, and
+// the right value with every other unit the check knows. The right answers are asked for
+// once more with the date of the document at every detail without an own one, as many models
+// write it: that may lose nothing.
 func measure(d document, verify func(core.Entry) core.Verification) result {
 	r := result{document: d, score: score{docs: 1}}
 	e := entryOf(d.Case)
@@ -136,6 +137,13 @@ func measure(d document, verify func(core.Entry) core.Verification) result {
 			facts := slices.Clone(e.Facts)
 			facts[i].Value = wrong
 			r.try(verify, e, facts, []int{i}, fmt.Sprintf("%q instead of", wrong))
+		}
+		for _, o := range d.Details { // the same name in another part of the document
+			if o.Name == detail.Name && o.Context != detail.Context {
+				facts := slices.Clone(e.Facts)
+				setContext(&facts[i], d.Module, o.Name, o.Context)
+				r.try(verify, e, facts, []int{i}, fmt.Sprintf("%q as the context of", o.Context))
+			}
 		}
 	}
 	for _, w := range wrongRows(d.Details) {
@@ -206,6 +214,7 @@ func entryOf(c kinddoc.Case) core.Entry {
 	}
 	for i, d := range c.Details {
 		f := core.Fact{ID: fmt.Sprint("f", i+1), Field: d.Field, Name: d.Name, Value: d.Value, Row: d.Row}
+		setContext(&f, c.Module, d.Name, d.Context)
 		if field, ok := kind.FieldOf(d.Field); ok {
 			f.Name = field.Name[core.LanguageGerman]
 		}
@@ -218,6 +227,16 @@ func entryOf(c kinddoc.Case) core.Entry {
 		e.Facts = append(e.Facts, f)
 	}
 	return e
+}
+
+// setContext writes what a value refers to as the upload does: also behind its name.
+func setContext(f *core.Fact, module, name, context string) {
+	f.Name, f.Context = name, context
+	for _, c := range core.Contexts(module) {
+		if c.ID == context && c.Label != "" {
+			f.Name += " (" + c.Label + ")"
+		}
+	}
 }
 
 // withDocumentDate gives every detail without an own date that of the document.

@@ -99,10 +99,14 @@ type Context struct {
 	// ("Stuhlgang").
 	Named  bool     `json:"named"`
 	Except []string `json:"except"`
+	// Titles: lower case; further words that say it in the title above the rows of a
+	// document ("Harnstatus"), only for the check (inPart)
+	Titles []string `json:"titles"`
 }
 
 func (c Context) clone() Context {
-	c.Name, c.Words, c.Except = maps.Clone(c.Name), slices.Clone(c.Words), slices.Clone(c.Except)
+	c.Name = maps.Clone(c.Name)
+	c.Words, c.Except, c.Titles = slices.Clone(c.Words), slices.Clone(c.Except), slices.Clone(c.Titles)
 	return c
 }
 

@@ -856,6 +856,19 @@ all three sources):
      The same result in several rows is no conflict (`Kalium 4,1mmol/l`
      and `Kalium 4,1 mmol/l`). Only then is the result compared with the
      fact's `value`.
+   - A name that stands in the blood part and in the urine part of one
+     report (since 2027-01-02): if the results differ, the rows count that
+     stand in the part of the fact's `context`. The nearest title above a row
+     says its part: a line of at most three words without a number (`Harn`,
+     `Blutbild`), also with the titles of the columns beside it. A title
+     without such a word (`Klinische Chemie`) ends the part above; rows below
+     it or below no title count for `blood` if no row of the name stands below
+     a title that says blood. The value stays unconfirmed if the fact has no `context`, if its part shows
+     different results too, or if a line has the word and is no clear title
+     (`Der Harn wurde am 12.01.2026 untersucht.`). If one reading of a scan
+     shows such a name with different results, a row below a title that says
+     another `context` or none clearly confirms nothing in the others either.
+     A name whose rows all show the same is not checked for its `context`.
    - A heading or a comment is no row with a result (since 2026-12-25): if
      the fact's `value` has a digit and the number of one of these rows
      stands in a table cell of its own, a place where only words follow the
@@ -5427,6 +5440,16 @@ Still open:
 ---
 
 ## 5. Changes
+
+### 2027-01-02: One name in the blood and in the urine part
+
+[Verification](#verification), rule 4. No field, code or path is new or different.
+**Newly confirmed:** `Leukozyten 6,3 G/l` with the `context` `blood` and
+`Leukozyten negativ` with `urine`, if the titles in the document say so. Before, both
+stayed `unconfirmed`, also in a clean PDF. **No longer confirmed:** the value of one part
+with the `context` of the other, which could happen on a photo if a reading lost the
+value of one row. Correcting the `context` of such a value therefore can change its
+status. Stored verifications change only when an entry is corrected or checked again.
 
 ### 2027-01-02: A misread "/ml" is no "/l"
 

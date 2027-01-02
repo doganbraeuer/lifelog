@@ -410,6 +410,9 @@ is drawn (`core.BuildSeries`), and `check` how the
   `other`, for what fits no other kind.
 - `contexts`: what a value can refer to, such as blood or urine (`core.Context`).
   The model has to choose one, so the list ends with `none`. `[]`: it is not asked.
+  `words` and `titles` are how a title above the rows of a document says it (`Harn`,
+  `Harnstatus`): the verification needs them where one name stands in two parts of a
+  report. The model is not told either of them.
 - `check_settings`: units, their spellings and other words for the
   [verification](#verification-text-layer-and-ocr) (`core.checkSettings`, which also
   explains why a unit is on a list). Left out: only the units of the entry's own

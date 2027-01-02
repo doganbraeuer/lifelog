@@ -151,7 +151,7 @@ func (d *document) findFactNameRow(f Fact, corrected bool) []match {
 	if all := d.wordWithNumber(f, corrected); all != nil {
 		return all
 	}
-	places, ambiguous := d.namePlaces(f.Name, hasDigit(value), units)
+	places, ambiguous := d.namePlaces(f, hasDigit(value), units)
 	if ambiguous {
 		return nil
 	}
@@ -330,13 +330,21 @@ type rowResult struct {
 // A place in two rows that were read as one (joinedRows) does not count.
 //
 // Only if no row has the name does one count whose signs look the same.
-func (d *document) namePlaces(name string, number bool, units []string) (places []namePlace, ambiguous bool) {
-	words := nameWords(name)
+//
+// If the results differ, those count that stand in the part of the document the fact
+// refers to (inPart).
+func (d *document) namePlaces(f Fact, number bool, units []string) (places []namePlace, ambiguous bool) {
+	words := nameWords(f.Name)
 	if len(words) == 0 {
 		return nil, false
 	}
 	if places, ambiguous = d.placesOf(words, number, units, false); len(places) == 0 {
-		return d.placesOf(words, number, units, true)
+		places, ambiguous = d.placesOf(words, number, units, true)
+	}
+	if ambiguous {
+		if own := d.inPart(places, f.Context); len(own) > 0 {
+			return own, resultsDiffer(own)
+		}
 	}
 	return places, ambiguous
 }
@@ -410,12 +418,14 @@ func (d *document) placesOf(words []string, number bool, units []string, look bo
 	default:
 		return all, false
 	}
-	for _, p := range places[1:] {
-		if p.result.kind != places[0].result.kind || p.result.key != places[0].result.key {
-			return places, true
-		}
-	}
-	return places, false
+	return places, resultsDiffer(places)
+}
+
+// resultsDiffer: do the places show different results, in kind or as printed?
+func resultsDiffer(places []namePlace) bool {
+	return slices.ContainsFunc(places, func(p namePlace) bool {
+		return p.result.kind != places[0].result.kind || p.result.key != places[0].result.key
+	})
 }
 
 // behindDash: does the word at token i go on with a name that a dash connects, as
@@ -1317,7 +1327,7 @@ func FactMissReasons(e Entry, r OCRResult) map[string]int {
 func (d *document) missReason(f Fact) string {
 	value := normalizeKey(f.Value)
 	units := d.factUnits(f)
-	places, ambiguous := d.namePlaces(f.Name, hasDigit(value), units)
+	places, ambiguous := d.namePlaces(f, hasDigit(value), units)
 	if ambiguous {
 		return MissAmbiguousName
 	}

@@ -22,6 +22,7 @@ type checkRules struct {
 	usual             map[string][]*usualUnit // by name (normalizeName)
 	values            map[string]int          // the same names: which value of the table, from 1 on
 	additions         []nameAddition
+	contexts          []Context // of the module, for the titles of its parts (inPart)
 }
 
 // moduleRules: the rules of every module with settings.
@@ -33,6 +34,7 @@ func (c catalogData) checkRules() map[string]*checkRules {
 		if a.Check != nil {
 			all[module] = newCheckRules(*a.Check)
 			all[module].addUsual(a.usual, *a.Check)
+			all[module].contexts = a.Contexts
 		}
 	}
 	return all
