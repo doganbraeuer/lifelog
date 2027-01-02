@@ -781,7 +781,9 @@ all three sources):
 
    Since 2027-01-01 the name of the value helps where the module lists its
    usual units: a word the OCR read behind the value counts as the one usual
-   unit that has such signs (`un` behind a GPT is `U/l`). If `G/l` is usual
+   unit that has such signs (`un` behind a GPT is `U/l`). Since 2027-01-02 what
+   can be a misread `/ml` is no `/l`: an `n` or `r` behind a slash that can be read
+   (`U/nl`, `U/n`), or with more strokes beside it (`Urnl`, `mg/rnl`). If `G/l` is usual
    for the name and `g/l` is not, a printed `G/l` no longer confirms `g/l`,
    and the other way round, also in a text layer. Another real unit that is a
    common misreading of the usual one (`ng/l` where `µg/l` is usual) and a
@@ -797,6 +799,8 @@ all three sources):
    anything that looks like strokes where the unit has strokes (`l`, `I`,
    `1`, `/`, `|`, `i`, a closing bracket; two or more of them also melt into
    a letter like `A` or `N`). So `kmA` and `km1h` count for `km/l` and `km/h`.
+   An `M` or `N` behind a slash that can be read is an `m`, no strokes (since
+   2027-01-02): `mg/Ml` does not count for `mg/l`.
    The units are those of the module and of the entry; if two of them have
    the same shape, neither counts by it. The first letter keeps its case:
    `G/l` is not `g/l`. On a scan `/nl` and `/pl` count only for a value with
@@ -5423,6 +5427,14 @@ Still open:
 ---
 
 ## 5. Changes
+
+### 2027-01-02: A misread "/ml" is no "/l"
+
+[Verification](#verification), rule 4. No field, code or path is new or different.
+**No longer confirmed:** a value per liter on a scan if its unit can be a misread unit
+per milliliter: `U/rnl`, `U/nl` or `Urnl` for `U/l`, `mg/rnl` for `mg/l`. Between them
+lies a factor of 1000. `un`, `UA` and `U/I` still count as `U/l`. Stored
+verifications change only when an entry is corrected or checked again.
 
 ### 2027-01-02: Values with a field are checked without their name
 
