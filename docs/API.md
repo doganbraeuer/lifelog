@@ -527,7 +527,8 @@ text stays `pdf_text`.
 
 **Several readings** (since 2026-12-30): the OCR reads a photo or a scanned page
 more than once: first the page as it is, then twice a cleaned one (paper white,
-lines level, ruled and dotted lines and filled bars removed). Each reading
+lines level, ruled and dotted lines and filled bars removed, since 2027-01-02 also
+what was written on it with a blue or green pen). Each reading
 misreads something else. The scanner's own text layer is one more reading. A
 field counts as found if **one** reading shows it by the rules below, unless the
 readings together contradict it (rule 5). `source`, `confidence` and
@@ -5450,6 +5451,13 @@ stayed `unconfirmed`, also in a clean PDF. **No longer confirmed:** the value of
 with the `context` of the other, which could happen on a photo if a reading lost the
 value of one row. Correcting the `context` of such a value therefore can change its
 status. Stored verifications change only when an entry is corrected or checked again.
+
+### 2027-01-02: Strokes of a pen on a scan (Dogan)
+
+[Verification](#verification), several readings. No field, code, path or rule is new
+or different. On a scan or a photo more values are found if somebody circled,
+underlined or annotated them with a blue or green pen. Stored verifications change
+only when an entry is checked again.
 
 ### 2027-01-02: A misread "/ml" is no "/l"
 
