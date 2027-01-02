@@ -222,13 +222,18 @@ func (c *valueCheck) searchPlaces(r *valueReading, f Fact) []place {
 }
 
 // partOfNumber: does more of a number stand before or behind m: 000 of "10 000", 5 of
-// "< 5" and "5 - 10"?
+// "< 5", "5 - 10" and "5 mg - 10 mg"? Behind a unit a "/" is none: "36ml / 3ml/min".
 func (d *document) partOfNumber(m match, units []string) bool {
 	joins := func(t int) bool { return d.tokens[t].key == "-" || d.tokens[t].key == "/" }
-	if !hasLetter(d.tokens[m.last].key) && d.wholeNumber(m.last, units) != m.last {
+	withUnit := hasLetter(d.tokens[m.last].key)
+	if !withUnit && d.wholeNumber(m.last, units) != m.last {
 		return true
 	}
-	if n := m.last + 1; n+1 < len(d.tokens) && joins(n) && numberStart(d.tokens[n+1].key) && d.sameCell(m.last, n+1) {
+	if n := m.last + 1; n+1 < len(d.tokens) && joins(n) && numberStart(d.tokens[n+1].key) && d.sameCell(m.last, n+1) &&
+		!(withUnit && d.tokens[n].key == "/") {
+		return true
+	}
+	if d.rangeWithUnits(m, units) {
 		return true
 	}
 	p := m.first - 1
@@ -238,6 +243,23 @@ func (d *document) partOfNumber(m match, units []string) bool {
 	return isComparison(d.tokens[p].key) ||
 		p > 0 && joins(p) && numberStart(d.tokens[p-1].key) && d.sameCell(p-1, p) ||
 		numberStart(d.tokens[p].key) && d.wholeNumber(p, units) >= m.first
+}
+
+// rangeWithUnits: is the number m one end of "5 mg - 10 mg"?
+func (d *document) rangeWithUnits(m match, units []string) bool {
+	if u, ok := d.unitAfter(m, units, len(d.tokens)); ok {
+		if n := u.last + 2; n < len(d.tokens) && d.tokens[n-1].key == "-" && numberStart(d.tokens[n].key) && d.sameCell(m.last, n) {
+			if _, ok := d.unitAfter(match{n, n}, units, len(d.tokens)); ok {
+				return true
+			}
+		}
+	}
+	for t := m.first - 2; t > 0 && d.tokens[m.first-1].key == "-" && d.sameCell(t-1, m.first); t-- {
+		if u, ok := d.unitAt(t, units); ok && u.last == m.first-2 {
+			return numberStart(d.tokens[t-1].key)
+		}
+	}
+	return false
 }
 
 // cellLines: a text may take so many lines of its cell.

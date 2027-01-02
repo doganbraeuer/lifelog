@@ -221,3 +221,22 @@ func TestFactMissReasons_ValuesWithAField(t *testing.T) {
 		}
 	}
 }
+
+// Behind a unit a "/" is no fraction, and a dash between two numbers with the same unit is
+// a range.
+func TestVerify_SignBehindTheUnit(t *testing.T) {
+	amount := func(value, unit string) []Fact { return list(fieldFact("amount", value, unit, 0, "")) }
+	for _, c := range []valueCase{
+		{"a rate behind the amount", "infusion", amount("36", "ml"), true, []string{"Oxymust: 36ml / 3ml/min"}},
+		{"a rate behind the amount, with a space", "infusion", amount("36", "ml"), true, []string{"Oxymust: 36 ml / 3 ml/min"}},
+		{"a fraction", "infusion", amount("36", "ml"), false, []string{"Oxymust: 36 / 72 ml"}},
+		{"the start of a range with units", "infusion", amount("5", "mg"), false, []string{"Oxymust: 5 mg - 10 mg"}},
+		{"the end of a range with units", "infusion", amount("10", "mg"), false, []string{"Oxymust: 5 mg - 10 mg"}},
+		{"the start of a range, the units with the numbers", "infusion", amount("5", "mg"), false, []string{"Oxymust: 5mg - 10mg"}},
+		{"the end of a range, the units with the numbers", "infusion", amount("10", "mg"), false, []string{"Oxymust: 5mg - 10mg"}},
+		{"a dash before something else", "infusion", amount("500", "mg"), true, []string{"Ferromust 500 mg - 2 x täglich"}},
+		{"a dash before another unit", "infusion", amount("500", "mg"), true, []string{"Ferromust 500 mg - 250 ml"}},
+	} {
+		c.check(t, valueEntry(c.kind, c.facts...))
+	}
+}
