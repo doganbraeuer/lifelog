@@ -85,6 +85,9 @@ Name: Max Mustermann, ausgestellt am 30.11.2026
 - **What belongs together:** the details in one row of a list. A table is a list if
   one of its rows has two marks or more. A table with one mark per row is a form;
   its details have no row, and neither do several details in a line of text.
+- **A column per day:** a table whose first row has several `[date:…]` and no detail. Each
+  is the own date of the details below it, and they belong together
+  (`measurement/days.txt`).
 - Mark everything that has to be read, also what is hard.
 - A mistake names the file and the line: `cases/health/infusion/card.txt, line 9:
   "amuont" is no field of infusion`.

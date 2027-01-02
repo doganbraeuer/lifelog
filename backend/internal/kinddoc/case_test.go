@@ -57,6 +57,10 @@ func TestParse_Details(t *testing.T) {
 				{Field: "distance", Way: way("5", "km"), Row: 1, Date: "2026-11-16", PrintedDate: "16.11."},
 				{Field: "route", Way: way("See", ""), Row: 2, Date: "2025-12-01", PrintedDate: "01.12.2025"},
 				{Field: "distance", Way: way("7", "km"), Row: 2, Date: "2025-12-01", PrintedDate: "01.12.2025"}}},
+		{"a column per day", "| Tag | [date:16.11.] | [date:17.11.] |\n| Strecke | [route:Park] | [route:See] |\n| Zone 2 (min) | [zone2:52|min] | – |\n\n| [route:A] | [distance:1 km] |\n| [route:B] | [distance:2 km] |", "| B | 2 km |", []Detail{
+			{Field: "route", Way: way("Park", ""), Row: 1, Date: "2026-11-16", PrintedDate: "16.11."}, {Field: "route", Way: way("See", ""), Row: 2, Date: "2026-11-17", PrintedDate: "17.11."},
+			{Field: "zone2", Way: way("52", "min"), Row: 1, Date: "2026-11-16", PrintedDate: "16.11."},
+			{Field: "route", Way: way("A", ""), Row: 3}, {Field: "distance", Way: way("1", "km"), Row: 3}, {Field: "route", Way: way("B", ""), Row: 4}, {Field: "distance", Way: way("2", "km"), Row: 4}}},
 		{"list without a heading", "| [route:Park] | [distance:5 km] |\n| [route:See] | [distance:7 km] |", "| See | 7 km |", []Detail{
 			{Field: "route", Way: way("Park", ""), Row: 1}, {Field: "distance", Way: way("5", "km"), Row: 1},
 			{Field: "route", Way: way("See", ""), Row: 2}, {Field: "distance", Way: way("7", "km"), Row: 2}}},
@@ -96,6 +100,9 @@ func TestParse_Errors(t *testing.T) {
 		{"day without a year", "looks: clean\n---\n[date:16.11.] [distance:5 km]\n", `, line 3: date "16.11." has no year, and the head has no date`},
 		{"date of nothing", good + "Datum: [date:16.11.2026]\n", `, line 4: the date "16.11.2026" belongs to no detail of this line`},
 		{"two dates", good + "[date:16.11.] [date:17.11.] [distance:5 km]\n", ", line 4: two dates"},
+		{"two dates below the first row", good + "| a | b |\n| [date:16.11.] | [date:17.11.] |\n", ", line 5: two dates"},
+		{"detail in a column without a day", good + "| Tag | [date:16.11.] | [date:17.11.] |\n| [route:Park] | – | – |\n", ", line 5: a detail needs one date, above its column or in its row"},
+		{"day above and in the row", good + "| Tag | [date:16.11.] | [date:17.11.] |\n| [date:18.11.] | [route:Park] | – |\n", ", line 5: a detail needs one date, above its column or in its row"},
 		{"no colon", good + "[distance 5 km]\n", ", line 4: a bracket that is no mark like [field:value]"},
 		{"not closed", good + "[distance:5 km\n", ", line 4: a bracket that is no mark like [field:value]"},
 		{"nothing marked", good + "[distance:|km]\n", ", line 4: [distance:|km]: value or unit missing, or a space too much"},

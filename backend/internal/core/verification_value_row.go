@@ -202,6 +202,15 @@ func (c *valueCheck) rowsBeside(r *valueReading, f Fact, p place) map[int]beside
 			}
 		}
 	}
+	if day := c.dayAbove(r, f, p.value); day.by != nil {
+		for id, row := range c.byRow {
+			if slices.ContainsFunc(row.days, func(date string) bool { return day.is(c, date) }) {
+				b := seen[id]
+				b.day = true
+				seen[id] = b
+			}
+		}
+	}
 	return seen
 }
 

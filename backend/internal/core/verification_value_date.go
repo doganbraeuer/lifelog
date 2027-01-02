@@ -134,21 +134,20 @@ func repeatsDocument(e Entry, f Fact) bool {
 }
 
 // findByName is findInReadings for a fact that can have its own date: that has to stand
-// somewhere in the document.
-func (d *document) findByName(e Entry, f Fact) (by *document, all []match, reason string) {
+// somewhere in the document, and above the value if that stands in a column per day.
+func (d *document) findByName(e Entry, f Fact, days func() *valueCheck) (by *document, all []match, reason string) {
 	by, all, reason = d.findInReadings(f, corrected(e, "facts."+f.ID))
-	if len(all) > 0 && !d.showsDay(e, f) {
+	if len(all) > 0 && !keepsDay(e, f) && !days().showsDay(f, by, all) {
 		return d, nil, MissOwnDate
 	}
 	return by, all, reason
 }
 
-func (d *document) showsDay(e Entry, f Fact) bool {
-	if keepsDay(e, f) || repeatsDocument(e, f) {
-		return true
+func (c *valueCheck) showsDay(f Fact, by *document, all []match) bool {
+	if own, titled := c.ownColumn(f, by, all); titled {
+		return own
 	}
-	c := readingsOf(e, d)
-	return slices.ContainsFunc(c.readings, func(r *valueReading) bool {
+	return repeatsDocument(c.entry, f) || slices.ContainsFunc(c.readings, func(r *valueReading) bool {
 		return len(c.daysOf(r, *f.Date)) > 0
 	})
 }
@@ -174,7 +173,8 @@ func (c *valueCheck) ownDayHolds(f Fact) bool {
 }
 
 // dayOf: does the value at place p stand with its own date, or with another one? The
-// dates of its line count, and without any the nearest line above that has one: a title.
+// dates of its line count, then the one above its column (dayAbove), and without any the
+// nearest line above that has one: a title.
 // Not if the table prints the dates in its lines: then the one above is that of another
 // row, and the own one was not read. Against the date of the document speaks above the
 // value only a line that is nothing but a date.
@@ -212,6 +212,10 @@ func (c *valueCheck) dayOf(r *valueReading, f Fact, p place) (own, other bool) {
 		}) {
 			return true, false
 		}
+	}
+	if day := c.dayAbove(r, f, p.value); day.titled {
+		own = day.is(c, *f.Date)
+		return own, !own
 	}
 	if lost || c.inRows(f) && c.datesInLines(r) {
 		return false, false

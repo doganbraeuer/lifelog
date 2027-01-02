@@ -21,6 +21,9 @@
 // first row of a list is its heading, if it has no mark. Everywhere else details
 // have no row: several of them in one line of text or in several lines do not say
 // what belongs together, and neither does a form, a table with one mark per row.
+//
+// A table whose first row has several [date:…] and no detail has a column per day: that is
+// the own date of the details below it, and they belong together.
 package kinddoc
 
 import (
@@ -222,6 +225,14 @@ type parser struct {
 
 	table   []tableRow // the rows of the open one
 	lastRow int        // of all lists so far
+	days    []day      // above the columns of the open table, by cell; nil: none
+}
+
+// day is an own date; place: where it is printed in its line.
+type day struct {
+	date, printed string
+	place         span
+	row           int // above a column: that of the details below it
 }
 
 // tableRow: where a row stands in Case.lines, its marks, its details.
@@ -234,20 +245,39 @@ func (p *parser) line(number int, text string) error {
 	} else if len(text) < 2 || !strings.HasSuffix(text, "|") {
 		return inLine(number, "a row of a table ends with |")
 	}
-	printed, details, spans, err := p.marks(number, text)
+	printed, details, spans, days, err := p.marks(number, text)
 	if err != nil {
 		return err
+	}
+	if len(days) > 1 && (!table || len(p.table) > 0 || len(details) > 0) {
+		return inLine(number, "two dates")
 	}
 	l := line{number: number, text: printed}
 	if table {
 		at := 1
-		for _, cell := range strings.Split(printed[1:len(printed)-1], "|") {
+		for i, cell := range strings.Split(printed[1:len(printed)-1], "|") {
 			end := at + len(cell)
+			if len(days) > 1 {
+				above := day{}
+				for _, d := range days {
+					if d.place.from >= at && d.place.to <= end {
+						p.lastRow++
+						above, above.row = d, p.lastRow
+					}
+				}
+				p.days = append(p.days, above)
+			}
 			at += len(cell) - len(strings.TrimLeft(cell, " "))
 			value := span{}
-			for _, s := range spans {
+			for k, s := range spans {
 				if s.from >= at && s.to <= end {
 					value = span{s.from - at, s.to - at}
+					if i < len(p.days) {
+						if p.days[i].date == "" || len(days) > 0 {
+							return inLine(number, "a detail needs one date, above its column or in its row")
+						}
+						details[k].Date, details[k].PrintedDate, details[k].Row = p.days[i].date, p.days[i].printed, p.days[i].row
+					}
 				}
 			}
 			l.cells, l.values = append(l.cells, strings.TrimSpace(cell)), append(l.values, value)
@@ -267,6 +297,11 @@ func (p *parser) line(number int, text string) error {
 
 // endTable: a list gets its heading and the numbers of its rows, a form neither.
 func (p *parser) endTable() {
+	if p.days != nil {
+		p.c.lines[p.table[0].line].heading = true
+		p.table, p.days = nil, nil
+		return
+	}
 	isList, rows := false, 0
 	for _, r := range p.table {
 		isList = isList || r.marks > 1
@@ -291,10 +326,10 @@ func (p *parser) endTable() {
 	p.table = nil
 }
 
-// marks returns a line as it is printed, and the details marked in it with their
-// places.
-func (p *parser) marks(number int, text string) (printed string, details []Detail, places []span, err error) {
-	var name, date, printedDate string
+// marks returns a line as it is printed, and the details and the dates marked in it with
+// their places.
+func (p *parser) marks(number int, text string) (printed string, details []Detail, places []span, days []day, err error) {
+	var name string
 	var b strings.Builder
 	end := 0
 	for _, m := range mark.FindAllStringSubmatchIndex(text, -1) {
@@ -304,34 +339,32 @@ func (p *parser) marks(number int, text string) (printed string, details []Detai
 		field, isField := p.kind.FieldOf(id)
 		switch {
 		case !isField && id == markDate:
-			if date != "" {
-				return "", nil, nil, inLine(number, "two dates")
+			date, err := isoDate(content, p.c.Date)
+			if err != nil {
+				return "", nil, nil, nil, inLine(number, "%w", err)
 			}
-			if date, err = isoDate(content, p.c.Date); err != nil {
-				return "", nil, nil, inLine(number, "%w", err)
-			}
-			printedDate = content
+			days = append(days, day{date: date, printed: content, place: span{b.Len(), b.Len() + len(content)}})
 			b.WriteString(content)
 		case !isField && id == markName:
 			if name != "" {
-				return "", nil, nil, inLine(number, "name %q without a value", name)
+				return "", nil, nil, nil, inLine(number, "name %q without a value", name)
 			}
 			name = content
 			b.WriteString(content)
 		case !isField && id != markValue:
-			return "", nil, nil, inLine(number, "%q is no field of %s", id, p.kind.ID)
+			return "", nil, nil, nil, inLine(number, "%q is no field of %s", id, p.kind.ID)
 		default:
 			d := Detail{Name: name}
 			if isField {
 				d = Detail{Field: id}
 			} else if name == "" {
-				return "", nil, nil, inLine(number, "a value needs its [name:…] before it")
+				return "", nil, nil, nil, inLine(number, "a value needs its [name:…] before it")
 			} else {
 				name = ""
 			}
 			shown, err := d.read(content, field, p.digits)
 			if err != nil {
-				return "", nil, nil, inLine(number, "[%s:%s]: %w", id, content, err)
+				return "", nil, nil, nil, inLine(number, "[%s:%s]: %w", id, content, err)
 			}
 			details = append(details, d)
 			places = append(places, span{b.Len(), b.Len() + len(shown)})
@@ -342,16 +375,18 @@ func (p *parser) marks(number int, text string) (printed string, details []Detai
 	printed = b.String()
 	switch {
 	case strings.ContainsAny(printed, "[]"):
-		return "", nil, nil, inLine(number, "a bracket that is no mark like [field:value]")
+		return "", nil, nil, nil, inLine(number, "a bracket that is no mark like [field:value]")
 	case name != "":
-		return "", nil, nil, inLine(number, "name %q without a value", name)
-	case date != "" && len(details) == 0:
-		return "", nil, nil, inLine(number, "the date %q belongs to no detail of this line", printedDate)
+		return "", nil, nil, nil, inLine(number, "name %q without a value", name)
+	case len(days) == 1 && len(details) == 0:
+		return "", nil, nil, nil, inLine(number, "the date %q belongs to no detail of this line", days[0].printed)
 	}
-	for i := range details {
-		details[i].Date, details[i].PrintedDate = date, printedDate
+	if len(days) == 1 {
+		for i := range details {
+			details[i].Date, details[i].PrintedDate = days[0].date, days[0].printed
+		}
 	}
-	return printed, details, places, nil
+	return printed, details, places, days, nil
 }
 
 // read reads the content of a mark into d and returns what is printed. digits

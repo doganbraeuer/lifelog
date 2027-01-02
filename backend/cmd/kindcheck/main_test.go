@@ -61,7 +61,7 @@ var reached = map[string]float64{
 	"health/examination":   90,
 	"health/infusion":      90,
 	"health/lab_report":    84,
-	"health/measurement":   81,
+	"health/measurement":   83,
 	"health/prescription":  90,
 	"health/vaccination":   90,
 	"health/wellbeing":     83,

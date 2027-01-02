@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -1294,6 +1295,7 @@ func FactMissReasons(e Entry, r OCRResult) map[string]int {
 		return out
 	}
 	values := newValueCheck(e, d)
+	days := sync.OnceValue(func() *valueCheck { return readingsOf(e, d) })
 	for _, f := range e.Facts {
 		if normalizeKey(f.Value) == "" {
 			continue
@@ -1302,7 +1304,7 @@ func FactMissReasons(e Entry, r OCRResult) map[string]int {
 		if values.checks(f) {
 			_, _, reason = values.find(f)
 		} else {
-			_, _, reason = d.findByName(e, f)
+			_, _, reason = d.findByName(e, f, days)
 		}
 		if reason != "" {
 			out[reason]++

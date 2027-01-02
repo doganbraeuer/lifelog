@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 )
@@ -291,6 +292,7 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 	if d.nameRow {
 		values = newValueCheck(e, d)
 	}
+	days := sync.OnceValue(func() *valueCheck { return readingsOf(e, d) })
 	for _, f := range e.Facts {
 		var all []match
 		by, signOpen := d, false
@@ -301,7 +303,7 @@ func (d *document) verify(e Entry, source, engine string, now time.Time) Verific
 			continue
 		case d.nameRow:
 			var reason string
-			by, all, reason = d.findByName(e, f)
+			by, all, reason = d.findByName(e, f, days)
 			signOpen = reason == MissSign
 		default:
 			all = d.findFact(f)

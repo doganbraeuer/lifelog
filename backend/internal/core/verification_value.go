@@ -46,6 +46,7 @@ type valueReading struct {
 	cellsOf map[int][]match               // by line
 	slopes  []float64                     // by line (slopeAt)
 	datesOf map[int][]int                 // by line (dates)
+	above   map[askedAt]columnDay         // dayAbove, by field
 }
 
 // place is where a value stands.
@@ -240,7 +241,7 @@ func (c *valueCheck) searchPlaces(r *valueReading, f Fact) []place {
 		case behind:
 			p.runs = slices.Clone(runs)
 			p.runs[last].last = unit.last
-		case len(units) > 0 && !c.unitInHeading(r, runs[0], units):
+		case len(units) > 0 && !c.unitInHeading(r, f, runs[0], units):
 			continue
 		}
 		places = append(places, p)
@@ -382,7 +383,8 @@ func (c *valueCheck) unitBehind(r *valueReading, m match) bool {
 // unitInHeading: does the unit stand before the number in its line ("Puls (/min): 68")
 // or above it in its column? The nearest unit there decides. One behind a number
 // belongs to that number, and a number with anything behind it has no unit in the heading.
-func (c *valueCheck) unitInHeading(r *valueReading, m match, units []string) bool {
+// In a table with a column per day other numbers stand between the unit and the number.
+func (c *valueCheck) unitInHeading(r *valueReading, f Fact, m match, units []string) bool {
 	if n := m.last + 1; n < len(r.tokens) && r.sameCell(m.last, n) && !isFlag(r.tokens[n].key) {
 		return false
 	}
@@ -395,7 +397,8 @@ func (c *valueCheck) unitInHeading(r *valueReading, m match, units []string) boo
 		_, own = r.unitAt(t, units)
 		return own || c.unitAnywhere(r, t), own
 	}
-	for t := m.first - 1; t >= r.lines[line][0] && !numberStart(r.tokens[t].key); t-- {
+	inColumn := c.dayAbove(r, f, m).by != nil
+	for t := m.first - 1; t >= r.lines[line][0] && (inColumn || !numberStart(r.tokens[t].key)); t-- {
 		if any, own := free(t); any {
 			return own
 		}
