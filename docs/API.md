@@ -1,6 +1,6 @@
 # Lifelog REST API (prototype)
 
-Status: 2027-01-01 · Version `v1`
+Status: 2027-01-02 · Version `v1`
 (Changes: see [section 5](#5-changes))
 
 This document defines the interface between the Flutter app (`app/`) and the
@@ -14,7 +14,7 @@ suggestions on entries
 ([section 2](#routine-suggestions-proposal-stage-2), 3.28, 3.29). The
 proposal of 2026-12-26 are the kinds of entries and their fields
 ([section 2](#kinds-rows-and-own-dates-proposal-2026-12-26) and its
-[check](#values-with-a-field-proposal-2026-12-26), 3.30); what of it
+[check](#values-with-a-field), 3.30); what of it
 is built says the note in section 2.
 
 The larger parts that came after the first version:
@@ -953,28 +953,128 @@ is `corrected_unconfirmed` without `source`, `confidence` and `locations`,
 and every other field keeps its result. Setting it back to the recognized
 value restores the result from before the correction.
 
-#### Values with a field (proposal, 2026-12-26)
+#### Values with a field
 
-Not implemented. Rule 4 looks for a value in the row of its name. For many
+Proposed on 2026-12-26, built since 2027-01-02. Rule 4 looks for a value in
+the row of its name. For many
 [fields](#kinds-rows-and-own-dates-proposal-2026-12-26) the document prints
 no name („Grund“, „Menge“), so right values would stay unconfirmed. In a
 file of a kind other than `lab_report`, a value with a `field` is therefore
 checked like this:
 
-1. It counts as found if its `value` and its `unit` stand in the document.
-2. If the entry has several rows, a value with a `row` has to stand in a
-   line that also shows its own `date` or another detail of its `row`, and
-   more of its own row than of any other one. So the 400 mg of one medicine
-   do not confirm 400 mg for another medicine of the same plan. The reason:
-   without the rows, 141 of 280 values put into a wrong row on purpose
-   counted as found, with them none (a prototype with the eleven invented
-   papers of `backend/testdata/readcheck-kinds`).
-3. A number of up to three characters without a unit counts only by point 2,
-   because `30` stands somewhere on many pages. In an entry without several
-   rows it stays unconfirmed.
+1. It counts as found if its `value` and its `unit` stand in the document: the
+   unit right behind the value, before it in its line (`Puls (/min): 68`) or in
+   the heading of its column. Whole words and numbers count: `Mangel` is not in
+   `Eisenmangel` or `Vitamin-D-Mangel`, and 5 not in `< 5`, `5 - 10` or
+   `5 mg - 10 mg`. Nor is `Mg` in `600 mg`: a text that only is the unit of a
+   number is no value. A word also ends at any other sign: `Ferromust` is in
+   `A)Ferromust+Magnemust` and, behind a count, in `2xFerromust`. On a photo or
+   scan a capital I and a small l between letters count as the same (`UBlc` for
+   `UBIc`), because many prints show them alike. A text may go on in the next
+   line of its cell. A number without a `unit` is not found where the document
+   prints one behind it.
+2. If the entry has several rows, a value with a `row` has to stand in a line
+   of its row:
+   - The line shows the own `date` or another detail of the `row`, and nothing
+     speaks more for another row. A day that only this row has decides. If
+     several rows have the day, the line may show nothing that only another of
+     them has, and no other line of the day a detail of this row that is missing
+     here. So the 400 mg of one medicine do not confirm 400 mg for another
+     medicine of the same plan.
+   - Where several rows have the same value and the lines do not tell them
+     apart, each of them needs a line of its own.
+   - In a list with a day per line, a line without a day belongs to the line
+     above if the print says so: nothing stands below the day, the first word
+     would not have fitted into the line above, and it is closer to that line
+     than two rows are to each other. Otherwise it can be a row whose day is
+     misread, and its values stay unconfirmed.
+   - A row with a single detail and no date, or only the one of the document
+     (point 5), such as a medicine in a plain list, only has to stand in the
+     document.
 
-What this does not notice: a right word in the wrong field of an entry with
-one row.
+   The reason: without the rows, 141 of 280 values put into a wrong row on
+   purpose counted as found, with them none (a prototype with the eleven
+   invented papers of `backend/testdata/readcheck-kinds`).
+3. A number of up to three characters without a unit counts only beside another
+   detail or the date of its row, because `30` stands somewhere on many pages. In
+   an entry without several rows, or alone in its row, it stays unconfirmed.
+4. A value with a `date` of its own counts only together with this date: it
+   stands in the line of the value, or else in the nearest line above that
+   shows a date, like a title. Another date there speaks against it, and in a
+   table whose lines show their dates only the line itself counts. So a misread
+   day stays `unconfirmed`, also in a digital PDF, which only one model reads. A
+   date may be printed without its year (`09.03.`, `9. März`). Then the year is
+   the one that the nearest line above shows by itself („Infusionspass 2026“;
+   the year of a full date, such as a date of birth, is none), or else the one
+   of `documentDate`. If that line shows two years, the date counts as not
+   found.
+   A day counts only for the words that stand as high as it, along the slope of
+   the lines: a reading of a photo can put two printed rows into one line.
+   Where days stand side by side as titles above the values (`Datum | 4.4.2022 |
+   5.4.2022`), the day of a value is the one above its own cell, and only that
+   one. If it cannot be told which day is above, the value stays unconfirmed. In
+   such a table a number takes its unit from the title of its line, also across
+   the numbers of the other days. `Abnahme: 12.01.2026 Befund: 14.01.2026` and
+   `12.01.2026 bis 14.01.2026` are no such titles: above a value both days count.
+   Neither are the dates in the head of a report (`Geburtsdatum | Abnahme |
+   Befund` above `01.01.1990 | 12.01.2026 | 14.01.2026`): there each of them
+   counts. What stands below, up to the next line with a date, tells a head from
+   titles: the value of one column with its unit or reference below another date,
+   several details of a row side by side, or a text that runs across the columns.
+   One date that lies 20 years or more from all others, such as a date of birth,
+   says so too. Like values below two of the dates (`140/90`, `130/82`) speak for
+   titles. If the lines do not say it clearly, the dates are titles, and only the
+   one above the value counts.
+5. An own `date` that is the `documentDate` says no more than none, because
+   models often write the date of the document to every value. So it does not have
+   to be found, and a date of birth or the next appointment above the value says
+   nothing. Only a line that shows another day speaks against it: that of the
+   value, the day above its cell, or the nearest line above that is nothing but a
+   date, as the title of another part has it.
+
+A value of a lab report or without a `field` can have a `date` too. It is looked
+for in the row of its name as ever, and its date has to stand somewhere in the
+document, unless it is the `documentDate`. Below days that stand side by side as
+titles (point 4) it has to be the one above the value, the `documentDate` too; the
+dates in the head of a report are none. In both cases the
+date is not asked for if a person corrected it or added the value.
+
+Several readings of a photo or a scan (rule 5) decide together here too: about
+the number, the unit, the row and the date. If another reading shows another
+known unit there, the value stays unconfirmed unless more readings show its own
+one; `pg` says nothing against `µg`, because the OCR reads `µ` as `p`. A whole
+number stays unconfirmed as well if one reading alone shows it with a digit,
+decimals or a decimal sign more. The OCR often reads a lone `g` or `l` behind a
+number as `9` or `1` (`7,5 g` as `7,59`). Such a digit counts as the unit only
+if the width of the word says so, other rows of the table print their unit
+behind the number, and two readings agree.
+
+What this does not notice:
+
+- a right word in the wrong field, if the entry has no rows or both stand in
+  one line;
+- what the sentence says about a word: `Anämie` counts as found in `Eisenmangel
+  ohne Anämie`;
+- a text that the model cut short at the edge of a word (`Ambulanz` for
+  `Ambulanz, Raum 3`), and values it did not read at all;
+- two values exchanged, if the document lists several things and the model gave
+  none of them a `row`: then each only has to stand in the document;
+- the date of the document at a value of another day, unless its line, the day
+  above its cell or the title above it shows that day (point 5);
+- the day of another column, if only one day of the titles was read and the other
+  cells of the line are not of the same form (`140/90`, `130/82`), or if the line
+  of the titles also holds a text of the entry;
+- which date of a head belongs to a value: below `Geburtsdatum | Abnahme | Befund`
+  each of the three counts;
+- the day of the next row, if a reading puts both into one line, the own day is in no
+  reading, and too few other lines show how far the page is tilted.
+
+What stays unconfirmed although it is right: values of several rows that share
+one merged cell with their date, a value that stands lower than its date by most
+of a line, a value whose date no reading shows, one with another date between
+its title and its line, the last line of a list if it goes on with the one
+above but no row stands near it to compare the distance, and a value with the
+date of the document below a head whose lines do not show that it is one.
 
 Lab reports, values without a `field` and text imports keep the rules above.
 Where [processing status and review](#processing-status-and-review) asks for
@@ -1149,9 +1249,10 @@ or a quote.
 > ([3.2](#32-list-entries-for-the-timeline)), the values over time
 > ([3.32](#fields-and-own-dates)), correcting, adding and removing a value
 > ([3.5](#kinds-own-dates-and-added-values)) and reading a `ready` entry again
-> ([3.30](#reading-a-ready-entry-again)). Not yet: the models are not asked
-> for a field, a row or a date, so no entry has one, and the six new kinds are
-> switched off.
+> ([3.30](#reading-a-ready-entry-again)). Since 2027-01-02 a value with a
+> `field` is checked [without its name](#values-with-a-field). Not yet: the
+> models are not asked for a field, a row or a date, so no entry has one, and
+> the six new kinds are switched off.
 
 `type` becomes the **kind** of an entry. It says which details to look for:
 its **fields**. The vision LLM (for a text import the language model)
@@ -1233,7 +1334,7 @@ A complete entry with three rows, two preparations and a lab value without a
 field: [examples/entry_infusion_card.json](examples/entry_infusion_card.json).
 
 How a value of a field is checked against the original:
-[verification](#values-with-a-field-proposal-2026-12-26).
+[verification](#values-with-a-field).
 
 Upload, review, questions and routines do not change. An entry from before
 has no `field`, `row` or `date` and stays as it is; nothing is migrated. The
@@ -5302,7 +5403,7 @@ are agreed.
    text names no unit ([3.32](#fields-and-own-dates)).
 7. **Checking a field whose name is not printed:** value and unit have to
    stand in the document and, if the entry has several rows, beside their own
-   row ([verification](#values-with-a-field-proposal-2026-12-26)). Lab reports
+   row ([verification](#values-with-a-field)). Lab reports
    stay as strict as today.
 8. **`context` outside lab reports:** one list per module, next to `kinds`
    ([3.33](#333-kinds-and-their-fields)).
@@ -5322,6 +5423,27 @@ Still open:
 ---
 
 ## 5. Changes
+
+### 2027-01-02: Values with a field are checked without their name
+
+The next part of the [proposal of 2026-12-26](#kinds-rows-and-own-dates-proposal-2026-12-26).
+No field, code or path is new or different.
+
+1. **[Values with a field](#values-with-a-field)** in a file of a kind other than
+   `lab_report` count as found if value and unit stand in the document, and beside
+   the other details of their own row.
+2. **New: the own `date`.** A value whose own date the document does not show with
+   it stays `unconfirmed`. In a table with a column per day it is the day above the
+   cell; dates side by side in the head of a report are no such titles. The date
+   of the document as own date changes nothing, unless the line of
+   the value or its column shows another day. This holds for every value with a
+   `date`, also in a lab report, unless a person corrected the date or added the
+   value. In
+   [`entry_infusion_card.json`](examples/entry_infusion_card.json) the three
+   values with the misread day are therefore `unconfirmed` now.
+
+Lab reports without own dates, values without a `field` and text imports give the
+same results as before. Nothing has to be migrated.
 
 ### 2027-01-01: Usual units, numbers that lost a digit
 
@@ -5361,7 +5483,7 @@ name, and removes a value that a person added. No new code and no new `reason`;
 `out_of_range` comes with `details.min` here too. Additive, nothing is migrated.
 
 Until a value with a `field` is checked without its printed name
-([verification](#values-with-a-field-proposal-2026-12-26)), such a value stays
+([verification](#values-with-a-field), since 2027-01-02), such a value stays
 `corrected_unconfirmed` if the document does not print the name.
 
 ### 2027-01-01: Values over time with fields and own dates (Dogan)
@@ -5485,9 +5607,9 @@ entries and an app from before keep working, nothing is migrated.
    value counts, and the field says whether it is drawn. `mg`, `g` and `µg`
    are one series. A value without a unit gets the one its field usually has.
 7. **Verification**
-   ([values with a field](#values-with-a-field-proposal-2026-12-26)): a value
+   ([values with a field](#values-with-a-field)): a value
    with a `field` needs no printed name, but it has to stand beside its own
-   row.
+   row and, since 2027-01-02, with its own date.
 8. **Read again**
    ([3.30](#reading-a-ready-entry-again)): retry also
    takes a `ready` entry, so that an entry from before gets its kind and

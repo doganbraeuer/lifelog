@@ -1,8 +1,10 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"runtime"
 	"slices"
 	"strings"
@@ -23,6 +25,7 @@ type document struct {
 // score counts what the check did with the right and the wrong values.
 type score struct {
 	docs, found, all, accepted, wrong int
+	dated                             int           // found with the date of the document as own date (withDocumentDate)
 	units, wrongUnits                 int           // accepted and asked for: the right number with another unit
 	took                              time.Duration // of the text recognition
 }
@@ -31,6 +34,7 @@ func (s *score) add(o score) {
 	s.docs += o.docs
 	s.found += o.found
 	s.all += o.all
+	s.dated += o.dated
 	s.accepted += o.accepted
 	s.wrong += o.wrong
 	s.units += o.units
@@ -52,6 +56,7 @@ type result struct {
 	missing  []string // right values that were not found
 	accepted []string // wrong ones that were
 	units    []string // right ones that were with another unit
+	undated  []string // right ones that were found, but not with the date of the document
 	err      error
 }
 
@@ -106,36 +111,45 @@ func examineOne(ctx context.Context, p *ocr.Pipeline, d document) result {
 }
 
 // measure takes the right answers as those of a perfect model and counts what the
-// check finds. Then it changes one value at a time and counts what is accepted, and
-// gives the right value every other unit the check knows.
+// check finds. Then it counts what is accepted of wrong answers: another value or
+// another own date at one detail, another date at all details of a row, two rows
+// exchanged, a detail moved into the row below, and the right value with every other unit
+// the check knows. The right answers are asked for once more with the date of the document
+// at every detail without an own one, as many models write it: that may lose nothing.
 func measure(d document, verify func(core.Entry) core.Verification) result {
 	r := result{document: d, score: score{docs: 1}}
 	e := entryOf(d.Case)
-	found := confirmed(verify(e))
+	found, dated := confirmed(verify(e)), confirmed(verify(withDocumentDate(e)))
 	for i, detail := range d.Details {
-		id := e.Facts[i].ID
 		r.all++
-		if found[id] {
+		if id := e.Facts[i].ID; dated[id] {
+			r.dated++
+		} else if found[id] {
+			r.undated = append(r.undated, label(detail))
+		}
+		if found[e.Facts[i].ID] {
 			r.found++
 		} else {
 			r.missing = append(r.missing, label(detail))
 		}
 		for _, wrong := range wrongValues(d.Details, i) {
-			changed := e
-			changed.Facts = slices.Clone(e.Facts)
-			changed.Facts[i].Value = wrong
-			r.wrong++
-			if confirmed(verify(changed))[id] {
-				r.score.accepted++
-				r.accepted = append(r.accepted, fmt.Sprintf("%q instead of %s", wrong, label(detail)))
-			}
+			facts := slices.Clone(e.Facts)
+			facts[i].Value = wrong
+			r.try(verify, e, facts, []int{i}, fmt.Sprintf("%q instead of", wrong))
 		}
+	}
+	for _, w := range wrongRows(d.Details) {
+		facts := slices.Clone(e.Facts)
+		for i, place := range w.places {
+			facts[i].Row, facts[i].Date = place.row, &place.date
+		}
+		r.try(verify, e, facts, w.wrong, w.what)
 	}
 	// Every detail is checked for itself: all the other units fit into one entry.
 	asked, labels := e, map[string]string{}
 	asked.Facts = slices.Clone(e.Facts)
 	for i, detail := range d.Details {
-		for _, unit := range wrongUnits(core.UnitsOf(d.Module), d.Details, i) {
+		for _, unit := range wrongUnits(unitsOf(d.Case), d.Details, i) {
 			f := e.Facts[i]
 			f.ID, f.Unit = fmt.Sprint("u", len(labels)), &unit
 			asked.Facts = append(asked.Facts, f)
@@ -153,22 +167,66 @@ func measure(d document, verify func(core.Entry) core.Verification) result {
 	return r
 }
 
-// entryOf is the entry a perfect model would give. A fact does not know its field,
-// its row and its own date yet: they are left out here, and the check looks for the
-// German name of the field instead, which most documents do not print. When
-// core.Fact has them, this is the place to fill them from the detail.
+// try asks the check for wrong facts and counts which of the details at wrong it
+// accepts.
+func (r *result) try(verify func(core.Entry) core.Verification, e core.Entry, facts []core.Fact, wrong []int, what string) {
+	e.Facts = facts
+	found := confirmed(verify(e))
+	r.wrong += len(wrong)
+	for _, i := range wrong {
+		if found[facts[i].ID] {
+			r.score.accepted++
+			r.accepted = append(r.accepted, what+" "+label(r.Details[i]))
+		}
+	}
+}
+
+// unitsOf returns the units the check of the kind knows: those of the module, and of
+// the fields what it does not have.
+func unitsOf(c kinddoc.Case) [][]string {
+	units := core.UnitsOf(c.Module)
+	kind, _ := kindOf(c.Module, c.Kind)
+	for _, f := range kind.Fields {
+		for _, u := range f.Units {
+			if !slices.ContainsFunc(units, func(spellings []string) bool { return slices.Contains(spellings, u) }) {
+				units = append(units, []string{u})
+			}
+		}
+	}
+	return units
+}
+
+// entryOf is the entry a perfect model would give. The name of a detail with a field
+// is the German name of the field, as the server gives it.
 func entryOf(c kinddoc.Case) core.Entry {
 	kind, _ := kindOf(c.Module, c.Kind)
 	e := core.Entry{Module: c.Module, Type: c.Kind}
+	if c.Date != "" {
+		e.DocumentDate = &c.Date
+	}
 	for i, d := range c.Details {
-		f := core.Fact{ID: fmt.Sprint("f", i+1), Name: d.Name, Value: d.Value}
+		f := core.Fact{ID: fmt.Sprint("f", i+1), Field: d.Field, Name: d.Name, Value: d.Value, Row: d.Row}
 		if field, ok := kind.FieldOf(d.Field); ok {
 			f.Name = field.Name[core.LanguageGerman]
 		}
 		if d.Unit != "" {
 			f.Unit = &d.Unit
 		}
+		if d.Date != "" {
+			f.Date = &d.Date
+		}
 		e.Facts = append(e.Facts, f)
+	}
+	return e
+}
+
+// withDocumentDate gives every detail without an own date that of the document.
+func withDocumentDate(e core.Entry) core.Entry {
+	e.Facts = slices.Clone(e.Facts)
+	for i := range e.Facts {
+		if e.Facts[i].Date == nil {
+			e.Facts[i].Date = e.DocumentDate
+		}
 	}
 	return e
 }
@@ -187,8 +245,12 @@ func confirmed(v core.Verification) map[string]bool {
 // misreadDigits: digits the text recognition takes for each other.
 var misreadDigits = []string{"17", "38", "56", "08", "27", "49", "83", "65"}
 
+// unitDigits: digits the text recognition takes a unit for, if it stands alone.
+var unitDigits = map[string]string{"g": "9", "l": "1"}
+
 // wrongValues returns the mistakes that are tried for a detail: the value of
-// another row or place, one digit misread, the last digit lost.
+// another row or place, one digit misread, the last digit lost, the unit read as one
+// digit more.
 func wrongValues(details []kinddoc.Detail, i int) []string {
 	d := details[i]
 	var values []string
@@ -221,7 +283,115 @@ func wrongValues(details []kinddoc.Detail, i int) []string {
 	for _, c := range misreadDigits {
 		try(strings.Replace(d.Value, c[:1], c[1:], 1))
 	}
+	if digit := unitDigits[d.Unit]; digit != "" {
+		try(d.Value + digit)
+	}
 	return values
+}
+
+// wrongRow is an entry with right values at wrong places.
+type wrongRow struct {
+	what   string
+	places map[int]rowPlace // by detail: its row and date in this entry
+	wrong  []int            // the details that are wrong there
+}
+
+type rowPlace struct {
+	row  int
+	date string
+}
+
+// wrongRows returns the mistakes that are tried for the own dates and the rows: another
+// date (that of another row, or one digit misread) for one detail and for its whole row,
+// two rows exchanged, so that each keeps its date and has the details of the other, and
+// one detail moved into the row below.
+func wrongRows(details []kinddoc.Detail) []wrongRow {
+	var all []wrongRow
+	rows, days := map[rowPlace][]int{}, map[string]bool{}
+	for i, d := range details {
+		if d.Date == "" {
+			continue
+		}
+		days[d.Date] = true
+		if d.Row > 0 {
+			rows[rowPlace{d.Row, d.Date}] = append(rows[rowPlace{d.Row, d.Date}], i)
+		}
+	}
+	printed := slices.Sorted(maps.Keys(days))
+	add := func(what string, places map[int]rowPlace) {
+		w := wrongRow{what: what, places: places}
+		for _, i := range slices.Sorted(maps.Keys(places)) {
+			d := details[i]
+			if !slices.ContainsFunc(details, func(o kinddoc.Detail) bool { // the document can say it for both dates
+				return o.Date == places[i].date && o.Field == d.Field && o.Name == d.Name && o.Value == d.Value && o.Unit == d.Unit
+			}) {
+				w.wrong = append(w.wrong, i)
+			}
+		}
+		if len(w.wrong) > 0 {
+			all = append(all, w)
+		}
+	}
+	moved := func(row []int, to rowPlace) map[int]rowPlace {
+		places := map[int]rowPlace{}
+		for _, i := range row {
+			places[i] = to
+		}
+		return places
+	}
+	for i, d := range details {
+		for _, date := range wrongDates(d.Date, printed) {
+			add(date+" as the date of", moved([]int{i}, rowPlace{d.Row, date}))
+		}
+	}
+	places := slices.SortedFunc(maps.Keys(rows), func(a, b rowPlace) int { return cmp.Or(a.row-b.row, strings.Compare(a.date, b.date)) })
+	for n, a := range places {
+		if n+1 < len(places) {
+			below := places[n+1]
+			for _, i := range rows[a] {
+				d := details[i]
+				// On the same day it is wrong only if the row above keeps something.
+				if (a.date != below.date || len(rows[a]) > 1) && !slices.ContainsFunc(details, func(o kinddoc.Detail) bool {
+					return o.Row != d.Row && o.Date == below.date && o.Field == d.Field && o.Name == d.Name && o.Value == d.Value && o.Unit == d.Unit
+				}) {
+					all = append(all, wrongRow{"moved into the row below:", moved([]int{i}, below), []int{i}})
+				}
+			}
+		}
+		for _, date := range wrongDates(a.date, printed) {
+			add(date+" as the date of the whole row of", moved(rows[a], rowPlace{a.row, date}))
+		}
+		for _, b := range places[n+1:] {
+			exchanged := moved(rows[a], b)
+			maps.Copy(exchanged, moved(rows[b], a))
+			add(fmt.Sprintf("rows %d and %d exchanged:", a.row, b.row), exchanged)
+		}
+	}
+	return all
+}
+
+// wrongDates returns the other dates of the document and the date with one digit
+// misread, of the year only the last one; none for a detail without a date.
+func wrongDates(date string, printed []string) []string {
+	var dates []string
+	try := func(d string) {
+		if _, err := time.Parse(time.DateOnly, d); err == nil && d != date && !slices.Contains(dates, d) {
+			dates = append(dates, d)
+		}
+	}
+	if date != "" {
+		for _, d := range printed {
+			try(d)
+		}
+	}
+	for at := range date {
+		for _, c := range misreadDigits {
+			if at >= len("202") && date[at] == c[0] {
+				try(date[:at] + c[1:] + date[at+1:])
+			}
+		}
+	}
+	return dates
 }
 
 // wrongUnits returns the units that are tried for a detail: one spelling of every

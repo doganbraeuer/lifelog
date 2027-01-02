@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -50,28 +51,29 @@ func casesOf(t *testing.T, dir string, vary int) []document {
 }
 
 // reached is the share of the details in printed documents, in percent, that the
-// check finds at least. It may only go up; the goal is 95 for every kind. It is so
-// low because the check looks for a printed name beside every value, and nobody
-// prints "Grund" beside a reason (entryOf). A few details of room are left below
-// the measured share, because other versions of Tesseract read a little differently.
+// check finds at least. It may only go up; the goal is 95 for every kind. A few details
+// of room are left below the measured share, because other versions of Tesseract read a
+// little differently. The kind of the invented module is not in the catalog, so the
+// check looks there for the names of the values, which the cases do not print.
 var reached = map[string]float64{
-	"health/doctor_letter": 9,
-	"health/doctor_visit":  8,
-	"health/examination":   0,
-	"health/infusion":      8,
+	"health/doctor_letter": 90,
+	"health/doctor_visit":  90,
+	"health/examination":   90,
+	"health/infusion":      90,
 	"health/lab_report":    84,
-	"health/measurement":   5,
-	"health/prescription":  6,
-	"health/vaccination":   8,
-	"health/wellbeing":     9,
+	"health/measurement":   83,
+	"health/prescription":  90,
+	"health/vaccination":   90,
+	"health/wellbeing":     83,
 	"running/log":          5,
 }
 
 // The exam of all kinds, as the server reads and checks. No wrong value and no right
-// value with another unit may be accepted.
+// value with another unit may be accepted, and the date of the document as the own date of
+// a detail may lose nothing.
 func TestExam(t *testing.T) {
 	if testing.Short() {
-		t.Skip("reads about 40 pages")
+		t.Skip("reads about 60 pages")
 	}
 	p, missing := local.New(tesseract.DefaultLanguage, "")
 	if missing.PDF != nil || missing.Engine != nil {
@@ -89,6 +91,9 @@ func TestExam(t *testing.T) {
 		}
 		for _, u := range r.units {
 			t.Errorf("%s %s %s: accepted %s", r.Kind, r.Name, r.look, u)
+		}
+		for _, u := range r.undated {
+			t.Errorf("%s %s %s: not found with the date of the document: %s", r.Kind, r.Name, r.look, u)
 		}
 		if r.look == kinddoc.LookNote {
 			if len(r.missing) > 0 {
@@ -192,7 +197,7 @@ func TestMeasure(t *testing.T) {
 	}
 	// A check that accepts everything finds all, and accepts every wrong value.
 	r := measure(d, accept(func(f core.Fact) bool {
-		if f.Name == "Menge" && !slices.Contains(seen, f.Value) {
+		if f.Name == "Menge" && f.Field == "amount" && f.Row > 0 && !slices.Contains(seen, f.Value) {
 			seen = append(seen, f.Value)
 		}
 		return true
@@ -209,17 +214,40 @@ func TestMeasure(t *testing.T) {
 	if slices.Contains(seen, "7") || slices.Contains(seen, "7,") {
 		t.Errorf("7 is no wrong value for 7,0: %q", seen)
 	}
-	// The amounts are asked for with every other unit, the preparations with none.
-	if n := 2 * len(core.UnitsOf("health")); n == 0 || r.wrongUnits != n || r.score.units != n || len(r.units) != n {
+	// The amounts are asked for with every other unit, the preparations with none. Of the
+	// units of the field mg and g are not among those of the module; one of them is right.
+	if n := 2 * (len(core.UnitsOf("health")) + 2); r.wrongUnits != n || r.score.units != n || len(r.units) != n {
 		t.Errorf("%d other units asked for, %d accepted, want %d", r.wrongUnits, r.score.units, n)
 	}
 	if want := `"%" as the unit of amount 250 mg (row 1)`; !slices.Contains(r.units, want) {
+		t.Errorf("%q is not in %q", want, r.units)
+	}
+	if want := `"g" as the unit of amount 250 mg (row 1)`; !slices.Contains(r.units, want) {
 		t.Errorf("%q is not in %q", want, r.units)
 	}
 	// A check that refuses everything finds nothing, and accepts nothing.
 	r = measure(d, accept(func(core.Fact) bool { return false }))
 	if r.found != 0 || len(r.missing) != 4 || r.score.accepted != 0 || r.score.units != 0 || r.missing[1] != "amount 250 mg (row 1)" {
 		t.Errorf("nothing accepted: %+v %q", r.score, r.missing)
+	}
+}
+
+// The right answers once more with the date of the document at every detail that has no own
+// one: what is lost by that is listed.
+func TestMeasure_DocumentDate(t *testing.T) {
+	d := document{Case: kinddoc.Case{Module: "health", Kind: "infusion", Date: "2026-03-09", Details: []kinddoc.Detail{
+		{Field: "preparation", Way: kinddoc.Way{Value: "Ferromust"}}, {Field: "preparation", Way: kinddoc.Way{Value: "Magnemust"}, Date: "2026-01-12"},
+	}}, look: kinddoc.LookClean}
+	r := measure(d, func(e core.Entry) (v core.Verification) {
+		for _, f := range e.Facts {
+			if f.Date == nil || *f.Date == "2026-01-12" {
+				v.Fields = append(v.Fields, core.FieldCheck{Field: "facts." + f.ID, Status: core.FieldConfirmed})
+			}
+		}
+		return v
+	})
+	if r.found != 2 || r.dated != 1 || !slices.Equal(r.undated, []string{"preparation Ferromust"}) {
+		t.Errorf("found %d, with the date of the document %d, lost %q", r.found, r.dated, r.undated)
 	}
 }
 
@@ -242,10 +270,53 @@ func TestWrongValues(t *testing.T) {
 		{"the same row is right", []kinddoc.Detail{d("symptoms", "Kopfweh", 1), d("symptoms", "Fieber", 1), d("symptoms", "Kopfweh", 2)}, nil},
 		{"another right way", []kinddoc.Detail{d("intake", "1-0-0", 0, "7-0-0"), d("intake", "7-0-0", 2)}, []string{"1-0", "1-8-0"}},
 		{"a word less is no misread number", []kinddoc.Detail{d("place", "Raum 7", 0)}, nil},
+		{"the unit as a digit", []kinddoc.Detail{{Field: "amount", Way: kinddoc.Way{Value: "40", Unit: "g"}}}, []string{"4", "48", "90", "409"}},
 	} {
 		if got := wrongValues(tc.details, 0); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
+	}
+}
+
+// Right values at a wrong place: with another date, and in the row of another one.
+func TestWrongRows(t *testing.T) {
+	d := func(field, value string, row int, date string) kinddoc.Detail {
+		return kinddoc.Detail{Field: field, Way: kinddoc.Way{Value: value}, Row: row, Date: date}
+	}
+	describe := func(details []kinddoc.Detail) []string {
+		var all []string
+		for _, w := range wrongRows(details) {
+			s := w.what
+			for _, i := range w.wrong {
+				s += fmt.Sprintf(" %s=%d/%s", details[i].Value, w.places[i].row, w.places[i].date)
+			}
+			all = append(all, s)
+		}
+		return all
+	}
+	got := describe([]kinddoc.Detail{d("preparation", "Ferromust", 1, "2026-02-02"), d("amount", "200", 1, "2026-02-02"),
+		d("preparation", "Ferromust", 2, "2026-05-05"), d("amount", "500", 2, "2026-05-05"), d("place", "Raum 3", 0, "")})
+	for _, want := range []string{
+		"2026-05-05 as the date of 200=1/2026-05-05",                  // the date of the other row
+		"2026-07-02 as the date of Ferromust=1/2026-07-02",            // a digit misread
+		"2026-02-02 as the date of the whole row of 500=2/2026-02-02", // Ferromust was given on this day too
+		"2026-06-05 as the date of the whole row of Ferromust=2/2026-06-05 500=2/2026-06-05",
+		"rows 1 and 2 exchanged: 200=2/2026-05-05 500=1/2026-02-02",
+		"moved into the row below: 200=2/2026-05-05", // but not Ferromust, which stands there too
+	} {
+		if !slices.Contains(got, want) {
+			t.Errorf("%q is not in %q", want, got)
+		}
+	}
+	// On one day it is wrong only if the row above keeps something.
+	got = describe([]kinddoc.Detail{d("preparation", "Ferromust", 1, "2026-02-02"), d("preparation", "Magnemust", 2, "2026-02-02"), d("amount", "500", 2, "2026-02-02"),
+		d("preparation", "Zinkomust", 3, "2026-02-02")})
+	if slices.Contains(got, "moved into the row below: Ferromust=2/2026-02-02") || !slices.Contains(got, "moved into the row below: Magnemust=3/2026-02-02") {
+		t.Errorf("moved on one day: %q", got)
+	}
+	// Without dates the number of a row means nothing, and a date alone has no other one.
+	if got := describe([]kinddoc.Detail{d("medicine", "Musterol", 1, ""), d("medicine", "Beispielan", 2, "")}); len(got) > 0 {
+		t.Errorf("rows without dates: %q", got)
 	}
 }
 
@@ -278,7 +349,7 @@ func TestWrongUnits(t *testing.T) {
 
 func TestDocuments_Options(t *testing.T) {
 	documents, err := options{dir: healthCases, kind: "infusion", look: kinddoc.LookScan, vary: 2}.documents()
-	if err != nil || len(documents) != 9 { // card, record, trap
+	if err != nil || len(documents) != 12 { // card, list, record, trap
 		t.Errorf("%d documents, %v", len(documents), err)
 	}
 	broken := t.TempDir()

@@ -4,7 +4,10 @@ looks: clean, scan, photo
 ---
 # Labor Muster GmbH
 Laborweg 7, 5000 Beispielstadt
-Befund vom 10.09.2026, Max Mustermann, geb. 01.01.1990
+Max Mustermann
+
+| Geburtsdatum | Abnahme | Befund |
+| 01.01.1990 | 08.09.2026 | 10.09.2026 |
 
 | Untersuchung | Ergebnis | Einheit | Referenzbereich |
 | [name:Hämoglobin] | [value:13,9|g/dl] | g/dl | 13,5 - 17,5 |

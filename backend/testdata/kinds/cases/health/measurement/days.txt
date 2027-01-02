@@ -1,0 +1,14 @@
+date: 2026-11-30
+issuer: Dr. Erika Beispiel
+looks: clean, scan, photo
+---
+# Messprotokoll
+Dr. Erika Beispiel, Hauptplatz 12, 5000 Beispielstadt, 30.11.2026
+Patient: Max Mustermann, geb. 01.01.1990
+
+| Datum | [date:16.11.2026] | [date:17.11.2026] | [date:18.11.2026] | [date:19.11.2026] |
+| Blutdruck (mmHg) | [blood_pressure:128/82|mmHg] | [blood_pressure:131/85|mmHg] | [blood_pressure:124/79|mmHg] | [blood_pressure:135/88|mmHg] |
+| Puls (/min) | [pulse:68|/min] | [pulse:72|/min] | [pulse:66|/min] | [pulse:75|/min] |
+| Gewicht | [weight:81,4 kg] | [weight:81,2 kg] | [weight:81,0 kg] | [weight:80,8 kg] |
+
+Nächste Kontrolle in vier Wochen.

@@ -345,14 +345,13 @@ func TestParseChange_Facts(t *testing.T) {
 	}
 }
 
-// exampleCorrector corrects the infusion card with the real rules. Its check
-// against the original is the one of the example: today a value without a
-// printed name is never found (check-by-kind changes that).
-type exampleCorrector struct{ verification core.Verification }
+// exampleCorrector corrects the infusion card with the real rules and checks it again.
+type exampleCorrector struct{}
 
-func (c exampleCorrector) Correct(_ context.Context, _, _ string, ch core.Change) (core.Entry, error) {
-	e, _, err := core.Correct(infusionCard(), ch, time.Date(2026, 12, 30, 9, 31, 12, 0, time.UTC))
-	e.Verification = c.verification
+func (exampleCorrector) Correct(_ context.Context, _, _ string, ch core.Change) (core.Entry, error) {
+	at := time.Date(2026, 12, 30, 9, 31, 12, 0, time.UTC)
+	e, _, err := core.Correct(infusionCard(), ch, at)
+	e.Verification = checkCard(e, at)
 	return e, err
 }
 
@@ -367,19 +366,7 @@ func TestCorrect_Example(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	v := infusionCard().Verification
-	checked := time.Date(2026, 12, 30, 9, 31, 12, 0, time.UTC)
-	v.CheckedAt, v.Confirmed, v.Corrected = &checked, 12, 4
-	for i := range v.Fields {
-		switch f := &v.Fields[i]; f.Field {
-		case "facts.f8", "facts.f9", "facts.f10":
-			f.Status = core.FieldCorrectedConfirmed
-		case "facts.f11": // removed; the added value comes in its place
-			*f = core.FieldCheck{Field: "facts.f12", Status: core.FieldCorrectedConfirmed, Source: core.SourcePDFText,
-				Locations: []core.Location{{Page: 1, Box: core.Box{X: 0.2176, Y: 0.3264, W: 0.0841, H: 0.011}}}}
-		}
-	}
-	router := NewRouter(withTestUser(Dependencies{DB: fakePinger{}, Corrector: exampleCorrector{v}}))
+	router := NewRouter(withTestUser(Dependencies{DB: fakePinger{}, Corrector: exampleCorrector{}}))
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, authorized(jsonRequest(http.MethodPatch, "/api/v1/entries/"+infusionCard().ID, string(example.Request))))
 	if rec.Code != http.StatusOK {

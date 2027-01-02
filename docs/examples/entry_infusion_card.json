@@ -36,10 +36,10 @@
     "source": "pdf_text",
     "engine": "pdftotext 26.11.0",
     "checkedAt": "2026-12-30T09:24:31Z",
-    "confirmed": 11,
+    "confirmed": 8,
     "corrected": 1,
     "total": 12,
-    "matchPercent": 92,
+    "matchPercent": 67,
     "fields": [
       {
         "field": "issuer",
@@ -97,33 +97,20 @@
         "confidence": null,
         "locations": [{ "page": 1, "x": 0.605, "y": 0.267, "width": 0.0775, "height": 0.011 }]
       },
-      {
-        "field": "facts.f8",
-        "status": "confirmed",
-        "source": "pdf_text",
-        "confidence": null,
-        "locations": [{ "page": 1, "x": 0.2521, "y": 0.2908, "width": 0.0878, "height": 0.011 }]
-      },
-      {
-        "field": "facts.f9",
-        "status": "confirmed",
-        "source": "pdf_text",
-        "confidence": null,
-        "locations": [{ "page": 1, "x": 0.437, "y": 0.2908, "width": 0.0561, "height": 0.011 }]
-      },
-      {
-        "field": "facts.f10",
-        "status": "confirmed",
-        "source": "pdf_text",
-        "confidence": null,
-        "locations": [{ "page": 1, "x": 0.605, "y": 0.2908, "width": 0.0747, "height": 0.011 }]
-      },
+      { "field": "facts.f8", "status": "unconfirmed", "source": null, "confidence": null, "locations": [] },
+      { "field": "facts.f9", "status": "unconfirmed", "source": null, "confidence": null, "locations": [] },
+      { "field": "facts.f10", "status": "unconfirmed", "source": null, "confidence": null, "locations": [] },
       { "field": "facts.f11", "status": "corrected_unconfirmed", "source": null, "confidence": null, "locations": [] }
     ]
   },
   "status": "ready",
   "error": null,
   "needsReview": true,
-  "reviewReasons": [{ "reason": "not_found", "field": "facts.f11" }],
+  "reviewReasons": [
+    { "reason": "not_found", "field": "facts.f8" },
+    { "reason": "not_found", "field": "facts.f9" },
+    { "reason": "not_found", "field": "facts.f10" },
+    { "reason": "not_found", "field": "facts.f11" }
+  ],
   "reviewedAt": null
 }

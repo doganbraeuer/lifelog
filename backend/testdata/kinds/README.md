@@ -20,7 +20,8 @@ real one: look it up first.
 3. **Free exam:** `go run ./cmd/kindcheck -kind <kind> -show`. No model, no key,
    no cost. It reads the documents with the text recognition of the server, takes
    the right answers as those of a perfect model, and counts what the check finds
-   in the original and which wrong values and units it accepts.
+   in the original and which wrong answers it accepts. Judge it by `-vary 6`: one
+   document of each case has too few details.
 4. **Reading exam:** `go run ./cmd/kindcheck -kind <kind> -out <folder>` writes
    the documents and their truth files, `go run ./cmd/readcheck -dir <folder>`
    lets the models read them. This costs one call per document and model.
@@ -32,16 +33,15 @@ real one: look it up first.
 
 | Pass mark | Free exam | Reading exam |
 |---|---|---|
-| found | 95 of 100 details, PDF, scan and photo together | 95 of 100 details |
-| wrong | no wrong value or unit accepted | nothing that is not in the document |
+| found | 95 of 100 details, PDF, scan and photo together | 95 of 100 details, in their field, their row and with their own date |
+| wrong | no wrong value, unit, row or date accepted | nothing that is not in the document |
 | kind | – | right in 95 of 100 documents |
 
-**Today no kind with fields passes the free exam,** also not `doctor_letter` and
-`prescription`, which are older than it. The check still looks for a printed name
-beside every value, and nobody prints "Grund" beside a reason. It
-finds about 11 of 100 details ([result](../../../docs/ocr/README.md#2026-12-30-the-free-exam-of-the-kinds)).
-`TestExam` in `cmd/kindcheck` holds the share each kind reaches; it may only go up.
-No right value may be accepted with a wrong unit there.
+**Every kind passes the free exam** since 2027-01-02
+([result](../../../docs/ocr/README.md#2027-01-02-the-free-exam-without-printed-names)).
+The reading exam is still open. `TestExam` in `cmd/kindcheck` holds the share each
+kind reaches with one document per case; it may only go up. No wrong answer may be
+accepted there.
 
 ## A case
 
@@ -79,9 +79,15 @@ Name: Max Mustermann, ausgestellt am 30.11.2026
 
 - A line that begins with `# ` is a title, one between two `|` a row of a table.
   Square brackets are only for marks.
+- A table that is too wide for the page goes on in the next line in the cells of its
+  widest column, a little closer than the next row, as practices print their lists
+  (`infusion/list.txt`).
 - **What belongs together:** the details in one row of a list. A table is a list if
   one of its rows has two marks or more. A table with one mark per row is a form;
   its details have no row, and neither do several details in a line of text.
+- **A column per day:** a table whose first row has several `[date:…]` and no detail. Each
+  is the own date of the details below it, and they belong together
+  (`measurement/days.txt`).
 - Mark everything that has to be read, also what is hard.
 - A mistake names the file and the line: `cases/health/infusion/card.txt, line 9:
   "amuont" is no field of infusion`.
@@ -95,11 +101,18 @@ go run ./cmd/kindcheck -vary 3                          # three more documents o
 go run ./cmd/kindcheck -second deu_best                 # as the server, with its second language
 ```
 
-A wrong value is the value of another row or place, one digit misread or the last
-digit lost. The right value is asked for with every other unit the check knows as
-well; `-show` lists these as `UNIT ACCEPTED`. `-vary` changes the digits, the size
-of the print and the tilt: use it after every change of the check, a single page
-shows too little.
+A wrong value is the value of another row or place, one digit misread, the last
+digit lost or a lone `g` or `l` read as one more. Counted with them: a detail or a
+whole row with the date of another one or with a digit of its date misread, two rows
+exchanged, and a detail moved into the row below. The right value is asked for with
+every other unit the check knows as well; `-show` lists these as `UNIT ACCEPTED`.
+`-vary` changes the digits, the size of the print and the tilt: use it after every
+change of the check, a single page shows too little.
+
+Many models write the date of the document to every detail that has no own one. The
+last line of the exam says how many details are found then; it has to be as many, and
+`-show` lists the others.
+
 `infusion/trap.txt` really prints amounts like `7,59 g`, which look like a misread
 `7,5 g`. Notes are counted apart: a typed text is compared with itself.
 

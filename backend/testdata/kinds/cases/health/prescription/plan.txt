@@ -3,8 +3,10 @@ issuer: Dr. Erika Beispiel
 looks: clean, scan, photo
 ---
 # Medikationsplan
-Dr. Erika Beispiel, Hauptplatz 12, 5000 Beispielstadt, 20.10.2026
-Für: Max Mustermann, geb. 01.01.1990
+Dr. Erika Beispiel, Hauptplatz 12, 5000 Beispielstadt
+
+| Name | geb. | Datum |
+| Max Mustermann | 01.01.1990 | 20.10.2026 |
 
 | Medikament | Stärke | Einnahme | Packung | Grund |
 | [medicine:Musterol] | [strength:400 mg] | [intake:1-0-1-0=1 0 1 0] | [pack:30] | Schmerzen |

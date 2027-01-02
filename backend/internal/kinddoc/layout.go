@@ -165,30 +165,52 @@ func (p *sheet) table(rows []line, print string, y, size float64) (float64, erro
 	}
 	wide := make([]float64, len(rows[0].cells))
 	free := pageWidth - 2*margin
+	widest := 0
 	for k := range wide {
 		for _, row := range rows {
 			wide[k] = max(wide[k], width(row.cells[k], fontOf(row), size))
 		}
 		free -= wide[k]
+		if wide[k] > wide[widest] {
+			widest = k
+		}
+	}
+	// A table that is too wide is printed as practices print their lists: the long texts go
+	// on in the next line, and the rows are hardly further apart than these lines.
+	gap, above := size*1.9, size*1.2
+	padding := 2 * cellPadding * float64(len(wide))
+	long := free < padding
+	if long {
+		free, wide[widest] = padding, wide[widest]+free-padding
+		gap, above = size*1.5, size*1.1
+		if wide[widest] < 10*size || print == printItalics {
+			return 0, inLine(rows[0].number, "the table is too wide for the page")
+		}
 	}
 	free /= float64(len(wide))
-	if free < 2*cellPadding {
-		return 0, inLine(rows[0].number, "the table is too wide for the page")
-	}
 	xs := []float64{margin}
 	for _, w := range wide {
 		xs = append(xs, xs[len(xs)-1]+w+free)
 	}
 	ruled := print == printRuled || print == printItalics
-	gap := size * 1.9
-	border := y - size*1.2 // above the first row
+	border := y - above // above the first row
 	top := border
 	for _, row := range rows {
 		if ruled {
 			p.rules = append(p.rules, rule{margin, border, pageWidth - margin, border, false})
 		}
+		more := 0.0 // the further lines of the row
 		for k, s := range row.cells {
 			x := xs[k] + cellPadding
+			if long && k == widest {
+				lines := wrap(s, fontOf(row), size, wide[k])
+				for n, l := range lines[:len(lines)-1] {
+					p.texts = append(p.texts, text{x: x, y: y + float64(n)*size*lineStep, size: size, font: fontOf(row), s: l})
+				}
+				more = float64(len(lines)-1) * size * lineStep
+				p.texts = append(p.texts, text{x: x, y: y + more, size: size, font: fontOf(row), s: lines[len(lines)-1]})
+				continue
+			}
 			if v := row.values[k]; print == printItalics && v.to > v.from {
 				p.italics(s, v, x, y, size)
 			} else {
@@ -199,10 +221,10 @@ func (p *sheet) table(rows []line, print string, y, size float64) (float64, erro
 			}
 		}
 		if print == printDotted {
-			p.dots(y, size)
+			p.dots(y+more, size)
 		}
-		y += gap
-		border += gap
+		y += gap + more
+		border += gap + more
 	}
 	if ruled {
 		p.rules = append(p.rules, rule{margin, border, pageWidth - margin, border, false})
@@ -211,6 +233,30 @@ func (p *sheet) table(rows []line, print string, y, size float64) (float64, erro
 		}
 	}
 	return y, nil
+}
+
+// lineStep is the distance between the lines of one cell, in sizes of the print.
+const lineStep = 1.25
+
+// wrap breaks a text into lines that are not wider than wide. A number stays with its
+// unit, the word behind it.
+func wrap(s string, f *opentype.Font, size, wide float64) []string {
+	var lines []string
+	line, words := "", strings.Fields(s)
+	for i := 0; i < len(words); i++ {
+		word := words[i]
+		if !isUnit(word) && i+1 < len(words) {
+			i++
+			word += " " + words[i]
+		}
+		if next := strings.TrimSpace(line + " " + word); line == "" || width(next, f, size) <= wide {
+			line = next
+			continue
+		}
+		lines = append(lines, line)
+		line = word
+	}
+	return append(lines, line)
 }
 
 // italics prints a cell with the value in bold italics.

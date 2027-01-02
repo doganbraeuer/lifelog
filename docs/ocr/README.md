@@ -555,6 +555,80 @@ The five right values lost are whole numbers in which another reading has a digi
 too many: `23` beside `283`, `133` beside `4133`. On the real scans this guard would have
 cost none of 375 confirmed whole numbers. Nothing wrong is new.
 
+## 2027-01-02: the free exam without printed names
+
+A value with a field is no longer looked for in the row of its name, which nobody
+prints ([values with a field](../API.md#values-with-a-field)). `go run ./cmd/kindcheck
+-vary 6 -second deu_best`, 462 printed documents, and the same with `deu` alone.
+The numbers before are without `infusion/list.txt` and `measurement/days.txt`, a table
+with a column per day; these cases are new since then. So are the heads with several
+dates side by side in `lab_report/table.txt` and `prescription/plan.txt`:
+
+| Kind | Found before | Found now | with `deu` alone |
+|---|---|---|---|
+| lab_report | 502 of 504 | 502 of 504 | 498 of 504 |
+| doctor_letter | 42 of 294 | **294 of 294** | 294 of 294 |
+| wellbeing | 42 of 294 | **288 of 294** | 288 of 294 |
+| doctor_visit | 21 of 168 | **165 of 168** | 166 of 168 |
+| vaccination | 42 of 336 | **336 of 336** | 336 of 336 |
+| infusion | 63 of 609 | **972 of 987** | 973 of 987 |
+| prescription | 42 of 420 | **416 of 420** | 416 of 420 |
+| measurement | 40 of 378 | **626 of 630** | 626 of 630 |
+| examination | 0 of 189 | **189 of 189** | 189 of 189 |
+| **all** | **794 of 3192** | **3788 of 3822** | 3786 of 3822 |
+
+The exam tries more mistakes than before: the date of another row, a digit of the date
+misread, two rows exchanged, a detail moved into the row below or, where every day has a
+column, into the next column, a unit read as one digit more, and the units of the fields.
+Accepted were 0 of 45,258 wrong answers and 0 of 46,431 wrong units, with both languages.
+With the date of the document at every detail without an own one, as many models write
+it, the same details are found. Before the check knew the head of a report, its dates
+counted as titles of columns, and 3304 were.
+
+These numbers are from Tesseract 5.5.3. Version 5.3.4, the one of CI and of Ubuntu
+24.04, was measured with `deu_best` before the two heads were in the cases: it finds
+3780 of 3822 (doctor_letter 294 of 294, doctor_visit 168 of 168, examination 189 of 189,
+infusion 970 of 987, lab_report 498 of 504, measurement 619 of 630, prescription 416 of
+420, vaccination 336 of 336, wellbeing 290 of 294), the same with the date of the
+document, and accepts 0 of 45,258 wrong answers and 0 of 46,431 wrong units. `deu` alone
+was measured without the list and the table with a column per day: 3123 of 3192
+(wellbeing 279 of 294, measurement 360 of 378), nothing wrong accepted. With one
+document per case, `deu` alone and 5.3.4, as CI runs `TestExam`, and without the list
+and that table, it is measurement 46 of 54, wellbeing 37 of 42, infusion 83 of 87,
+prescription 58 of 60, lab_report 69 of 72, doctor_visit 23 of 24, and everything in the
+other kinds.
+
+**What is lost** are misread numbers and dates on scans and photos. In the infusions it
+is mostly the lone `g`. Tesseract reads `7,5 g` as `7,59`, and sometimes reads it
+twice: `7,59g` is as wide as `7,5 g`. So the width of the word decides what a `9` is.
+`infusion/trap.txt` holds the check against it: there `7,59 g` is really printed. In the
+list it is the day of a line: without it nobody can tell the row, and its details stay
+open.
+
+**Two printed rows in one line.** The OCR does that on real photos, in the exam never: it
+needs rows that touch, and then a quarter of the details is misread anyway. So it was
+tried by hand: in the readings of the lists of the exam every second row was put into the
+line above, in all readings or only in the first one, with both days or with one of them
+lost. Before, 1526 of 40,788 wrong answers were accepted, now 8. In the table with a
+column per day one or two days of the title were taken out or misread: 0 of 65,520.
+
+**The head of a report.** Eight more documents of the exam were tried with a head of two
+or three dates: with the date of the document 422 of 423 details are found, as many as
+without it. Where no date of birth stands in the head it is 270 of 282: on three photos
+the line with its titles was not read, and only a running text stands below.
+
+**Lab reports** give the same result for every single value: in the exam, the recorded
+documents and the 50 invented pages, with both languages. With the date of the document
+at every value it is the same. Ten scanned pages take as long as before (80 s on four
+processors), and the check of 100 values on ten pages takes 1.8 s, in a list that fills
+all ten pages 4.4 s.
+
+**The eleven papers** of `testdata/readcheck-kinds`, which the exam does not know: 76 of
+98 found, 0 of 280 wrong values accepted. Open stay handwriting that was misread, a
+second number behind its unit (`Puls (/min) 68 72`), an intake `1 0 1` without a
+row, lab values of a letter that prints several numbers behind a name, and words the
+paper does not print next to each other.
+
 ## Adding a real photo
 
 Print a demo document, photograph it with a phone and save the photo
@@ -591,7 +665,9 @@ context" counts the values for which the model said something else.
 
 `-dir testdata/readcheck-kinds` reads documents and texts of every kind
 (letters, prescriptions, infusions, notes). Their truth files list details
-instead of values, and the report counts how many of them were read. This folder
+instead of values, and the report counts how many of them were read, and how many
+into their field, into their row and with their own date. A model may number the rows
+as it likes; only what it puts together counts. This folder
 stays as it is, for comparison with older results. New documents are made from
 texts with marks: `go run ./cmd/kindcheck -out <folder>` writes them with their
 truth files, and `readcheck -dir <folder>` reads them

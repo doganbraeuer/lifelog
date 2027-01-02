@@ -1,0 +1,16 @@
+date: 2026-06-15
+issuer: Ordination Dr. Erika Beispiel
+looks: clean, scan, photo
+---
+# Infusionen und Injektionen
+Ordination Dr. Erika Beispiel, Hauptplatz 12, 5000 Beispielstadt
+Max Mustermann, geb. 01.01.1990, Ausdruck vom 15.06.2026
+
+| Datum | Verabreicht |
+| [date:12.01.2026] | Inf: A) 100 ml NaCl [preparation:Ferromust], B) 100 ml NaCl [preparation:Vitamin C], C) 250 ml NaCl 2x[preparation:Magnemust] und [preparation:Zinkomust] 1 Ampulle, langsam in einer Stunde |
+| [date:26.01.2026] | I [preparation:Ferromust]: [amount:36 ml] |
+| [date:26.01.2026] | Inf: 100 ml NaCl [preparation:Magnemust], [preparation:Oxymust] |
+| [date:09.02.2026] | Inf: A)[preparation:Zinkomust] B)[preparation:Vitamust] in 100 ml NaCl |
+| [date:23.02.2026] | Inf: A) 250 ml NaCl [preparation:Oxymust], B) 100 ml NaCl [preparation:Vitamin C], C) 100 ml NaCl [preparation:Magnemust], dazu [preparation:Ferromust] in 100 ml NaCl über zwei Stunden |
+| [date:09.03.2026] | [preparation:Vitamin C] in 250 ml NaCl |
+| [date:30.03.2026] | 2x[preparation:Ferromust]+[preparation:Zinkomust], [amount:500 ml] / 5 ml/min |
