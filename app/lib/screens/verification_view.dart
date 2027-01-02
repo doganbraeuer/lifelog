@@ -27,9 +27,19 @@ import '../model/plain_date.dart';
 import '../model/verification.dart';
 
 /// Line under an unconfirmed value: red with „Bitte prüfen“, or neutral once
-/// the user has checked the entry ([reviewed]).
-String notFoundLabel(AppLocalizations l, {bool reviewed = false}) =>
-    reviewed ? l.verificationNotFoundReviewed : l.statusNotFoundInOriginal;
+/// the user has checked the entry ([reviewed]). A value with a date of its
+/// own ([withDate]) is searched together with it, so the date may be what was
+/// not found.
+String notFoundLabel(
+  AppLocalizations l, {
+  bool reviewed = false,
+  bool withDate = false,
+}) => switch ((withDate, reviewed)) {
+  (false, false) => l.statusNotFoundInOriginal,
+  (false, true) => l.verificationNotFoundReviewed,
+  (true, false) => l.statusNotFoundWithDate,
+  (true, true) => l.verificationNotFoundWithDateReviewed,
+};
 
 /// Headline of the summary, e.g. „5 von 6 Werten im Original gefunden
 /// (83 %)“. It counts only what is in the original, not the values that only
@@ -302,6 +312,21 @@ Future<void> showVerificationExplanation(BuildContext context, Entry entry) {
                 title: notFoundLabel(l, reviewed: reviewed),
                 text: l.verificationNotFoundText,
               ),
+              if (entry.facts.any(
+                (fact) =>
+                    fact.date != null &&
+                    (verification.checkFor('facts.${fact.id}')?.status)
+                            ?.isNotFound ==
+                        true,
+              ))
+                _Meaning(
+                  icon: reviewed ? Icons.info_outline : Icons.error_outline,
+                  color: reviewed
+                      ? theme.colorScheme.onSurfaceVariant
+                      : theme.colorScheme.error,
+                  title: notFoundLabel(l, reviewed: reviewed, withDate: true),
+                  text: l.verificationNotFoundWithDateText,
+                ),
               if (verification.fields.any(
                 (f) => entry.isReadDifferently(f.field),
               ))

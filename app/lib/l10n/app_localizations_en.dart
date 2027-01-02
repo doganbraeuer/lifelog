@@ -133,6 +133,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusNotFoundInOriginal => 'Please check: not found in original';
 
   @override
+  String get statusNotFoundWithDate =>
+      'Please check: value or date not found in the original';
+
+  @override
   String routineIntervalHourly(int interval) {
     String _temp0 = intl.Intl.pluralLogic(
       interval,
@@ -1685,6 +1689,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get entryNoFacts => 'No details found.';
 
   @override
+  String entryRowTitle(int number) {
+    return 'Row $number';
+  }
+
+  @override
+  String entryOwnDate(String date) {
+    return 'Date: $date';
+  }
+
+  @override
+  String entryOwnDateAll(String date) {
+    return 'All details from $date';
+  }
+
+  @override
+  String get entryMoreFacts => 'More details';
+
+  @override
+  String entryEmptyFields(String fields) {
+    return 'Still empty: $fields';
+  }
+
+  @override
+  String get entryAdded => 'Added by you';
+
+  @override
   String get entryFullTextNote =>
       'The full text can\'t be changed in the prototype.';
 
@@ -1808,6 +1838,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verificationNotFoundReviewed => 'Not found in original';
 
   @override
+  String get verificationNotFoundWithDateReviewed =>
+      'Value or date not found in the original';
+
+  @override
   String get verificationReadDifferentlyLabel =>
       'Please check: not read the same by two AI models';
 
@@ -1918,6 +1952,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get verificationNotFoundText =>
       'The value couldn\'t be found in the original. That doesn\'t mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.';
+
+  @override
+  String get verificationNotFoundWithDateText =>
+      'This value has a date of its own, and one of the two couldn\'t be found in the original. Compare both with the original.';
 
   @override
   String get verificationReadDifferentlyText =>

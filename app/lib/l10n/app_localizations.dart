@@ -314,6 +314,12 @@ abstract class AppLocalizations {
   /// **'Please check: not found in original'**
   String get statusNotFoundInOriginal;
 
+  /// Like statusNotFoundInOriginal, for a detail with a date of its own: the value and the date are searched together, so either of them may be what was not found.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check: value or date not found in the original'**
+  String get statusNotFoundWithDate;
+
   /// Interval of an hourly routine in the routine form, e.g. 'every 2 hours'. Lower case. At most about 20 characters.
   ///
   /// In en, this message translates to:
@@ -2744,6 +2750,42 @@ abstract class AppLocalizations {
   /// **'No details found.'**
   String get entryNoFacts;
 
+  /// Entry view: heading above the details of one row of a table or card, e.g. one medicine of a plan, if the row has no date of its own. With a date the heading is the date.
+  ///
+  /// In en, this message translates to:
+  /// **'Row {number}'**
+  String entryRowTitle(int number);
+
+  /// Entry view: small line below a detail whose date differs from the date of the document.
+  ///
+  /// In en, this message translates to:
+  /// **'Date: {date}'**
+  String entryOwnDate(String date);
+
+  /// Entry view: small line above all details, if they have the same date and it differs from the date of the document, e.g. the day a blood sample was taken.
+  ///
+  /// In en, this message translates to:
+  /// **'All details from {date}'**
+  String entryOwnDateAll(String date);
+
+  /// Entry view: heading above the details that belong to no field of this type of entry, below those that do.
+  ///
+  /// In en, this message translates to:
+  /// **'More details'**
+  String get entryMoreFacts;
+
+  /// Entry view: one quiet line below the details with the names of the fields for which the document has no value. Not a warning, nothing has to be filled in.
+  ///
+  /// In en, this message translates to:
+  /// **'Still empty: {fields}'**
+  String entryEmptyFields(String fields);
+
+  /// Entry view: note below a detail that is not from the document: the user added it. In the place of entryCorrected, also in entryCorrectedFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Added by you'**
+  String get entryAdded;
+
   /// Entry view: small note below the full text. The prototype is this test version of the app.
   ///
   /// In en, this message translates to:
@@ -2887,6 +2929,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not found in original'**
   String get verificationNotFoundReviewed;
+
+  /// Like verificationNotFoundReviewed, for a detail with a date of its own. Before the user has marked the entry as checked it is statusNotFoundWithDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Value or date not found in the original'**
+  String get verificationNotFoundWithDateReviewed;
 
   /// Entry view: red line below a value that was found in the original, but that a second AI model read differently or not at all; shown until the user marks the entry as checked. Also the title of its paragraph in the explanation of the comparison. Same form as statusNotFoundInOriginal.
   ///
@@ -3055,6 +3103,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The value couldn\'t be found in the original. That doesn\'t mean it is wrong, for example with a blurry photo or a unit read differently. Compare it with the original and change it if needed.'**
   String get verificationNotFoundText;
+
+  /// Explanation of the comparison: text below statusNotFoundWithDate. Careful wording: not found does not mean wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'This value has a date of its own, and one of the two couldn\'t be found in the original. Compare both with the original.'**
+  String get verificationNotFoundWithDateText;
 
   /// Explanation of the comparison: text below verificationReadDifferentlyLabel; only shown if the entry has such a value. Careful wording: it does not say which reading is right, nor how the value was found (text recognition, or the text layer of a page in a PDF).
   ///

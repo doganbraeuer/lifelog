@@ -169,6 +169,12 @@ class ModuleCatalog {
   /// Allowed types of a module; empty if the module is unknown.
   List<TypeDefinition> types(String moduleId) => byId(moduleId)?.types ?? [];
 
+  /// The fields of a type in the order for display; empty if the type has
+  /// none, is unknown or `null`.
+  List<KindField> fields(String moduleId, String? typeId) =>
+      types(moduleId).where((t) => t.id == typeId).firstOrNull?.fields ??
+      const [];
+
   /// Display name of a type in the language of [l]. A type the app has no
   /// name for (e.g. a kind that is switched off again) is a „Dokument“.
   String typeName(AppLocalizations l, String moduleId, String typeId) =>

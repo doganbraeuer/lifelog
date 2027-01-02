@@ -133,6 +133,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Bitte prüfen: nicht im Original gefunden';
 
   @override
+  String get statusNotFoundWithDate =>
+      'Bitte prüfen: Wert oder Datum nicht im Original gefunden';
+
+  @override
   String routineIntervalHourly(int interval) {
     String _temp0 = intl.Intl.pluralLogic(
       interval,
@@ -1706,6 +1710,32 @@ class AppLocalizationsDe extends AppLocalizations {
   String get entryNoFacts => 'Keine Angaben erkannt.';
 
   @override
+  String entryRowTitle(int number) {
+    return 'Zeile $number';
+  }
+
+  @override
+  String entryOwnDate(String date) {
+    return 'Datum: $date';
+  }
+
+  @override
+  String entryOwnDateAll(String date) {
+    return 'Alle Angaben vom $date';
+  }
+
+  @override
+  String get entryMoreFacts => 'Weitere Angaben';
+
+  @override
+  String entryEmptyFields(String fields) {
+    return 'Noch leer: $fields';
+  }
+
+  @override
+  String get entryAdded => 'Von dir ergänzt';
+
+  @override
   String get entryFullTextNote =>
       'Der Volltext kann im Prototyp nicht korrigiert werden.';
 
@@ -1830,6 +1860,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get verificationNotFoundReviewed => 'Nicht im Original gefunden';
 
   @override
+  String get verificationNotFoundWithDateReviewed =>
+      'Wert oder Datum nicht im Original gefunden';
+
+  @override
   String get verificationReadDifferentlyLabel =>
       'Bitte prüfen: von zwei KI-Modellen nicht gleich gelesen';
 
@@ -1938,6 +1972,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get verificationNotFoundText =>
       'Der Wert ließ sich im Original nicht wiederfinden. Das heißt nicht, dass er falsch ist, zum Beispiel bei einem unscharfen Foto oder einer anders gelesenen Einheit. Vergleiche ihn mit dem Original und korrigiere ihn bei Bedarf.';
+
+  @override
+  String get verificationNotFoundWithDateText =>
+      'Dieser Wert hat ein eigenes Datum, und eines von beiden ließ sich im Original nicht wiederfinden. Vergleiche beide mit dem Original.';
 
   @override
   String get verificationReadDifferentlyText =>

@@ -11,6 +11,7 @@ import '../l10n/l10n.dart';
 import '../model/plain_date.dart';
 import '../model/entry.dart';
 import '../model/entry_patch.dart';
+import '../model/fact_groups.dart';
 import '../model/verification.dart';
 import '../module/module_catalog.dart';
 import '../platform/pdf_viewer.dart';
@@ -315,10 +316,12 @@ class _EntryScreenState extends State<EntryScreen> {
     }
   }
 
-  Future<void> _correctFact(Entry entry, Fact fact) async {
+  /// [name]: what the entry calls the value, the name of its field if it has
+  /// one.
+  Future<void> _correctFact(Entry entry, Fact fact, String name) async {
     final patch = await showFactDialog(
       context,
-      fact: fact,
+      fact: Fact(id: fact.id, name: name, value: fact.value, unit: fact.unit),
       valueCorrection: entry.correctionFor('facts.${fact.id}.value'),
       unitCorrection: entry.correctionFor('facts.${fact.id}.unit'),
     );
@@ -708,6 +711,11 @@ class _EntryScreenState extends State<EntryScreen> {
     final l = context.l10n;
     String typeName(String type) => catalog.typeName(l, entry.module, type);
     final reviewed = entry.reviewedAt != null;
+    final facts = groupFacts(
+      entry.facts,
+      catalog.fields(entry.module, entry.type),
+      documentDate: entry.documentDate,
+    );
 
     // Dates in the app's language.
     final locale = context.appLocale;
@@ -715,6 +723,46 @@ class _EntryScreenState extends State<EntryScreen> {
       final date? => formatDate(date, locale),
       null => null,
     };
+
+    /// A value with its name [label]; [above] is the date that stands above
+    /// it or applies to all values.
+    Widget factRow(Fact fact, String label, PlainDate? above) => _FieldRow(
+      label: label,
+      // "" if no value was read: not the unit alone.
+      value: fact.value.isEmpty
+          ? l.entryNotDetected
+          : [fact.value, ?fact.unit].join(' '),
+      ownDate: switch (fact.date) {
+        final date? when date != above => l.entryOwnDate(
+          formatDate(date, locale),
+        ),
+        _ => null,
+      },
+      correction: [
+        ?_correctionHint(
+          l,
+          entry.correctionFor('facts.${fact.id}.value'),
+          field: _HintField.value,
+        ),
+        ?_correctionHint(
+          l,
+          entry.correctionFor('facts.${fact.id}.unit'),
+          field: _HintField.unit,
+        ),
+      ].join('\n').nullIfEmpty,
+      check: entry.verification.checkFor('facts.${fact.id}'),
+      checkedWithDate: fact.date != null,
+      reviewed: reviewed,
+      readDifferently: entry.isReadDifferently('facts.${fact.id}'),
+      edit: edit(() => _correctFact(entry, fact, label)),
+      correctTooltip: l.correctionFact(label),
+      showInOriginal: _jump(
+        entry,
+        label,
+        [fact.value, ?fact.unit].join(' '),
+        'facts.${fact.id}',
+      ),
+    );
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -788,35 +836,25 @@ class _EntryScreenState extends State<EntryScreen> {
         ),
         _Section(l.entrySectionFacts),
         if (entry.facts.isEmpty) ListTile(title: Text(l.entryNoFacts)),
-        for (final fact in entry.facts)
-          _FieldRow(
-            label: fact.name,
-            // "" if no value was read: not the unit alone.
-            value: fact.value.isEmpty
-                ? l.entryNotDetected
-                : [fact.value, ?fact.unit].join(' '),
-            correction: [
-              ?_correctionHint(
-                l,
-                entry.correctionFor('facts.${fact.id}.value'),
-                field: _HintField.value,
-              ),
-              ?_correctionHint(
-                l,
-                entry.correctionFor('facts.${fact.id}.unit'),
-                field: _HintField.unit,
-              ),
-            ].join('\n').nullIfEmpty,
-            check: entry.verification.checkFor('facts.${fact.id}'),
-            reviewed: reviewed,
-            readDifferently: entry.isReadDifferently('facts.${fact.id}'),
-            edit: edit(() => _correctFact(entry, fact)),
-            correctTooltip: l.correctionFact(fact.name),
-            showInOriginal: _jump(
-              entry,
-              fact.name,
-              [fact.value, ?fact.unit].join(' '),
-              'facts.${fact.id}',
+        for (final row in facts.rows) ...[
+          if (row.titled)
+            _GroupTitle(switch (row.date) {
+              final date? => formatDate(date, locale),
+              null => l.entryRowTitle(row.number!),
+            }),
+          for (final (field, fact) in row.values)
+            factRow(fact, field.name, row.date ?? entry.documentDate),
+        ],
+        if (facts.rows.isNotEmpty && facts.others.isNotEmpty)
+          _GroupTitle(l.entryMoreFacts),
+        if (facts.othersDate case final date?)
+          _QuietLine(l.entryOwnDateAll(formatDate(date, locale))),
+        for (final fact in facts.others)
+          factRow(fact, fact.name, facts.othersDate ?? entry.documentDate),
+        if (facts.emptyFields.isNotEmpty)
+          _QuietLine(
+            l.entryEmptyFields(
+              facts.emptyFields.map((field) => field.name).join(', '),
             ),
           ),
         _Section(l.entrySectionFullText),
@@ -837,7 +875,7 @@ class _EntryScreenState extends State<EntryScreen> {
 
   /// Note for a corrected field with what was recognized at first, e.g.
   /// „korrigiert, erkannt: 6,3“, for the value or unit of a fact ([field])
-  /// „Wert korrigiert, erkannt: 6,3“. [display] converts the recognized raw
+  /// „Wert korrigiert, erkannt: 6,3“, or „Von dir ergänzt“. [display] converts the recognized raw
   /// value for display.
   String? _correctionHint(
     AppLocalizations l,
@@ -847,6 +885,8 @@ class _EntryScreenState extends State<EntryScreen> {
   }) {
     if (correction == null) return null;
     final recognized = correction.recognized;
+    // A model that read no value sent ""; null is a value a person added.
+    if (field == _HintField.value && recognized == null) return l.entryAdded;
     if (recognized == null || recognized.isEmpty) {
       return l.entryCorrectedNothing(field.name);
     }
@@ -1038,6 +1078,44 @@ class _Section extends StatelessWidget {
   }
 }
 
+/// Heading of values that belong together within a section, e.g. the date of
+/// a row of a card.
+class _GroupTitle extends StatelessWidget {
+  const _GroupTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+    child: Semantics(
+      header: true,
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    ),
+  );
+}
+
+/// A grey line about several values, without a button.
+class _QuietLine extends StatelessWidget {
+  const _QuietLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
 /// A row with label, value, correction hint if any, verification mark if
 /// any, and pencil button.
 ///
@@ -1067,6 +1145,8 @@ class _FieldRow extends StatelessWidget {
     this.correctTooltip,
     this.showInOriginal,
     this.note,
+    this.ownDate,
+    this.checkedWithDate = false,
     this.reviewed = false,
     this.readDifferently = false,
   });
@@ -1081,8 +1161,16 @@ class _FieldRow extends StatelessWidget {
   /// date set from the import day; `null` for none.
   final String? note;
 
+  /// The value's own date, e.g. „Datum: 12.01.2026“; `null` if it has none
+  /// or the date stands above it.
+  final String? ownDate;
+
   /// Check of this field; `null` if it was not checked.
   final FieldCheck? check;
+
+  /// The check searched the value together with its own date, so the date may
+  /// be what was not found. The lines about it say so.
+  final bool checkedWithDate;
 
   /// `null` disables the pencil button (e.g. while saving).
   final VoidCallback? edit;
@@ -1117,7 +1205,8 @@ class _FieldRow extends StatelessWidget {
     final correction = switch (this.correction) {
       null => null,
       final hint when found => l.entryCorrectedFound(hint),
-      final hint when notFound && reviewed => l.entryCorrectedNotFound(hint),
+      final hint when notFound && reviewed && !checkedWithDate =>
+        l.entryCorrectedNotFound(hint),
       final hint => hint,
     };
     final tile = ListTile(
@@ -1155,16 +1244,26 @@ class _FieldRow extends StatelessWidget {
                 ),
             ],
           ),
+          if (ownDate case final ownDate?)
+            _Hint(
+              icon: Icons.event_outlined,
+              text: ownDate,
+              color: colors.onSurfaceVariant,
+            ),
           if (correction != null)
             _Hint(
               icon: Icons.edit_note,
               text: correction,
               color: colors.tertiary,
             ),
-          if (notFound && (correction == null || !reviewed))
+          if (notFound && (correction == null || !reviewed || checkedWithDate))
             _Hint(
               icon: reviewed ? Icons.info_outline : Icons.error_outline,
-              text: notFoundLabel(l, reviewed: reviewed),
+              text: notFoundLabel(
+                l,
+                reviewed: reviewed,
+                withDate: checkedWithDate,
+              ),
               color: reviewed ? colors.onSurfaceVariant : colors.error,
             )
           else if (correction == null && (check?.isModelConfirmed ?? false))
