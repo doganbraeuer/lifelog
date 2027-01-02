@@ -451,6 +451,9 @@ Tight places: tab labels about 10 characters, the large button
 | Speichern / Verwerfen | Save / Discard | entry right after an upload; „Gespeichert.“, „Verworfen.“ → „Saved.“, „Discarded.“ |
 | Erneut versuchen | Try again | failed entry, errors |
 | Alle erneut versuchen (n) | Try all again (n) | timeline |
+| Alle Typen | All types | timeline, button above the list and first item of its sheet |
+| Nach Typ filtern / Infusion (4) | Filter by type / Infusion (4) | timeline, sheet with the types that occur and how many entries of each there are |
+| Filter „Infusion“ entfernen | Remove filter “Infusion” | screen reader of the button „Infusion ✕“ above the filtered timeline |
 | 3 von 12 gesendet | 3 of 12 sent | upload progress |
 | Typ | Type | entry |
 | Quelle | Issued by | the `issuer`; not „Quellen“ of an answer |

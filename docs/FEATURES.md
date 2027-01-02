@@ -999,6 +999,16 @@ Tab „Zeitleiste“ (first tab of a module).
   another ([reviewing entries](#19-reviewing-entries)). **„Alle erneut
   versuchen (n)“** appears from two failed entries on and has all of them
   read again; it stops when the daily limit is reached.
+- **„Alle Typen“** above the list opens „Nach Typ filtern“: the types that
+  occur, each with its number, e.g. „Infusion (1)“; all types without a name
+  are one item „Dokument“. After choosing one, the list shows only its
+  entries, and „Infusion ✕“ stands above it and does not scroll away; one tap
+  on it shows all again. „Alle prüfen (n)“ then counts and opens only what is
+  shown. What is being read or has failed has no type yet and is hidden
+  meanwhile. Opening an entry or sorting keeps the filter; an import ends it,
+  so that the new entry is visible, and so does the last entry of the type
+  when it is deleted or gets another type. It is not stored. With one type in
+  the list there is no button.
 - Empty module: „Noch keine Dokumente.“ with a button „Dokument hochladen“.
 
 <img src="features/timeline.png" width="260" alt="Timeline: „Alle prüfen (6)“ at the top; per month the entries with type, date and issuer, the Laborbefund with a small green check, the others with an orange „!“">
@@ -1012,6 +1022,10 @@ Tab „Zeitleiste“ (first tab of a module).
   response counts. After an upload or a deletion the list reloads; while an
   entry is `processing` and the app is in the foreground, every 5 seconds
   (after errors 10, 20 and 30).
+- **Filter:** the app filters the list it has (`module/type_choices.dart`) and
+  does not use the parameter `type`. The list always holds all entries, so
+  this needs no second request, and polling still sees when an entry that is
+  hidden is ready. It works with a backend that does not know `/kinds` too.
 - **Backend** ([API.md 3.2](API.md#32-list-entries-for-the-timeline)):
   the short form (`id`, `module`, `type`, `documentDate`,
   `documentDateSource`, `importedAt`, `issuer`, `fileName`, `status`,
@@ -1025,8 +1039,9 @@ Tab „Zeitleiste“ (first tab of a module).
 
 - No pagination: the list always holds all of the user's entries of the
   module.
-- No filter by type, no text search in the timeline (use
-  [questions](#14-questions-with-sources)).
+- One type at a time in the filter. No text search in the timeline (use
+  [questions](#14-questions-with-sources)); the filter does not apply to
+  questions.
 - The timeline says that an entry waits for a review, not why; the reasons
   are in the [entry](#11-entry).
 
