@@ -559,7 +559,8 @@ cost none of 375 confirmed whole numbers. Nothing wrong is new.
 
 A value with a field is no longer looked for in the row of its name, which nobody
 prints ([values with a field](../API.md#values-with-a-field)). `go run ./cmd/kindcheck
--vary 6 -second deu_best`, 420 printed documents, and the same with `deu` alone:
+-vary 6 -second deu_best`, 441 printed documents, and the same with `deu` alone.
+The numbers before are without `infusion/list.txt`, a case that is new since then:
 
 | Kind | Found before | Found now | with `deu` alone |
 |---|---|---|---|
@@ -568,33 +569,37 @@ prints ([values with a field](../API.md#values-with-a-field)). `go run ./cmd/kin
 | wellbeing | 42 of 294 | **288 of 294** | 288 of 294 |
 | doctor_visit | 21 of 168 | **165 of 168** | 166 of 168 |
 | vaccination | 42 of 336 | **336 of 336** | 336 of 336 |
-| infusion | 63 of 609 | **599 of 609** | 599 of 609 |
+| infusion | 63 of 609 | **972 of 987** | 973 of 987 |
 | prescription | 42 of 420 | **417 of 420** | 416 of 420 |
 | measurement | 40 of 378 | **377 of 378** | 377 of 378 |
 | examination | 0 of 189 | **189 of 189** | 189 of 189 |
-| **all** | **794 of 3192** | **3167 of 3192** | 3164 of 3192 |
+| **all** | **794 of 3192** | **3540 of 3570** | 3538 of 3570 |
 
 The exam tries more mistakes than before: the date of another row, a digit of the
-date misread, two rows exchanged, a unit read as one digit more, and the units of the
-fields. Accepted were 0 of 32,313 wrong answers and 0 of 38,199 wrong units, with both
-languages.
+date misread, two rows exchanged, a detail moved into the row below, a unit read as one
+digit more, and the units of the fields. Accepted were 0 of 40,512 wrong answers and 0 of
+39,375 wrong units, with both languages. With the date of the document at every detail
+without an own one, as many models write it, the same details are found.
 
 These numbers are from Tesseract 5.5.3. Version 5.3.4, the one of CI and of Ubuntu
-24.04, finds 3157 of 3192 with `deu_best`, every kind at least 97 %, and 3123 with
-`deu` alone (wellbeing 279 of 294, measurement 360 of 378), and accepts nothing wrong
-either. With one document per case, `deu` alone and 5.3.4, as CI runs `TestExam`, it is
-measurement 46 of 54, wellbeing 37 of 42, infusion 83 of 87, prescription 58 of 60,
-lab_report 69 of 72, doctor_visit 23 of 24, and everything in the other kinds.
+24.04, was measured without the list: it finds 3157 of 3192 with `deu_best`, every kind
+at least 97 %, and 3123 with `deu` alone (wellbeing 279 of 294, measurement 360 of 378),
+and accepts nothing wrong either. With one document per case, `deu` alone and 5.3.4, as
+CI runs `TestExam`, it is measurement 46 of 54, wellbeing 37 of 42, infusion 83 of 87,
+prescription 58 of 60, lab_report 69 of 72, doctor_visit 23 of 24, and everything in the
+other kinds.
 
 **What is lost** are misread numbers and dates on scans and photos. In the infusions it
 is mostly the lone `g`. Tesseract reads `7,5 g` as `7,59`, and sometimes reads it
 twice: `7,59g` is as wide as `7,5 g`. So the width of the word decides what a `9` is.
-`infusion/trap.txt` holds the check against it: there `7,59 g` is really printed.
+`infusion/trap.txt` holds the check against it: there `7,59 g` is really printed. In the
+list it is the day of a line: without it nobody can tell the row, and its details stay
+open.
 
 **Lab reports** give the same result for every single value: in the exam, the recorded
 documents and the 50 invented pages, with both languages. Ten scanned pages take as
 long as before (80 s on four processors), and the check of 100 values on ten pages
-takes 1.8 s.
+takes 1.8 s, in a list that fills all ten pages 4.7 s.
 
 **The eleven papers** of `testdata/readcheck-kinds`, which the exam does not know: 76 of
 98 found, 0 of 280 wrong values accepted. Open stay handwriting that was misread, a

@@ -965,19 +965,38 @@ checked like this:
 1. It counts as found if its `value` and its `unit` stand in the document: the
    unit right behind the value, before it in its line (`Puls (/min): 68`) or in
    the heading of its column. Whole words and numbers count: `Mangel` is not in
-   `Eisenmangel`, and 5 not in `< 5` or `5 - 10`. A text may go on in the next
+   `Eisenmangel` or `Vitamin-D-Mangel`, and 5 not in `< 5`, `5 - 10` or
+   `5 mg - 10 mg`. A word also ends at any other sign: `Ferromust` is in
+   `A)Ferromust+Magnemust` and, behind a count, in `2xFerromust`. On a photo or
+   scan a capital I and a small l between letters count as the same (`UBlc` for
+   `UBIc`), because many prints show them alike. A text may go on in the next
    line of its cell. A number without a `unit` is not found where the document
    prints one behind it.
-2. If the entry has several rows, a value with a `row` has to stand in a
-   line that also shows its own `date` or another detail of its `row`, and
-   more of its own row than of any other one. So the 400 mg of one medicine
-   do not confirm 400 mg for another medicine of the same plan. The reason:
-   without the rows, 141 of 280 values put into a wrong row on purpose
-   counted as found, with them none (a prototype with the eleven invented
-   papers of `backend/testdata/readcheck-kinds`).
-3. A number of up to three characters without a unit counts only by point 2,
-   because `30` stands somewhere on many pages. In an entry without several
-   rows it stays unconfirmed.
+2. If the entry has several rows, a value with a `row` has to stand in a line
+   of its row:
+   - The line shows the own `date` or another detail of the `row`, and nothing
+     speaks more for another row. A day that only this row has decides. If
+     several rows have the day, the line may show nothing that only another of
+     them has, and no other line of the day a detail of this row that is missing
+     here. So the 400 mg of one medicine do not confirm 400 mg for another
+     medicine of the same plan.
+   - Where several rows have the same value and the lines do not tell them
+     apart, each of them needs a line of its own.
+   - In a list with a day per line, a line without a day belongs to the line
+     above if the print says so: nothing stands below the day, the first word
+     would not have fitted into the line above, and it is closer to that line
+     than two rows are to each other. Otherwise it can be a row whose day is
+     misread, and its values stay unconfirmed.
+   - A row with a single detail and no date, or only the one of the document
+     (point 5), such as a medicine in a plain list, only has to stand in the
+     document.
+
+   The reason: without the rows, 141 of 280 values put into a wrong row on
+   purpose counted as found, with them none (a prototype with the eleven
+   invented papers of `backend/testdata/readcheck-kinds`).
+3. A number of up to three characters without a unit counts only beside another
+   detail or the date of its row, because `30` stands somewhere on many pages. In
+   an entry without several rows, or alone in its row, it stays unconfirmed.
 4. A value with a `date` of its own counts only together with this date: it
    stands in the line of the value, or else in the nearest line above that
    shows a date, like a title. Another date there speaks against it, and in a
@@ -988,11 +1007,17 @@ checked like this:
    the year of a full date, such as a date of birth, is none), or else the one
    of `documentDate`. If that line shows two years, the date counts as not
    found.
+5. An own `date` that is the `documentDate` says no more than none, because
+   models often write the date of the document to every value. So it does not have
+   to be found, and a date of birth or the next appointment above the value says
+   nothing. Only a line that shows another day speaks against it: that of the
+   value, or the nearest one above that is nothing but a date, as the title of
+   another part has it.
 
 A value of a lab report or without a `field` can have a `date` too. It is looked
-for in the row of its name as ever, and its date has to stand somewhere on the
-same page. In both cases the date is not asked for if a person corrected it or
-added the value.
+for in the row of its name as ever, and its date has to stand somewhere in the
+document, unless it is the `documentDate`. In both cases the date is not asked
+for if a person corrected it or added the value.
 
 Several readings of a photo or a scan (rule 5) decide together here too: about the
 number, the row and the date. A whole number stays unconfirmed as well if one
@@ -1010,11 +1035,14 @@ What this does not notice:
 - a text that the model cut short at the edge of a word (`Ambulanz` for
   `Ambulanz, Raum 3`), and values it did not read at all;
 - two values exchanged, if the document lists several things and the model gave
-  none of them a `row`: then each only has to stand in the document.
+  none of them a `row`: then each only has to stand in the document;
+- the date of the document at a value of another day, unless its line or the
+  title above it shows that day (point 5).
 
 What stays unconfirmed although it is right: values of several rows that share one
-merged cell with their date, a value whose date no reading shows, and one with
-another date between its title and its line.
+merged cell with their date, a value whose date no reading shows, one with
+another date between its title and its line, and the last line of a list if it goes
+on with the one above but no row stands near it to compare the distance.
 
 Lab reports, values without a `field` and text imports keep the rules above.
 Where [processing status and review](#processing-status-and-review) asks for
@@ -5369,7 +5397,8 @@ No field, code or path is new or different.
    `lab_report` count as found if value and unit stand in the document, and beside
    the other details of their own row.
 2. **New: the own `date`.** A value whose own date the document does not show with
-   it stays `unconfirmed`. This holds for every value with a `date`, also in a lab
+   it stays `unconfirmed`. The date of the document as own date changes nothing,
+   unless the line of the value shows another day. This holds for every value with a `date`, also in a lab
    report, unless a person corrected the date or added the value. In
    [`entry_infusion_card.json`](examples/entry_infusion_card.json) the three
    values with the misread day are therefore `unconfirmed` now.
