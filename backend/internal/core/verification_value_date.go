@@ -127,27 +127,34 @@ func keepsDay(e Entry, f Fact) bool {
 	})
 }
 
+// repeatsDocument: is the own date of the fact the date of the document? A model often
+// writes that one to every value, so it says no more than none.
+func repeatsDocument(e Entry, f Fact) bool {
+	return f.Date != nil && e.DocumentDate != nil && *f.Date == *e.DocumentDate
+}
+
 // findByName is findInReadings for a fact that can have its own date: that has to stand
-// somewhere on the page of the value.
+// somewhere in the document.
 func (d *document) findByName(e Entry, f Fact) (by *document, all []match, reason string) {
 	by, all, reason = d.findInReadings(f, corrected(e, "facts."+f.ID))
-	if len(all) > 0 && !d.dayOnPage(e, f, by.page(all[0].first)) {
+	if len(all) > 0 && !d.showsDay(e, f) {
 		return d, nil, MissOwnDate
 	}
 	return by, all, reason
 }
 
-func (d *document) dayOnPage(e Entry, f Fact, page int) bool {
-	if keepsDay(e, f) {
+func (d *document) showsDay(e Entry, f Fact) bool {
+	if keepsDay(e, f) || repeatsDocument(e, f) {
 		return true
 	}
 	c := readingsOf(e, d)
 	return slices.ContainsFunc(c.readings, func(r *valueReading) bool {
-		return slices.ContainsFunc(c.daysOf(r, *f.Date), func(day match) bool { return r.page(day.first) == page })
+		return len(c.daysOf(r, *f.Date)) > 0
 	})
 }
 
 // ownDayHolds: do more readings show the value with its own date than with another one?
+// For the date of the document it is enough that none shows another one.
 func (c *valueCheck) ownDayHolds(f Fact) bool {
 	if keepsDay(c.entry, f) {
 		return true
@@ -163,13 +170,14 @@ func (c *valueCheck) ownDayHolds(f Fact) bool {
 			}
 		}
 	}
-	return yes > no
+	return yes > no || no == 0 && repeatsDocument(c.entry, f)
 }
 
 // dayOf: does the value at place p stand with its own date, or with another one? The
 // dates of its line count, and without any the nearest line above that has one: a title.
 // Not if the table prints the dates in its lines: then the one above is that of another
-// row, and the own one was not read.
+// row, and the own one was not read. Against the date of the document speaks above the
+// value only a line that is nothing but a date.
 func (c *valueCheck) dayOf(r *valueReading, f Fact, p place) (own, other bool) {
 	days := c.daysOf(r, *f.Date)
 	in := func(l int) (own, other bool) {
@@ -177,7 +185,7 @@ func (c *valueCheck) dayOf(r *valueReading, f Fact, p place) (own, other bool) {
 			return true, false
 		}
 		for t := r.lines[l][0]; t <= r.lines[l][1]; t++ {
-			other = other || r.isDate(t)
+			other = other || r.isDate(t) && !slices.ContainsFunc(p.runs, func(m match) bool { return m.first <= t && t <= m.last })
 		}
 		return false, other
 	}
@@ -199,11 +207,31 @@ func (c *valueCheck) dayOf(r *valueReading, f Fact, p place) (own, other bool) {
 		return false, false
 	}
 	for l := line - 1; l >= 0; l-- {
-		if own, other = in(l); own || other {
+		if own, other = in(l); own || other && (!repeatsDocument(c.entry, f) || r.onlyDate(l)) {
 			return own, other
 		}
 	}
 	return false, false
+}
+
+// onlyDate: is line l nothing but a date, with its weekday or without? Then it is the
+// title of what stands below.
+func (r *valueReading) onlyDate(l int) bool {
+	for t := r.lines[l][0]; t <= r.lines[l][1]; t++ {
+		key := r.tokens[t].key
+		if !r.isDate(t) && !dayNumber.MatchString(key) && !yearWord.MatchString(key) && !isWeekday(key) {
+			return false
+		}
+	}
+	return true
+}
+
+// isWeekday: "Montag" or "Mo".
+func isWeekday(key string) bool {
+	return slices.ContainsFunc(weekdayNames[:], func(name string) bool {
+		name = strings.ToLower(name)
+		return key == name || key == name[:2]
+	})
 }
 
 // datesInLines: does a line show a value of a row beside the date of that row?

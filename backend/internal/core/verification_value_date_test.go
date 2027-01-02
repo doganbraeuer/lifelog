@@ -89,7 +89,7 @@ func TestVerify_CorrectedOwnDate(t *testing.T) {
 	}
 }
 
-// For a value that is found by its name its own date has to stand on the page.
+// For a value that is found by its name its own date has to stand in the document.
 func TestVerify_OwnDateOfANamedValue(t *testing.T) {
 	page := probePages("Werte 09.03.2026|Ferritin 18 µg/l~Werte 10.04.|Kalium 4,1 mmol/l")
 	for _, c := range []struct {
@@ -98,7 +98,7 @@ func TestVerify_OwnDateOfANamedValue(t *testing.T) {
 	}{
 		{"Ferritin", "18", "µg/l", "2026-03-09", true},
 		{"Ferritin", "18", "µg/l", "2026-03-08", false},
-		{"Ferritin", "18", "µg/l", "2026-04-10", false}, // on the other page
+		{"Ferritin", "18", "µg/l", "2026-04-10", true}, // on the other page
 		{"Kalium", "4,1", "mmol/l", "2026-04-10", true},
 		{"Kalium", "4,1", "mmol/l", "2025-04-10", false},
 	} {
@@ -107,6 +107,51 @@ func TestVerify_OwnDateOfANamedValue(t *testing.T) {
 			e.DocumentDate = ptr("2026-04-30")
 			if got := field(t, Verify(e, page, checkTime), "facts.f1").Status == FieldConfirmed; got != c.want {
 				t.Errorf("%s: %s %s: confirmed %t, want %t", kind, c.name, c.date, got, c.want)
+			}
+		}
+	}
+}
+
+// The date of the document as the own date of a value says no more than none: a model
+// often writes it to every value. Only a line or a title of another day speaks against it.
+func TestVerify_DocumentDateAsOwnDate(t *testing.T) {
+	const day = "2026-03-09"
+	amount := list(fieldFact("amount", "500", "mg", 0, day))
+	twoRows := func(date string) []Fact {
+		return list(fieldFact("preparation", "Ferromust", "", 1, date), fieldFact("amount", "500", "mg", 1, date),
+			fieldFact("preparation", "Magnemust", "", 2, "2026-01-26"), fieldFact("amount", "20", "mg", 2, "2026-01-26"))
+	}
+	for _, c := range []valueCase{
+		{"a date of birth between title and line", "infusion", amount, true, []string{"Infusionsprotokoll  Datum 09.03.2026\nMax Mustermann, geb. 01.01.1990\nFerromust 500 mg"}},
+		{"another date between title and line", "infusion", amount, true, []string{"Infusionsprotokoll 09.03.2026\nNächster Termin 10.04.2026\nFerromust 500 mg"}},
+		{"below the value", "infusion", amount, true, []string{"Infusionsprotokoll\nFerromust 500 mg\nBeispielstadt, 09.03.2026"}},
+		{"it stands nowhere", "infusion", amount, true, []string{"Infusionsprotokoll\nFerromust 500 mg"}},
+		{"a value that is a date itself", "infusion", list(fieldFact("next", "10.04.2026", "", 0, day)), true, []string{"Infusionsprotokoll 09.03.2026\nNächster Termin: 10.04.2026"}},
+		{"its line shows another day", "infusion", list(fieldFact("preparation", "Ferromust", "", 1, day), fieldFact("preparation", "Magnemust", "", 2, "2026-01-26")), false,
+			[]string{"Ausdruck 09.03.2026\n12.01.2026  Ferromust\n26.01.2026  Magnemust"}},
+		{"a title of another day", "infusion", amount, false, []string{"12.01.2026\nFerromust 250 mg\n26.01.2026\nFerromust 500 mg"}},
+		{"a title of another day with its weekday", "infusion", amount, false, []string{"Ausdruck 09.03.2026\nMo., 26.01.2026\nFerromust 500 mg"}},
+		{"its own title, another one above", "infusion", amount, true, []string{"26.01.2026\nFerromust 250 mg\n09.03.2026\nFerromust 500 mg"}},
+		{"one reading shows another day in the line", "infusion", amount, false, []string{"Ferromust 500 mg", "12.01.2026 Ferromust 500 mg", "Ferromust 500 mg"}},
+		{"the line of its row in a list", "infusion", twoRows(day), true, []string{"26.01.2026  Magnemust  20 mg\n09.03.2026  Ferromust  500 mg"}},
+		{"the line of another row in a list", "infusion", list(fieldFact("preparation", "Magnemust", "", 1, day), fieldFact("preparation", "Ferromust", "", 2, "2026-01-26")), false,
+			[]string{"26.01.2026  Magnemust\n09.03.2026  Ferromust"}},
+	} {
+		e := valueEntry(c.kind, c.facts...)
+		e.DocumentDate = ptr(day)
+		c.check(t, e)
+	}
+}
+
+// A letter of two pages prints its day only on the first one.
+func TestVerify_DocumentDateOnAnotherPage(t *testing.T) {
+	for _, page := range []string{"Arztbrief 09.03.2026|Max Mustermann, geb. 01.01.1990~Diagnose: Eisenmangel|Ferritin 18 µg/l", "Arztbrief~Diagnose: Eisenmangel|Ferritin 18 µg/l"} {
+		e := valueEntry("doctor_letter", fieldFact("result", "Eisenmangel", "", 0, "2026-03-09"), Fact{Name: "Ferritin", Value: "18", Unit: ptr("µg/l"), Date: ptr("2026-03-09")})
+		e.DocumentDate = ptr("2026-03-09")
+		v := Verify(e, probePages(page), checkTime)
+		for _, id := range []string{"facts.f1", "facts.f2"} {
+			if got := field(t, v, id).Status; got != FieldConfirmed {
+				t.Errorf("%q: %s %s", page, id, got)
 			}
 		}
 	}
